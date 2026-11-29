@@ -234,10 +234,10 @@ When **Send through my SMTP server** is off, email uses the server's own mail co
 
 - **Built-in rules**, collapsed until you open them, are on for every workspace and can't be removed. They come in two kinds:
     - **By name**, such as **Authorization**, `token`, and `*_secret`. The value of any key with one of these names is masked wherever it appears: in headers, bodies, queries, or forms. A name can be a false alarm, such as `next_page_token`, so a node can let one value through (below).
-    - **By value**, such as a JWT, `Bearer …`, or a `ghp_` key. A value with that shape is masked whatever its key is called, and can't be let through: the value itself is the credential.
+    - **By value**, such as a JWT, `Bearer …`, or a `ghp_` key. A value with that shape is masked whatever its key is called. A shape can be a false alarm too, such as an example token in documentation, so a node can let one value through (below).
 - **Your organization's names** are names to mask on top of the built-in ones, such as `X-Tenant-Key`, and work the same way. Type one and click **Add name**, or click × on one to remove it. Each change saves right away. A name uses letters, numbers, dashes, underscores, and dots. Matching ignores case, dashes, and underscores, and a `*` at the start or end stands for any prefix or suffix, as in `*_key`. Names only: patterns aren't supported.
 
-Nothing here can be turned off for a whole workflow. To let one value that a name matched through, add that value's path to **Never mask** on the node's [**Masking**](editor.md#masking) tab. That works for built-in names and your organization's names alike.
+Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
 
 ## General settings
 

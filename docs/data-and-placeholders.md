@@ -183,6 +183,8 @@ Secret values show as `********` in run logs: on the run page, in the [API](api.
 - **It looks like a secret**: a JWT, `Bearer …` or `Basic …` credentials, a PEM private key block, a key with a known prefix (GitHub `ghp_`, GitLab `glpat-`, OpenAI and Anthropic `sk-`, Stripe `sk_live_`, `rk_live_`, and `whsec_`, Slack `xoxb-`, `xoxp-`, and `xapp-`, AWS `AKIA`, Google `AIza`, SendGrid `SG.`, npm `npm_`, and others), a Slack or Discord webhook URL, or a password or token in a URL or connection string, such as `user:pass@host`, `?access_token=`, or `AccountKey=`.
 - **The node says so**, on its [**Masking**](editor.md#masking) tab.
 
+A value that is only a placeholder, such as `{{ secrets.api_key }}` in a workflow's definition read through the API, isn't masked by name: it's a reference to the secret, not the secret. A placeholder with anything else in it, such as text around it, quoted text, or a function, is masked as usual.
+
 Once a run has masked a value, it masks it wherever else it shows up in that run: a token a login step received is masked in a later step's URL, in a message, or in an error.
 
 Masking doesn't stop the workflow from using the values. While the run is going, later steps read the real ones: `{{ nodes.login.output.body.token }}` sends the real token in the next request, a token in a webhook body still reads as `{{ trigger.body.token }}`, and both keep working after a wait or an approval. The real values are kept encrypted only while the run is in progress, and are removed as soon as it completes, fails, is cancelled, or is skipped. Nobody can reveal them: finished runs and the editor's data preview show masks.

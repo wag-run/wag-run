@@ -10,7 +10,7 @@ final readonly class GraphNode
      * @param  array{x: float|int, y: float|int}  $position
      * @param  bool  $errorPath  whether the node shows its "on error" output in the editor
      * @param  bool  $waitForAll  whether the node waits for every incoming branch and runs once, as Merge does
-     * @param  array{always?: list<string>, never?: list<string>}  $masking  paths in the node's output to always mask, or never mask by name (see MaskRules)
+     * @param  array{always?: list<string>, never?: list<string>}  $masking  paths in the node's output to always mask, or never mask (see MaskRules)
      */
     public function __construct(
         public string $id,

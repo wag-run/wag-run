@@ -46,7 +46,7 @@ return [
         'names_exception' => 'Values masked by name can be overridden using the "Never mask" option on the node\'s Masking tab.',
         'value_patterns' => 'By value',
         'value_patterns_help' => 'Uses the value itself to identify candidates to mask.',
-        'value_patterns_exception' => 'A value with this shape is always masked, on every node.',
+        'value_patterns_exception' => 'Values masked by shape can be overridden using the "Never mask" option on the node\'s Masking tab.',
         'your_organizations_names' => 'Your organization\'s names',
         'your_organizations_names_help' => 'You can add additional masking candidates to identify based on the name of a field. These are matched anywhere, but can be overridden on a per-node basis using the "Never mask" option on the node\'s Masking tab.',
         'no_names_added' => 'No names added.',

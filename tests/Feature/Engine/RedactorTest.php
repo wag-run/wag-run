@@ -120,16 +120,15 @@ class RedactorTest extends TestCase
         );
     }
 
-    public function test_never_mask_turns_off_a_name_match_at_one_path_but_not_a_value_pattern_or_a_known_secret(): void
+    public function test_never_mask_turns_off_a_name_match_at_one_path_but_not_a_known_secret(): void
     {
-        $rules = new MaskRules(never: [MaskPath::parse('body.next_page_token'), MaskPath::parse('body.items[*].token'), MaskPath::parse('body.session_token'), MaskPath::parse('body.copy_token')]);
+        $rules = new MaskRules(never: [MaskPath::parse('body.next_page_token'), MaskPath::parse('body.items[*].token'), MaskPath::parse('body.copy_token')]);
         $redactor = new Redactor(['known-secret-value']);
 
         $masked = $redactor->mask(['body' => [
             'next_page_token' => 'page-2',
             'other_token' => 'still-masked',
             'items' => [['token' => 'item-1'], ['token' => 'item-2']],
-            'session_token' => 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJl',
             'copy_token' => 'known-secret-value',
         ]], $rules);
 
@@ -137,9 +136,68 @@ class RedactorTest extends TestCase
             'next_page_token' => 'page-2',
             'other_token' => self::M,
             'items' => [['token' => 'item-1'], ['token' => 'item-2']],
-            'session_token' => self::M,
             'copy_token' => self::M,
         ], $masked['body']);
+    }
+
+    public function test_never_mask_lets_a_value_that_looks_like_a_secret_through_at_its_path_only_unless_the_run_masks_it_elsewhere(): void
+    {
+        $jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJl';
+        $other = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJ1c2VyIn0.b3RoZXJzaWc';
+        $rules = new MaskRules(never: [MaskPath::parse('body.session_token'), MaskPath::parse('body.notes[*]'), MaskPath::parse('body.copy'), MaskPath::parse('body.nested')]);
+
+        [$masked, $found] = (new Redactor)->split(['body' => [
+            'session_token' => $jwt,
+            'notes' => ['Bearer zyxwvutsrqpo', 'sk-zyxwvutsrqponmlkjih'],
+            'copy' => 'token: '.$other,
+            'nested' => ['inner' => 'Bearer abcdefghijkl'],
+            'elsewhere' => $other,
+        ]], $rules);
+
+        $this->assertSame([
+            'session_token' => $jwt,
+            'notes' => ['Bearer zyxwvutsrqpo', 'sk-zyxwvutsrqponmlkjih'],
+            'copy' => 'token: '.self::M,
+            'nested' => ['inner' => 'Bearer '.self::M],
+            'elsewhere' => self::M,
+        ], $masked['body']);
+        $this->assertEqualsCanonicalizing([['body', 'copy'], ['body', 'nested', 'inner'], ['body', 'elsewhere']], array_column($found, 'path'));
+    }
+
+    public function test_a_value_that_is_only_a_placeholder_is_not_masked_by_name(): void
+    {
+        $masked = (new Redactor(['known-secret-value']))->mask([
+            'secret' => '{{ secrets.nginx_proxy_manager_password }}',
+            'token' => ' {{ nodes.login.output.body.token }} ',
+            'api_key' => "{{ vars['stripe key'][0] }}",
+            'body' => '{"identity": "me", "secret": "{{ secrets.npm_password }}"}',
+            'literal' => ['secret' => "{{ 'hunter2' }}", 'operator' => ['secret' => '{{ secrets.a ~ "x" }}'], 'call' => ['secret' => '{{ lower(secrets.a) }}']],
+            'around' => ['password' => 'hunter2{{ vars.suffix }}', 'Authorization' => 'Bearer {{ secrets.token }}', 'two' => ['token' => '{{ secrets.a }}{{ secrets.b }}']],
+        ], new MaskRules([MaskPath::parse('always')]));
+
+        $this->assertSame('{{ secrets.nginx_proxy_manager_password }}', $masked['secret']);
+        $this->assertSame(' {{ nodes.login.output.body.token }} ', $masked['token']);
+        $this->assertSame("{{ vars['stripe key'][0] }}", $masked['api_key']);
+        $this->assertSame('{"identity": "me", "secret": "{{ secrets.npm_password }}"}', $masked['body']);
+        $this->assertSame(['secret' => self::M, 'operator' => ['secret' => self::M], 'call' => ['secret' => self::M]], $masked['literal']);
+        $this->assertSame(['password' => self::M, 'Authorization' => self::M, 'two' => ['token' => self::M]], $masked['around']);
+        $this->assertSame(self::M, (new Redactor)->mask(['always' => '{{ secrets.a }}'], new MaskRules([MaskPath::parse('always')]))['always']);
+        $this->assertSame([], (new Redactor)->explain(['secret' => '{{ secrets.a }}', 'body' => '{"secret": "{{ secrets.a }}"}']));
+    }
+
+    public function test_explain_names_the_secret_name_masked_inside_json_text(): void
+    {
+        $reasons = (new Redactor)->explain([
+            'body' => '{"identity": "me", "secret": "'.self::M.'"}',
+            'headers' => '[{"name": "Authorization", "value": "'.self::M.'"}]',
+            'note' => '{"text": "Bearer '.self::M.'"}',
+        ]);
+
+        $this->assertSame([
+            ['body', 'field', 'secret', true],
+            ['headers', 'header', 'Authorization', true],
+            ['note', 'value', null, false],
+        ], array_map(fn (array $reason) => [MaskPath::format($reason['path']), $reason['reason'], $reason['detail'], $reason['in_json']], $reasons));
     }
 
     public function test_paths_parse_and_format_keys_with_dots_and_list_positions(): void
@@ -154,13 +212,14 @@ class RedactorTest extends TestCase
 
     public function test_explain_says_why_each_value_of_a_masked_output_was_masked(): void
     {
-        $rules = new MaskRules([MaskPath::parse('body.license')], [MaskPath::parse('body.next_page_token')]);
+        $rules = new MaskRules([MaskPath::parse('body.license')], [MaskPath::parse('body.next_page_token'), MaskPath::parse('body.cursor'), MaskPath::parse('body.copy')]);
+        $ranWith = new MaskRules(never: [MaskPath::parse('body.copy')]);
         $redactor = new Redactor([], ['X-Tenant-Key']);
 
         $reasons = $redactor->explain([
             'headers' => ['Set-Cookie' => [self::M], 'X-Tenant-Key' => self::M],
-            'body' => ['token' => self::M, 'license' => self::M, 'next_page_token' => 'p2', 'note' => 'Bearer '.self::M],
-        ], $rules);
+            'body' => ['token' => self::M, 'license' => self::M, 'next_page_token' => 'p2', 'note' => 'Bearer '.self::M, 'cursor' => self::M, 'copy' => self::M],
+        ], $rules, $ranWith);
 
         $this->assertSame([
             ['headers.Set-Cookie', 'header', 'Set-Cookie', false],
@@ -169,6 +228,8 @@ class RedactorTest extends TestCase
             ['body.license', 'always', null, false],
             ['body.next_page_token', 'field', '*_token', true],
             ['body.note', 'value', null, false],
+            ['body.cursor', 'value', null, true],
+            ['body.copy', 'known', null, false],
         ], array_map(fn (array $reason) => [MaskPath::format($reason['path']), $reason['reason'], $reason['detail'], $reason['never']], $reasons));
     }
 }

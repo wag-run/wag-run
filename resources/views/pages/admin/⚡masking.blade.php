@@ -98,7 +98,7 @@ new class extends Component {
                 <div class="space-y-3 border-t border-zinc-200 p-4 dark:border-zinc-700">
                     @foreach ([
                         'names' => ['chips' => $builtInNames, 'icon' => 'lock-open'],
-                        'value_patterns' => ['chips' => Redactor::VALUE_PATTERNS, 'icon' => 'lock-closed'],
+                        'value_patterns' => ['chips' => Redactor::VALUE_PATTERNS, 'icon' => 'lock-open'],
                     ] as $group => $rule)
                         <div class="flex flex-col gap-3 rounded-md bg-zinc-50 p-3 dark:bg-zinc-900" data-test="built-in-{{ $group }}">
                             <div>

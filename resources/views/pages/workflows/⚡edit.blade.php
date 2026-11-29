@@ -791,15 +791,15 @@ new class extends Component {
     }
 
     /**
-     * Stop masking one of the names masked in the last run, at its path,
-     * by adding the path to "Never mask".
+     * Stop masking one of the places masked in the last run, by a name or
+     * by what its value looks like, by adding its path to "Never mask".
      */
     public function dontMask(int $index): void
     {
         $this->authorize('edit-workflows', $this->workspace);
         $row = $this->lastRunMasking['rows'][$index] ?? null;
 
-        if ($row !== null && $row['by_name'] && ! $row['never']) {
+        if ($row !== null && $row['can_unmask'] && ! $row['never']) {
             $this->changeMasking('never', $row['path'], adding: true);
         }
     }
@@ -807,9 +807,11 @@ new class extends Component {
     /**
      * What was masked in the selected node's output (a trigger's: the run's
      * trigger data) the last time it ran, one row per path with list
-     * positions written as [*], and how many of them are masked.
+     * positions written as [*], and how many of them are masked. A row
+     * "Don't mask" can let through says so in can_unmask: not one in
+     * "Always mask", nor one holding a secret the run knew.
      *
-     * @return array{ran: bool, rows: list<array{path: string, reason: string, by_name: bool, never: bool}>, count: int}
+     * @return array{ran: bool, rows: list<array{path: string, reason: string, can_unmask: bool, never: bool}>, count: int}
      */
     #[Computed]
     public function lastRunMasking(): array
@@ -832,27 +834,31 @@ new class extends Component {
                 ->whereNotNull('output')
                 ->latest('id')
                 ->first();
-            [$ran, $data] = [$step !== null, $step?->output];
+            [$ran, $data, $execution] = [$step !== null, $step?->output, $step?->execution];
         }
 
         if (! $ran) {
             return $none;
         }
 
+        $ranGraph = $execution->version->toGraph();
+        $ranWith = MaskRules::for($ranGraph->has($node->id) ? $ranGraph->node($node->id) : null);
         $rows = [];
 
-        foreach (Redactor::forWorkspace($this->workspace)->explain($data, MaskRules::for($node)) as $explained) {
+        foreach (Redactor::forWorkspace($this->workspace)->explain($data, MaskRules::for($node), $ranWith) as $explained) {
             $path = MaskPath::wildcard($explained['path']);
+            $reason = match ($explained['reason']) {
+                'header' => __('workflows.edit.masking.reason_header', ['name' => $explained['detail']]),
+                'field' => __('workflows.edit.masking.reason_field', ['name' => $explained['detail']]),
+                'organization' => __('workflows.edit.masking.reason_organization', ['name' => $explained['detail']]),
+                'always' => __('workflows.edit.masking.reason_always'),
+                'known' => __('workflows.edit.masking.reason_known'),
+                default => __('workflows.edit.masking.reason_value'),
+            };
             $rows[$path] ??= [
                 'path' => $path,
-                'reason' => match ($explained['reason']) {
-                    'header' => __('workflows.edit.masking.reason_header', ['name' => $explained['detail']]),
-                    'field' => __('workflows.edit.masking.reason_field', ['name' => $explained['detail']]),
-                    'organization' => __('workflows.edit.masking.reason_organization', ['name' => $explained['detail']]),
-                    'always' => __('workflows.edit.masking.reason_always'),
-                    default => __('workflows.edit.masking.reason_value'),
-                },
-                'by_name' => in_array($explained['reason'], ['header', 'field', 'organization'], true),
+                'reason' => $explained['in_json'] ? __('workflows.edit.masking.reason_in_json', ['reason' => $reason]) : $reason,
+                'can_unmask' => ! in_array($explained['reason'], ['always', 'known'], true),
                 'never' => $explained['never'],
             ];
         }
@@ -2023,7 +2029,7 @@ new class extends Component {
                                                         <code class="text-xs break-all">{{ $row['path'] }}</code>
                                                         <flux:text class="text-xs">{{ $row['never'] ? __('workflows.edit.masking.turned_off_by_never_mask') : $row['reason'] }}</flux:text>
                                                     </div>
-                                                    @if ($row['by_name'] && ! $row['never'] && $this->canEdit)
+                                                    @if ($row['can_unmask'] && ! $row['never'] && $this->canEdit)
                                                         <flux:button size="xs" variant="ghost" wire:click="dontMask({{ $index }})" data-test="dont-mask">{{ __('workflows.edit.masking.dont_mask') }}</flux:button>
                                                     @endif
                                                 </li>
