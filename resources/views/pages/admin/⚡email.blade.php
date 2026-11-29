@@ -123,7 +123,7 @@ new class extends Component {
 }; ?>
 
 <section class="w-full">
-    <x-pages::admin.layout :heading="__('admin.email.title')" :subheading="__('admin.email.the_smtp_server_the_app')">
+    <x-pages::admin.layout :heading="__('admin.email.title')" :subheading="config('app.self_hosted') ? __('admin.email.the_smtp_server_the_app') : __('admin.email.the_smtp_server_for_notification', ['app' => config('app.name')])">
         <form wire:submit="save" class="max-w-2xl space-y-6">
             <flux:switch wire:model.live="enabled" :label="__('admin.email.send_through_my_smtp_server')"
                 :description="__('admin.email.when_off_email_uses_the')" data-test="mail-enabled" />

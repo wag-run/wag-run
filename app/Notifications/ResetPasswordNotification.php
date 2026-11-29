@@ -13,8 +13,8 @@ use Illuminate\Notifications\Messages\MailMessage;
 
 /**
  * The password reset email. It's queued, so asking for a reset link takes the
- * same time whether or not the email has an account, and it goes through the
- * organization's email settings like the app's other emails.
+ * same time whether or not the email has an account, and it's sent as an
+ * account email ({@see Mailers::forAccount()}).
  */
 class ResetPasswordNotification extends ResetPassword implements ShouldQueue
 {
@@ -42,6 +42,6 @@ class ResetPasswordNotification extends ResetPassword implements ShouldQueue
      */
     protected function buildMailMessage($url): MailMessage
     {
-        return parent::buildMailMessage($url)->mailer(app(Mailers::class)->forOrganization($this->organization));
+        return parent::buildMailMessage($url)->mailer(app(Mailers::class)->forAccount($this->organization));
     }
 }
