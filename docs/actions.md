@@ -351,13 +351,13 @@ Outputs: `bucket`, `key`, `url` (the file's address), and `size` (in bytes).
 
 Like HTTP calls, an upload can't reach a storage endpoint on a private, loopback, or link-local address, such as a MinIO server at `10.0.0.5`, unless a workspace admin lists it in the [internal-address allowlist](workspaces.md#workspace-settings).
 
-If the storage service refuses the upload, the step fails with its status and message. Server errors, rate limits, and connection problems are retried; other refusals, such as wrong keys or a missing bucket, are not. A bucket name that isn't 3 to 63 lowercase letters, numbers, dots, and hyphens fails the step before anything is sent.
+If the storage service refuses the upload, the step fails with its status and message. Server errors, rate limits, request timeouts, and connection problems are retried; other refusals, such as wrong keys or a missing bucket, are not. A bucket name that isn't 3 to 63 lowercase letters, numbers, dots, and hyphens fails the step before anything is sent.
 
 ## GitHub
 
 These nodes work on a GitHub repository as a GitHub account, personal access token, or GitHub App. Each has a **GitHub connection**: a GitHub account, which you can connect right from the node with **Connect GitHub** (see [Connecting an account](workspaces.md#connecting-an-account)), or a personal access token or GitHub App (see [Other ways to connect GitHub](workspaces.md#other-ways-to-connect-github)), and a **Repository**, as `owner/name` or the repository's URL. A placeholder works in **Repository**, such as `{{ trigger.repository }}` after a [GitHub trigger](triggers.md#github).
 
-If GitHub refuses the request, the step fails with GitHub's message. Only server errors and rate limits are retried.
+If GitHub refuses the request, the step fails with GitHub's message. Only server errors, rate limits, and request timeouts are retried.
 
 ### Create issue
 
@@ -395,7 +395,7 @@ These nodes work with a sheet of a Google Sheets spreadsheet, as a connected Goo
 
 A column is named by its header in the sheet's first row, such as `Email`, or by its letter, such as `C`. A header matches ignoring case.
 
-If Google refuses the request, the step fails with its message. Only server errors and rate limits are retried.
+If Google refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
 ### Read rows from sheet
 
@@ -445,7 +445,7 @@ These nodes work with your portfolios in [Investbrain](https://investbra.in) thr
 
 A **Portfolio** is the portfolio's ID, or its address in Investbrain, such as `https://investbra.in/portfolio/9b1f6c2e-…`. A **Symbol** is a ticker symbol, such as `AAPL`.
 
-If Investbrain refuses the request, the step fails with its message. Only server errors and rate limits are retried. Investbrain allows 60 requests a minute for each person, and a list of more than 100 items takes a request for each 100.
+If Investbrain refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried. Investbrain allows 60 requests a minute for each person, and a list of more than 100 items takes a request for each 100.
 
 ### List portfolios
 
@@ -493,7 +493,7 @@ Outputs: `file`, the `.xlsx` workbook; `export_id`; `created_at`; and `expires_a
 
 These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a [personal access token](api.md#personal-access-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
 
-If the API refuses the request, the step fails with its message. Only server errors and rate limits are retried.
+If the API refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
 ### List workspaces
 
