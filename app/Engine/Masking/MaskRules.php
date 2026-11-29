@@ -8,8 +8,10 @@ use InvalidArgumentException;
 /**
  * A node's own masking settings, from its Masking tab: paths in its output
  * (a trigger's: in the trigger data) to always mask, and paths to never
- * mask by name. "Never mask" turns off name matches only; a value that
- * looks like a secret, or is one the run already knows, is masked anyway.
+ * mask. "Never mask" turns off name matches, and at the path itself, what
+ * looks like a secret; a value the run already knows as a secret (a
+ * workspace secret, a credential, or one masked elsewhere in the run) is
+ * masked anyway.
  */
 final readonly class MaskRules
 {
@@ -57,6 +59,17 @@ final readonly class MaskRules
     public function cancels(array $matchedAt, array $path): bool
     {
         return array_any($this->never, fn (MaskPath $never) => count($never->segments) >= count($matchedAt) && $never->leads($path));
+    }
+
+    /**
+     * Whether a "Never mask" path names exactly $path, so what looks like
+     * a secret in the value there is let through.
+     *
+     * @param  list<string|int>  $path
+     */
+    public function cancelsValueMatch(array $path): bool
+    {
+        return array_any($this->never, fn (MaskPath $never) => $never->matches($path));
     }
 
     /**

@@ -29,6 +29,20 @@ class Mailers
     }
 
     /**
+     * The mailer for emails about the account itself: invitations, password
+     * resets, and email confirmations. Their links prove that the person
+     * reads the inbox, so on the hosted version they go through the server's
+     * own mail configuration. An organization admin could otherwise read
+     * them on an SMTP server they run, and take over the account. On a
+     * self-hosted install the organization's settings are the install's own,
+     * so they're used as for any other email.
+     */
+    public function forAccount(?Organization $organization): string
+    {
+        return config('app.self_hosted') ? $this->forOrganization($organization) : (string) config('mail.default');
+    }
+
+    /**
      * Register (or refresh) an SMTP mailer named $name.
      *
      * @param  array<string, mixed>  $smtp  host, port, encryption, username, password, from_address, from_name

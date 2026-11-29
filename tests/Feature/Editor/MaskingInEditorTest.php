@@ -5,6 +5,7 @@ namespace Tests\Feature\Editor;
 use App\Engine\Redactor;
 use App\Enums\WorkspaceRole;
 use App\Models\AuditLog;
+use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -54,7 +55,7 @@ class MaskingInEditorTest extends TestCase
             ['body.items[*].api_key', 'Built-in name: api_key', true],
             ['body.next_page_token', 'Built-in name: *_token', true],
             ['headers.Authorization', 'Built-in header: Authorization', true],
-        ], array_map(fn (array $row) => [$row['path'], $row['reason'], $row['by_name']], $editor->get('lastRunMasking')['rows']));
+        ], array_map(fn (array $row) => [$row['path'], $row['reason'], $row['can_unmask']], $editor->get('lastRunMasking')['rows']));
         $editor->assertSee('Masking · 4')->assertSeeHtmlInOrder(['data-test="inspector-panel-masking"', 'body.items[*].api_key', 'data-test="dont-mask"']);
 
         $this->editor()->call('selectNode', 'login')->assertSet('lastRunMasking.rows.0.path', 'token')->assertSet('lastRunMasking.count', 1);
@@ -74,6 +75,43 @@ class MaskingInEditorTest extends TestCase
         app(Workflows::class)->publish($this->workflow->refresh());
         $run = $this->runWorkflow($this->workflow->refresh(), $input);
         $this->assertSame(['body' => ['token' => Redactor::MASK, 'next_page_token' => 'cursor-2']], $run->input);
+    }
+
+    public function test_dont_mask_lets_a_value_that_looks_like_a_secret_through_but_a_known_secret_stays_masked(): void
+    {
+        Secret::factory()->for($this->workspace)->create(['key' => 'api', 'value' => 'workspace-secret-1']);
+        $input = ['body' => ['note' => 'Bearer abcdefghijkl', 'copy' => 'Bearer workspace-secret-1']];
+        $this->runWorkflow($this->workflow, $input);
+
+        $editor = $this->editor()->call('selectNode', 'start')
+            ->assertSeeHtmlInOrder(['body.note', 'data-test="dont-mask"', 'body.copy', 'data-test="dont-mask"'])
+            ->call('dontMask', 0)->call('dontMask', 1);
+
+        $this->assertSame(['never' => ['body.note', 'body.copy']], $this->workflow->refresh()->draft()->node('start')->masking);
+        $editor->assertSet('lastRunMasking.count', 0);
+
+        app(Workflows::class)->publish($this->workflow->refresh());
+        $run = $this->runWorkflow($this->workflow->refresh(), $input);
+        $this->assertSame(['body' => ['note' => 'Bearer abcdefghijkl', 'copy' => 'Bearer '.Redactor::MASK]], $run->input);
+
+        $this->editor()->call('selectNode', 'start')
+            ->assertSet('lastRunMasking.rows', [['path' => 'body.copy', 'reason' => __('workflows.edit.masking.reason_known'), 'can_unmask' => false, 'never' => false]])
+            ->assertSet('lastRunMasking.count', 1)
+            ->assertDontSeeHtml('data-test="dont-mask"');
+    }
+
+    public function test_a_name_masked_inside_json_text_is_named(): void
+    {
+        $this->runWorkflow($this->workflow, ['body' => ['config' => '{"identity": "me", "secret": "hunter2-literal"}']]);
+
+        $this->editor()->call('selectNode', 'start')
+            ->assertSet('lastRunMasking.rows', [[
+                'path' => 'body.config',
+                'reason' => __('workflows.edit.masking.reason_in_json', ['reason' => __('workflows.edit.masking.reason_field', ['name' => 'secret'])]),
+                'can_unmask' => true,
+                'never' => false,
+            ]])
+            ->assertSee('Built-in name: secret, inside JSON text');
     }
 
     public function test_always_and_never_mask_paths_are_added_checked_and_removed(): void

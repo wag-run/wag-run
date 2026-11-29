@@ -97,22 +97,18 @@ new class extends Component {
 
                 <div class="space-y-3 border-t border-zinc-200 p-4 dark:border-zinc-700">
                     @foreach ([
-                        'names' => ['chips' => $builtInNames, 'icon' => 'lock-open'],
-                        'value_patterns' => ['chips' => Redactor::VALUE_PATTERNS, 'icon' => 'lock-closed'],
-                    ] as $group => $rule)
+                        'names' => $builtInNames,
+                        'value_patterns' => Redactor::VALUE_PATTERNS,
+                    ] as $group => $chips)
                         <div class="flex flex-col gap-3 rounded-md bg-zinc-50 p-3 dark:bg-zinc-900" data-test="built-in-{{ $group }}">
                             <div>
                                 <flux:heading size="sm">{{ __('admin.masking.'.$group) }}</flux:heading>
                                 <flux:text class="text-xs">{{ __('admin.masking.'.$group.'_help') }}</flux:text>
                             </div>
                             <div class="flex flex-wrap gap-1.5">
-                                @foreach ($rule['chips'] as $chip)
+                                @foreach ($chips as $chip)
                                     <flux:badge size="sm" class="font-mono">{{ $chip }}</flux:badge>
                                 @endforeach
-                            </div>
-                            <div class="flex items-start gap-1.5">
-                                <flux:icon :icon="$rule['icon']" variant="micro" class="mt-0.5 shrink-0 text-zinc-500 dark:text-zinc-400" />
-                                <flux:text class="text-xs">{{ __('admin.masking.'.$group.'_exception') }}</flux:text>
                             </div>
                         </div>
                     @endforeach
@@ -126,8 +122,8 @@ new class extends Component {
                 </div>
                 <div class="flex flex-wrap gap-1.5" data-test="organization-names">
                     @forelse ($sensitiveKeys as $index => $sensitiveKey)
-                        <flux:badge size="sm" class="font-mono" wire:key="sensitive-key-{{ $index }}-{{ $sensitiveKey }}">
-                            {{ $sensitiveKey }}
+                        <flux:badge size="sm" class="h-auto max-w-full font-mono" wire:key="sensitive-key-{{ $index }}-{{ $sensitiveKey }}">
+                            <span class="min-w-0 whitespace-normal break-all text-start">{{ $sensitiveKey }}</span>
                             <flux:badge.close wire:click="removeSensitiveKey({{ $index }})" :aria-label="__('admin.masking.remove_name', ['name' => $sensitiveKey])" />
                         </flux:badge>
                     @empty

@@ -8,6 +8,7 @@ use App\Engine\Definitions\Output;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Support\AddressAllowlist;
 use App\Support\NetworkGuard;
@@ -112,7 +113,7 @@ class ChatMessage extends Node
         if (! $response->successful()) {
             return NodeResult::fail(
                 __('nodes.chat_message.service_answered_status', ['status' => $response->status(), 'body' => Str::limit(trim($response->body()), 300)]),
-                retryable: $response->serverError() || $response->status() === 429,
+                retryable: RetryPolicy::isRetryableStatus($response->status()),
                 output: $output,
             );
         }

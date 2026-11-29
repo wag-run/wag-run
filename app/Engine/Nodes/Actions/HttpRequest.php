@@ -9,6 +9,7 @@ use App\Engine\Definitions\Output;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowFiles;
@@ -199,7 +200,7 @@ class HttpRequest extends Node
         if ($context->input('fail_on_error', true) && $response->status() >= 400) {
             return NodeResult::fail(
                 __('nodes.http_request.http_status_reason', ['status' => $response->status(), 'reason' => $response->reason()]),
-                retryable: $response->status() >= 500 || $response->status() === 429,
+                retryable: RetryPolicy::isRetryableStatus($response->status()),
                 output: $output,
             );
         }

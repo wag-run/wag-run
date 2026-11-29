@@ -403,7 +403,7 @@ class MaskingTest extends TestCase
             'x_tenant_key' => Redactor::MASK,
             'data' => [['license' => Redactor::MASK, 'id' => 7]],
             'next_page_token' => 'page-2-cursor',
-            'session_token' => Redactor::MASK,
+            'session_token' => self::JWT,
         ], $execution->input);
     }
 }

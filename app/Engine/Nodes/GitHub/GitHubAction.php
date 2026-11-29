@@ -6,6 +6,7 @@ use App\Engine\Definitions\Field;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -68,7 +69,7 @@ abstract class GitHubAction extends Node
         }
 
         if (! $response->successful()) {
-            return NodeResult::fail(GitHub::failure($response), retryable: $response->serverError() || $response->status() === 429);
+            return NodeResult::fail(GitHub::failure($response), retryable: RetryPolicy::isRetryableStatus($response->status()));
         }
 
         return NodeResult::complete($this->output($response, $repository, $context));

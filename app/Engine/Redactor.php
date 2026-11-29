@@ -26,6 +26,9 @@ use App\Models\Workspace;
  *    (forExecution); or
  *  - the node says so, with an "Always mask" path (MaskRules).
  *
+ * A node's "Never mask" paths turn off the names and the shapes, but not
+ * the known secrets (MaskRules).
+ *
  * mask() returns the masked copy only, for what is only ever shown (a
  * step's input, an error). split() also returns the real values it
  * replaced, with their paths, so the engine can keep them while the run is
@@ -178,12 +181,17 @@ class Redactor
      */
     public function split(mixed $value, ?MaskRules $rules = null): array
     {
+        $rules ??= MaskRules::none();
         $found = [];
-        $masked = $this->byName($value, [], null, $rules ?? MaskRules::none(), $found);
+        $masked = $this->byName($value, [], null, $rules, $found);
 
         $this->learn(array_map(fn (array $entry) => $entry['value'], $found));
 
-        $masked = $this->byValue($masked, [], $found);
+        $masked = $this->byValue($masked, [], $rules, false, $found);
+
+        if ($rules->never !== []) {
+            $masked = $this->byValue($masked, [], $rules, true, $found);
+        }
 
         return [$masked, array_map(fn (array $entry) => ['path' => $entry['path'], 'value' => $entry['value']], $found)];
     }
@@ -191,15 +199,18 @@ class Redactor
     /**
      * Why each value in $value would be masked, without masking it: for a
      * name, at the key that matched; for an "Always mask" path, at each
-     * value. A value masked by an earlier run's rules (it holds MASK) that
-     * the names don't explain is reported as looking like a secret.
+     * value. A value masked by an earlier run (it holds MASK) that the
+     * names don't explain is reported by the name masked inside it when it
+     * is JSON text (in_json), as looking like a secret, or, when that
+     * run's rules ($ranWith) had it in "Never mask", as holding a secret
+     * the run knew.
      *
-     * @return list<array{path: list<string|int>, reason: string, detail: string|null, never: bool}>
+     * @return list<array{path: list<string|int>, reason: string, detail: string|null, never: bool, in_json: bool}>
      */
-    public function explain(mixed $value, ?MaskRules $rules = null): array
+    public function explain(mixed $value, ?MaskRules $rules = null, ?MaskRules $ranWith = null): array
     {
         $reasons = [];
-        $this->explainIn($value, [], null, $rules ?? MaskRules::none(), $reasons);
+        $this->explainIn($value, [], null, $rules ?? MaskRules::none(), $ranWith ?? MaskRules::none(), $reasons);
 
         return array_values($reasons);
     }
@@ -338,26 +349,28 @@ class Redactor
 
     /**
      * Mask what looks like a secret or is a known one, in every text value
-     * left, and note the real values.
+     * left, and note the real values. Values at a "Never mask" path are
+     * skipped, or, with $neverMasked, are the only ones done, for known
+     * secrets only, once every other value has been learned from.
      *
      * @param  list<string|int>  $path
      * @param  list<array{path: list<string|int>, value: mixed}>  $found
      */
-    protected function byValue(mixed $value, array $path, array &$found): mixed
+    protected function byValue(mixed $value, array $path, MaskRules $rules, bool $neverMasked, array &$found): mixed
     {
         if (is_array($value)) {
             foreach ($value as $key => $item) {
-                $value[$key] = $this->byValue($item, [...$path, $key], $found);
+                $value[$key] = $this->byValue($item, [...$path, $key], $rules, $neverMasked, $found);
             }
 
             return $value;
         }
 
-        if (! is_string($value) || $value === self::MASK) {
+        if (! is_string($value) || $value === self::MASK || $rules->cancelsValueMatch($path) !== $neverMasked) {
             return $value;
         }
 
-        $masked = $this->maskText($value);
+        $masked = $neverMasked ? $this->maskKnown($value) : $this->maskText($value);
 
         if ($masked !== $value) {
             $found[] = ['path' => $path, 'value' => $value];
@@ -373,10 +386,7 @@ class Redactor
     protected function maskText(string $text): string
     {
         $this->learnFromJson($text);
-
-        if ($this->values !== []) {
-            $text = str_replace($this->values, self::MASK, $text);
-        }
+        $text = $this->maskKnown($text);
 
         foreach (self::PATTERNS as $pattern) {
             $text = (string) preg_replace_callback($pattern, function (array $match): string {
@@ -399,6 +409,15 @@ class Redactor
                 ? $match[1].self::MASK
                 : $match[0];
         }, $text);
+    }
+
+    /**
+     * Mask the secrets this redactor knows inside a piece of text, longest
+     * first.
+     */
+    protected function maskKnown(string $text): string
+    {
+        return $this->values === [] ? $text : str_replace($this->values, self::MASK, $text);
     }
 
     /**
@@ -428,9 +447,9 @@ class Redactor
     /**
      * @param  list<string|int>  $path
      * @param  list<string|int>|null  $matchedAt
-     * @param  array<string, array{path: list<string|int>, reason: string, detail: string|null, never: bool}>  $reasons
+     * @param  array<string, array{path: list<string|int>, reason: string, detail: string|null, never: bool, in_json: bool}>  $reasons
      */
-    protected function explainIn(mixed $value, array $path, ?array $matchedAt, MaskRules $rules, array &$reasons): void
+    protected function explainIn(mixed $value, array $path, ?array $matchedAt, MaskRules $rules, MaskRules $ranWith, array &$reasons): void
     {
         if (is_array($value)) {
             $pairName = $this->pairName($value);
@@ -449,10 +468,11 @@ class Redactor
                         'reason' => $match[0],
                         'detail' => $match[1],
                         'never' => $rules->cancels($childPath, $childPath),
+                        'in_json' => false,
                     ];
                 }
 
-                $this->explainIn($item, $childPath, $matchedAt ?? ($match !== null ? $childPath : null), $rules, $reasons);
+                $this->explainIn($item, $childPath, $matchedAt ?? ($match !== null ? $childPath : null), $rules, $ranWith, $reasons);
             }
 
             return;
@@ -465,9 +485,17 @@ class Redactor
         $key = MaskPath::format($path);
 
         if ($rules->alwaysMasks($path)) {
-            $reasons[$key] = ['path' => $path, 'reason' => 'always', 'detail' => null, 'never' => false];
+            $reasons[$key] = ['path' => $path, 'reason' => 'always', 'detail' => null, 'never' => false, 'in_json' => false];
         } elseif (str_contains($value, self::MASK)) {
-            $reasons[$key] = ['path' => $path, 'reason' => 'value', 'detail' => null, 'never' => false];
+            $known = $ranWith->cancelsValueMatch($path);
+            $inJson = $known ? null : $this->nameInJson($value);
+            $reasons[$key] = [
+                'path' => $path,
+                'reason' => $known ? 'known' : ($inJson[0] ?? 'value'),
+                'detail' => $inJson[1] ?? null,
+                'never' => ! $known && $rules->cancelsValueMatch($path),
+                'in_json' => $inJson !== null,
+            ];
         }
     }
 
@@ -487,6 +515,33 @@ class Redactor
         $name = $row['name'] ?? $row['key'] ?? null;
 
         return is_string($name) ? $this->nameMatch($name) : null;
+    }
+
+    /**
+     * For JSON text, the first secret name it holds a masked value under,
+     * as nameMatch() gives it.
+     *
+     * @return array{0: 'header'|'field'|'organization', 1: string}|null
+     */
+    protected function nameInJson(string $text): ?array
+    {
+        $trimmed = ltrim($text);
+        $decoded = $trimmed !== '' && in_array($trimmed[0], ['{', '['], true) ? json_decode($text, true) : null;
+
+        if (! is_array($decoded)) {
+            return null;
+        }
+
+        $reasons = [];
+        $this->explainIn($decoded, [], null, MaskRules::none(), MaskRules::none(), $reasons);
+
+        foreach ($reasons as $reason) {
+            if (in_array($reason['reason'], ['header', 'field', 'organization'], true) && $reason['detail'] !== null) {
+                return [$reason['reason'], $reason['detail']];
+            }
+        }
+
+        return null;
     }
 
     protected function holdsText(mixed $value): bool
