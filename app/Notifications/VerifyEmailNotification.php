@@ -10,8 +10,8 @@ use Illuminate\Contracts\Mail\Mailable;
 use Illuminate\Notifications\Messages\MailMessage;
 
 /**
- * The email that asks someone to confirm their address, sent through the
- * organization's email settings like the app's other emails.
+ * The email that asks someone to confirm their address, sent as an account
+ * email ({@see Mailers::forAccount()}).
  */
 class VerifyEmailNotification extends VerifyEmail
 {
@@ -37,6 +37,6 @@ class VerifyEmailNotification extends VerifyEmail
      */
     protected function buildMailMessage($url): MailMessage
     {
-        return parent::buildMailMessage($url)->mailer(app(Mailers::class)->forOrganization($this->organization));
+        return parent::buildMailMessage($url)->mailer(app(Mailers::class)->forAccount($this->organization));
     }
 }

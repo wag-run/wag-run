@@ -11,6 +11,7 @@ return [
         'test_email_from_app' => 'Test email from :app',
         'test_email_sent_to' => 'Test email sent to :email.',
         'test_uses_saved_settings' => 'The test email goes to you and uses the saved settings, so save first.',
+        'the_smtp_server_for_notification' => 'The SMTP server for notification emails and Send email nodes. Invitations, password resets, and email confirmations always come from :app. Workspaces can add their own SMTP server under Credentials.',
         'the_smtp_server_the_app' => 'The SMTP server for invitations, notification emails, and Send email nodes. Workspaces can add their own SMTP server under Credentials.',
         'title' => 'Email',
         'when_off_email_uses_the' => 'When off, email uses the server\'s own mail configuration.',
