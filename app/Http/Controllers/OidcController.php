@@ -2,7 +2,9 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Invitation;
 use App\Models\OidcProvider;
+use App\Services\Invitations;
 use App\Services\OidcSignIn;
 use App\Support\OidcClient;
 use Illuminate\Http\RedirectResponse;
@@ -55,7 +57,8 @@ class OidcController extends Controller
 
         try {
             $claims = $this->client->claims($provider, (string) $request->query('code'), $this->callbackUrl($provider), $pending['verifier'], $pending['nonce']);
-            $user = $signIn->resolveUser($provider, $claims);
+            $invitationToken = $request->session()->get(Invitations::SESSION_KEY);
+            $user = $signIn->resolveUser($provider, $claims, $invitationToken);
         } catch (RuntimeException $exception) {
             return $this->failed($exception->getMessage());
         }
@@ -63,6 +66,14 @@ class OidcController extends Controller
         $user->forceFill(['current_organization_id' => $provider->organization_id])->saveQuietly();
         Auth::login($user);
         $request->session()->regenerate();
+
+        // Signing in just accepted the invitation that was opened here, so
+        // there's no need to go back to it.
+        if ($invitationToken && ! Invitation::findByToken($invitationToken)?->isPending()) {
+            $request->session()->forget(['url.intended', Invitations::SESSION_KEY]);
+
+            return redirect()->route('dashboard');
+        }
 
         return redirect()->intended(route('dashboard'));
     }

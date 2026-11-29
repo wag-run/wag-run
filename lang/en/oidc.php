@@ -12,6 +12,7 @@ return [
     'name_did_not_sign_you' => ':name did not sign you in: :error',
     'name_doesn_t_accept_this_email' => ':name doesn\'t accept this email address. Ask an admin how you should sign in.',
     'name_has_not_verified_this' => ':name has not verified this email address, so it cannot be linked to the existing account. Sign in with your password instead.',
+    'open_the_invitation_sent_to' => 'Open the invitation sent to :email and sign in from there.',
     'sign_in_expired_or_did' => 'The sign-in expired or did not match. Try again.',
     'there_is_no_account_for' => 'There is no account for this sign-in. Ask an admin to invite you.',
     'this_account_has_been_deactivated' => 'This account has been deactivated. Ask an organization admin to reactivate it.',

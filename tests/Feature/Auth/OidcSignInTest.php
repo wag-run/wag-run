@@ -2,16 +2,22 @@
 
 namespace Tests\Feature\Auth;
 
+use App\Enums\OrgRole;
+use App\Enums\WorkspaceRole;
 use App\Models\AuditLog;
+use App\Models\Invitation;
 use App\Models\OidcDomain;
 use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\Workspace;
+use App\Services\Invitations;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
@@ -83,6 +89,19 @@ class OidcSignInTest extends TestCase
         ];
 
         return $this->get(route('oidc.callback', [$this->provider, 'code' => 'code-xyz', 'state' => $authorization['state'], ...$callbackOverrides]));
+    }
+
+    /**
+     * Invite an email, to the provider's organization unless another is given,
+     * and return the invitation's token.
+     */
+    private function invite(string $email = 'ada@example.com', ?Workspace $workspace = null, OrgRole $orgRole = OrgRole::Member, ?Organization $organization = null): string
+    {
+        Notification::fake();
+
+        [, $token] = app(Invitations::class)->invite($organization ?? $this->provider->organization, $email, User::factory()->create(), $orgRole, $workspace, $workspace ? WorkspaceRole::Editor : null);
+
+        return $token;
     }
 
     public function test_the_redirect_sends_the_user_to_the_provider_with_pkce_state_and_nonce(): void
@@ -313,5 +332,86 @@ class OidcSignInTest extends TestCase
 
         $this->signInWith()->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_signing_in_accepts_every_pending_invitation_to_the_providers_organization(): void
+    {
+        $first = Workspace::factory()->for($this->provider->organization)->create();
+        $second = Workspace::factory()->for($this->provider->organization)->create();
+        $this->invite();
+        $this->invite(workspace: $first);
+        $this->invite(workspace: $second);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $user = User::firstWhere('email', 'ada@example.com');
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->hasVerifiedEmail());
+        $this->assertSame(OrgRole::Member, $user->orgRole());
+        $this->assertSame(WorkspaceRole::Editor, $user->roleIn($first));
+        $this->assertSame(WorkspaceRole::Editor, $user->roleIn($second));
+        $this->assertSame($second->id, $user->current_workspace_id);
+        $this->assertSame(0, Invitation::query()->pending()->count());
+    }
+
+    public function test_someone_with_an_account_elsewhere_joins_from_the_invitation_page_and_lands_on_the_dashboard(): void
+    {
+        $other = Organization::factory()->create();
+        $user = User::factory()->create(['email' => 'ada@example.com', 'current_organization_id' => $other->id]);
+        $user->organizations()->attach($other, ['role' => 'member']);
+        $workspace = Workspace::factory()->for($this->provider->organization)->create();
+        $token = $this->invite(workspace: $workspace);
+
+        $this->get(route('invitations.show', $token))->assertSee('Sign in with Acme ID');
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(WorkspaceRole::Editor, $user->refresh()->roleIn($workspace));
+        $this->assertSame($this->provider->organization_id, $user->current_organization_id);
+    }
+
+    public function test_an_unverified_email_accepts_no_invitation(): void
+    {
+        $token = $this->invite();
+
+        $this->signInWith(['email_verified' => false])->assertRedirect(route('login'))->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        $this->assertNull(User::firstWhere('email', 'ada@example.com'));
+        $this->assertTrue(Invitation::findByToken($token)->isPending());
+    }
+
+    public function test_invitations_to_other_organizations_stay_pending(): void
+    {
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        $user->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
+        $token = $this->invite(organization: Organization::factory()->create());
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue(Invitation::findByToken($token)->isPending());
+    }
+
+    public function test_on_the_hosted_version_an_invitation_off_the_providers_domains_needs_the_link(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['trust_email' => true]);
+        $token = $this->invite();
+
+        $this->signInWith()
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => 'Open the invitation sent to ada@example.com and sign in from there.']);
+        $this->assertNull(User::firstWhere('email', 'ada@example.com'));
+
+        $this->get(route('invitations.show', $token))->assertOk();
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $user = User::firstWhere('email', 'ada@example.com');
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->hasVerifiedEmail());
+        $this->assertFalse(Invitation::findByToken($token)->isPending());
     }
 }
