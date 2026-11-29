@@ -7,11 +7,11 @@ The [Chat message](actions.md#chat-message) action posts to a channel in Slack, 
 1. In the chat app, add an incoming webhook to the channel and copy its URL.
 2. In wag.run, open the workspace's **Credentials** page, choose **Add credential**, and pick the **Chat webhook** type.
 3. Give it a **Description**, such as `Slack #releases`, choose the **Service**, and paste the URL into **Webhook URL**.
-4. In a workflow, add a **Chat message** node, pick the setting under **Chat webhook**, and write the **Message**. Placeholders work, such as `Released {{ trigger.tag }}`.
+4. In a workflow, add a **Chat message** node, pick the credential under **Chat webhook**, and write the **Message**. Placeholders work, such as `Released {{ trigger.tag }}`.
 
-Each webhook posts to one channel. To post to several channels, add a webhook and a setting for each.
+Each webhook posts to one channel. To post to several channels, add a webhook and a credential for each.
 
-Anyone who has a webhook URL can post to its channel, so wag.run keeps it encrypted like a secret, and only workspace admins can see it. If a URL leaks, delete the webhook in the chat app, create a new one, and paste it into the setting.
+Anyone who has a webhook URL can post to its channel, so wag.run keeps it encrypted like a secret, and only workspace admins can see it. If a URL leaks, delete the webhook in the chat app, create a new one, and paste it into the credential.
 
 | Service | Choose this **Service** |
 |---|---|
