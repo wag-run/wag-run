@@ -2038,8 +2038,8 @@ new class extends Component {
                                         @if ($this->selectedNode()->masking[$list] ?? [])
                                             <div class="flex flex-wrap gap-1.5">
                                                 @foreach ($this->selectedNode()->masking[$list] as $pathIndex => $path)
-                                                    <flux:badge size="sm" class="font-mono" wire:key="mask-{{ $list }}-{{ $selected }}-{{ $path }}">
-                                                        {{ $path }}
+                                                    <flux:badge size="sm" class="h-auto max-w-full font-mono" wire:key="mask-{{ $list }}-{{ $selected }}-{{ $path }}">
+                                                        <span class="min-w-0 whitespace-normal break-all text-start">{{ $path }}</span>
                                                         @if ($this->canEdit)
                                                             <flux:badge.close wire:click="removeMaskPath('{{ $list }}', {{ $pathIndex }})" :aria-label="__('workflows.edit.masking.remove_path', ['path' => $path])" />
                                                         @endif

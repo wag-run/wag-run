@@ -126,8 +126,8 @@ new class extends Component {
                 </div>
                 <div class="flex flex-wrap gap-1.5" data-test="organization-names">
                     @forelse ($sensitiveKeys as $index => $sensitiveKey)
-                        <flux:badge size="sm" class="font-mono" wire:key="sensitive-key-{{ $index }}-{{ $sensitiveKey }}">
-                            {{ $sensitiveKey }}
+                        <flux:badge size="sm" class="h-auto max-w-full font-mono" wire:key="sensitive-key-{{ $index }}-{{ $sensitiveKey }}">
+                            <span class="min-w-0 whitespace-normal break-all text-start">{{ $sensitiveKey }}</span>
                             <flux:badge.close wire:click="removeSensitiveKey({{ $index }})" :aria-label="__('admin.masking.remove_name', ['name' => $sensitiveKey])" />
                         </flux:badge>
                     @empty
