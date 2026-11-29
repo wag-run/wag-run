@@ -24,10 +24,10 @@ use RuntimeException;
  *    verified domains, so one organization's provider can't speak for
  *    another's people.
  * 3. Otherwise, when the email has a pending invitation to the provider's
- *    organization, an account is created for it. On the hosted version, a
- *    provider that doesn't own the email's domain can only do this for
- *    someone who opened the invitation link in this browser, so an
- *    organization can't create accounts at addresses it doesn't control.
+ *    organization, an account is created for it. On the hosted version the
+ *    provider must own the email's domain, as for linking: an account it
+ *    created would stay linked to it, letting the organization sign in as
+ *    that person wherever else they later use the account.
  * 4. Otherwise, when the provider creates accounts (its switch is on and it has
  *    email domains), a new organization Member is created with no workspace access.
  *
@@ -40,11 +40,10 @@ class OidcSignIn
 
     /**
      * @param  array<string, mixed>  $claims
-     * @param  string|null  $invitationToken  the token of an invitation opened in this browser
      *
      * @throws RuntimeException with a message to show on the sign-in page
      */
-    public function resolveUser(OidcProvider $provider, array $claims, ?string $invitationToken = null): User
+    public function resolveUser(OidcProvider $provider, array $claims): User
     {
         $subject = (string) $claims['sub'];
         $email = is_string($claims['email'] ?? null) ? Str::lower(trim($claims['email'])) : null;
@@ -56,8 +55,8 @@ class OidcSignIn
 
         $identity = OidcIdentity::query()->with('user')->where('oidc_provider_id', $provider->id)->where('subject', $subject)->first();
 
-        return DB::transaction(function () use ($provider, $identity, $subject, $email, $emailTrusted, $claims, $invitationToken) {
-            $user = $identity->user ?? $this->linkOrCreate($provider, $subject, $email, $emailTrusted, $claims, $invitationToken);
+        return DB::transaction(function () use ($provider, $identity, $subject, $email, $emailTrusted, $claims) {
+            $user = $identity->user ?? $this->linkOrCreate($provider, $subject, $email, $emailTrusted, $claims);
 
             if ($user->membershipIn($provider->organization_id)?->deactivated_at !== null) {
                 throw new RuntimeException(__('oidc.this_account_has_been_deactivated'));
@@ -83,7 +82,7 @@ class OidcSignIn
     /**
      * @param  array<string, mixed>  $claims
      */
-    protected function linkOrCreate(OidcProvider $provider, string $subject, ?string $email, bool $emailTrusted, array $claims, ?string $invitationToken): User
+    protected function linkOrCreate(OidcProvider $provider, string $subject, ?string $email, bool $emailTrusted, array $claims): User
     {
         $existing = $email ? User::query()->whereRaw('lower(email) = ?', [$email])->first() : null;
 
@@ -98,8 +97,8 @@ class OidcSignIn
         }
 
         if ($emailTrusted && $this->invitations->pendingFor($provider->organization_id, $email)->isNotEmpty()) {
-            if (! config('app.self_hosted') && ! $provider->ownsEmail($email) && ! $this->invitations->followed($invitationToken, $provider->organization_id, $email)) {
-                throw new RuntimeException(__('oidc.open_the_invitation_sent_to', ['email' => $email]));
+            if (! config('app.self_hosted') && ! $provider->ownsEmail($email)) {
+                throw new RuntimeException(__('oidc.name_can_t_create_an_account', ['name' => $provider->name]));
             }
 
             // The invitation, accepted next, gives the account its roles.

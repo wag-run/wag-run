@@ -57,8 +57,7 @@ class OidcController extends Controller
 
         try {
             $claims = $this->client->claims($provider, (string) $request->query('code'), $this->callbackUrl($provider), $pending['verifier'], $pending['nonce']);
-            $invitationToken = $request->session()->get(Invitations::SESSION_KEY);
-            $user = $signIn->resolveUser($provider, $claims, $invitationToken);
+            $user = $signIn->resolveUser($provider, $claims);
         } catch (RuntimeException $exception) {
             return $this->failed($exception->getMessage());
         }
@@ -69,6 +68,8 @@ class OidcController extends Controller
 
         // Signing in just accepted the invitation that was opened here, so
         // there's no need to go back to it.
+        $invitationToken = $request->session()->get(Invitations::SESSION_KEY);
+
         if ($invitationToken && ! Invitation::findByToken($invitationToken)?->isPending()) {
             $request->session()->forget(['url.intended', Invitations::SESSION_KEY]);
 

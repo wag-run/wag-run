@@ -33,7 +33,7 @@ new #[Layout('layouts::auth')] class extends Component {
 
         if (Auth::guest() && $this->invitation?->isPending()) {
             // Signing in with a provider from here accepts the invitation,
-            // and the token shows the person got the email.
+            // then goes to the dashboard rather than back here.
             session()->put(Invitations::SESSION_KEY, $token);
 
             if ($this->accountExists) {

@@ -394,18 +394,19 @@ class OidcSignInTest extends TestCase
         $this->assertTrue(Invitation::findByToken($token)->isPending());
     }
 
-    public function test_on_the_hosted_version_an_invitation_off_the_providers_domains_needs_the_link(): void
+    public function test_on_the_hosted_version_an_invitation_creates_an_account_only_on_the_providers_verified_domains(): void
     {
         config(['app.self_hosted' => false]);
         $this->provider->update(['trust_email' => true]);
         $token = $this->invite();
 
+        $this->get(route('invitations.show', $token))->assertOk();
         $this->signInWith()
             ->assertRedirect(route('login'))
-            ->assertSessionHasErrors(['email' => 'Open the invitation sent to ada@example.com and sign in from there.']);
+            ->assertSessionHasErrors(['email' => "Acme ID can't create an account for this email address. Open your invitation to join another way."]);
         $this->assertNull(User::firstWhere('email', 'ada@example.com'));
 
-        $this->get(route('invitations.show', $token))->assertOk();
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
 
         $this->signInWith()->assertRedirect(route('dashboard'));
 

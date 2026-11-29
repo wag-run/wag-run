@@ -22,8 +22,8 @@ class Invitations
     public const EXPIRES_IN_DAYS = 7;
 
     /**
-     * Holds the token of the invitation opened in this browser, which proves
-     * the person can read the invited inbox when they then sign in.
+     * Holds the token of the invitation opened in this browser, so signing in
+     * from it goes to the dashboard once the invitation is accepted.
      */
     public const SESSION_KEY = 'invitation.token';
 
@@ -155,19 +155,6 @@ class Invitations
         $invitations->each(fn (Invitation $invitation) => $this->accept($invitation, $user));
 
         return $invitations->count();
-    }
-
-    /**
-     * The pending invitation whose token was opened in this browser, if it
-     * was sent to the email for the organization.
-     */
-    public function followed(?string $token, string $organizationId, string $email): ?Invitation
-    {
-        $invitation = $token ? Invitation::findByToken($token) : null;
-
-        return $invitation?->isPending() && $invitation->organization_id === $organizationId && $invitation->email === Str::lower(trim($email))
-            ? $invitation
-            : null;
     }
 
     /**
