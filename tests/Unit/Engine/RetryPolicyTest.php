@@ -23,6 +23,16 @@ class RetryPolicyTest extends TestCase
         $this->assertSame([30, 60, 120], [$policy->delayAfter(1), $policy->delayAfter(2), $policy->delayAfter(3)]);
     }
 
+    public function test_only_server_errors_and_too_many_requests_are_worth_retrying(): void
+    {
+        $this->assertTrue(RetryPolicy::isRetryableStatus(500));
+        $this->assertTrue(RetryPolicy::isRetryableStatus(503));
+        $this->assertTrue(RetryPolicy::isRetryableStatus(429));
+        $this->assertFalse(RetryPolicy::isRetryableStatus(400));
+        $this->assertFalse(RetryPolicy::isRetryableStatus(404));
+        $this->assertFalse(RetryPolicy::isRetryableStatus(499));
+    }
+
     public function test_step_override_replaces_only_the_values_it_sets_and_is_clamped(): void
     {
         $policy = (new RetryPolicy(maxRetries: 1, backoffSeconds: 30, multiplier: 2))

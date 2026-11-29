@@ -32,6 +32,15 @@ final readonly class RetryPolicy
         );
     }
 
+    /**
+     * Whether a service that answered with this HTTP status may answer differently
+     * if asked again: a server error, or 429 Too Many Requests.
+     */
+    public static function isRetryableStatus(int $status): bool
+    {
+        return $status >= 500 || $status === 429;
+    }
+
     public function allowsAnotherAttempt(int $attempt): bool
     {
         return $attempt <= $this->maxRetries;

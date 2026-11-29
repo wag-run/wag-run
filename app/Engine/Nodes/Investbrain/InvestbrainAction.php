@@ -6,6 +6,7 @@ use App\Engine\Definitions\Field;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -66,7 +67,7 @@ abstract class InvestbrainAction extends Node
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('nodes.investbrain.could_not_reach', ['message' => $e->getMessage()]));
         } catch (RequestException $e) {
-            return NodeResult::fail(Investbrain::failure($e->response), retryable: $e->response->serverError() || $e->response->status() === 429);
+            return NodeResult::fail(Investbrain::failure($e->response), retryable: RetryPolicy::isRetryableStatus($e->response->status()));
         } catch (RuntimeException $e) {
             return NodeResult::fail($e->getMessage(), retryable: false);
         }

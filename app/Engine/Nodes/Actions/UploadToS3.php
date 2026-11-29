@@ -7,6 +7,7 @@ use App\Engine\Definitions\Output;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Services\ObjectStorage;
 use App\Services\WorkflowFiles;
@@ -165,7 +166,7 @@ class UploadToS3 extends Node
 
         return NodeResult::fail(
             __('nodes.s3_upload.storage_answered', ['status' => $status, 'code' => $aws->getAwsErrorCode() ?? '', 'message' => $aws->getAwsErrorMessage() ?? '']),
-            retryable: $status >= 500 || $status === 429 || $aws->getAwsErrorCode() === 'SlowDown',
+            retryable: RetryPolicy::isRetryableStatus($status) || $aws->getAwsErrorCode() === 'SlowDown',
         );
     }
 }

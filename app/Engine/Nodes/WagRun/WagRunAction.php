@@ -6,6 +6,7 @@ use App\Engine\Definitions\Field;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Support\AddressAllowlist;
 use App\Support\NetworkGuard;
@@ -83,7 +84,7 @@ abstract class WagRunAction extends Node
         if (! $response->successful()) {
             return NodeResult::fail(
                 __('nodes.wag_run.answered', ['app' => config('app.name'), 'status' => $response->status(), 'message' => $response->json('message') ?? Str::limit(trim($response->body()), 300)]),
-                retryable: $response->serverError() || $response->status() === 429,
+                retryable: RetryPolicy::isRetryableStatus($response->status()),
             );
         }
 

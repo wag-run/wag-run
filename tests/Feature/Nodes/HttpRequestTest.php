@@ -128,6 +128,34 @@ class HttpRequestTest extends TestCase
         $this->assertSame(StepStatus::Complete, $this->stepFor($execution, 'call', 2)->status);
     }
 
+    public function test_too_many_requests_is_retried(): void
+    {
+        Http::fake(['api.example.com/*' => Http::sequence()->push('slow down', 429)->push('up', 200)]);
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => 'core.manual_trigger', 'call' => ['core.http_request', ['url' => 'https://api.example.com/x'], ['max_retries' => 2, 'backoff_seconds' => 0]]],
+            ['start->call'],
+        ));
+
+        $execution = $this->runWorkflow($workflow);
+
+        $this->assertSame(StepStatus::Failed, $this->stepFor($execution, 'call', 1)->status);
+        $this->assertSame(StepStatus::Complete, $this->stepFor($execution, 'call', 2)->status);
+    }
+
+    public function test_other_client_errors_are_not_retried(): void
+    {
+        Http::fake(['api.example.com/*' => Http::sequence()->push('bad', 400)->push('up', 200)]);
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => 'core.manual_trigger', 'call' => ['core.http_request', ['url' => 'https://api.example.com/x'], ['max_retries' => 2, 'backoff_seconds' => 0]]],
+            ['start->call'],
+        ));
+
+        $execution = $this->runWorkflow($workflow);
+
+        $this->assertSame(1, $execution->steps()->where('node_id', 'call')->count());
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+    }
+
     #[TestWith(['http://127.0.0.1/admin', '127.0.0.1'])]
     #[TestWith(['http://localhost:8080/', '127.0.0.1'])]
     #[TestWith(['http://169.254.169.254/latest/meta-data/', '169.254.169.254'])]
