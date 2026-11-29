@@ -69,12 +69,12 @@
                 <div class="flex flex-col gap-2">
                     @foreach ($providers as $provider)
                         <flux:button :href="route('oidc.redirect', $provider)" :variant="$claimingProvider?->is($provider) ? 'primary' : 'outline'" icon="finger-print" class="w-full" data-test="oidc-{{ $provider->slug }}">
-                            {{ __('auth.login.sign_in_with_name', ['name' => $provider->name]) }}
+                            {{ __('common.sign_in_with_name', ['name' => $provider->name]) }}
                         </flux:button>
                     @endforeach
                 </div>
                 @if ($passwordAllowed)
-                    <flux:separator :text="__('auth.login.or')" />
+                    <flux:separator :text="__('common.or')" />
                 @endif
             @endif
 

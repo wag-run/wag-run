@@ -3,8 +3,11 @@
 use App\Concerns\PasswordValidationRules;
 use App\Concerns\ProfileValidationRules;
 use App\Models\Invitation;
+use App\Models\OidcProvider;
 use App\Models\User;
 use App\Services\Invitations;
+use App\Services\SignInOptions;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
@@ -45,6 +48,23 @@ new #[Layout('layouts::auth')] class extends Component {
         return $this->invitation && User::query()->where('email', $this->invitation->email)->exists();
     }
 
+    /**
+     * The inviting organization's providers that accept the invited email.
+     *
+     * @return Collection<int, OidcProvider>
+     */
+    #[Computed]
+    public function providers(): Collection
+    {
+        return $this->invitation ? app(SignInOptions::class)->providersFor($this->invitation->email, $this->invitation->organization) : new Collection;
+    }
+
+    #[Computed]
+    public function passwordAllowed(): bool
+    {
+        return (bool) $this->invitation?->organization->password_sign_in;
+    }
+
     public function accept(Invitations $invitations): void
     {
         abort_unless($this->invitation, 404);
@@ -56,7 +76,7 @@ new #[Layout('layouts::auth')] class extends Component {
 
     public function register(Invitations $invitations): void
     {
-        abort_unless($this->invitation?->isPending() && ! $this->accountExists && Auth::guest(), 403);
+        abort_unless($this->invitation?->isPending() && $this->passwordAllowed && ! $this->accountExists && Auth::guest(), 403);
 
         $this->validate([
             'name' => $this->nameRules(),
@@ -100,10 +120,32 @@ new #[Layout('layouts::auth')] class extends Component {
                 </flux:callout>
             @endif
         @else
-            @if ($this->accountExists)
+            @php($providers = $this->providers)
+
+            @if ($providers->isEmpty() && ! $this->passwordAllowed)
+                <flux:callout variant="secondary" icon="information-circle" :heading="__('invitations.show.there_s_no_way_to_sign')" />
+            @endif
+
+            @if ($this->accountExists && ($providers->isNotEmpty() || $this->passwordAllowed))
                 <flux:text class="text-center">{{ __('invitations.show.you_already_have_an_account') }}</flux:text>
+            @endif
+
+            @if ($providers->isNotEmpty())
+                <div class="flex flex-col gap-2">
+                    @foreach ($providers as $provider)
+                        <flux:button :href="route('oidc.redirect', $provider)" :variant="$this->passwordAllowed ? 'outline' : 'primary'" icon="finger-print" class="w-full" data-test="oidc-{{ $provider->slug }}">
+                            {{ __('common.sign_in_with_name', ['name' => $provider->name]) }}
+                        </flux:button>
+                    @endforeach
+                </div>
+                @if ($this->passwordAllowed)
+                    <flux:separator :text="__('common.or')" />
+                @endif
+            @endif
+
+            @if ($this->passwordAllowed && $this->accountExists)
                 <flux:button :href="route('login')" variant="primary">{{ __('invitations.show.sign_in') }}</flux:button>
-            @else
+            @elseif ($this->passwordAllowed)
                 <form wire:submit="register" class="flex flex-col gap-6">
                     <flux:input :value="$invitation->email" :label="__('common.email_address')" disabled />
                     <flux:input wire:model="name" :label="__('common.name')" required autofocus autocomplete="name" />

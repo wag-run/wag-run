@@ -20,7 +20,7 @@ class Invitations
 {
     public const EXPIRES_IN_DAYS = 7;
 
-    public function __construct(protected WorkspaceManager $workspaces) {}
+    public function __construct(protected WorkspaceManager $workspaces, protected SignInOptions $signInOptions) {}
 
     /**
      * Invite someone who isn't in the organization yet, with or without an
@@ -41,6 +41,10 @@ class Invitations
 
         if (User::query()->where('email', $email)->whereHas('organizations', fn ($query) => $query->whereKey($organization->id))->exists()) {
             throw ValidationException::withMessages(['email' => __('invitations.that_person_already_has_an')]);
+        }
+
+        if (! $organization->password_sign_in && $this->signInOptions->providersFor($email, $organization)->isEmpty()) {
+            throw ValidationException::withMessages(['email' => __('invitations.none_of_this_organization_s')]);
         }
 
         return DB::transaction(function () use ($organization, $email, $inviter, $orgRole, $workspace, $workspaceRole) {
