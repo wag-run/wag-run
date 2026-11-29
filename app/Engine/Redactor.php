@@ -26,10 +26,8 @@ use App\Models\Workspace;
  *    (forExecution); or
  *  - the node says so, with an "Always mask" path (MaskRules).
  *
- * A value that is only a placeholder, such as "{{ secrets.api_key }}", is
- * not masked by name: it is a reference to a secret, not the secret, as
- * a workflow's definition holds it. A node's "Never mask" paths turn off
- * the names and the shapes, but not the known secrets (MaskRules).
+ * A node's "Never mask" paths turn off the names and the shapes, but not
+ * the known secrets (MaskRules).
  *
  * mask() returns the masked copy only, for what is only ever shown (a
  * step's input, an error). split() also returns the real values it
@@ -338,7 +336,7 @@ class Redactor
             return $value;
         }
 
-        $byName = $matchedAt !== null && ! $rules->cancels($matchedAt, $path) && ! self::isPlaceholder($value);
+        $byName = $matchedAt !== null && ! $rules->cancels($matchedAt, $path);
 
         if ($byName || $rules->alwaysMasks($path)) {
             $found[] = ['path' => $path, 'value' => $value];
@@ -546,28 +544,13 @@ class Redactor
         return null;
     }
 
-    /**
-     * Whether a key's value would be masked by its name: it holds text that
-     * isn't only a placeholder.
-     */
     protected function holdsText(mixed $value): bool
     {
         if (is_array($value)) {
             return array_any($value, fn (mixed $item) => $this->holdsText($item));
         }
 
-        return is_string($value) && $value !== '' && ! self::isPlaceholder($value);
-    }
-
-    /**
-     * Whether text is a single placeholder that only reads a value, such as
-     * "{{ secrets.api_key }}" or "{{ nodes['login'].output.token }}": no
-     * literals, operators, or function calls, so nothing secret can be
-     * written inside it.
-     */
-    protected static function isPlaceholder(string $value): bool
-    {
-        return (bool) preg_match('/^\s*\{\{\s*[A-Za-z_]\w*(?:\.\w+|\[\d+\]|\[\'[^\'\\\\]*\'\]|\["[^"\\\\]*"\])*\s*\}\}\s*$/', $value);
+        return is_string($value) && $value !== '';
     }
 
     /**

@@ -164,27 +164,6 @@ class RedactorTest extends TestCase
         $this->assertEqualsCanonicalizing([['body', 'copy'], ['body', 'nested', 'inner'], ['body', 'elsewhere']], array_column($found, 'path'));
     }
 
-    public function test_a_value_that_is_only_a_placeholder_is_not_masked_by_name(): void
-    {
-        $masked = (new Redactor(['known-secret-value']))->mask([
-            'secret' => '{{ secrets.nginx_proxy_manager_password }}',
-            'token' => ' {{ nodes.login.output.body.token }} ',
-            'api_key' => "{{ vars['stripe key'][0] }}",
-            'body' => '{"identity": "me", "secret": "{{ secrets.npm_password }}"}',
-            'literal' => ['secret' => "{{ 'hunter2' }}", 'operator' => ['secret' => '{{ secrets.a ~ "x" }}'], 'call' => ['secret' => '{{ lower(secrets.a) }}']],
-            'around' => ['password' => 'hunter2{{ vars.suffix }}', 'Authorization' => 'Bearer {{ secrets.token }}', 'two' => ['token' => '{{ secrets.a }}{{ secrets.b }}']],
-        ], new MaskRules([MaskPath::parse('always')]));
-
-        $this->assertSame('{{ secrets.nginx_proxy_manager_password }}', $masked['secret']);
-        $this->assertSame(' {{ nodes.login.output.body.token }} ', $masked['token']);
-        $this->assertSame("{{ vars['stripe key'][0] }}", $masked['api_key']);
-        $this->assertSame('{"identity": "me", "secret": "{{ secrets.npm_password }}"}', $masked['body']);
-        $this->assertSame(['secret' => self::M, 'operator' => ['secret' => self::M], 'call' => ['secret' => self::M]], $masked['literal']);
-        $this->assertSame(['password' => self::M, 'Authorization' => self::M, 'two' => ['token' => self::M]], $masked['around']);
-        $this->assertSame(self::M, (new Redactor)->mask(['always' => '{{ secrets.a }}'], new MaskRules([MaskPath::parse('always')]))['always']);
-        $this->assertSame([], (new Redactor)->explain(['secret' => '{{ secrets.a }}', 'body' => '{"secret": "{{ secrets.a }}"}']));
-    }
-
     public function test_explain_names_the_secret_name_masked_inside_json_text(): void
     {
         $reasons = (new Redactor)->explain([

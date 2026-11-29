@@ -100,12 +100,9 @@ class MaskingInEditorTest extends TestCase
             ->assertDontSeeHtml('data-test="dont-mask"');
     }
 
-    public function test_a_name_masked_inside_json_text_is_named_and_a_placeholder_is_not_masked(): void
+    public function test_a_name_masked_inside_json_text_is_named(): void
     {
-        $this->runWorkflow($this->workflow, ['body' => [
-            'config' => '{"identity": "me", "secret": "hunter2-literal"}',
-            'reference' => '{"identity": "me", "secret": "{{ secrets.npm_password }}"}',
-        ]]);
+        $this->runWorkflow($this->workflow, ['body' => ['config' => '{"identity": "me", "secret": "hunter2-literal"}']]);
 
         $this->editor()->call('selectNode', 'start')
             ->assertSet('lastRunMasking.rows', [[
