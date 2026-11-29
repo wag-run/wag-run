@@ -3,7 +3,10 @@
 return [
     'assignment' => [
         'approval_requested_title' => 'Approval requested: :title',
+        'button_works_without_signing_in' => 'The button works without signing in for :days days, so anyone you forward this email to can answer for you.',
+        'buttons_work_without_signing_in' => 'Each button opens a short form where you can add a comment or change your mind. They work without signing in for :days days, so anyone you forward this email to can answer for you.',
         'open_task' => 'Open task',
+        'or_review_the_full_request' => 'Or [review the full request](:url) in :app.',
         'respond_by' => 'Please respond by :time.',
         'review_and_respond' => 'Review and respond',
         'task_assigned_title' => 'Task assigned: :title',

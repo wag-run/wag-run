@@ -31,11 +31,12 @@ use Illuminate\Support\Carbon;
  * @property bool $password_sign_in
  * @property string $two_factor see {@see TwoFactorPolicy}
  * @property bool $first_workspaces whether newcomers get a workspace of their own
+ * @property bool $email_answer_links whether approval and task emails carry links that answer them with no sign-in
  * @property list<string> $sensitive_keys extra header and field names whose values runs mask, see {@see Redactor}
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'settings', 'mail', 'default_retention_days', 'max_chain_depth', 'max_runs_per_minute', 'allow_account_deletion', 'sensitive_keys', 'password_sign_in', 'two_factor', 'first_workspaces'])]
+#[Fillable(['name', 'settings', 'mail', 'default_retention_days', 'max_chain_depth', 'max_runs_per_minute', 'allow_account_deletion', 'sensitive_keys', 'password_sign_in', 'two_factor', 'first_workspaces', 'email_answer_links'])]
 class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */
@@ -53,6 +54,7 @@ class Organization extends Model
         'password_sign_in' => ['bool', true],
         'two_factor' => ['string', 'optional'],
         'first_workspaces' => ['bool', true],
+        'email_answer_links' => ['bool', true],
         'sensitive_keys' => ['array', []],
     ];
 

@@ -1,6 +1,6 @@
 # Approvals, tasks, and the Inbox
 
-Some workflows need a person to make a decision or provide information before they can carry on. **Approval** and **Task** nodes, under **People** in the palette, pause the run and send a request to the people you name. The run waits, with the status **Waiting**, until they respond in their **Inbox**.
+Some workflows need a person to make a decision or provide information before they can carry on. **Approval** and **Task** nodes, under **People** in the palette, pause the run and send a request to the people you name. The run waits, with the status **Waiting**, until they respond, in their **Inbox** or straight from the request's email.
 
 ## Who can receive requests
 
@@ -92,9 +92,24 @@ Open an approval or task from your Inbox, or from the link in its email.
 - **An approval** shows its details, who else was asked, how many approvals it has so far, and when it must be answered by. Add an optional comment, then click **Approve** or **Reject**.
 - **A task** shows its instructions and form. Fill it in and click **Submit**.
 
+### Answering from the email
+
+You can answer a request from its email without signing in.
+
+- **An approval's email** has **Approve** and **Reject** buttons. Each opens a short form with the request's details, an optional comment, and both answers, so you can still change your mind there. Your answer is recorded when you click **Approve** or **Reject** on the form.
+- **A task's email** has an **Open task** button, which opens the task's instructions and form. Fill it in and click **Submit**.
+
+Opening the email or the form decides nothing by itself.
+
+The buttons answer as you, so anyone you forward the email to can answer for you. They work for 7 days while the request is waiting, and stop once it is answered, expired, or withdrawn, or if your account is deactivated or removed from the workspace. Each answer given this way is recorded in the workspace's [audit log](workspaces.md#audit-log).
+
+To see who else was asked to approve and how many approvals there are so far, use the email's link to the full request, which asks you to sign in.
+
+An organization admin can turn this off under [Org settings → General](administration.md#general-settings). The email's button then opens the request in your Inbox.
+
 The run carries on as soon as your answer settles it. Once a request has been answered, expired, or withdrawn, it can't be answered again, and the page shows who answered and when.
 
-Only the person a request was sent to can answer it.
+Only the person a request was sent to can answer it, in their Inbox or with the buttons in its email.
 
 ## Waiting on you in a workspace
 

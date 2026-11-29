@@ -12,6 +12,18 @@ return [
         'subheading' => 'Approvals and tasks assigned to you, failed runs of workflows you own, and messages from workflows.',
         'title' => 'Inbox',
     ],
+    'respond' => [
+        'already_approved' => 'Already approved.',
+        'already_rejected' => 'Already rejected.',
+        'expired' => 'This request expired before it was answered.',
+        'task_completed' => 'Task completed.',
+        'withdrawn' => 'This request was withdrawn and no longer needs an answer.',
+        'link_does_not_work' => 'This link doesn\'t work',
+        'link_does_not_work_description' => 'It may have expired or be incomplete, or the request may no longer be yours to answer. Log in to see what is waiting in your inbox.',
+        'open_in_app' => 'Open in :app',
+        'responding_as' => 'You are answering as :name.',
+        'title' => 'Respond to a request',
+    ],
     'show' => [
         'answered_by_name_time' => 'Answered by :name :time',
         'answered_time' => 'Answered :time',

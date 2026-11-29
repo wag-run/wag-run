@@ -9,6 +9,12 @@ return [
             'created' => 'API token created',
             'revoked' => 'API token revoked',
         ],
+        'approval' => [
+            'answered_from_email' => 'Approval answered from its email',
+        ],
+        'task' => [
+            'answered_from_email' => 'Task answered from its email',
+        ],
         'auth' => [
             'oidc_linked' => 'Sign-in provider linked',
             'oidc_registered' => 'Account created by sign-in provider',
