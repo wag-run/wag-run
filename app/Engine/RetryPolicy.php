@@ -34,11 +34,11 @@ final readonly class RetryPolicy
 
     /**
      * Whether a service that answered with this HTTP status may answer differently
-     * if asked again: a server error, or 429 Too Many Requests.
+     * if asked again: a server error, 408 Request Timeout, or 429 Too Many Requests.
      */
     public static function isRetryableStatus(int $status): bool
     {
-        return $status >= 500 || $status === 429;
+        return $status >= 500 || $status === 408 || $status === 429;
     }
 
     public function allowsAnotherAttempt(int $attempt): bool
