@@ -54,6 +54,18 @@ class ManageWorkspacesTest extends TestCase
         );
     }
 
+    public function test_the_roll_up_counts_link_to_the_workspace_pages(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $workspace = Workspace::factory()->create();
+
+        $html = Livewire::actingAs($admin)->test('pages::admin.workspaces')->html();
+
+        foreach (['members', 'data-store', 'secrets', 'credentials'] as $page) {
+            $this->assertStringContainsString('href="'.route('workspaces.'.$page, $workspace).'"', $html);
+        }
+    }
+
     public function test_the_workspace_form_focuses_the_name(): void
     {
         $admin = User::factory()->orgAdmin()->create();
