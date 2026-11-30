@@ -16,7 +16,7 @@ The first account registered on a new install becomes an organization admin. Adm
 
 **Org settings → Users** lists everyone with an account. Members get their access from their workspace roles. Organization admins have access to everything.
 
-- **Invite by email**: send someone an invitation to join, creating an account if they don't have one, and choose their **Organization role**. Invitations expire after 7 days and are listed under **Pending invitations** until then, where you can **Revoke** them. To invite someone straight into a workspace, invite them from that workspace's **Members** page instead.
+- **Invite by email**: send someone an invitation to join, creating an account if they don't have one, and choose their **Organization role**. Invitations expire after 7 days and are listed under **Pending invitations** until then, where you can **Revoke** them. To invite someone straight into a workspace, invite them from that workspace's **Members** page instead. People who sign in with a [sign-in provider](#sign-in-providers) don't need the link: signing in with it accepts their invitations, as long as the provider has verified their email. With [password sign-in](#password-sign-in) off, you can only invite email addresses a provider accepts.
 - **Promote to organization admin** or **Demote to member**: change someone's organization role. The last organization admin can't be demoted.
 - **Deactivate**: sign someone out and stop them signing in, without deleting their account or history. **Reactivate** lets them back in. You can't deactivate yourself or the last organization admin.
 - **Reset two-factor**: clear someone's two-factor setup, for when they've lost their authenticator and their recovery codes. They set it up again from **Preferences → Security**, and if it's required, they're sent there at their next sign-in.
@@ -80,7 +80,7 @@ To add one:
    | **Client ID** and **Client secret** | From the provider. When editing, leave the secret empty to keep the current one. |
    | **Scopes** | Defaults to `openid email profile` |
    | **Show on the sign-in page** | Whether the button appears |
-   | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone who signs in with the provider for the first time gets an account, as an organization Member with no workspace access. It needs at least one of the provider's [email domains](#email-domains), and only people on them get an account. Removing the provider's last domain turns it off. When off, only people who already have an account can sign in this way. |
+   | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone who signs in with the provider for the first time gets an account, as an organization Member with no workspace access. It needs at least one of the provider's [email domains](#email-domains), and only people on them get an account. Removing the provider's last domain turns it off. When off, only people who already have an account or a pending invitation can sign in this way. |
    | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. |
 
 4. Click **Save**, then **Check discovery** to confirm wag.run can reach the provider.

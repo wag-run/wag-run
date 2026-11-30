@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\InvitationNotification;
 use App\Support\Audit;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
@@ -20,7 +21,13 @@ class Invitations
 {
     public const EXPIRES_IN_DAYS = 7;
 
-    public function __construct(protected WorkspaceManager $workspaces) {}
+    /**
+     * Holds the token of the invitation opened in this browser, so signing in
+     * from it goes to the dashboard once the invitation is accepted.
+     */
+    public const SESSION_KEY = 'invitation.token';
+
+    public function __construct(protected WorkspaceManager $workspaces, protected SignInOptions $signInOptions) {}
 
     /**
      * Invite someone who isn't in the organization yet, with or without an
@@ -41,6 +48,10 @@ class Invitations
 
         if (User::query()->where('email', $email)->whereHas('organizations', fn ($query) => $query->whereKey($organization->id))->exists()) {
             throw ValidationException::withMessages(['email' => __('invitations.that_person_already_has_an')]);
+        }
+
+        if (! $organization->password_sign_in && $this->signInOptions->providersFor($email, $organization)->isEmpty()) {
+            throw ValidationException::withMessages(['email' => __('invitations.none_of_this_organization_s')]);
         }
 
         return DB::transaction(function () use ($organization, $email, $inviter, $orgRole, $workspace, $workspaceRole) {
@@ -114,6 +125,36 @@ class Invitations
 
             Audit::record('invitation.accepted', $user, $invitation->workspace, organization: $invitation->organization);
         });
+    }
+
+    /**
+     * The organization's pending invitations sent to an email, oldest first.
+     *
+     * @return Collection<int, Invitation>
+     */
+    public function pendingFor(string $organizationId, string $email): Collection
+    {
+        return Invitation::query()
+            ->pending()
+            ->where('organization_id', $organizationId)
+            ->where('email', Str::lower(trim($email)))
+            ->with(['workspace', 'organization'])
+            ->oldest('id')
+            ->get();
+    }
+
+    /**
+     * Accept every pending invitation to the organization sent to the user's
+     * email. The newest workspace invitation is accepted last, so that is the
+     * workspace they land in.
+     */
+    public function acceptAll(string $organizationId, User $user): int
+    {
+        $invitations = $this->pendingFor($organizationId, $user->email);
+
+        $invitations->each(fn (Invitation $invitation) => $this->accept($invitation, $user));
+
+        return $invitations->count();
     }
 
     /**

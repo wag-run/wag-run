@@ -5,6 +5,8 @@ namespace Tests\Feature\Invitations;
 use App\Enums\OrgRole;
 use App\Enums\WorkspaceRole;
 use App\Models\Invitation;
+use App\Models\OidcDomain;
+use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use App\Models\Workspace;
@@ -198,5 +200,61 @@ class AcceptInvitationTest extends TestCase
 
         $this->assertNotSame($token, $invitation->token_hash);
         $this->assertDatabaseMissing('invitations', ['token_hash' => $token]);
+    }
+
+    public function test_the_page_offers_the_organizations_providers_and_drops_the_password_when_it_is_off(): void
+    {
+        $workspace = Workspace::factory()->create();
+        OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Acme ID']);
+        [, $token] = $this->invite('invitee@example.com', $workspace);
+
+        Livewire::test('pages::invitations.show', ['token' => $token])
+            ->assertSee('Sign in with Acme ID')
+            ->assertSee('Create account and join');
+
+        $workspace->organization->update(['password_sign_in' => false]);
+
+        Livewire::test('pages::invitations.show', ['token' => $token])
+            ->assertSee('Sign in with Acme ID')
+            ->assertDontSee('Create account and join')
+            ->set('name', 'Grace Hopper')
+            ->set('password', 'password')
+            ->set('password_confirmation', 'password')
+            ->call('register')
+            ->assertForbidden();
+
+        $this->assertNull(User::firstWhere('email', 'invitee@example.com'));
+    }
+
+    public function test_the_page_says_when_no_sign_in_method_accepts_the_email(): void
+    {
+        $workspace = Workspace::factory()->create();
+        [, $token] = $this->invite('invitee@example.com', $workspace);
+        $workspace->organization->update(['password_sign_in' => false]);
+        $provider = OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Acme ID']);
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
+
+        Livewire::test('pages::invitations.show', ['token' => $token])
+            ->assertSee("There's no way to sign in with this email address yet.")
+            ->assertDontSee('Sign in with Acme ID')
+            ->assertDontSee('Create account and join');
+    }
+
+    public function test_inviting_an_email_no_sign_in_method_accepts_is_refused(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $workspace->organization->update(['password_sign_in' => false]);
+        $provider = OidcProvider::factory()->for($workspace->organization)->create();
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
+
+        $this->assertThrows(
+            fn () => $this->invite('invitee@example.com', $workspace),
+            ValidationException::class,
+            "None of this organization's sign-in methods accept that email address.",
+        );
+
+        [$invitation] = $this->invite('invitee@acme.com', $workspace);
+
+        $this->assertTrue($invitation->isPending());
     }
 }

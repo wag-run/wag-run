@@ -6,6 +6,7 @@ return [
     'id_token_from_name_failed' => 'The ID token from :name failed its :check check.',
     'issuer_in_name_s_discovery' => 'The issuer in :name\'s discovery document does not match the configured issuer.',
     'issuer_must_be_an_https' => 'The issuer must be an https URL.',
+    'name_can_t_create_an_account' => ':name can\'t create an account for this email address. Open your invitation to join another way.',
     'name_did_not_accept_the' => ':name did not accept the sign-in. Try again.',
     'name_did_not_return_a' => ':name did not return a valid OpenID Connect discovery document.',
     'name_did_not_share_an' => ':name did not share an email address, which is needed to create an account.',
