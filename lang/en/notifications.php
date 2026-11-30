@@ -13,6 +13,13 @@ return [
         'workflow_in_workspace' => ':workflow in :workspace',
         'workflow_in_workspace_is_waiting' => ':workflow in :workspace is waiting on you.',
     ],
+    'domain_verification' => [
+        'domain_is_no_longer_verified' => ':domain is no longer verified',
+        'domain_s_dns_record_is_missing' => ':domain\'s DNS record is missing',
+        'open_sign_in_providers' => 'Open sign-in providers',
+        'put_the_record_back_by' => 'The TXT record at :record that verifies :domain wasn\'t found. Put it back by :date, or the domain stops being verified.',
+        'the_record_stayed_missing_so' => 'The TXT record at :record stayed missing, so :domain is no longer verified. Add the record and verify the domain again.',
+    ],
     'invitation' => [
         'inviter_invited_you_to_join' => ':inviter invited you to join :target.',
         'this_invitation_expires_in_days' => 'This invitation expires in :days days.',

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Services\DomainRecheck;
+use Carbon\CarbonInterface;
 use Database\Factories\OidcDomainFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Builder;
@@ -24,13 +26,21 @@ use Illuminate\Support\Str;
  * @property string $domain lowercase, such as acme.com
  * @property string $verification_token the value its DNS TXT record must hold
  * @property Carbon|null $verified_at when the organization proved it controls the domain
+ * @property Carbon|null $record_missing_since when the daily check first found a verified domain's TXT record gone
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read OidcProvider $provider
+ * @property-read Organization $organization
  */
-#[Fillable(['organization_id', 'oidc_provider_id', 'domain', 'verified_at'])]
+#[Fillable(['organization_id', 'oidc_provider_id', 'domain', 'verified_at', 'record_missing_since'])]
 class OidcDomain extends Model
 {
+    /**
+     * How long a verified domain's TXT record may be missing before the daily
+     * check removes the verification, see {@see DomainRecheck}.
+     */
+    public const MISSING_RECORD_GRACE_DAYS = 7;
+
     /** @use HasFactory<OidcDomainFactory> */
     use HasFactory, HasUuids;
 
@@ -45,7 +55,17 @@ class OidcDomain extends Model
     {
         return [
             'verified_at' => 'datetime',
+            'record_missing_since' => 'datetime',
         ];
+    }
+
+    /**
+     * When the daily check will remove the verification, if the TXT record is
+     * still missing then.
+     */
+    public function verificationRemovedOn(): ?CarbonInterface
+    {
+        return $this->record_missing_since?->copy()->addDays(self::MISSING_RECORD_GRACE_DAYS);
     }
 
     /**
@@ -116,6 +136,14 @@ class OidcDomain extends Model
         $domain = $email !== null ? Str::lower(trim(Str::afterLast($email, '@'))) : '';
 
         return $email !== null && str_contains($email, '@') && $domain !== '' ? $domain : null;
+    }
+
+    /**
+     * @return BelongsTo<Organization, $this>
+     */
+    public function organization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class);
     }
 
     /**

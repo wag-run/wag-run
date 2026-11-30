@@ -347,7 +347,7 @@ new class extends Component {
             return;
         }
 
-        if (! in_array($domain->txtRecordValue(), $dns->records($domain->txtRecordName()), true)) {
+        if (! in_array($domain->txtRecordValue(), $dns->records($domain->txtRecordName()) ?? [], true)) {
             $this->addError('verify', __('admin.sign_in_providers.not_found_yet_dns_changes'));
 
             return;
@@ -519,7 +519,10 @@ new class extends Component {
                                     <flux:table.cell>{{ $domain->domain }}</flux:table.cell>
                                     @unless (config('app.self_hosted'))
                                         <flux:table.cell>
-                                            @if ($domain->isVerified())
+                                            @if ($domain->isVerified() && $domain->record_missing_since)
+                                                <flux:badge size="sm" color="amber" icon="exclamation-triangle" data-test="record-missing-{{ $domain->domain }}">{{ __('admin.sign_in_providers.record_missing_since_date', ['date' => $domain->record_missing_since->toFormattedDateString()]) }}</flux:badge>
+                                                <flux:text size="sm" class="mt-1">{{ __('admin.sign_in_providers.verification_is_removed_on', ['date' => $domain->verificationRemovedOn()->toFormattedDateString()]) }}</flux:text>
+                                            @elseif ($domain->isVerified())
                                                 <flux:badge size="sm" color="green">{{ __('admin.sign_in_providers.verified') }}</flux:badge>
                                             @else
                                                 <flux:badge size="sm" color="amber">{{ __('admin.sign_in_providers.pending_verification') }}</flux:badge>

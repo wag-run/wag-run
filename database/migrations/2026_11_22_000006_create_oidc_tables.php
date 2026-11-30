@@ -44,6 +44,7 @@ return new class extends Migration
             $table->string('domain');
             $table->string('verification_token', 40);
             $table->timestamp('verified_at')->nullable();
+            $table->timestamp('record_missing_since')->nullable();
             $table->timestamps();
 
             $table->unique(['organization_id', 'domain']);
