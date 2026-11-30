@@ -130,6 +130,10 @@ return [
         'title' => 'Sign-in',
     ],
     'users' => [
+        'account_deleted' => 'Account deleted.',
+        'delete_account' => 'Delete account',
+        'delete_name_s_account_their' => 'Delete :name\'s account? Their workflows stay, without an owner, and this can\'t be undone.',
+        'only_deactivated_managed_accounts_can' => 'Only deactivated accounts managed by this organization can be deleted.',
         'reset_two_factor' => 'Reset two-factor',
         'reset_two_factor_for_name' => 'Reset two-factor authentication for :name? They\'ll need to set it up again, and until then they can sign in with just their password unless it\'s required.',
         'two_factor_reset_for_name' => 'Two-factor authentication reset for :name.',

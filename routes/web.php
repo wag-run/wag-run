@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventWebhookController;
 use App\Http\Controllers\OAuthConnectionController;
 use App\Http\Controllers\OidcController;
+use App\Http\Controllers\SignInElsewhereController;
 use App\Http\Controllers\SignInEmailController;
 use App\Http\Controllers\SwitchOrganizationController;
 use App\Http\Controllers\WebhookController;
@@ -41,6 +42,7 @@ Route::middleware(['guest', 'throttle:30,1'])->prefix('auth/oidc/{provider}')->n
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->name('organizations.switch');
+    Route::post('organizations/{organization}/sign-in', SignInElsewhereController::class)->name('organizations.sign-in');
     Route::get('integrations/oauth/{type}/callback', [OAuthConnectionController::class, 'callback'])
         ->middleware('throttle:30,1')->name('integrations.oauth.callback');
     Route::livewire('inbox', 'pages::inbox.index')->name('inbox');

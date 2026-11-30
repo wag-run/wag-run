@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -70,12 +71,23 @@ return new class extends Migration
                 ->constrained('workspaces')->nullOnDelete();
             $table->foreignUuid('current_organization_id')->nullable()->after('current_workspace_id')
                 ->constrained('organizations')->nullOnDelete();
+            $table->foreignUuid('managed_by_organization_id')->nullable()->after('current_organization_id')
+                ->constrained('organizations')->cascadeOnDelete();
+            $table->unique(['managed_by_organization_id', 'email']);
         });
+
+        // One shared account per email. Managed accounts, unique per
+        // organization above, may share an email with it.
+        DB::statement('create unique index users_shared_email_unique on users (email) where managed_by_organization_id is null');
     }
 
     public function down(): void
     {
+        DB::statement('drop index users_shared_email_unique');
+
         Schema::table('users', function (Blueprint $table) {
+            $table->dropUnique(['managed_by_organization_id', 'email']);
+            $table->dropConstrainedForeignId('managed_by_organization_id');
             $table->dropConstrainedForeignId('current_organization_id');
             $table->dropConstrainedForeignId('current_workspace_id');
         });

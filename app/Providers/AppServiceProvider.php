@@ -22,8 +22,11 @@ use App\Models\Workspace;
 use App\Services\WorkflowApi;
 use App\Services\WorkflowFiles;
 use App\Support\CurrentOrganization;
+use App\Support\SharedAccountUserProvider;
 use Carbon\CarbonImmutable;
+use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\DevCommands;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
@@ -73,6 +76,17 @@ class AppServiceProvider extends ServiceProvider
         $this->configureDevCommands();
         $this->configurePassport();
         $this->configureUploads();
+        $this->configureUserProvider();
+    }
+
+    /**
+     * Credential lookups, such as a password reset's email, find shared
+     * accounts only. It takes over the "eloquent" driver, rather than adding
+     * its own, because Passport only works with providers of that name.
+     */
+    protected function configureUserProvider(): void
+    {
+        Auth::provider('eloquent', fn (Application $app, array $config) => new SharedAccountUserProvider($app->make('hash'), $config['model']));
     }
 
     /**

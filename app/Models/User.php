@@ -10,10 +10,12 @@ use App\Enums\WorkspaceRole;
 use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyEmailNotification;
+use App\Services\OidcSignIn;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -22,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
@@ -39,6 +42,7 @@ use Laravel\Passport\HasApiTokens;
  * @property string|null $remember_token
  * @property int|null $current_workspace_id
  * @property string|null $current_organization_id
+ * @property string|null $managed_by_organization_id the organization a managed account belongs to
  * @property array<string, array{database?: bool, mail?: bool}>|null $notification_preferences
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -133,6 +137,72 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     public function currentOrganization(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'current_organization_id');
+    }
+
+    /**
+     * The organization a managed account belongs to. On the hosted version,
+     * someone signed in by an organization's provider at an email domain it
+     * doesn't own gets an account of that organization's own, so the
+     * organization never reaches the account they use elsewhere. A managed
+     * account is in that organization only, and signs in only through its
+     * providers. See {@see OidcSignIn}.
+     *
+     * @return BelongsTo<Organization, $this>
+     */
+    public function managingOrganization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'managed_by_organization_id');
+    }
+
+    public function isManaged(): bool
+    {
+        return $this->managed_by_organization_id !== null;
+    }
+
+    /**
+     * The organizations where the person has another account at this email:
+     * their shared account's, or those whose managed accounts they hold. Each
+     * is a separate sign-in, so the switcher offers to sign in there. Only
+     * for a confirmed email, so an address someone merely typed in doesn't
+     * show another person's organizations.
+     *
+     * @return SupportCollection<int, array{organization: Organization, managed: bool}>
+     */
+    public function otherAccountOrganizations(): SupportCollection
+    {
+        if (! $this->hasVerifiedEmail()) {
+            return collect();
+        }
+
+        return static::query()
+            ->whereKeyNot($this->id)
+            ->whereRaw('lower(email) = ?', [Str::lower($this->email)])
+            ->get()
+            ->flatMap(fn (User $account) => $account->organizations()->wherePivotNull('deactivated_at')->get()
+                ->map(fn (Organization $organization) => ['organization' => $organization, 'managed' => $account->isManaged()])
+                ->all())
+            ->sortBy(fn (array $entry) => $entry['organization']->name)
+            ->values()
+            ->toBase();
+    }
+
+    /**
+     * Accounts that aren't managed by an organization: one per email, and
+     * the only ones that sign in with a password.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeShared(Builder $query): void
+    {
+        $query->whereNull('managed_by_organization_id');
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     */
+    public function scopeManagedBy(Builder $query, Organization|string $organization): void
+    {
+        $query->where('managed_by_organization_id', $organization instanceof Organization ? $organization->id : $organization);
     }
 
     /**

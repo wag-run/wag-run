@@ -71,6 +71,12 @@ new class extends Component {
 
     <x-pages::settings.layout :heading="__('settings.api_tokens.heading')" :subheading="__('settings.api_tokens.subheading')">
         <div class="space-y-10">
+            @if (auth()->user()->isManaged())
+                <flux:callout variant="secondary" icon="information-circle" data-test="managed-tokens-note">
+                    <flux:callout.text>{{ __('settings.api_tokens.this_is_a_managed_account', ['name' => auth()->user()->managingOrganization->name]) }}</flux:callout.text>
+                </flux:callout>
+            @endif
+
             <div class="space-y-3">
                 <flux:input :label="__('settings.api_tokens.api_url')" :value="url('/api/v1')" readonly copyable />
                 @if (config('services.mcp_server_enabled'))

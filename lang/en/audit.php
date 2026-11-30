@@ -10,6 +10,8 @@ return [
             'revoked' => 'API token revoked',
         ],
         'auth' => [
+            'managed_account_created' => 'Managed account created',
+            'managed_account_moved' => 'Membership moved to a managed account',
             'oidc_linked' => 'Sign-in provider linked',
             'oidc_registered' => 'Account created by sign-in provider',
             'signed_in' => 'Signed in',
@@ -61,6 +63,7 @@ return [
             'demoted' => 'User demoted',
             'deactivated' => 'User deactivated',
             'reactivated' => 'User reactivated',
+            'deleted' => 'Account deleted',
             'password_reset_link_generated' => 'Password reset link generated',
             'two_factor_reset' => 'Two-factor authentication reset',
         ],

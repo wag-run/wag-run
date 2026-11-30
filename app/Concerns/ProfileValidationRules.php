@@ -10,15 +10,17 @@ use Illuminate\Validation\Rules\Unique;
 trait ProfileValidationRules
 {
     /**
-     * Get the validation rules used to validate user profiles.
+     * Get the validation rules used to validate user profiles. A managed
+     * account's email is unique among its organization's managed accounts,
+     * and anyone else's among shared accounts.
      *
      * @return array<string, array<int, Unique|ValidationRule|array<mixed>|string>>
      */
-    protected function profileRules(?string $userId = null): array
+    protected function profileRules(?string $userId = null, ?string $managedByOrganizationId = null): array
     {
         return [
             'name' => $this->nameRules(),
-            'email' => $this->emailRules($userId),
+            'email' => $this->emailRules($userId, $managedByOrganizationId),
         ];
     }
 
@@ -37,16 +39,16 @@ trait ProfileValidationRules
      *
      * @return array<int, Unique|ValidationRule|array<mixed>|string>
      */
-    protected function emailRules(?string $userId = null): array
+    protected function emailRules(?string $userId = null, ?string $managedByOrganizationId = null): array
     {
+        $unique = Rule::unique(User::class)->where('managed_by_organization_id', $managedByOrganizationId);
+
         return [
             'required',
             'string',
             'email',
             'max:255',
-            $userId === null
-                ? Rule::unique(User::class)
-                : Rule::unique(User::class)->ignore($userId),
+            $userId === null ? $unique : $unique->ignore($userId),
         ];
     }
 }

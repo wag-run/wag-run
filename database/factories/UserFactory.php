@@ -100,6 +100,15 @@ class UserFactory extends Factory
         });
     }
 
+    /**
+     * Make the user an account managed by an organization, and a member of it.
+     */
+    public function managedBy(Organization $organization, OrgRole $role = OrgRole::Member): static
+    {
+        return $this->state(['managed_by_organization_id' => $organization->id])
+            ->afterCreating(fn (User $user) => static::joinOrganization($user, $role, $organization));
+    }
+
     protected static function joinOrganization(User $user, OrgRole $role, ?Organization $organization = null): void
     {
         $organization ??= Organization::query()->oldest('id')->first() ?? Organization::factory()->create();

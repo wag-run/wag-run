@@ -160,6 +160,31 @@ class SeveralOrganizationsTest extends TestCase
             ->assertDontSee(route('workspaces.workflows', $acmeWorkspace));
     }
 
+    public function test_manage_workspaces_sits_under_each_organization_they_administer(): void
+    {
+        $this->ada->organizations()->updateExistingPivot($this->acme->id, ['role' => OrgRole::Admin->value]);
+        $acmeWorkspace = Workspace::factory()->for($this->acme)->create(['name' => 'Acme ops']);
+        $betaWorkspace = Workspace::factory()->for($this->beta)->create(['name' => 'Beta ops']);
+        $this->ada->workspaces()->attach($betaWorkspace, ['role' => WorkspaceRole::Editor->value]);
+
+        $this->actingAs($this->ada)->get(route('workspaces.show', $acmeWorkspace))
+            ->assertSeeInOrder(['Acme ops', 'data-test="manage-workspaces-'.$this->acme->id.'"', 'Beta', 'Beta ops'], false)
+            ->assertDontSee('data-test="manage-workspaces-'.$this->beta->id.'"', false);
+    }
+
+    public function test_managing_another_organization_s_workspaces_switches_into_it_first(): void
+    {
+        $this->ada->organizations()->updateExistingPivot($this->beta->id, ['role' => OrgRole::Admin->value]);
+        $this->ada->forceFill(['current_organization_id' => $this->acme->id])->save();
+
+        $this->actingAs($this->ada)->post(route('organizations.switch', $this->beta), ['to' => 'workspaces'])
+            ->assertRedirect(route('admin.workspaces'));
+        $this->assertSame($this->beta->id, $this->ada->refresh()->current_organization_id);
+
+        $this->actingAs($this->ada)->post(route('organizations.switch', $this->acme), ['to' => 'workspaces'])
+            ->assertRedirect(route('dashboard'));
+    }
+
     public function test_only_an_active_member_can_switch_to_an_organization(): void
     {
         $this->ada->organizations()->updateExistingPivot($this->beta->id, ['deactivated_at' => now()]);

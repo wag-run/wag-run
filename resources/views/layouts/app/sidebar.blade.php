@@ -27,9 +27,11 @@
                 $switchableWorkspaces = $sidebarUser->accessibleWorkspaces();
                 $isOrgAdmin = $sidebarUser->isOrgAdmin();
                 $sidebarOrganizations = $sidebarUser->organizations()->wherePivotNull('deactivated_at')->orderBy('name')->get();
+                $otherAccountOrganizations = $sidebarUser->otherAccountOrganizations();
+                $groupByOrganization = $sidebarOrganizations->count() > 1 || $otherAccountOrganizations->isNotEmpty();
             @endphp
 
-            @if ($switchableWorkspaces->isNotEmpty() || $sidebarOrganizations->count() > 1)
+            @if ($switchableWorkspaces->isNotEmpty() || $groupByOrganization)
                 <flux:dropdown position="bottom" align="start" class="w-full">
                     <flux:button
                         variant="subtle"
@@ -45,7 +47,7 @@
                     </flux:button>
 
                     <flux:menu>
-                        @if ($sidebarOrganizations->count() > 1)
+                        @if ($groupByOrganization)
                             {{-- Someone in several organizations sees each one's workspaces under its name. --}}
                             @foreach ($sidebarOrganizations as $sidebarOrganization)
                                 @if (! $loop->first)
@@ -74,6 +76,32 @@
                                         </form>
                                     @endif
                                 @endforelse
+                                @if ($sidebarOrganization->membership->role === \App\Enums\OrgRole::Admin)
+                                    @if ($currentOrganization?->is($sidebarOrganization))
+                                        <flux:menu.item :href="route('admin.workspaces')" icon="squares-plus" class="text-zinc-500! dark:text-zinc-400!" wire:navigate data-test="manage-workspaces-{{ $sidebarOrganization->id }}">
+                                            {{ __('navigation.manage_workspaces') }}
+                                        </flux:menu.item>
+                                    @else
+                                        <form method="POST" action="{{ route('organizations.switch', $sidebarOrganization) }}">
+                                            @csrf
+                                            <input type="hidden" name="to" value="workspaces" />
+                                            <flux:menu.item type="submit" icon="squares-plus" class="text-zinc-500! dark:text-zinc-400!" data-test="manage-workspaces-{{ $sidebarOrganization->id }}">
+                                                {{ __('navigation.manage_workspaces') }}
+                                            </flux:menu.item>
+                                        </form>
+                                    @endif
+                                @endif
+                            @endforeach
+                            {{-- Organizations where the person has another account at this email, such as one an organization manages: switching means signing in to it. --}}
+                            @foreach ($otherAccountOrganizations as $other)
+                                <flux:menu.separator />
+                                <flux:menu.heading data-test="switcher-other-account-{{ $other['organization']->id }}">{{ $other['organization']->name }}</flux:menu.heading>
+                                <form method="POST" action="{{ route('organizations.sign-in', $other['organization']) }}">
+                                    @csrf
+                                    <flux:menu.item type="submit" icon="arrow-right-end-on-rectangle" data-test="sign-in-to-{{ $other['organization']->id }}">
+                                        {{ __('navigation.sign_in_to_name', ['name' => $other['organization']->name]) }}
+                                    </flux:menu.item>
+                                </form>
                             @endforeach
                         @else
                             <flux:menu.heading>{{ __('common.workspaces') }}</flux:menu.heading>
@@ -88,7 +116,7 @@
                                 </flux:menu.item>
                             @endforeach
                         @endif
-                        @if ($isOrgAdmin)
+                        @if ($isOrgAdmin && ! $groupByOrganization)
                             <flux:menu.separator />
                             <flux:menu.item :href="route('admin.workspaces')" icon="squares-plus" wire:navigate>
                                 {{ __('navigation.manage_workspaces') }}
