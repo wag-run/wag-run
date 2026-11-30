@@ -94,6 +94,12 @@ new class extends Component {
     <flux:heading level="2" class="sr-only">{{ __('settings.profile.profile_settings') }}</flux:heading>
 
     <x-pages::settings.layout :heading="__('common.profile')" :subheading="__('settings.profile.update_your_name_and_email')">
+        @if (auth()->user()->isManaged())
+            <flux:callout variant="secondary" icon="information-circle" class="mt-6" data-test="managed-account-note">
+                <flux:callout.text>{{ __('settings.profile.this_account_is_managed_by', ['name' => auth()->user()->managingOrganization->name]) }}</flux:callout.text>
+            </flux:callout>
+        @endif
+
         <form wire:submit="updateProfileInformation" class="my-6 w-full space-y-6">
             <flux:input wire:model="name" :label="__('common.name')" type="text" required autofocus autocomplete="name" />
 

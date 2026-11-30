@@ -24,6 +24,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection as SupportCollection;
 use Illuminate\Support\Str;
 use Laravel\Fortify\TwoFactorAuthenticatable;
 use Laravel\Passport\Contracts\OAuthenticatable;
@@ -156,6 +157,33 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     public function isManaged(): bool
     {
         return $this->managed_by_organization_id !== null;
+    }
+
+    /**
+     * The organizations where the person has another account at this email:
+     * their shared account's, or those whose managed accounts they hold. Each
+     * is a separate sign-in, so the switcher offers to sign in there. Only
+     * for a confirmed email, so an address someone merely typed in doesn't
+     * show another person's organizations.
+     *
+     * @return SupportCollection<int, array{organization: Organization, managed: bool}>
+     */
+    public function otherAccountOrganizations(): SupportCollection
+    {
+        if (! $this->hasVerifiedEmail()) {
+            return collect();
+        }
+
+        return static::query()
+            ->whereKeyNot($this->id)
+            ->whereRaw('lower(email) = ?', [Str::lower($this->email)])
+            ->get()
+            ->flatMap(fn (User $account) => $account->organizations()->wherePivotNull('deactivated_at')->get()
+                ->map(fn (Organization $organization) => ['organization' => $organization, 'managed' => $account->isManaged()])
+                ->all())
+            ->sortBy(fn (array $entry) => $entry['organization']->name)
+            ->values()
+            ->toBase();
     }
 
     /**

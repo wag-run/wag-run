@@ -27,9 +27,11 @@
                 $switchableWorkspaces = $sidebarUser->accessibleWorkspaces();
                 $isOrgAdmin = $sidebarUser->isOrgAdmin();
                 $sidebarOrganizations = $sidebarUser->organizations()->wherePivotNull('deactivated_at')->orderBy('name')->get();
+                $otherAccountOrganizations = $sidebarUser->otherAccountOrganizations();
+                $groupByOrganization = $sidebarOrganizations->count() > 1 || $otherAccountOrganizations->isNotEmpty();
             @endphp
 
-            @if ($switchableWorkspaces->isNotEmpty() || $sidebarOrganizations->count() > 1)
+            @if ($switchableWorkspaces->isNotEmpty() || $groupByOrganization)
                 <flux:dropdown position="bottom" align="start" class="w-full">
                     <flux:button
                         variant="subtle"
@@ -45,13 +47,18 @@
                     </flux:button>
 
                     <flux:menu>
-                        @if ($sidebarOrganizations->count() > 1)
+                        @if ($groupByOrganization)
                             {{-- Someone in several organizations sees each one's workspaces under its name. --}}
                             @foreach ($sidebarOrganizations as $sidebarOrganization)
                                 @if (! $loop->first)
                                     <flux:menu.separator />
                                 @endif
-                                <flux:menu.heading data-test="switcher-organization-{{ $sidebarOrganization->id }}">{{ $sidebarOrganization->name }}</flux:menu.heading>
+                                <flux:menu.heading data-test="switcher-organization-{{ $sidebarOrganization->id }}">
+                                    {{ $sidebarOrganization->name }}
+                                    @if ($sidebarUser->isManaged())
+                                        <flux:badge size="sm" class="ms-1">{{ __('common.managed') }}</flux:badge>
+                                    @endif
+                                </flux:menu.heading>
                                 @php($organizationWorkspaces = $currentOrganization?->is($sidebarOrganization) ? $switchableWorkspaces : $sidebarUser->accessibleWorkspacesIn($sidebarOrganization))
                                 @forelse ($organizationWorkspaces as $switchable)
                                     <flux:menu.item
@@ -74,6 +81,23 @@
                                         </form>
                                     @endif
                                 @endforelse
+                            @endforeach
+                            {{-- Organizations where the person has another account at this email, such as one an organization manages: switching means signing in to it. --}}
+                            @foreach ($otherAccountOrganizations as $other)
+                                <flux:menu.separator />
+                                <flux:menu.heading data-test="switcher-other-account-{{ $other['organization']->id }}">
+                                    {{ $other['organization']->name }}
+                                    @if ($other['managed'])
+                                        <flux:badge size="sm" class="ms-1">{{ __('common.managed') }}</flux:badge>
+                                    @endif
+                                </flux:menu.heading>
+                                <form method="POST" action="{{ route('organizations.sign-in', $other['organization']) }}">
+                                    @csrf
+                                    <flux:menu.item type="submit" icon="arrow-right-end-on-rectangle" data-test="sign-in-to-{{ $other['organization']->id }}">
+                                        {{ __('navigation.sign_in_to_name', ['name' => $other['organization']->name]) }}
+                                    </flux:menu.item>
+                                </form>
+                                <p class="px-2 pb-1.5 ps-9 text-xs text-zinc-500 dark:text-zinc-400">{{ __('navigation.you_will_be_logged_out_of', ['name' => $currentOrganization?->name]) }}</p>
                             @endforeach
                         @else
                             <flux:menu.heading>{{ __('common.workspaces') }}</flux:menu.heading>

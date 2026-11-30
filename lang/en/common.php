@@ -50,6 +50,7 @@ return [
     'leave_empty_to_keep_the' => 'Leave empty to keep the current value.',
     'log_in' => 'Log in',
     'log_out' => 'Log out',
+    'managed' => 'Managed',
     'members' => 'Members',
     'method' => 'Method',
     'name' => 'Name',

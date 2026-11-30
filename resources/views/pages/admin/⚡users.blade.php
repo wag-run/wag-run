@@ -176,7 +176,7 @@ new class extends Component {
                         <flux:table.cell>
                             {{ $listedUser->name }}
                             @if ($listedUser->isManaged())
-                                <flux:badge size="sm" class="ms-1">{{ __('admin.users.managed') }}</flux:badge>
+                                <flux:badge size="sm" class="ms-1">{{ __('common.managed') }}</flux:badge>
                             @endif
                         </flux:table.cell>
                         <flux:table.cell>{{ $listedUser->email }}</flux:table.cell>

@@ -167,4 +167,56 @@ class ManagedAccountsTest extends TestCase
         $this->assertModelMissing($this->managed);
         $this->assertModelExists($this->shared);
     }
+
+    public function test_the_switcher_offers_to_sign_in_to_the_other_account_s_organizations(): void
+    {
+        $this->actingAs($this->shared)->get(route('profile.edit'))
+            ->assertSee('data-test="switcher-other-account-'.$this->acme->id.'"', false)
+            ->assertSee('Sign in to Acme')
+            ->assertSee('You will be logged out of Agency.')
+            ->assertSee('Managed');
+
+        $this->actingAs($this->managed)->get(route('profile.edit'))
+            ->assertSee('data-test="switcher-other-account-'.$this->agency->id.'"', false)
+            ->assertSee('Sign in to Agency')
+            ->assertSee('You will be logged out of Acme.');
+    }
+
+    public function test_the_switcher_leaves_out_other_accounts_until_the_email_is_confirmed(): void
+    {
+        $this->shared->forceFill(['email_verified_at' => null])->save();
+
+        $this->assertTrue($this->shared->otherAccountOrganizations()->isEmpty());
+    }
+
+    public function test_signing_in_to_another_account_s_organization_signs_out_and_starts_its_sign_in(): void
+    {
+        $provider = OidcProvider::factory()->for($this->acme)->create(['name' => 'Acme Entra']);
+        $this->acme->update(['password_sign_in' => false]);
+
+        $this->actingAs($this->shared)
+            ->post(route('organizations.sign-in', $this->acme))
+            ->assertRedirect(route('login'))
+            ->assertSessionHas('login.email', 'jo@agency.example')
+            ->assertSessionHas('login.organization', $this->acme->id);
+
+        $this->assertGuest();
+        $this->get(route('login'))->assertRedirect(route('oidc.redirect', $provider));
+    }
+
+    public function test_only_the_other_account_s_organizations_can_be_signed_in_to_from_the_switcher(): void
+    {
+        $this->actingAs($this->shared)->post(route('organizations.sign-in', $this->agency))->assertNotFound();
+        $this->actingAs($this->shared)->post(route('organizations.sign-in', Organization::factory()->create()))->assertNotFound();
+
+        $this->assertAuthenticatedAs($this->shared);
+    }
+
+    public function test_the_profile_says_who_manages_a_managed_account(): void
+    {
+        $note = 'This account is managed by Acme. The administrators for this organization can manage these details, deactivate, or delete your account.';
+
+        $this->actingAs($this->managed)->get(route('profile.edit'))->assertSee($note);
+        $this->actingAs($this->shared)->get(route('profile.edit'))->assertDontSee('data-test="managed-account-note"', false);
+    }
 }

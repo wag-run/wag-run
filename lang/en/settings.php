@@ -74,6 +74,7 @@ return [
         'click_here_to_re_send' => 'Click here to re-send the verification email.',
         'new_verification_link_has_been' => 'A new verification link has been sent to your email address.',
         'profile_settings' => 'Profile settings',
+        'this_account_is_managed_by' => 'This account is managed by :name. The administrators for this organization can manage these details, deactivate, or delete your account.',
         'profile_updated' => 'Profile updated.',
         'update_your_name_and_email' => 'Update your name and email address',
         'your_email_address_is_unverified' => 'Your email address is unverified.',
