@@ -55,6 +55,7 @@ use App\Engine\Definitions\Output;
 use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
@@ -132,7 +133,7 @@ class CreateTicket extends Node
         if (! $response->successful()) {
             return NodeResult::fail(
                 "Acme answered {$response->status()}.",
-                retryable: $response->serverError() || $response->status() === 429,
+                retryable: RetryPolicy::isRetryableStatus($response->status()),
             );
         }
 
@@ -148,7 +149,7 @@ What to notice:
 
 - **`templated: true`** lets people use `{{ }}` placeholders in the field. `$context->input('subject')` gives you the value with placeholders already filled in. A field that is one placeholder keeps the value's type, so it may be a number or a list, not text.
 - **The output is an array keyed by your `Output` names.** A later node reads it as `{{ nodes.<id>.output.url }}`, and the data picker lists `id` and `url` because you declared them.
-- **Failures are returned, not thrown.** `retryable: false` is for problems a retry won't fix, such as a missing credential or a 4xx answer. Everything else follows the retry setting on the node. An exception you don't catch fails the step as retryable, with the exception's message.
+- **Failures are returned, not thrown.** `retryable: false` is for problems a retry won't fix, such as a missing credential or a 4xx answer. For an answer from another service, `RetryPolicy::isRetryableStatus()` says whether asking again may help: it is true for a server error, `408`, and `429`, as in the built-in nodes. Everything else follows the retry setting on the node. An exception you don't catch fails the step as retryable, with the exception's message.
 - **The step's input is recorded.** Every declared input is saved on the step row for the run page.
 - **Masking is automatic.** Your node's input, output, error, and the state it saves while it waits are masked like any built-in node's (see [Secrets in logs](data-and-placeholders.md#secrets-in-logs)): known secrets, values under secret-sounding names, and values that look like secrets. Later steps, and your node's own `resume()`, still get the real values while the run is going. Give an output field that holds a secret a name that says so, such as `token` or `api_key`, and it's masked by name.
 
@@ -243,6 +244,7 @@ Outputs are a description for the editor. Nothing checks that `execute()` return
 | `$context->triggerInput()` | What the trigger received |
 | `$context->file($reference)`, `$context->files($value)` | Files an input points to |
 | `$context->storeFile($contents, $name, $mime)` | Saves a file for this run and returns a reference to put in your output |
+| `$context->storeFilePath($path, $name, $mime)` | The same for a file already on disk, such as a download |
 | `$context->heartbeat()` | Tells the app a long step is still alive |
 | `$context->step`, `$context->execution`, `$context->node` | The step row, the run, and the node as saved in the graph |
 
@@ -360,6 +362,8 @@ public function execute(NodeContext $context): NodeResult
 ```
 
 Its outputs describe that data, which later nodes read as `{{ trigger.<name> }}`.
+
+A trigger that needs input from whoever starts the run, as the manual trigger does with its fields, can override `missingInputs(array $config, array $input): array` and return the labels of what is missing. A run started without them fails before its first step.
 
 What makes a trigger fire is separate from the node contract. A trigger on **another app's events** implements `App\Engine\EventTrigger`, and the app does the rest: when the workflow is published it starts polling or registers a webhook, and each event starts a run. A trigger that doesn't implement it can only be started by hand or from the API.
 
