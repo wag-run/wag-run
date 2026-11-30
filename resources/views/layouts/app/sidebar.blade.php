@@ -87,7 +87,6 @@
                                         {{ __('navigation.sign_in_to_name', ['name' => $other['organization']->name]) }}
                                     </flux:menu.item>
                                 </form>
-                                <p class="px-2 pb-1.5 ps-9 text-xs text-zinc-500 dark:text-zinc-400">{{ __('navigation.you_will_be_logged_out_of', ['name' => $currentOrganization?->name]) }}</p>
                             @endforeach
                         @else
                             <flux:menu.heading>{{ __('common.workspaces') }}</flux:menu.heading>

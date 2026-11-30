@@ -173,13 +173,11 @@ class ManagedAccountsTest extends TestCase
         $this->actingAs($this->shared)->get(route('profile.edit'))
             ->assertSee('data-test="switcher-other-account-'.$this->acme->id.'"', false)
             ->assertSee('Sign in to Acme')
-            ->assertSee('You will be logged out of Agency.')
             ->assertDontSee('data-test="managed-badge"', false);
 
         $this->actingAs($this->managed)->get(route('profile.edit'))
             ->assertSee('data-test="switcher-other-account-'.$this->agency->id.'"', false)
-            ->assertSee('Sign in to Agency')
-            ->assertSee('You will be logged out of Acme.');
+            ->assertSee('Sign in to Agency');
     }
 
     public function test_the_switcher_leaves_out_other_accounts_until_the_email_is_confirmed(): void
