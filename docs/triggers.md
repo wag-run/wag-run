@@ -45,6 +45,7 @@ https://wag.example.com/hooks/9f2c…
 | **Token or signing secret** | For token and signature checks: a [secret](workspaces.md#secrets) from this workspace |
 | **Header** | For token and signature checks: which header holds the token or signature. Defaults to `X-Webhook-Token` or `X-Signature`. |
 | **Allowed IPs** | For an IP allowlist: one IP address or CIDR range per line, such as `203.0.113.7` or `10.0.0.0/8` |
+| **Respond** | **Immediately** (the default) answers `202` as soon as the run starts. **When the workflow responds** holds the request until a [Respond to webhook](actions.md#respond-to-webhook) node answers it, for up to 30 seconds. See [Waiting for the workflow's response](#waiting-for-the-workflows-response). |
 
 ### Verifying requests
 
@@ -65,14 +66,32 @@ https://wag.example.com/hooks/9f2c…
 
 | Response | When |
 |---|---|
-| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. |
+| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. With **Respond** set to **When the workflow responds**, the `202` comes only if the workflow doesn't answer in time. |
+| What the workflow sets | **Respond** is set to **When the workflow responds** and a Respond to webhook node answered in time |
+| `200` or `500` with `{"execution_id": "…", "status": "complete"}` | **Respond** is set to **When the workflow responds**, and the run ended before any Respond to webhook node answered: `200` if it completed, `500` if it failed or was cancelled |
 | `403` | The request failed verification |
 | `404` | The address doesn't exist, or the workflow has no published version |
 | `405` | The request used a method the trigger doesn't accept |
 | `409` | The workflow is [disabled](editor.md#workflow-settings). No run is recorded. |
 | `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can start only so many runs a minute (see [Runs per minute](runs.md#runs-per-minute)). A run refused for the workflow's limit is still recorded, as **Cancelled**. |
 
-The webhook answers as soon as the run starts. It doesn't wait for the run to finish or return its output.
+### Waiting for the workflow's response
+
+By default the webhook answers as soon as the run starts. Set **Respond** to **When the workflow responds** to let the workflow choose the answer instead, with a [Respond to webhook](actions.md#respond-to-webhook) node. This makes a workflow work as a small API, a slash-command handler, or a form processor that replies with a result.
+
+The request is held until the first of these:
+
+- A Respond to webhook node runs. The caller gets its status code, headers, and body, and the run carries on with the steps after it.
+- The run ends. The caller gets `200` or `500` with only the run's id and status, never its output.
+- 30 seconds pass. The caller gets the usual `202` and the run carries on. A Respond to webhook node that runs later sends nothing.
+
+The steps run on the app's queue workers, which check for new work once a second, so a Respond to webhook node right after the trigger answers in about a second.
+
+If the run is waiting only on people (an [Approval](actions.md#approval) or a [Task](actions.md#task)), or on a [Wait](actions.md#wait) that ends after the 30 seconds, the caller gets the `202` at once instead of being held.
+
+Each held request keeps one of the app's web workers busy. Only 8 can be held at once by default; past that, callers get the `202` straight away. Self-hosters can change this with `WEBHOOK_MAX_WAITING` (see [Settings](self-hosting.md#settings)).
+
+Every answer a workflow sets is sent with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, because hook addresses share the app's address. An HTML answer can still be shown, but it can't run scripts as the app.
 
 ### What the run receives
 
