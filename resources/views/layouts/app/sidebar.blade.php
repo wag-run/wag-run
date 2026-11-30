@@ -76,6 +76,21 @@
                                         </form>
                                     @endif
                                 @endforelse
+                                @if ($sidebarOrganization->membership->role === \App\Enums\OrgRole::Admin)
+                                    @if ($currentOrganization?->is($sidebarOrganization))
+                                        <flux:menu.item :href="route('admin.workspaces')" icon="squares-plus" class="text-zinc-500! dark:text-zinc-400!" wire:navigate data-test="manage-workspaces-{{ $sidebarOrganization->id }}">
+                                            {{ __('navigation.manage_workspaces') }}
+                                        </flux:menu.item>
+                                    @else
+                                        <form method="POST" action="{{ route('organizations.switch', $sidebarOrganization) }}">
+                                            @csrf
+                                            <input type="hidden" name="to" value="workspaces" />
+                                            <flux:menu.item type="submit" icon="squares-plus" class="text-zinc-500! dark:text-zinc-400!" data-test="manage-workspaces-{{ $sidebarOrganization->id }}">
+                                                {{ __('navigation.manage_workspaces') }}
+                                            </flux:menu.item>
+                                        </form>
+                                    @endif
+                                @endif
                             @endforeach
                             {{-- Organizations where the person has another account at this email, such as one an organization manages: switching means signing in to it. --}}
                             @foreach ($otherAccountOrganizations as $other)
@@ -101,7 +116,7 @@
                                 </flux:menu.item>
                             @endforeach
                         @endif
-                        @if ($isOrgAdmin)
+                        @if ($isOrgAdmin && ! $groupByOrganization)
                             <flux:menu.separator />
                             <flux:menu.item :href="route('admin.workspaces')" icon="squares-plus" wire:navigate>
                                 {{ __('navigation.manage_workspaces') }}
