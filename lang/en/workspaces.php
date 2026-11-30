@@ -92,7 +92,7 @@ return [
         'no_secrets_yet' => 'No secrets yet.',
         'secret_deleted' => 'Secret deleted.',
         'secret_saved' => 'Secret saved.',
-        'sensitive_values_for_this_workspace' => 'Sensitive values for this workspace\'s workflows. Encrypted at rest and masked in execution logs.',
+        'sensitive_values_for_this_workspace' => 'Sensitive values for this workspace\'s workflows. Encrypted at rest and masked in run logs, while the workflows that use them still get the real values.',
         'updated' => 'Updated',
     ],
     'settings' => [

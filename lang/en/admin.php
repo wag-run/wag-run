@@ -42,7 +42,7 @@ return [
     ],
     'masking' => [
         'title' => 'Masking',
-        'subheading' => 'Values that match these names or patterns show as ******** in run logs, and underlying values are not retained after the run ends.',
+        'subheading' => 'Values that match these names or patterns show as ******** in run logs. Later steps can still use the underlying values downstream in the workflow.',
         'built_in' => 'Built-in rules',
         'built_in_summary' => 'Names and value patterns, masked in every workspace. A node can let one through with Never mask on its Masking tab.',
         'names' => 'By name',

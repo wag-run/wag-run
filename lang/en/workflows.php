@@ -122,7 +122,7 @@ return [
         'masking' => [
             'tab' => 'Masking',
             'tab_with_count' => 'Masking · :count',
-            'explainer' => 'Masked values show as ******** in run logs, the API, and MCP, and are removed when the run ends. Later steps can still use them while the run is going.',
+            'explainer' => 'Masked values show as ******** in run logs. Later steps can still use the underlying masked values downstream in the workflow.',
             'masked_in_the_last_run' => 'Masked in the last run',
             'no_run_yet' => 'This node hasn\'t run yet.',
             'nothing_masked' => 'Nothing was masked.',

@@ -95,7 +95,7 @@ What a placeholder can read:
 | `nodes.<id>.output` | The output of an earlier node. The node's settings panel shows the exact name under **Reference its output as**. |
 | `vars.<name>` | One of the workflow's variables, as it is in this run when the step runs |
 | `store.<key>` | An entry of the workspace's data store, as it is when the step runs |
-| `secrets.<key>` | A workspace secret. Its value is masked in run logs. |
+| `secrets.<key>` | A workspace secret. Its value is masked in run logs, but the step that uses it gets the real value. |
 | `execution` | The run's `id`, `workflow` name, `trigger_type`, and `started_at`, and `trigger`, the `id`, `type`, and `config` of the trigger that started it |
 | `item`, `loop` | Inside a For loop: the current item, and its `index` and `count`. Inside a While loop: `loop.index` and `loop.previous`. |
 | `error` | On a node reached through an **on error** connection: what went wrong |
@@ -115,5 +115,5 @@ The **Inbox**, in the account menu at the bottom of the sidebar, is where everyt
 A workspace keeps shared values its workflows use:
 
 - **Data store**: typed values that last between runs, such as a base URL people set or a counter workflows update. Any workflow can read an entry, and the Update data store node changes one. For a value that only matters during one run, a workflow declares its own **variables** in its settings.
-- **Secrets**: sensitive values, encrypted at rest and masked in run logs.
+- **Secrets**: sensitive values, encrypted at rest and masked in run logs, while workflows still use the real values.
 - **Credentials**: reusable sign-in details for other systems, such as HTTP Basic, an API token, an AI provider key, an SMTP server, or a chat webhook, which nodes pick from a list.
