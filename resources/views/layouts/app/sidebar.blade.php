@@ -220,12 +220,7 @@
                                 />
 
                                 <div class="grid flex-1 text-start text-sm leading-tight">
-                                    <div class="flex min-w-0 items-center gap-1.5">
-                                        <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
-                                        @if (auth()->user()->isManaged())
-                                            <flux:badge size="sm" data-test="managed-badge">{{ __('common.managed') }}</flux:badge>
-                                        @endif
-                                    </div>
+                                    <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
                                     <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
                                 </div>
                             </div>
