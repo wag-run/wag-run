@@ -59,7 +59,7 @@ services:
       - internal
 
   db:
-    image: postgres:17-alpine
+    image: postgres:19-alpine
     restart: unless-stopped
     user: "70:70"
     read_only: true
