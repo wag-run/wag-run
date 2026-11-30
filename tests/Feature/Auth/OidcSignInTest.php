@@ -188,6 +188,16 @@ class OidcSignInTest extends TestCase
         $this->assertSame(["From's workspace"], $user->accessibleWorkspaces()->pluck('name')->all());
     }
 
+    public function test_a_name_longer_than_an_account_holds_is_cut_to_fit(): void
+    {
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => '  '.str_repeat('é', 300).'  '])->assertRedirect(route('dashboard'));
+
+        $this->assertSame(str_repeat('é', 255), User::sole()->name);
+    }
+
     public function test_deactivated_users_cannot_sign_in(): void
     {
         User::factory()->deactivated()->create(['email' => 'ada@example.com']);

@@ -190,10 +190,16 @@ class OidcSignIn
     }
 
     /**
+     * The person's name from the provider, or the start of their email when it
+     * has none. Cut to the 255 characters an account's name holds, since a
+     * provider can send a longer one.
+     *
      * @param  array<string, mixed>  $claims
      */
     protected function nameFrom(array $claims, string $email): string
     {
-        return is_string($claims['name'] ?? null) && $claims['name'] !== '' ? $claims['name'] : Str::before($email, '@');
+        $name = is_string($claims['name'] ?? null) ? trim($claims['name']) : '';
+
+        return Str::substr($name !== '' ? $name : Str::before($email, '@'), 0, 255);
     }
 }
