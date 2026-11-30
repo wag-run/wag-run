@@ -219,8 +219,7 @@ class ApprovalAndTaskTest extends TestCase
         $this->assertContains("{$workflow->name} in {$workflow->workspace->name} is waiting on you.", $mail->introLines);
         $this->assertContains('For Acme', $mail->introLines);
         $this->assertContains('Please respond by '.$assignment->due_at->toDayDateTimeString().'.', $mail->introLines);
-        $this->assertSame('Review and respond', $mail->actionText);
-        $this->assertSame(route('workspaces.inbox.show', [$workflow->workspace, $assignment]), $mail->actionUrl);
+        $this->assertStringContainsString('href="'.route('workspaces.inbox.show', [$workflow->workspace, $assignment]).'"', (string) $mail->render());
     }
 
     public function test_deactivated_assignee_fails_the_step(): void

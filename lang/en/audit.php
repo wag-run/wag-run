@@ -9,6 +9,12 @@ return [
             'created' => 'API token created',
             'revoked' => 'API token revoked',
         ],
+        'approval' => [
+            'answered_from_email' => 'Approval answered from its email',
+        ],
+        'task' => [
+            'answered_from_email' => 'Task answered from its email',
+        ],
         'auth' => [
             'managed_account_created' => 'Managed account created',
             'managed_account_moved' => 'Membership moved to a managed account',

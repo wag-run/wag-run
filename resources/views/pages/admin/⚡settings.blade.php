@@ -16,6 +16,8 @@ new class extends Component {
 
     public bool $firstWorkspaces = true;
 
+    public bool $emailAnswerLinks = true;
+
     public int|string $maxChainDepth = 10;
 
     public int|string $maxRunsPerMinute = 60;
@@ -29,6 +31,7 @@ new class extends Component {
         $this->defaultRetentionDays = $organization->default_retention_days ?? 30;
         $this->allowAccountDeletion = $organization->allow_account_deletion;
         $this->firstWorkspaces = $organization->first_workspaces;
+        $this->emailAnswerLinks = $organization->email_answer_links;
         $this->maxChainDepth = $organization->max_chain_depth;
         $this->maxRunsPerMinute = $organization->max_runs_per_minute;
     }
@@ -50,6 +53,7 @@ new class extends Component {
             'default_retention_days' => $this->keepForever ? null : $this->defaultRetentionDays,
             'allow_account_deletion' => $this->allowAccountDeletion,
             'first_workspaces' => $this->firstWorkspaces,
+            'email_answer_links' => $this->emailAnswerLinks,
             'max_chain_depth' => (int) $this->maxChainDepth,
             'max_runs_per_minute' => (int) $this->maxRunsPerMinute,
         ]);
@@ -80,6 +84,12 @@ new class extends Component {
                     :description="__('admin.settings.when_off_the_delete_account')" data-test="allow-account-deletion" />
                 <flux:switch wire:model="firstWorkspaces" :label="__('admin.settings.give_new_people_their_own')"
                     :description="__('admin.settings.someone_who_signs_in_for')" data-test="first-workspaces" />
+            </div>
+
+            <div class="space-y-3">
+                <flux:heading>{{ __('admin.settings.approvals_and_tasks') }}</flux:heading>
+                <flux:switch wire:model="emailAnswerLinks" :label="__('admin.settings.let_people_answer_from_the_email')"
+                    :description="__('admin.settings.the_buttons_in_approval_and_task', ['days' => \App\Notifications\AssignmentNotification::LINK_DAYS])" data-test="email-answer-links" />
             </div>
 
             <div class="space-y-3">

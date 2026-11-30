@@ -28,6 +28,15 @@ Route::post('integrations/events/{key}', EventWebhookController::class)
 
 Route::livewire('forms/{key}', 'pages::forms.show')->name('forms.show');
 
+Route::livewire('approvals/{assignment}/{decision}', 'pages::inbox.respond')
+    ->whereIn('decision', ['approve', 'reject'])
+    ->middleware('throttle:30,1')
+    ->name('approvals.respond');
+
+Route::livewire('tasks/{assignment}', 'pages::inbox.respond')
+    ->middleware('throttle:30,1')
+    ->name('tasks.respond');
+
 Route::middleware('guest')->group(function () {
     Route::post('login/email', [SignInEmailController::class, 'store'])->name('login.email');
     Route::delete('login/email', [SignInEmailController::class, 'destroy'])->name('login.email.destroy');
