@@ -118,6 +118,7 @@ class Engine
                 'trigger_type' => $triggerType,
                 'trigger_node_id' => $triggerNodeId,
                 'input' => $maskedInput,
+                'let_through' => $redactor->letThrough() ?: null,
                 'triggered_by' => $user?->id,
                 'parent_step_id' => $parentStep?->id,
                 'chain_depth' => $chainDepth,

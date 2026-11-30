@@ -68,6 +68,8 @@ class Coordinator
                 ResultKind::UpdateVariable => $this->updateVariable($fresh, $result, $redactor),
             };
 
+            $this->rememberLetThrough($execution, $redactor);
+
             $this->settle($execution);
         });
     }
@@ -347,6 +349,19 @@ class Coordinator
     /**
      * The node's own "Always mask" and "Never mask" paths, for its output.
      */
+    /**
+     * Save what the step's "Never mask" paths let through, so the rest of
+     * the run doesn't mask it again. Call it while holding the run's lock.
+     */
+    protected function rememberLetThrough(Execution $execution, Redactor $redactor): void
+    {
+        $letThrough = $redactor->letThrough();
+
+        if ($letThrough !== ($execution->let_through ?? [])) {
+            $execution->forceFill(['let_through' => $letThrough])->save();
+        }
+    }
+
     protected function rulesFor(ExecutionStep $step): MaskRules
     {
         $graph = $this->graphFor($step->execution);

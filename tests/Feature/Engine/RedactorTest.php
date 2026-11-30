@@ -164,6 +164,65 @@ class RedactorTest extends TestCase
         $this->assertEqualsCanonicalizing([['body', 'copy'], ['body', 'nested', 'inner'], ['body', 'elsewhere']], array_column($found, 'path'));
     }
 
+    public function test_what_never_mask_lets_through_is_not_masked_again_by_a_name_or_a_shape(): void
+    {
+        $jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhZG1pbiJ9.c2lnbmF0dXJl';
+        $rules = new MaskRules(never: [MaskPath::parse('headers.Authorization'), MaskPath::parse('body'), MaskPath::parse('session')]);
+        $redactor = new Redactor;
+
+        $redactor->mask([
+            'headers' => ['Authorization' => 'Bearer {{ secrets.api }}'],
+            'body' => '{"identity": "me", "secret": "{{ secrets.npm }}"}',
+            'session' => 'jwt '.$jwt,
+        ], $rules);
+
+        $this->assertEqualsCanonicalizing(['Bearer {{ secrets.api }}', '{{ secrets.npm }}', $jwt], $redactor->letThrough());
+
+        $later = [
+            'item' => ['Authorization' => 'Bearer {{ secrets.api }}', 'password' => '{{ secrets.npm }}', 'api_key' => 'never-let-through'],
+            'content' => '{"headers": {"Authorization": "Bearer {{ secrets.api }}"}, "secret": "{{ secrets.npm }}"}',
+            'url' => 'https://x.test/?access_token='.$jwt,
+        ];
+        $expected = $later;
+        $expected['item']['api_key'] = self::M;
+
+        $this->assertSame($expected, (new Redactor([], [], $redactor->letThrough()))->mask($later));
+    }
+
+    public function test_always_mask_and_known_secrets_still_mask_what_was_let_through(): void
+    {
+        $redactor = new Redactor(['workspace-secret-1'], [], ['Bearer {{ secrets.api }}', 'workspace-secret-1']);
+
+        $masked = $redactor->mask(
+            ['token' => 'workspace-secret-1', 'pinned' => 'Bearer {{ secrets.api }}', 'Authorization' => 'Bearer {{ secrets.api }}'],
+            new MaskRules([MaskPath::parse('pinned')]),
+        );
+
+        $this->assertSame(['token' => self::M, 'pinned' => self::M, 'Authorization' => self::M], $masked);
+    }
+
+    public function test_never_mask_does_not_let_through_a_known_secret_or_one_masked_elsewhere_in_the_same_value(): void
+    {
+        $rules = new MaskRules(never: [MaskPath::parse('a_token'), MaskPath::parse('b_token')]);
+        $redactor = new Redactor(['workspace-secret-1']);
+
+        $redactor->mask(['a_token' => 'workspace-secret-1', 'b_token' => 'opaque-5678', 'password' => 'opaque-5678'], $rules);
+
+        $this->assertSame([], $redactor->letThrough());
+    }
+
+    public function test_explain_leaves_out_a_name_whose_value_the_run_let_through(): void
+    {
+        $redactor = new Redactor([], [], ['Bearer {{ secrets.api }}']);
+
+        $reasons = $redactor->explain(
+            ['Authorization' => 'Bearer {{ secrets.api }}', 'token' => self::M, 'cookie' => 'Bearer {{ secrets.api }}'],
+            new MaskRules(never: [MaskPath::parse('cookie')]),
+        );
+
+        $this->assertSame([['token', false], ['cookie', true]], array_map(fn (array $reason) => [MaskPath::format($reason['path']), $reason['never']], $reasons));
+    }
+
     public function test_explain_names_the_secret_name_masked_inside_json_text(): void
     {
         $reasons = (new Redactor)->explain([

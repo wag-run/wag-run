@@ -406,4 +406,57 @@ class MaskingTest extends TestCase
             'session_token' => self::JWT,
         ], $execution->input);
     }
+
+    public function test_what_a_nodes_never_mask_lets_through_stays_unmasked_for_the_rest_of_the_run(): void
+    {
+        $definitions = [
+            ['name' => 'a', 'headers' => ['Authorization' => 'Bearer {{ secrets.api }}'], 'body' => '{"secret": "{{ secrets.npm }}"}'],
+            ['name' => 'b', 'headers' => ['Authorization' => 'Bearer {{ secrets.api }}'], 'body' => '{"secret": "{{ secrets.npm }}"}'],
+        ];
+        $workflow = $this->publishedWorkflow($this->withMasking($this->graph(
+            [
+                'start' => 'start',
+                'passes' => ['core.for_loop', ['items' => '[1, 2]']],
+                'list' => ['emit', ['value' => '{{ trigger.definitions }}']],
+                'each' => ['core.for_loop', ['items' => '{{ nodes.list.output.value }}']],
+                'upload' => ['emit', ['value' => '{{ item }}']],
+            ],
+            ['start->passes', 'passes:item->list', 'list->each', 'each:item->upload'],
+        ), [
+            'start' => ['never' => ['definitions[*].headers.Authorization', 'definitions[*].body']],
+            'list' => ['never' => ['value[*].headers.Authorization', 'value[*].body']],
+        ]));
+
+        $execution = $this->runWorkflow($workflow, ['definitions' => $definitions]);
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
+        $this->assertEqualsCanonicalizing(['Bearer {{ secrets.api }}', '{{ secrets.npm }}'], $execution->let_through);
+        $this->assertSame($definitions, $execution->input['definitions']);
+        $this->assertStringNotContainsString(Redactor::MASK, $this->rows($execution));
+
+        foreach ($execution->steps()->where('node_id', 'list')->get() as $pass) {
+            $this->assertSame($definitions, $pass->output['value']);
+        }
+
+        foreach ($execution->steps()->where('node_id', 'upload')->get() as $upload) {
+            $this->assertContains($upload->input['value'], $definitions);
+        }
+    }
+
+    public function test_a_child_run_does_not_inherit_what_its_parent_let_through(): void
+    {
+        $child = $this->publishedWorkflow($this->graph(['start' => 'core.manual_trigger']));
+        $parent = $this->publishedWorkflow($this->withMasking($this->graph(
+            ['start' => 'core.manual_trigger', 'call' => ['core.run_workflow', ['workflow' => $child->id, 'mode' => 'sync', 'input' => ['api_token' => '{{ trigger.values.next_page_token }}']]]],
+            ['start->call'],
+        ), ['start' => ['never' => ['values.next_page_token']]]), $child->workspace);
+
+        $execution = $this->runWorkflow($parent, ['values' => ['next_page_token' => 'cursor-2']]);
+        $childRun = Execution::query()->where('workflow_id', $child->id)->sole();
+
+        $this->assertSame(['cursor-2'], $execution->let_through);
+        $this->assertSame('cursor-2', $this->stepFor($execution, 'call')->input['input']['api_token']);
+        $this->assertNull($childRun->let_through);
+        $this->assertSame(['values' => ['api_token' => Redactor::MASK]], $childRun->input);
+    }
 }
