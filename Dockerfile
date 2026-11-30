@@ -4,7 +4,7 @@
 # base: PHP-FPM, nginx and supervisor. Shared by the build and runtime stages
 # so Composer resolves against the same PHP and extensions that run the app.
 # ---------------------------------------------------------------------------
-FROM php:8.4-fpm-alpine AS base
+FROM php:8.6-fpm-alpine AS base
 
 RUN apk upgrade --no-cache \
     && apk add --no-cache nginx supervisor libpq icu-libs \
