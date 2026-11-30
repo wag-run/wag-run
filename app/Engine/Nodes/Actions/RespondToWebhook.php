@@ -125,8 +125,18 @@ class RespondToWebhook extends Node
             return $body;
         }
 
+        if (! mb_check_encoding($body, 'UTF-8')) {
+            return NodeResult::fail(__('nodes.respond_to_webhook.body_is_not_text'), retryable: false);
+        }
+
         if (strlen($body) > self::MAX_BODY_BYTES) {
             return NodeResult::fail(__('nodes.respond_to_webhook.body_too_large', ['limit' => '1 MB']), retryable: false);
+        }
+
+        $headers = $this->headers((array) $context->input('headers', []), $type);
+
+        if ($headers instanceof NodeResult) {
+            return $headers;
         }
 
         if (! $this->responses->hasCaller($context->execution)) {
@@ -135,7 +145,7 @@ class RespondToWebhook extends Node
 
         $reason = $this->responses->respond($context->execution, [
             'status' => $status,
-            'headers' => $this->headers((array) $context->input('headers', []), $type),
+            'headers' => $headers,
             'body' => $body,
         ]);
 
@@ -165,7 +175,7 @@ class RespondToWebhook extends Node
         }
 
         if (! is_string($body)) {
-            return is_scalar($body) && $type !== 'json' ? (string) $body : (string) json_encode($body);
+            return is_scalar($body) && $type !== 'json' ? (string) $body : (string) json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
         }
 
         if ($type === 'json' && trim($body) !== '') {
@@ -183,10 +193,13 @@ class RespondToWebhook extends Node
      * The headers to send: named ones as strings, without the refused ones,
      * and a Content-Type for the body type unless one was given.
      *
+     * A header whose name is not a valid header name, or whose value has a
+     * line break or is not text, fails the step: it cannot be sent.
+     *
      * @param  array<int|string, mixed>  $headers
-     * @return array<string, string>
+     * @return array<string, string>|NodeResult
      */
-    protected function headers(array $headers, string $type): array
+    protected function headers(array $headers, string $type): array|NodeResult
     {
         $sent = [];
 
@@ -197,7 +210,13 @@ class RespondToWebhook extends Node
                 continue;
             }
 
-            $sent[$name] = is_scalar($value) || $value === null ? (string) $value : (string) json_encode($value);
+            $value = is_scalar($value) || $value === null ? (string) $value : (string) json_encode($value, JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
+
+            if (! preg_match('/^[!#$%&\'*+\-.^_`|~0-9A-Za-z]+$/', $name) || preg_match('/[\r\n\0]/', $value) || ! mb_check_encoding($value, 'UTF-8')) {
+                return NodeResult::fail(__('nodes.respond_to_webhook.header_cannot_be_sent', ['header' => $name]), retryable: false);
+            }
+
+            $sent[$name] = $value;
         }
 
         $hasType = array_any(array_keys($sent), fn (string $name) => strtolower($name) === 'content-type');

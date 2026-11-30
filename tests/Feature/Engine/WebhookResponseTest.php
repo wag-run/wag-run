@@ -248,6 +248,36 @@ class WebhookResponseTest extends TestCase
         $this->assertNull($responses->close($answered), 'An answer is handed over only once.');
     }
 
+    public function test_an_answer_that_lands_after_the_run_ended_is_still_sent_once(): void
+    {
+        $responses = app(WebhookResponses::class);
+        $execution = $this->pausedRun();
+        app(Engine::class)->cancel($execution);
+        $responses->respond($execution, ['status' => 201, 'headers' => [], 'body' => 'late']);
+
+        $this->assertSame('late', $responses->wait($execution)['body']);
+        $this->assertNull($execution->refresh()->response);
+    }
+
+    public function test_a_run_cancelled_before_answering_closes_so_no_later_answer_lands(): void
+    {
+        $responses = app(WebhookResponses::class);
+        $execution = $this->pausedRun();
+        app(Engine::class)->cancel($execution);
+
+        $this->assertSame(500, $responses->wait($execution)['status']);
+        $this->assertSame(WebhookResponses::NOT_WAITING, $responses->respond($execution, ['status' => 200, 'headers' => [], 'body' => 'too late']));
+    }
+
+    public function test_a_skipped_run_is_answered_with_the_202_as_before(): void
+    {
+        $url = $this->hook(['later' => ['pause', ['minutes' => 60]], 'reply' => $this->respond()], ['hook->later', 'later->reply']);
+        Workflow::query()->update(['concurrency' => 'skip']);
+
+        $this->postJson($url)->assertAccepted()->assertJson(['status' => 'waiting']);
+        $this->postJson($url)->assertAccepted()->assertJson(['status' => 'skipped']);
+    }
+
     public function test_the_sweep_clears_answers_left_undelivered(): void
     {
         $responses = app(WebhookResponses::class);

@@ -69,10 +69,11 @@ class WebhookResponses
 
     /**
      * Headers a workflow may not set on its answer, in lower case: cookies
-     * for the app's own origin, the sandbox the answer is sent in, and
+     * and site data for the app's own origin, the sandbox the answer is sent
+     * in, and
      * headers the server works out itself.
      */
-    public const REFUSED_HEADERS = ['set-cookie', 'content-security-policy', 'content-length', 'transfer-encoding', 'connection'];
+    public const REFUSED_HEADERS = ['set-cookie', 'clear-site-data', 'content-security-policy', 'content-length', 'transfer-encoding', 'connection'];
 
     /**
      * Whether a caller can be waiting for this run's answer: a live run
@@ -120,7 +121,7 @@ class WebhookResponses
         $updated = Execution::query()
             ->whereKey($execution->id)
             ->whereNull('response_state')
-            ->update(['response_state' => self::RESPONDED, 'response' => Crypt::encryptString((string) json_encode($response))]);
+            ->update(['response_state' => self::RESPONDED, 'response' => Crypt::encryptString(json_encode($response, JSON_THROW_ON_ERROR))]);
 
         if ($updated === 1) {
             return null;
@@ -173,7 +174,9 @@ class WebhookResponses
             }
 
             if ($row->status->isFinished()) {
-                return $this->finished($row);
+                // A step a worker had already claimed can still answer
+                // after the run ended; closing settles who was first.
+                return $this->close($execution) ?? $this->finished($row);
             }
 
             if (now()->gte($deadline) || ($row->status === ExecutionStatus::Waiting && $this->waitsPastDeadline($row, $deadline))) {

@@ -595,4 +595,12 @@ class FlowNodesTest extends TestCase
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
         $this->assertStringStartsWith('The JSON body is not valid', $this->stepFor($execution, 'reply')->error['message']);
     }
+
+    public function test_respond_to_webhook_fails_on_a_header_it_cannot_send(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph(['headers' => ['X-Note' => "{{ 'one' ~ \"\\n\" ~ 'two' }}"]])));
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringStartsWith('The X-Note header cannot be sent', $this->stepFor($execution, 'reply')->error['message']);
+    }
 }

@@ -63,20 +63,21 @@ class WebhookController extends Controller
             return response()->json(['message' => $e->getMessage()], 413);
         }
 
-        $waits = WebhookTrigger::waitsForResponse($config);
-        $slot = $waits ? $responses->claimSlot() : null;
+        $execution = $engine->start($trigger->workflow, $payload, triggerType: 'webhook', triggerNodeId: $trigger->node_id, startedBy: RunChain::from($request));
+
+        if (($execution->error['code'] ?? null) === Engine::RUN_LIMIT_REACHED) {
+            return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value, 'message' => $execution->error['message']], 429, ['Retry-After' => '60']);
+        }
+
+        if (! WebhookTrigger::waitsForResponse($config) || $execution->status === ExecutionStatus::Skipped) {
+            return $this->accepted($execution);
+        }
+
+        // The slot is taken only now, so its lock outlasts the whole wait
+        // however long starting the run took.
+        $slot = $responses->claimSlot();
 
         try {
-            $execution = $engine->start($trigger->workflow, $payload, triggerType: 'webhook', triggerNodeId: $trigger->node_id, startedBy: RunChain::from($request));
-
-            if (($execution->error['code'] ?? null) === Engine::RUN_LIMIT_REACHED) {
-                return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value, 'message' => $execution->error['message']], 429, ['Retry-After' => '60']);
-            }
-
-            if (! $waits || $this->stoppedBeforeStarting($execution)) {
-                return $this->accepted($execution);
-            }
-
             $answer = $slot === null ? $responses->close($execution) : $responses->wait($execution);
 
             return $answer === null ? $this->accepted($execution->refresh()) : $this->answer($answer);
@@ -91,17 +92,6 @@ class WebhookController extends Controller
     protected function accepted(Execution $execution): JsonResponse
     {
         return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value], 202);
-    }
-
-    /**
-     * Whether the run ended before any step ran: skipped because one was
-     * already running, or stopped by the chain depth limit. Those are
-     * answered as they are without waiting.
-     */
-    protected function stoppedBeforeStarting(Execution $execution): bool
-    {
-        return $execution->status === ExecutionStatus::Skipped
-            || ($execution->status->isFinished() && $execution->steps()->doesntExist());
     }
 
     /**

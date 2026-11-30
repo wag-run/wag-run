@@ -197,7 +197,7 @@ Answers the request that started the run, when its [Webhook trigger](triggers.md
 | Setting | What it does |
 |---|---|
 | **Status code** | From 200 to 599. Defaults to 200. |
-| **Headers** | Headers to send, with placeholders. A redirect is a `302` with a `Location` header. `Set-Cookie`, `Content-Security-Policy`, `Content-Length`, `Transfer-Encoding`, and `Connection` can't be set. |
+| **Headers** | Headers to send, with placeholders. A redirect is a `302` with a `Location` header. `Set-Cookie`, `Clear-Site-Data`, `Content-Security-Policy`, `Content-Length`, `Transfer-Encoding`, and `Connection` can't be set. |
 | **Body** | **None**, **JSON** (the default), **Text**, or **HTML**. Sets the `Content-Type` header, unless you set one yourself. |
 | **Body content** | The body, with placeholders. A JSON body must be valid JSON once the placeholders are filled in. Up to 1 MB. |
 

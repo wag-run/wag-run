@@ -618,10 +618,12 @@ return [
     'respond_to_webhook' => [
         'body_content' => 'Body content',
         'body_content_help' => 'Placeholders are filled in with real values, secrets included, and sent to whoever called the webhook. If the trigger verifies requests by Nothing, anyone with the URL can read them.',
+        'body_is_not_text' => 'The body is not text. Send a file\'s contents as Text or HTML only if it is UTF-8 text.',
         'body_too_large' => 'The body is larger than :limit, the most a response may send.',
         'description' => 'Answers the request that started the run, when its Webhook trigger waits for the workflow\'s response. The run carries on after it.',
+        'header_cannot_be_sent' => 'The :header header cannot be sent: its name must be letters, numbers, and dashes, and its value one line of text.',
         'header_cannot_be_set' => 'the :header header cannot be set.',
-        'headers_help' => 'A redirect is a 302 with a Location header. Set-Cookie, Content-Security-Policy, Content-Length, Transfer-Encoding, and Connection cannot be set.',
+        'headers_help' => 'A redirect is a 302 with a Location header. Set-Cookie, Clear-Site-Data, Content-Security-Policy, Content-Length, Transfer-Encoding, and Connection cannot be set.',
         'html' => 'HTML',
         'json' => 'JSON',
         'json_body_is_not_valid' => 'The JSON body is not valid: :error',
