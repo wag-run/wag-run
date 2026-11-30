@@ -53,6 +53,7 @@ class WorkflowServiceProvider extends ServiceProvider
         Actions\Approval::class,
         Actions\Task::class,
         Actions\Terminate::class,
+        Actions\RespondToWebhook::class,
         Actions\SendEmail::class,
         Actions\SendNotification::class,
         Actions\ChatMessage::class,
