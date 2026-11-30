@@ -17,6 +17,7 @@ use App\Services\Invitations;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -186,6 +187,25 @@ class OidcSignInTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertFalse($user->isOrgAdmin());
         $this->assertSame(["From's workspace"], $user->accessibleWorkspaces()->pluck('name')->all());
+    }
+
+    public function test_a_sign_in_reads_the_providers_domains_once(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $redirect = $this->get(route('oidc.redirect', $this->provider));
+        parse_str((string) parse_url((string) $redirect->headers->get('Location'), PHP_URL_QUERY), $authorization);
+        $this->tokenClaims = ['iss' => self::ISSUER, 'aud' => 'wag-run', 'sub' => 'user-1', 'exp' => time() + 300, 'nonce' => $authorization['nonce'], 'email' => 'ada@example.com', 'email_verified' => true, 'name' => 'Ada'];
+
+        $domainQueries = 0;
+        DB::listen(function ($query) use (&$domainQueries) {
+            $domainQueries += str_contains($query->sql, '"oidc_domains"') ? 1 : 0;
+        });
+
+        $this->get(route('oidc.callback', [$this->provider, 'code' => 'code-xyz', 'state' => $authorization['state']]))->assertRedirect(route('dashboard'));
+
+        $this->assertSame(1, $domainQueries);
     }
 
     public function test_deactivated_users_cannot_sign_in(): void
