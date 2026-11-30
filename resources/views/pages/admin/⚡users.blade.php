@@ -88,11 +88,13 @@ new class extends Component {
         Flux::toast(text: __('admin.users.user_reactivated'));
     }
 
-    public function resetTwoFactor(string $userId, DisableTwoFactorAuthentication $disable): void
+    public function resetTwoFactor(string $userId, DisableTwoFactorAuthentication $disable, UserDirectory $directory): void
     {
         $this->authorize('org-admin');
 
         $user = $this->findUser($userId);
+        abort_unless($directory->controlsCredentialsOf($user), 403);
+
         $disable($user);
         Audit::record('user.two_factor_reset', $user, label: $user->email);
 
@@ -105,8 +107,17 @@ new class extends Component {
         abort_unless(Organization::current()->password_sign_in, 404);
 
         $user = $this->findUser($userId);
+        abort_unless($directory->controlsCredentialsOf($user), 403);
+
         $this->resetLink = $directory->passwordResetLink($user);
         $this->resetLinkFor = $user->email;
+    }
+
+    public function deleteAccount(string $userId, UserDirectory $directory): void
+    {
+        $this->authorize('org-admin');
+        $directory->deleteManaged($this->findUser($userId));
+        Flux::toast(text: __('admin.users.account_deleted'));
     }
 
     protected function findUser(string $id): User
@@ -162,7 +173,12 @@ new class extends Component {
                 @foreach ($this->users as $listedUser)
                     @php($membership = $listedUser->membership)
                     <flux:table.row :key="$listedUser->id">
-                        <flux:table.cell>{{ $listedUser->name }}</flux:table.cell>
+                        <flux:table.cell>
+                            {{ $listedUser->name }}
+                            @if ($listedUser->isManaged())
+                                <flux:badge size="sm" class="ms-1">{{ __('admin.users.managed') }}</flux:badge>
+                            @endif
+                        </flux:table.cell>
                         <flux:table.cell>{{ $listedUser->email }}</flux:table.cell>
                         <flux:table.cell>
                             <flux:badge size="sm" :color="$membership->role === OrgRole::Admin ? 'indigo' : 'zinc'">{{ $membership->role->label() }}</flux:badge>
@@ -183,15 +199,21 @@ new class extends Component {
                                     @else
                                         <flux:menu.item wire:click="promote('{{ $listedUser->id }}')">{{ __('admin.users.promote_to_organization_admin') }}</flux:menu.item>
                                     @endif
-                                    @if (\App\Models\Organization::current()->password_sign_in)
+                                    @php($controlsCredentials = app(\App\Services\UserDirectory::class)->controlsCredentialsOf($listedUser))
+                                    @if (\App\Models\Organization::current()->password_sign_in && $controlsCredentials)
                                         <flux:menu.item icon="key" wire:click="generateResetLink('{{ $listedUser->id }}')">{{ __('admin.users.generate_password_reset_link') }}</flux:menu.item>
                                     @endif
-                                    @if ($listedUser->hasTwoFactorSetUp())
+                                    @if ($listedUser->hasTwoFactorSetUp() && $controlsCredentials)
                                         <flux:menu.item icon="shield-exclamation" x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.users.reset_two_factor'), 'message' => __('admin.users.reset_two_factor_for_name', ['name' => $listedUser->name]), 'confirm' => __('admin.users.reset_two_factor')]) }}).then((ok) => ok && $wire.resetTwoFactor('{{ $listedUser->id }}'))">{{ __('admin.users.reset_two_factor') }}</flux:menu.item>
                                     @endif
                                     <flux:menu.separator />
                                     @if ($membership->deactivated_at)
                                         <flux:menu.item wire:click="reactivate('{{ $listedUser->id }}')">{{ __('admin.users.reactivate') }}</flux:menu.item>
+                                        @if ($listedUser->isManaged())
+                                            <flux:menu.item variant="danger" icon="trash" x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.users.delete_account'), 'message' => __('admin.users.delete_name_s_account_their', ['name' => $listedUser->name]), 'confirm' => __('admin.users.delete_account')]) }}).then((ok) => ok && $wire.deleteAccount('{{ $listedUser->id }}'))">
+                                                {{ __('admin.users.delete_account') }}
+                                            </flux:menu.item>
+                                        @endif
                                     @else
                                         <flux:menu.item variant="danger" x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.users.deactivate_user'), 'message' => __('admin.users.deactivate_name_they_are_signed', ['name' => $listedUser->name]), 'confirm' => __('admin.users.deactivate')]) }}).then((ok) => ok && $wire.deactivate('{{ $listedUser->id }}'))">
                                             {{ __('admin.users.deactivate') }}

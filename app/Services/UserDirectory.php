@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Enums\OrgRole;
+use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use App\Support\Audit;
@@ -60,6 +61,43 @@ class UserDirectory
         Audit::record('user.password_reset_link_generated', $user);
 
         return route('password.reset', ['token' => $token, 'email' => $user->email]);
+    }
+
+    /**
+     * Whether the organization's admins may reset the user's password or
+     * two-factor. On the hosted version a shared account may be the person's
+     * in other organizations too, so only an organization whose provider owns
+     * their email's domain, and so could reset it from their inbox anyway,
+     * controls it. A managed account has neither.
+     */
+    public function controlsCredentialsOf(User $user): bool
+    {
+        if ($user->isManaged()) {
+            return false;
+        }
+
+        return config('app.self_hosted')
+            || $this->organization()->oidcProviders()->where('enabled', true)->get()->contains(fn (OidcProvider $provider) => $provider->ownsEmail($user->email));
+    }
+
+    /**
+     * Delete a deactivated account managed by the organization, which has
+     * nowhere else to live.
+     *
+     * @throws ValidationException for anyone else
+     */
+    public function deleteManaged(User $user): void
+    {
+        $organization = $this->organization();
+
+        if ($user->managed_by_organization_id !== $organization->id || $user->isActiveIn($organization)) {
+            throw ValidationException::withMessages(['user' => __('admin.users.only_deactivated_managed_accounts_can')]);
+        }
+
+        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->delete();
+
+        Audit::record('user.deleted', null, label: $user->email);
     }
 
     /**

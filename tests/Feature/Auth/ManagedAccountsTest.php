@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\OrgRole;
+use App\Models\OidcDomain;
 use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
@@ -128,5 +129,42 @@ class ManagedAccountsTest extends TestCase
             ->set('email', 'shared-only@agency.example')
             ->call('updateProfileInformation')
             ->assertHasNoErrors();
+    }
+
+    public function test_on_the_hosted_version_admins_reset_credentials_only_for_accounts_their_organization_controls(): void
+    {
+        $this->acme->update(['password_sign_in' => true]);
+        $admin = User::factory()->create();
+        $admin->organizations()->attach($this->acme, ['role' => OrgRole::Admin->value]);
+        $admin->forceFill(['current_organization_id' => $this->acme->id])->save();
+        $outsider = User::factory()->withTwoFactor()->create(['email' => 'sam@elsewhere.example']);
+        $outsider->organizations()->attach($this->acme, ['role' => OrgRole::Member->value]);
+
+        Livewire::actingAs($admin)->test('pages::admin.users')->call('generateResetLink', $outsider->id)->assertForbidden();
+        Livewire::actingAs($admin)->test('pages::admin.users')->call('resetTwoFactor', $outsider->id)->assertForbidden();
+        Livewire::actingAs($admin)->test('pages::admin.users')->call('generateResetLink', $this->managed->id)->assertForbidden();
+
+        $provider = OidcProvider::factory()->for($this->acme)->create();
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'elsewhere.example', 'verified_at' => now()]);
+
+        Livewire::actingAs($admin)->test('pages::admin.users')->call('generateResetLink', $outsider->id)->assertSet('resetLinkFor', 'sam@elsewhere.example');
+    }
+
+    public function test_admins_delete_a_managed_account_once_it_is_deactivated(): void
+    {
+        $admin = User::factory()->create();
+        $admin->organizations()->attach($this->acme, ['role' => OrgRole::Admin->value]);
+        $admin->forceFill(['current_organization_id' => $this->acme->id])->save();
+
+        Livewire::actingAs($admin)->test('pages::admin.users')->call('deleteAccount', $this->managed->id)->assertHasErrors('user');
+        $this->assertModelExists($this->managed);
+
+        Livewire::actingAs($admin)->test('pages::admin.users')
+            ->call('deactivate', $this->managed->id)
+            ->call('deleteAccount', $this->managed->id)
+            ->assertHasNoErrors();
+
+        $this->assertModelMissing($this->managed);
+        $this->assertModelExists($this->shared);
     }
 }

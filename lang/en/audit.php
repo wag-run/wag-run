@@ -63,6 +63,7 @@ return [
             'demoted' => 'User demoted',
             'deactivated' => 'User deactivated',
             'reactivated' => 'User reactivated',
+            'deleted' => 'Account deleted',
             'password_reset_link_generated' => 'Password reset link generated',
             'two_factor_reset' => 'Two-factor authentication reset',
         ],
