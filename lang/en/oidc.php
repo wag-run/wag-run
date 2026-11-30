@@ -2,6 +2,7 @@
 
 return [
     'could_not_reach_name' => 'Could not reach :name.',
+    'host_is_not_on_the_internet' => ':host can\'t be used for sign-in: it doesn\'t resolve to a public internet address.',
     'id_token_from_name_could' => 'The ID token from :name could not be read.',
     'id_token_from_name_failed' => 'The ID token from :name failed its :check check.',
     'issuer_in_name_s_discovery' => 'The issuer in :name\'s discovery document does not match the configured issuer.',

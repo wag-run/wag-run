@@ -49,6 +49,25 @@ class SignInProvidersTest extends TestCase
         $this->assertSame(0, OidcProvider::count());
     }
 
+    public function test_plain_http_on_localhost_is_accepted_only_on_a_self_hosted_install(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $form = fn () => Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->set('name', 'Local')
+            ->set('issuer', 'http://localhost:9000')
+            ->set('clientId', 'wag-run')
+            ->set('clientSecret', 'shh')
+            ->call('save');
+
+        config(['app.self_hosted' => false]);
+        $form()->assertHasErrors('issuer');
+        $this->assertSame(0, OidcProvider::count());
+
+        config(['app.self_hosted' => true]);
+        $form()->assertHasNoErrors();
+        $this->assertSame(1, OidcProvider::count());
+    }
+
     public function test_editing_keeps_the_secret_and_the_redirect_uri_when_left_alone(): void
     {
         $admin = User::factory()->orgAdmin()->create();
