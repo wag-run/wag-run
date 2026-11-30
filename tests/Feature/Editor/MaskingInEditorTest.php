@@ -43,6 +43,21 @@ class MaskingInEditorTest extends TestCase
         return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $this->workflow]);
     }
 
+    /**
+     * @param  array<string, mixed>  $graph
+     * @return array<string, mixed>
+     */
+    private function withNeverMask(array $graph, string $nodeId, string $path): array
+    {
+        foreach ($graph['nodes'] as $index => $node) {
+            if ($node['id'] === $nodeId) {
+                $graph['nodes'][$index]['masking'] = ['never' => [$path]];
+            }
+        }
+
+        return $graph;
+    }
+
     public function test_the_masking_tab_lists_what_the_last_run_masked_and_why_with_a_count(): void
     {
         $this->editor()->call('selectNode', 'start')->assertSee(__('workflows.edit.masking.no_run_yet'));
@@ -98,6 +113,19 @@ class MaskingInEditorTest extends TestCase
             ->assertSet('lastRunMasking.rows', [['path' => 'body.copy', 'reason' => __('workflows.edit.masking.reason_known'), 'can_unmask' => false, 'never' => false]])
             ->assertSet('lastRunMasking.count', 1)
             ->assertDontSeeHtml('data-test="dont-mask"');
+    }
+
+    public function test_what_never_mask_let_through_is_not_listed_or_masked_on_later_nodes(): void
+    {
+        $this->workflow = $this->publishedWorkflow($this->withNeverMask($this->workflow->draft()->toArray(), 'start', 'body.next_page_token'), $this->workspace);
+        $this->runWorkflow($this->workflow, ['body' => ['next_page_token' => 'cursor-2', 'token' => 'tok-1']]);
+
+        $editor = $this->editor()->call('selectNode', 'login')
+            ->assertSet('lastRunMasking.rows', [])
+            ->assertSet('lastRunMasking.count', 0);
+
+        $preview = data_get($editor->call('previewTemplate', '{{ trigger.body }}')->effects, 'returns.0');
+        $this->assertSame(['next_page_token' => 'cursor-2', 'token' => Redactor::MASK], json_decode($preview['value'], true));
     }
 
     public function test_a_name_masked_inside_json_text_is_named(): void

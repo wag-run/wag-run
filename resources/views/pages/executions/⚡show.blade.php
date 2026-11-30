@@ -110,7 +110,7 @@ new class extends Component {
     #[Computed]
     public function redactor(): Redactor
     {
-        return Redactor::forWorkspace($this->workspace);
+        return Redactor::forShowing($this->workspace, $this->execution);
     }
 
     #[Computed]
