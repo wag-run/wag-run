@@ -14,7 +14,8 @@ use Illuminate\Support\Str;
  * the organization the email belongs to:
  *
  * 1. The email has an account: the organization it last worked in, or the
- *    first it's active in.
+ *    first it's active in. An email with a managed account in an
+ *    organization (see {@see User::managingOrganization()}) counts as in it.
  * 2. Otherwise a provider claims the email's domain: that provider's organization.
  * 3. Otherwise none, and the page offers only the password, the default.
  *
@@ -43,14 +44,15 @@ class SignInOptions
      */
     public function organizationsOf(string $email): Collection
     {
-        $user = User::query()->where('email', Str::lower(trim($email)))->first();
-
-        return $user ? $user->organizations()->wherePivotNull('deactivated_at')->orderBy('name')->get() : new Collection;
+        return Organization::query()
+            ->whereHas('users', fn ($query) => $query->where('email', Str::lower(trim($email)))->where('organization_user.deactivated_at', null))
+            ->orderBy('name')
+            ->get();
     }
 
     public function organizationFor(string $email): ?Organization
     {
-        $user = User::query()->where('email', Str::lower(trim($email)))->first();
+        $user = User::query()->shared()->where('email', Str::lower(trim($email)))->first();
 
         if ($user) {
             $active = $user->organizations()->wherePivotNull('deactivated_at');
@@ -63,7 +65,22 @@ class SignInOptions
             }
         }
 
-        return $this->domainOwner($email)?->organization;
+        return $this->organizationsOf($email)->first() ?? $this->domainOwner($email)?->organization;
+    }
+
+    /**
+     * Whether the email can sign in to the organization with a password. A
+     * managed account never can, so an organization where the email has one
+     * offers only its providers.
+     */
+    public function passwordAllowedIn(string $email, ?Organization $organization): bool
+    {
+        if (! $organization) {
+            return true;
+        }
+
+        return $organization->password_sign_in
+            && ! User::query()->managedBy($organization)->where('email', Str::lower(trim($email)))->exists();
     }
 
     /**
@@ -116,7 +133,7 @@ class SignInOptions
             'organization' => $organization,
             'providers' => $providers,
             'claimingProvider' => $providers->first(fn (OidcProvider $provider) => $this->claims($provider, $domain)),
-            'passwordAllowed' => $organization->password_sign_in ?? true,
+            'passwordAllowed' => $this->passwordAllowedIn($email, $organization),
         ];
     }
 

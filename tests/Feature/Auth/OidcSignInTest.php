@@ -11,6 +11,7 @@ use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Invitations;
 use App\Support\OidcClient;
@@ -317,23 +318,6 @@ class OidcSignInTest extends TestCase
         $this->assertSame('ada@example.com', User::sole()->email);
     }
 
-    public function test_on_the_hosted_version_linking_an_existing_account_needs_a_verified_domain(): void
-    {
-        config(['app.self_hosted' => false]);
-        $this->provider->update(['trust_email' => true]);
-        $domain = OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
-        $user = User::factory()->create(['email' => 'ada@example.com']);
-        $user->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
-
-        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors('email');
-        $this->assertGuest();
-
-        $domain->update(['verified_at' => now()]);
-
-        $this->signInWith()->assertRedirect(route('dashboard'));
-        $this->assertAuthenticatedAs($user);
-    }
-
     public function test_signing_in_accepts_every_pending_invitation_to_the_providers_organization(): void
     {
         $first = Workspace::factory()->for($this->provider->organization)->create();
@@ -394,25 +378,120 @@ class OidcSignInTest extends TestCase
         $this->assertTrue(Invitation::findByToken($token)->isPending());
     }
 
-    public function test_on_the_hosted_version_an_invitation_creates_an_account_only_on_the_providers_verified_domains(): void
+    public function test_on_the_hosted_version_a_provider_on_its_verified_domain_links_the_shared_account(): void
     {
         config(['app.self_hosted' => false]);
         $this->provider->update(['trust_email' => true]);
-        $token = $this->invite();
-
-        $this->get(route('invitations.show', $token))->assertOk();
-        $this->signInWith()
-            ->assertRedirect(route('login'))
-            ->assertSessionHasErrors(['email' => "Acme ID can't create an account for this email address. Open your invitation to join another way."]);
-        $this->assertNull(User::firstWhere('email', 'ada@example.com'));
-
         OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        $user->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
 
         $this->signInWith()->assertRedirect(route('dashboard'));
 
-        $user = User::firstWhere('email', 'ada@example.com');
         $this->assertAuthenticatedAs($user);
-        $this->assertTrue($user->hasVerifiedEmail());
-        $this->assertFalse(Invitation::findByToken($token)->isPending());
+        $this->assertFalse($user->refresh()->isManaged());
+    }
+
+    public function test_on_the_hosted_version_an_invitation_off_the_providers_domains_gets_a_managed_account(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['trust_email' => true]);
+        $other = Organization::factory()->create();
+        $shared = User::factory()->create(['email' => 'ada@example.com']);
+        $shared->organizations()->attach($other, ['role' => 'member']);
+        $workspace = Workspace::factory()->for($this->provider->organization)->create();
+        $this->invite(workspace: $workspace);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $managed = User::query()->managedBy($this->provider->organization_id)->sole();
+        $this->assertAuthenticatedAs($managed);
+        $this->assertSame('ada@example.com', $managed->email);
+        $this->assertTrue($managed->hasVerifiedEmail());
+        $this->assertSame(WorkspaceRole::Editor, $managed->roleIn($workspace));
+        $this->assertFalse($shared->refresh()->organizations()->whereKey($this->provider->organization_id)->exists());
+        $this->assertDatabaseMissing('oidc_identities', ['user_id' => $shared->id]);
+
+        // Sign out, and start the next request with a fresh guard, as a real one would.
+        $this->post(route('logout'));
+        $this->app['auth']->forgetGuards();
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($managed);
+        $this->assertSame(1, User::query()->managedBy($this->provider->organization_id)->count());
+    }
+
+    public function test_on_the_hosted_version_a_member_off_the_providers_domains_moves_to_a_managed_account(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['trust_email' => true]);
+        $other = Organization::factory()->create();
+        $workspace = Workspace::factory()->for($this->provider->organization)->create();
+        $elsewhere = Workspace::factory()->for($other)->create();
+        $shared = User::factory()->create(['email' => 'ada@example.com', 'current_organization_id' => $this->provider->organization_id]);
+        $shared->organizations()->attach($this->provider->organization_id, ['role' => 'admin']);
+        $shared->organizations()->attach($other, ['role' => 'member']);
+        $shared->workspaces()->attach($workspace, ['role' => 'editor']);
+        $shared->workspaces()->attach($elsewhere, ['role' => 'editor']);
+        $workflow = Workflow::factory()->for($workspace)->create(['owner_id' => $shared->id]);
+        $theirs = Workflow::factory()->for($elsewhere)->create(['owner_id' => $shared->id]);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $managed = User::query()->managedBy($this->provider->organization_id)->sole();
+        $this->assertAuthenticatedAs($managed);
+        $this->assertSame(OrgRole::Admin, $managed->membershipIn($this->provider->organization_id)->role);
+        $this->assertSame('editor', $managed->workspaces()->whereKey($workspace->id)->sole()->membership->role->value);
+        $this->assertSame($managed->id, $workflow->refresh()->owner_id);
+
+        $shared->refresh();
+        $this->assertFalse($shared->organizations()->whereKey($this->provider->organization_id)->exists());
+        $this->assertTrue($shared->isActiveIn($other));
+        $this->assertSame(WorkspaceRole::Editor, $shared->roleIn($elsewhere));
+        $this->assertSame($shared->id, $theirs->refresh()->owner_id);
+        $this->assertNull($shared->current_organization_id);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.managed_account_moved', 'user_id' => $managed->id]);
+    }
+
+    public function test_a_provider_that_stops_owning_the_domain_moves_a_linked_person_to_a_managed_account(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['trust_email' => true]);
+        $domain = OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $shared = User::factory()->create(['email' => 'ada@example.com']);
+        $shared->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $shared->id, 'subject' => 'user-1']);
+
+        $domain->delete();
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $managed = User::query()->managedBy($this->provider->organization_id)->sole();
+        $this->assertAuthenticatedAs($managed);
+        $this->assertDatabaseHas('oidc_identities', ['subject' => 'user-1', 'user_id' => $managed->id]);
+        $this->assertFalse($shared->refresh()->organizations()->whereKey($this->provider->organization_id)->exists());
+    }
+
+    public function test_on_the_hosted_version_an_unverified_email_gets_no_managed_account(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->invite();
+
+        $this->signInWith(['email_verified' => false])
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => 'Acme ID has not verified your email address, so it cannot sign you in. Ask an admin to check the provider.']);
+
+        $this->assertNull(User::firstWhere('email', 'ada@example.com'));
+    }
+
+    public function test_on_the_hosted_version_someone_off_the_providers_domains_with_no_invitation_gets_no_account(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['trust_email' => true]);
+        $shared = User::factory()->create(['email' => 'ada@example.com']);
+        $shared->organizations()->attach(Organization::factory()->create(), ['role' => 'member']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->assertSame(0, User::query()->managedBy($this->provider->organization_id)->count());
     }
 }

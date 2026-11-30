@@ -101,6 +101,10 @@ class Invitations
             throw ValidationException::withMessages(['invitation' => __('invitations.this_invitation_was_sent_to')]);
         }
 
+        if ($user->isManaged() && $user->managed_by_organization_id !== $invitation->organization_id) {
+            throw ValidationException::withMessages(['invitation' => __('invitations.this_account_belongs_to', ['name' => $user->managingOrganization->name])]);
+        }
+
         DB::transaction(function () use ($invitation, $user) {
             if (! $user->organizations()->whereKey($invitation->organization_id)->exists()) {
                 $user->organizations()->attach($invitation->organization_id, ['role' => $invitation->org_role->value]);

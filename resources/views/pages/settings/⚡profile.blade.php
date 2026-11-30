@@ -36,7 +36,7 @@ new class extends Component {
             $this->email = Str::lower($this->email);
         }
 
-        $validated = $this->validate($this->profileRules($user->id));
+        $validated = $this->validate($this->profileRules($user->id, $user->managed_by_organization_id));
 
         $user->fill($validated);
 
@@ -77,6 +77,7 @@ new class extends Component {
     public function showDeleteUser(): bool
     {
         return Organization::allowsAccountDeletion()
+            && ! Auth::user()->isManaged()
             && (! Auth::user() instanceof MustVerifyEmail
                 || (Auth::user() instanceof MustVerifyEmail && Auth::user()->hasVerifiedEmail()));
     }

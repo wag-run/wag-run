@@ -32,7 +32,9 @@ new class extends Component {
      */
     public function mount(DisableTwoFactorAuthentication $disableTwoFactorAuthentication): void
     {
-        abort_unless(Organization::current()->password_sign_in ?? true, 404);
+        // It only holds the password and two-factor, and a managed account
+        // signs in through its organization's provider instead.
+        abort_unless((Organization::current()->password_sign_in ?? true) && ! auth()->user()->isManaged(), 404);
 
         $this->canManageTwoFactor = Features::canManageTwoFactorAuthentication()
             && Organization::current()?->twoFactorPolicy() !== TwoFactorPolicy::Disabled;

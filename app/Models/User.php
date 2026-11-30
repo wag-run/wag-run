@@ -10,10 +10,12 @@ use App\Enums\WorkspaceRole;
 use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyEmailNotification;
+use App\Services\OidcSignIn;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -39,6 +41,7 @@ use Laravel\Passport\HasApiTokens;
  * @property string|null $remember_token
  * @property int|null $current_workspace_id
  * @property string|null $current_organization_id
+ * @property string|null $managed_by_organization_id the organization a managed account belongs to
  * @property array<string, array{database?: bool, mail?: bool}>|null $notification_preferences
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -133,6 +136,45 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     public function currentOrganization(): BelongsTo
     {
         return $this->belongsTo(Organization::class, 'current_organization_id');
+    }
+
+    /**
+     * The organization a managed account belongs to. On the hosted version,
+     * someone signed in by an organization's provider at an email domain it
+     * doesn't own gets an account of that organization's own, so the
+     * organization never reaches the account they use elsewhere. A managed
+     * account is in that organization only, and signs in only through its
+     * providers. See {@see OidcSignIn}.
+     *
+     * @return BelongsTo<Organization, $this>
+     */
+    public function managingOrganization(): BelongsTo
+    {
+        return $this->belongsTo(Organization::class, 'managed_by_organization_id');
+    }
+
+    public function isManaged(): bool
+    {
+        return $this->managed_by_organization_id !== null;
+    }
+
+    /**
+     * Accounts that aren't managed by an organization: one per email, and
+     * the only ones that sign in with a password.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeShared(Builder $query): void
+    {
+        $query->whereNull('managed_by_organization_id');
+    }
+
+    /**
+     * @param  Builder<User>  $query
+     */
+    public function scopeManagedBy(Builder $query, Organization|string $organization): void
+    {
+        $query->where('managed_by_organization_id', $organization instanceof Organization ? $organization->id : $organization);
     }
 
     /**

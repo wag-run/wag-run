@@ -2,7 +2,7 @@
     <div class="me-10 w-full pb-4 md:w-[220px]">
         <flux:navlist aria-label="{{ __('navigation.preferences') }}">
             <flux:navlist.item :href="route('profile.edit')" wire:navigate>{{ __('common.profile') }}</flux:navlist.item>
-            @if (\App\Models\Organization::current()->password_sign_in ?? true)
+            @if ((\App\Models\Organization::current()->password_sign_in ?? true) && ! auth()->user()->isManaged())
                 <flux:navlist.item :href="route('security.edit')" wire:navigate>{{ __('settings.layout.security') }}</flux:navlist.item>
             @endif
             <flux:navlist.item :href="route('appearance.edit')" wire:navigate>{{ __('common.appearance') }}</flux:navlist.item>

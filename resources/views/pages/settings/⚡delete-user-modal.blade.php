@@ -12,7 +12,8 @@ new class extends Component {
      */
     public function deleteUser(Logout $logout, UserDirectory $directory): void
     {
-        abort_unless(Organization::allowsAccountDeletion(), 403);
+        // A managed account belongs to its organization, whose admins remove it.
+        abort_unless(Organization::allowsAccountDeletion() && ! Auth::user()->isManaged(), 403);
 
         $directory->ensureNotLastAdmin(Auth::user(), __('settings.delete_user_modal.you_are_the_last_organization'));
 
