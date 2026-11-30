@@ -54,6 +54,8 @@ return new class extends Migration
             $table->unsignedBigInteger('parent_step_id')->nullable()->index();
             $table->unsignedSmallInteger('chain_depth')->default(1);
             $table->boolean('is_test')->default(false);
+            $table->string('response_state', 20)->nullable();
+            $table->text('response')->nullable();
             $table->timestamp('started_at')->nullable();
             $table->timestamp('finished_at')->nullable();
             $table->timestamps();

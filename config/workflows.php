@@ -45,4 +45,19 @@ return [
         'max_value_bytes' => 64 * 1024,
         'max_count' => 50,
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Webhook responses
+    |--------------------------------------------------------------------------
+    |
+    | A Webhook trigger set to wait for the workflow's response holds its
+    | caller's request, and the web worker answering it, for up to 30
+    | seconds. max_waiting caps how many can be held at once, so the rest
+    | of the app keeps workers free; past it, callers get the 202 at once.
+    |
+    */
+    'webhooks' => [
+        'max_waiting' => (int) env('WEBHOOK_MAX_WAITING', 8),
+    ],
 ];
