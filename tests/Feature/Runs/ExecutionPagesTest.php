@@ -4,6 +4,7 @@ namespace Tests\Feature\Runs;
 
 use App\Engine\Editor\CanvasMapper;
 use App\Engine\Editor\RunCanvas;
+use App\Engine\Redactor;
 use App\Enums\ExecutionStatus;
 use App\Enums\StepStatus;
 use App\Enums\WorkspaceRole;
@@ -187,6 +188,26 @@ class ExecutionPagesTest extends TestCase
             ->assertSee('key ******** {{ 1 + 1 }}')
             ->assertSee('key ******** 2')
             ->assertDontSee('sk_live_supersecret');
+    }
+
+    public function test_a_steps_input_as_written_leaves_what_the_run_let_through_unmasked(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+        $graph = $this->graph(
+            ['start' => 'core.manual_trigger', 'next' => ['core.compose', ['template' => '{{ 1 + 1 }} https://x.test/?access_token=cursor-2222']]],
+            ['start->next'],
+        );
+        $graph['nodes'][0]['masking'] = ['never' => ['values.cursor_token']];
+        $execution = $this->runWorkflow($this->publishedWorkflow($graph, $workspace), ['values' => ['cursor_token' => 'cursor-2222']]);
+
+        $this->assertSame(['cursor-2222'], $execution->let_through);
+
+        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
+            ->call('selectNode', 'next')
+            ->assertSeeHtml('data-test="step-settings"')
+            ->assertSee('{{ 1 + 1 }} https://x.test/?access_token=cursor-2222')
+            ->assertDontSee('access_token='.Redactor::MASK);
     }
 
     public function test_each_attempt_of_a_retried_step_can_be_opened(): void

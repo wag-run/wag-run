@@ -845,7 +845,7 @@ new class extends Component {
         $ranWith = MaskRules::for($ranGraph->has($node->id) ? $ranGraph->node($node->id) : null);
         $rows = [];
 
-        foreach (Redactor::forWorkspace($this->workspace)->explain($data, MaskRules::for($node), $ranWith) as $explained) {
+        foreach (Redactor::forShowing($this->workspace, $execution)->explain($data, MaskRules::for($node), $ranWith) as $explained) {
             $path = MaskPath::wildcard($explained['path']);
             $reason = match ($explained['reason']) {
                 'header' => __('workflows.edit.masking.reason_header', ['name' => $explained['detail']]),

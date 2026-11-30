@@ -48,6 +48,7 @@ return new class extends Migration
             $table->json('input')->nullable();
             $table->json('output')->nullable();
             $table->json('error')->nullable();
+            $table->json('let_through')->nullable();
             $table->foreignUuid('triggered_by')->nullable()->constrained('users')->nullOnDelete();
             $table->foreignUuid('cancelled_by')->nullable()->constrained('users')->nullOnDelete();
             $table->unsignedBigInteger('parent_step_id')->nullable()->index();

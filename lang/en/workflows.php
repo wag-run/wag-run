@@ -138,7 +138,7 @@ return [
             'always_mask' => 'Always mask',
             'always_help' => 'Paths in this node\'s output to mask whatever they hold. Use [*] for every item of a list.',
             'never_mask' => 'Never mask',
-            'never_help' => 'Paths in this node\'s output that look secret but aren\'t. Workspace secrets, credentials, and values masked elsewhere in the run are still masked.',
+            'never_help' => 'Paths in this node\'s output that look secret but aren\'t. What they let through stays unmasked for the rest of the run. Workspace secrets, credentials, and values masked elsewhere in the run are still masked.',
             'add' => 'Add',
             'remove_path' => 'Remove :path',
         ],

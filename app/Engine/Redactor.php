@@ -27,7 +27,10 @@ use App\Models\Workspace;
  *  - the node says so, with an "Always mask" path (MaskRules).
  *
  * A node's "Never mask" paths turn off the names and the shapes, but not
- * the known secrets (MaskRules).
+ * the known secrets (MaskRules). What such a path lets through is let
+ * through for the rest of the run, wherever it shows up again: a later
+ * step's input, a loop's items, another node's output (letThrough). An
+ * "Always mask" path and the known secrets still mask it.
  *
  * mask() returns the masked copy only, for what is only ever shown (a
  * step's input, an error). split() also returns the real values it
@@ -73,6 +76,18 @@ class Redactor
      * besides those with a secret-sounding name.
      */
     protected const SENSITIVE_QUERY_PARAMETERS = ['accesstoken', 'xamzsignature', 'xamzcredential', 'xamzsecuritytoken'];
+
+    /**
+     * A query parameter: group 1 is kept, group 2 is its name, group 3
+     * its value.
+     */
+    protected const QUERY_PARAMETER = '/([?&]([^=&#\s"\']+)=)([^&#\s"\']+)/';
+
+    /**
+     * A Basic authorization header's value: group 1 is kept, group 2 is
+     * masked when it decodes to "user:password".
+     */
+    protected const BASIC = '/(\bBasic\s+)([A-Za-z0-9+\/]{6,}={0,2})/';
 
     /**
      * Values that look like secrets. Group 1 is kept, group 2 is masked. A
@@ -121,11 +136,32 @@ class Redactor
     protected array $names = [];
 
     /**
+     * Values "Never mask" paths have let through, as keys.
+     *
+     * @var array<string, true>
+     */
+    protected array $letThrough = [];
+
+    /**
+     * What the split() under way would have masked at "Never mask" paths.
+     *
+     * @var list<string>
+     */
+    protected array $lettingThrough = [];
+
+    /**
      * @param  list<string>  $values  known secret values, longest first
      * @param  list<string>  $names  the organization's extra names to mask, as entered
+     * @param  list<mixed>  $letThrough  values "Never mask" paths have let through
      */
-    public function __construct(protected array $values = [], array $names = [])
+    public function __construct(protected array $values = [], array $names = [], array $letThrough = [])
     {
+        foreach ($letThrough as $value) {
+            if (is_string($value) && $value !== '') {
+                $this->letThrough[$value] = true;
+            }
+        }
+
         foreach ($names as $name) {
             $normalized = self::normalize($name);
             $text = trim($normalized, '*');
@@ -159,7 +195,29 @@ class Redactor
             }
         }
 
-        return new self(self::known($values), self::organizationNames($execution->workspace));
+        return new self(self::known($values), self::organizationNames($execution->workspace), $execution->let_through ?? []);
+    }
+
+    /**
+     * What forWorkspace() knows, plus what the run let through, for
+     * showing a run's data again once it is written: the run page, and
+     * the editor's preview and Masking tab.
+     */
+    public static function forShowing(Workspace $workspace, ?Execution $execution): self
+    {
+        return new self(self::known(self::workspaceValues($workspace)), self::organizationNames($workspace), $execution->let_through ?? []);
+    }
+
+    /**
+     * The values "Never mask" paths have let through: the run's own, and
+     * those this redactor has found since. They are not masked again by a
+     * name or by what they look like.
+     *
+     * @return list<string>
+     */
+    public function letThrough(): array
+    {
+        return array_map(strval(...), array_keys($this->letThrough));
     }
 
     /**
@@ -176,6 +234,9 @@ class Redactor
      * with its path, a list of keys and positions from $value's top, such
      * as ["body", "items", 3, "secret"]. The values found are added to
      * what this redactor knows, so they are masked in what it sees next.
+     * What a "Never mask" path let through is added to letThrough() once
+     * the whole value is done, so within $value a secret masked in one
+     * place is masked in every place, whatever the order of its keys.
      *
      * @return array{0: mixed, 1: list<array{path: list<string|int>, value: mixed}>}
      */
@@ -193,13 +254,22 @@ class Redactor
             $masked = $this->byValue($masked, [], $rules, true, $found);
         }
 
+        foreach ($this->lettingThrough as $candidate) {
+            if ($candidate !== '' && $candidate !== self::MASK && $this->maskKnown($candidate) === $candidate) {
+                $this->letThrough[$candidate] = true;
+            }
+        }
+
+        $this->lettingThrough = [];
+
         return [$masked, array_map(fn (array $entry) => ['path' => $entry['path'], 'value' => $entry['value']], $found)];
     }
 
     /**
      * Why each value in $value would be masked, without masking it: for a
      * name, at the key that matched; for an "Always mask" path, at each
-     * value. A value masked by an earlier run (it holds MASK) that the
+     * value; a name whose value the run let through is left out. A value
+     * masked by an earlier run (it holds MASK) that the
      * names don't explain is reported by the name masked inside it when it
      * is JSON text (in_json), as looking like a secret, or, when that
      * run's rules ($ranWith) had it in "Never mask", as holding a secret
@@ -336,15 +406,29 @@ class Redactor
             return $value;
         }
 
-        $byName = $matchedAt !== null && ! $rules->cancels($matchedAt, $path);
-
-        if ($byName || $rules->alwaysMasks($path)) {
+        if ($rules->alwaysMasks($path)) {
             $found[] = ['path' => $path, 'value' => $value];
 
             return self::MASK;
         }
 
-        return $value;
+        if ($matchedAt === null) {
+            return $value;
+        }
+
+        if ($rules->cancels($matchedAt, $path)) {
+            $this->lettingThrough[] = $value;
+
+            return $value;
+        }
+
+        if (isset($this->letThrough[$value])) {
+            return $value;
+        }
+
+        $found[] = ['path' => $path, 'value' => $value];
+
+        return self::MASK;
     }
 
     /**
@@ -370,6 +454,10 @@ class Redactor
             return $value;
         }
 
+        if ($neverMasked) {
+            array_push($this->lettingThrough, ...$this->looksSecretIn($value));
+        }
+
         $masked = $neverMasked ? $this->maskKnown($value) : $this->maskText($value);
 
         if ($masked !== $value) {
@@ -390,25 +478,67 @@ class Redactor
 
         foreach (self::PATTERNS as $pattern) {
             $text = (string) preg_replace_callback($pattern, function (array $match): string {
+                if (isset($this->letThrough[$match[2]])) {
+                    return $match[0];
+                }
+
                 $this->learn([$match[2]]);
 
                 return $match[1].self::MASK;
             }, $text);
         }
 
-        $text = (string) preg_replace_callback('/(\bBasic\s+)([A-Za-z0-9+\/]{6,}={0,2})/', function (array $match): string {
-            $decoded = base64_decode($match[2], true);
+        $text = (string) preg_replace_callback(self::BASIC, fn (array $match): string => $this->isBasicCredentials($match[2]) && ! isset($this->letThrough[$match[2]])
+            ? $match[1].self::MASK
+            : $match[0], $text);
 
-            return $decoded !== false && str_contains($decoded, ':') ? $match[1].self::MASK : $match[0];
-        }, $text);
+        return (string) preg_replace_callback(self::QUERY_PARAMETER, fn (array $match): string => $this->isSecretParameter($match[2]) && ! isset($this->letThrough[$match[3]])
+            ? $match[1].self::MASK
+            : $match[0], $text);
+    }
 
-        return (string) preg_replace_callback('/([?&]([^=&#\s"\']+)=)([^&#\s"\']+)/', function (array $match): string {
-            $name = rawurldecode($match[2]);
+    /**
+     * What maskText() would mask in a piece of text for its name or its
+     * shape: values under secret names in JSON text, and what looks like
+     * a secret.
+     *
+     * @return list<string>
+     */
+    protected function looksSecretIn(string $text): array
+    {
+        $secrets = array_filter(array_map(fn (array $entry) => $entry['value'], $this->underNamesInJson($text)), is_string(...));
 
-            return in_array(self::normalize($name), self::SENSITIVE_QUERY_PARAMETERS, true) || $this->nameMatch($name) !== null
-                ? $match[1].self::MASK
-                : $match[0];
-        }, $text);
+        foreach (self::PATTERNS as $pattern) {
+            preg_match_all($pattern, $text, $matches);
+            array_push($secrets, ...$matches[2]);
+        }
+
+        preg_match_all(self::BASIC, $text, $matches);
+        array_push($secrets, ...array_filter($matches[2], $this->isBasicCredentials(...)));
+
+        preg_match_all(self::QUERY_PARAMETER, $text, $matches, PREG_SET_ORDER);
+
+        foreach ($matches as $match) {
+            if ($this->isSecretParameter($match[2])) {
+                $secrets[] = $match[3];
+            }
+        }
+
+        return array_values($secrets);
+    }
+
+    protected function isBasicCredentials(string $encoded): bool
+    {
+        $decoded = base64_decode($encoded, true);
+
+        return $decoded !== false && str_contains($decoded, ':');
+    }
+
+    protected function isSecretParameter(string $encodedName): bool
+    {
+        $name = rawurldecode($encodedName);
+
+        return in_array(self::normalize($name), self::SENSITIVE_QUERY_PARAMETERS, true) || $this->nameMatch($name) !== null;
     }
 
     /**
@@ -427,21 +557,33 @@ class Redactor
      */
     protected function learnFromJson(string $text): void
     {
+        $this->learn(array_map(fn (array $entry) => $entry['value'], $this->underNamesInJson($text)));
+    }
+
+    /**
+     * The values under secret names in text that holds JSON, but for
+     * those already let through.
+     *
+     * @return list<array{path: list<string|int>, value: mixed}>
+     */
+    protected function underNamesInJson(string $text): array
+    {
         $trimmed = ltrim($text);
 
         if ($trimmed === '' || ! in_array($trimmed[0], ['{', '['], true)) {
-            return;
+            return [];
         }
 
         $decoded = json_decode($text, true);
 
         if (! is_array($decoded)) {
-            return;
+            return [];
         }
 
         $found = [];
         $this->byName($decoded, [], null, MaskRules::none(), $found);
-        $this->learn(array_map(fn (array $entry) => $entry['value'], $found));
+
+        return $found;
     }
 
     /**
@@ -462,12 +604,14 @@ class Redactor
                     $match = $pairName;
                 }
 
-                if ($match !== null && $this->holdsText($item)) {
+                $never = $match !== null && $rules->cancels($childPath, $childPath);
+
+                if ($match !== null && $this->holdsText($item, letThrough: $never)) {
                     $reasons[MaskPath::format($childPath)] = [
                         'path' => $childPath,
                         'reason' => $match[0],
                         'detail' => $match[1],
-                        'never' => $rules->cancels($childPath, $childPath),
+                        'never' => $never,
                         'in_json' => false,
                     ];
                 }
@@ -544,13 +688,17 @@ class Redactor
         return null;
     }
 
-    protected function holdsText(mixed $value): bool
+    /**
+     * Whether a value under a secret name holds text its name masks:
+     * any text, or with $letThrough false, any the run didn't let through.
+     */
+    protected function holdsText(mixed $value, bool $letThrough): bool
     {
         if (is_array($value)) {
-            return array_any($value, fn (mixed $item) => $this->holdsText($item));
+            return array_any($value, fn (mixed $item) => $this->holdsText($item, $letThrough));
         }
 
-        return is_string($value) && $value !== '';
+        return is_string($value) && $value !== '' && ($letThrough || ! isset($this->letThrough[$value]));
     }
 
     /**

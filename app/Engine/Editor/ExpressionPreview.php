@@ -59,7 +59,7 @@ class ExpressionPreview
         $this->files->scopeTo($workflow->workspace);
 
         try {
-            $value = Redactor::forWorkspace($workflow->workspace)->mask($this->templates->render($template, $data));
+            $value = Redactor::forShowing($workflow->workspace, $execution)->mask($this->templates->render($template, $data));
         } catch (TemplateError|RuntimeException $e) {
             return ['status' => 'error', 'value' => $e->getMessage(), 'type' => '', 'source' => $source];
         }
@@ -124,7 +124,7 @@ class ExpressionPreview
         $this->files->scopeTo($workflow->workspace);
 
         try {
-            $value = $this->variables->startingValue($variable, $data, Redactor::forWorkspace($workflow->workspace));
+            $value = $this->variables->startingValue($variable, $data, Redactor::forShowing($workflow->workspace, $execution));
         } catch (RuntimeException $e) {
             return ['status' => 'error', 'value' => $e->getMessage(), 'type' => '', 'source' => $source];
         }

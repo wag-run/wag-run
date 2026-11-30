@@ -185,6 +185,8 @@ Secret values show as `********` in run logs: on the run page, in the [API](api.
 
 Once a run has masked a value, it masks it wherever else it shows up in that run: a token a login step received is masked in a later step's URL, in a message, or in an error.
 
+The reverse holds too. Once a node's **Never mask** has let a value through, the run doesn't mask it again by its name or its shape: a placeholder in a workflow definition you list stays readable in the loop that goes through the definitions and in the step that saves them. A workspace secret or a credential is masked anyway, and so is anything in a later node's **Always mask**.
+
 Masking doesn't stop the workflow from using the values. While the run is going, later steps read the real ones: `{{ nodes.login.output.body.token }}` sends the real token in the next request, a token in a webhook body still reads as `{{ trigger.body.token }}`, and both keep working after a wait or an approval. The real values are kept encrypted only while the run is in progress, and are removed as soon as it completes, fails, is cancelled, or is skipped. Nobody can reveal them: finished runs and the editor's data preview show masks.
 
 Masking doesn't catch everything:

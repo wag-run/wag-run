@@ -25,6 +25,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $input
  * @property array<string, mixed>|null $output
  * @property array<string, mixed>|null $error
+ * @property list<string>|null $let_through values a node's "Never mask" let through, which the rest of the run doesn't mask by name or shape; never a known secret
  * @property string|null $triggered_by
  * @property string|null $cancelled_by
  * @property int|null $parent_step_id
@@ -37,7 +38,7 @@ use Illuminate\Support\Carbon;
  * @property-read Workspace $workspace
  * @property-read ExecutionStep|null $parentStep
  */
-#[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'triggered_by', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at'])]
+#[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'let_through', 'triggered_by', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at'])]
 class Execution extends Model
 {
     use HasUuids;
@@ -49,6 +50,7 @@ class Execution extends Model
             'input' => 'array',
             'output' => 'array',
             'error' => 'array',
+            'let_through' => 'array',
             'chain_depth' => 'integer',
             'is_test' => 'boolean',
             'started_at' => 'datetime',
