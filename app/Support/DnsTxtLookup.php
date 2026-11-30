@@ -9,14 +9,16 @@ namespace App\Support;
 class DnsTxtLookup
 {
     /**
-     * @return list<string>
+     * @return list<string>|null the records, or null when the lookup itself
+     *                           failed, so a DNS outage isn't mistaken for a
+     *                           missing record
      */
-    public function records(string $name): array
+    public function records(string $name): ?array
     {
         $records = @dns_get_record($name, DNS_TXT);
 
         if (! is_array($records)) {
-            return [];
+            return null;
         }
 
         return array_values(array_filter(array_map(

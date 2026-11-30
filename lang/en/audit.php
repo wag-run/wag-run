@@ -45,6 +45,7 @@ return [
             'domain_added' => 'Email domain added',
             'domain_deleted' => 'Email domain deleted',
             'domain_verified' => 'Email domain verified',
+            'domain_unverified' => 'Email domain verification removed',
         ],
         'organization' => [
             'settings_updated' => 'Organization settings updated',

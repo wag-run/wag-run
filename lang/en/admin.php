@@ -73,6 +73,8 @@ return [
         'not_found_yet_dns_changes' => 'Not found yet. DNS changes can take a few minutes.',
         'pending_domains_already_turn_away' => 'Pending domains already turn away other email addresses. Once verified, they also send people to this provider from the sign-in page, and let it create and link accounts.',
         'pending_verification' => 'Pending verification',
+        'record_missing_since_date' => 'Record missing since :date',
+        'verification_is_removed_on' => 'The TXT record wasn\'t found. Verification is removed on :date unless it\'s back.',
         'verified' => 'Verified',
         'verify' => 'Verify',
         'verify_domain' => 'Verify :domain',
