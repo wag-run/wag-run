@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\OidcDomain;
 use App\Models\OidcProvider;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -32,6 +33,27 @@ class SignInProvidersTest extends TestCase
         $this->assertSame('shh-secret', $provider->client_secret);
         $this->assertDatabaseMissing('oidc_providers', ['client_secret' => 'shh-secret']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'oidc_provider.created', 'subject_id' => $provider->id]);
+    }
+
+    public function test_the_redirect_uri_shown_for_a_name_another_organization_uses_is_the_one_saved(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        OidcProvider::factory()->for(Organization::factory())->create(['slug' => 'okta']);
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('create')
+            ->set('name', 'Okta');
+
+        $shown = $component->instance()->callbackUrl();
+        $this->assertMatchesRegularExpression('#/auth/oidc/okta-[a-z0-9]{4}/callback$#', $shown);
+
+        $component->set('issuer', 'https://acme.okta.com')
+            ->set('clientId', 'wag-run')
+            ->set('clientSecret', 'shh')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame($shown, route('oidc.callback', OidcProvider::query()->where('name', 'Okta')->sole()));
     }
 
     public function test_the_issuer_must_be_https(): void

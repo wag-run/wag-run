@@ -25,6 +25,14 @@ new class extends Component {
     #[Locked]
     public ?string $editingSlug = null;
 
+    /**
+     * Added to a new provider's slug when another organization already uses
+     * it, picked when the form opens so the redirect URI it shows is the one
+     * saved.
+     */
+    #[Locked]
+    public string $slugSuffix = '';
+
     public string $name = '';
 
     public string $issuer = '';
@@ -139,6 +147,7 @@ new class extends Component {
     {
         $this->authorize('org-admin');
         $this->resetExcept('passwordSignIn', 'twoFactor');
+        $this->slugSuffix = Str::lower(Str::random(4));
         $this->resetValidation();
         Flux::modal('provider-form')->show();
     }
@@ -183,17 +192,13 @@ new class extends Component {
             'scopes' => ['required', 'string', 'max:255'],
         ]);
 
-        $slug = $this->editingSlug ?? (Str::slug($this->name) ?: 'provider');
-
-        if (! $this->editingId && $organization->oidcProviders()->where('slug', $slug)->exists()) {
+        if (! $this->editingId && $organization->oidcProviders()->where('slug', $this->baseSlug())->exists()) {
             $this->addError('name', __('admin.sign_in_providers.another_provider_already_uses_this'));
 
             return;
         }
 
-        if (! $this->editingId && OidcProvider::query()->where('slug', $slug)->exists()) {
-            $slug .= '-'.Str::lower(Str::random(4));
-        }
+        $slug = $this->editingSlug ?? $this->newSlug();
 
         if ($this->allowRegistration && (! $this->editingId || ! $this->findProvider($this->editingId)->domains()->exists())) {
             $this->addError('allowRegistration', __('admin.sign_in_providers.add_an_email_domain_first'));
@@ -379,7 +384,33 @@ new class extends Component {
 
     public function callbackUrl(?string $slug = null): string
     {
-        return route('oidc.callback', $slug ?? $this->editingSlug ?? (Str::slug($this->name) ?: 'provider'));
+        return route('oidc.callback', $slug ?? $this->editingSlug ?? $this->newSlug());
+    }
+
+    /**
+     * The slug the provider's name gives, before any suffix.
+     */
+    protected function baseSlug(): string
+    {
+        return Str::slug($this->name) ?: 'provider';
+    }
+
+    /**
+     * The slug a new provider gets: slugs are unique across organizations,
+     * so one another organization already uses gets the form's suffix.
+     */
+    protected function newSlug(): string
+    {
+        $slug = $this->baseSlug();
+        $takenElsewhere = OidcProvider::query()->where('slug', $slug)->where('organization_id', '!=', Organization::current()->id)->exists();
+
+        if (! $takenElsewhere) {
+            return $slug;
+        }
+
+        $this->slugSuffix = $this->slugSuffix ?: Str::lower(Str::random(4));
+
+        return $slug.'-'.$this->slugSuffix;
     }
 
     protected function findProvider(string $id): OidcProvider
