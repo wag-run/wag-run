@@ -16,8 +16,8 @@ class SweepWorkflows extends Command
         $report = $sweeper->sweep();
 
         $this->components->info(sprintf(
-            'Requeued %d, worker lost %d, resumed %d, resettled %d.',
-            $report['requeued'], $report['worker_lost'], $report['resumed'], $report['resettled'],
+            'Requeued %d, worker lost %d, resumed %d, resettled %d, undelivered webhook responses cleared %d.',
+            $report['requeued'], $report['worker_lost'], $report['resumed'], $report['resettled'], $report['responses_cleared'],
         ));
 
         return self::SUCCESS;
