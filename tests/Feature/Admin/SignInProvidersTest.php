@@ -198,6 +198,69 @@ class SignInProvidersTest extends TestCase
         $this->assertSame(0, OidcProvider::count());
     }
 
+    public function test_the_create_accounts_switch_is_off_limits_until_the_provider_has_a_domain(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('create')
+            ->assertSet('canCreateAccounts', false)
+            ->assertSee('Save the provider, then add an email domain from its Domains column to turn this on.')
+            ->call('edit', $provider->id)
+            ->assertSet('canCreateAccounts', false)
+            ->assertSee('Add an email domain from the provider\'s Domains column to turn this on.');
+
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
+
+        $component->call('edit', $provider->id)
+            ->assertSet('canCreateAccounts', true)
+            ->assertDontSeeHtml('data-test="allow-registration-hint"');
+    }
+
+    public function test_on_the_hosted_version_creating_accounts_needs_a_verified_domain(): void
+    {
+        config(['app.self_hosted' => false]);
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+        $domain = OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => null]);
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->assertSee('Add and verify an email domain from the provider\'s Domains column to turn this on.')
+            ->set('allowRegistration', true)
+            ->call('save')
+            ->assertHasErrors('allowRegistration');
+
+        $this->assertFalse($provider->refresh()->allow_registration);
+
+        $domain->update(['verified_at' => now()]);
+
+        $component->call('edit', $provider->id)->set('allowRegistration', true)->call('save')->assertHasNoErrors();
+
+        $this->assertTrue($provider->refresh()->allow_registration);
+    }
+
+    public function test_a_provider_that_creates_accounts_can_still_be_saved_after_its_domain_loses_verification(): void
+    {
+        config(['app.self_hosted' => false]);
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->allowingRegistration()->create();
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => null]);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->set('name', 'Renamed')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->call('edit', $provider->id)
+            ->set('allowRegistration', false)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($provider->refresh()->allow_registration);
+    }
+
     public function test_removing_a_providers_last_domain_stops_it_creating_accounts(): void
     {
         $admin = User::factory()->orgAdmin()->create();
