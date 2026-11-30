@@ -26,6 +26,7 @@ return [
         'title' => 'API tokens',
         'token_created' => 'Token created',
         'token_revoked' => 'Token revoked.',
+        'this_is_a_managed_account' => 'This is a managed account, so its tokens only work for :name.',
         'tokens_act_as_you' => 'A token acts as you, with your role in each workspace. It expires after a year.',
         'your_tokens' => 'Your tokens',
     ],

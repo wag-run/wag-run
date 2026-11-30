@@ -174,7 +174,7 @@ class ManagedAccountsTest extends TestCase
             ->assertSee('data-test="switcher-other-account-'.$this->acme->id.'"', false)
             ->assertSee('Sign in to Acme')
             ->assertSee('You will be logged out of Agency.')
-            ->assertSee('Managed');
+            ->assertDontSee('data-test="managed-badge"', false);
 
         $this->actingAs($this->managed)->get(route('profile.edit'))
             ->assertSee('data-test="switcher-other-account-'.$this->agency->id.'"', false)
@@ -218,5 +218,16 @@ class ManagedAccountsTest extends TestCase
 
         $this->actingAs($this->managed)->get(route('profile.edit'))->assertSee($note);
         $this->actingAs($this->shared)->get(route('profile.edit'))->assertDontSee('data-test="managed-account-note"', false);
+    }
+
+    public function test_a_managed_account_shows_a_badge_by_its_name_and_says_its_tokens_only_work_for_its_organization(): void
+    {
+        $this->actingAs($this->managed)->get(route('api-tokens.edit'))
+            ->assertSee('data-test="managed-badge"', false)
+            ->assertSee('This is a managed account, so its tokens only work for Acme.');
+
+        $this->actingAs($this->shared)->get(route('api-tokens.edit'))
+            ->assertDontSee('data-test="managed-badge"', false)
+            ->assertDontSee('data-test="managed-tokens-note"', false);
     }
 }

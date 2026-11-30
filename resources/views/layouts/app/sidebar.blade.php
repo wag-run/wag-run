@@ -53,12 +53,7 @@
                                 @if (! $loop->first)
                                     <flux:menu.separator />
                                 @endif
-                                <flux:menu.heading data-test="switcher-organization-{{ $sidebarOrganization->id }}">
-                                    {{ $sidebarOrganization->name }}
-                                    @if ($sidebarUser->isManaged())
-                                        <flux:badge size="sm" class="ms-1">{{ __('common.managed') }}</flux:badge>
-                                    @endif
-                                </flux:menu.heading>
+                                <flux:menu.heading data-test="switcher-organization-{{ $sidebarOrganization->id }}">{{ $sidebarOrganization->name }}</flux:menu.heading>
                                 @php($organizationWorkspaces = $currentOrganization?->is($sidebarOrganization) ? $switchableWorkspaces : $sidebarUser->accessibleWorkspacesIn($sidebarOrganization))
                                 @forelse ($organizationWorkspaces as $switchable)
                                     <flux:menu.item
@@ -85,12 +80,7 @@
                             {{-- Organizations where the person has another account at this email, such as one an organization manages: switching means signing in to it. --}}
                             @foreach ($otherAccountOrganizations as $other)
                                 <flux:menu.separator />
-                                <flux:menu.heading data-test="switcher-other-account-{{ $other['organization']->id }}">
-                                    {{ $other['organization']->name }}
-                                    @if ($other['managed'])
-                                        <flux:badge size="sm" class="ms-1">{{ __('common.managed') }}</flux:badge>
-                                    @endif
-                                </flux:menu.heading>
+                                <flux:menu.heading data-test="switcher-other-account-{{ $other['organization']->id }}">{{ $other['organization']->name }}</flux:menu.heading>
                                 <form method="POST" action="{{ route('organizations.sign-in', $other['organization']) }}">
                                     @csrf
                                     <flux:menu.item type="submit" icon="arrow-right-end-on-rectangle" data-test="sign-in-to-{{ $other['organization']->id }}">
@@ -231,7 +221,12 @@
                                 />
 
                                 <div class="grid flex-1 text-start text-sm leading-tight">
-                                    <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
+                                    <div class="flex min-w-0 items-center gap-1.5">
+                                        <flux:heading class="truncate">{{ auth()->user()->name }}</flux:heading>
+                                        @if (auth()->user()->isManaged())
+                                            <flux:badge size="sm" data-test="managed-badge">{{ __('common.managed') }}</flux:badge>
+                                        @endif
+                                    </div>
                                     <flux:text class="truncate">{{ auth()->user()->email }}</flux:text>
                                 </div>
                             </div>

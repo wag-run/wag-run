@@ -11,7 +11,17 @@
         avatar:badge:position="top right"
         :aria-label="$unread ? trans_choice('navigation.account_menu_unread', $unread, ['count' => $unread]) : null"
         data-test="sidebar-menu-button"
-    />
+    >
+        @if (auth()->user()->isManaged())
+            {{-- The trailing slot sits right after the name, so the badge goes there, ahead of the chevron. --}}
+            <x-slot:icon-trailing>
+                <flux:badge size="sm" class="shrink-0 in-data-flux-sidebar-collapsed-desktop:hidden" data-test="managed-badge">{{ __('common.managed') }}</flux:badge>
+                <div class="in-data-flux-sidebar-collapsed-desktop:hidden shrink-0 ms-auto size-8 flex justify-center items-center">
+                    <flux:icon.chevrons-up-down variant="micro" class="text-zinc-400 dark:text-white/80 group-hover:text-zinc-800 dark:group-hover:text-white group-data-open:text-zinc-800 dark:group-data-open:text-white" />
+                </div>
+            </x-slot:icon-trailing>
+        @endif
+    </flux:sidebar.profile>
 
     <flux:menu>
         <div class="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
