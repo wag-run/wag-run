@@ -59,3 +59,67 @@ composer run types:check     # static analysis (Larastan)
 ```
 
 `composer test` runs all three. CI runs the same three on every pull request with `composer ci:check`, which runs the test suite in parallel.
+
+## Developing a package locally
+
+To work on a Composer package alongside the app, such as a fix to one of wag.run's dependencies, install it from a folder on your machine without touching the checkout's `composer.json`.
+
+Two things make this work, and Git ignores both:
+
+- **`packages/`** is where you clone the package.
+- **`composer.local.json`**, in the project root, tells Composer to use it. The [Composer merge plugin](https://github.com/wikimedia/composer-merge-plugin), a development dependency, merges that file into `composer.json` each time Composer runs.
+
+For example, to work on WireFlow, clone it into `packages/`:
+
+```bash
+git clone https://github.com/getartisanflow/wireflow.git packages/wireflow
+```
+
+Then create `composer.local.json` with a `path` repository and the version `composer.json` asks for. Composer would otherwise take the version from the clone's branch name, which doesn't satisfy a requirement such as `^0.2.4@alpha`:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": {
+                "symlink": true,
+                "versions": { "getartisanflow/wireflow": "0.2.4-alpha" }
+            }
+        }
+    ]
+}
+```
+
+Update the package so Composer symlinks your clone into `vendor/`:
+
+```bash
+composer update getartisanflow/wireflow
+```
+
+Changes you make in `packages/wireflow` now take effect straight away.
+
+A package wag.run doesn't already depend on also needs a `require` entry in `composer.local.json`, such as `"acme/example": "@dev"`, and no `versions` option.
+
+### Pulling changes while a local package is installed
+
+Installing a local package changes your copy of `composer.lock`. Don't commit that change. Before you pull, put the lock file back, then install your package again:
+
+```bash
+git checkout composer.lock
+```
+
+```bash
+git pull
+```
+
+```bash
+composer update getartisanflow/wireflow
+```
+
+The last command also installs whatever the pull changed. Running `composer install` instead stops with "Required package is not present in the lock file" for a package that only `composer.local.json` requires.
+
+### Going back to the published package
+
+Delete `composer.local.json` and run the same `composer update` command again.
