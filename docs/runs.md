@@ -98,7 +98,7 @@ When a run fails, the owner of the workflow gets an item in their [Inbox](people
 
 To stop a run that is running or waiting, click **Cancel run** on its page. You need the **Editor** or **Admin** role. Steps still open are cancelled, any workflows it started are cancelled too, and open approvals and tasks are withdrawn.
 
-## Retries and error paths
+## Retries and error outputs
 
 Any step can fail: a service doesn't answer, an expression has a typo, an approval times out. Each action node has two ways to deal with failure, on the **Behavior** tab of its settings.
 
@@ -108,11 +108,11 @@ Any step can fail: a service doesn't answer, an expression has a typo, an approv
 
 Retries suit failures that might go away on their own, like a service that's briefly down. Some failures are never retried because trying again can't help, such as a setting that isn't valid.
 
-### The "on error" path
+### The "on error" output
 
-Turn on **Show "on error" path** to give the node an **on error** output. If the step still fails after its retries, the nodes connected to **on error** run instead, and the run carries on as if nothing went wrong.
+Tick **Add an "on error" output** to give the node an **on error** output to connect. If the step still fails after its retries, the nodes connected to **on error** run instead, and the run carries on as if nothing went wrong.
 
-Nodes on the error path can read what happened:
+Nodes connected to **on error** can read what happened:
 
 | Placeholder | What it holds |
 |---|---|

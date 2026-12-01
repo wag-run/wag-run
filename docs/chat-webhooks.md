@@ -97,5 +97,5 @@ If the step fails, its error includes the chat app's answer. Common causes:
 | `404` or `410` | The webhook was deleted, or the URL was copied incompletely |
 | `400` | The **Service** doesn't match the app the URL belongs to, or the message is too long |
 | `401` or `403` | Slack: the app was removed from the workspace or channel. Teams: the workflow isn't set so that **Anyone** can trigger it |
-| `429` | Too many messages. The step is retried if the node has [retries](runs.md#retries-and-error-paths). |
+| `429` | Too many messages. The step is retried if the node has [retries](runs.md#retries-and-error-outputs). |
 | Internal address | The chat server is on a private network and isn't on the workspace's internal-address allowlist |

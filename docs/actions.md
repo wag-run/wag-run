@@ -4,7 +4,7 @@ Actions are the nodes that do the work after a trigger. They're grouped in the p
 
 Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](data-and-placeholders.md).
 
-Every action also has **Retries**, **Backoff (s)**, and **Show "on error" path** in its settings. See [Retries and error paths](runs.md#retries-and-error-paths).
+Every action also has **Retries**, **Backoff (s)**, and **Add an "on error" output** in its settings. See [Retries and error outputs](runs.md#retries-and-error-outputs).
 
 ## Flow
 
@@ -85,7 +85,7 @@ Connect the steps to repeat to the **each iteration** output. When the condition
 
 Turning **Check condition after each iteration** on or off never changes what the condition means, only when it is first checked. Publishing is refused if the condition isn't a single placeholder.
 
-If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** path](runs.md#retries-and-error-paths) if it has one, or fails the run. A loop never stops quietly at its limit.
+If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](runs.md#retries-and-error-outputs) if it has one, or fails the run. A loop never stops quietly at its limit.
 
 #### What the condition reads
 
@@ -516,7 +516,7 @@ Outputs: `symbol`, `name`, `market_value` (the price), `fifty_two_week_low`, `fi
 
 Exports the backup workbook that Investbrain's **Import / Export** page makes, with everything the token's person can see, as a file. Investbrain builds the workbook in the background, so the step starts the export, then checks on it every 5 seconds, up to 12 times. Once the workbook is ready, the step downloads it. To keep a copy somewhere else, pass `{{ nodes.<id>.output.file }}` to [Upload to S3](#upload-to-s3) or attach it to a [Send email](#send-email).
 
-If the workbook isn't ready after a minute, or Investbrain couldn't build it, the step fails. Give the step [retries](runs.md#retries-and-error-paths) for a large backup: a retry picks up the export that's still being built instead of starting another. Investbrain keeps only your latest export, allows 3 exports a minute, and deletes an export after 24 hours.
+If the workbook isn't ready after a minute, or Investbrain couldn't build it, the step fails. Give the step [retries](runs.md#retries-and-error-outputs) for a large backup: a retry picks up the export that's still being built instead of starting another. Investbrain keeps only your latest export, allows 3 exports a minute, and deletes an export after 24 hours.
 
 Outputs: `file`, the `.xlsx` workbook; `export_id`; `created_at`; and `expires_at`, when Investbrain deletes the export.
 

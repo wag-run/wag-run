@@ -14,7 +14,7 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 | [Data and placeholders](data-and-placeholders.md) | Using earlier outputs, the data picker, `{{ }}` expressions, and helper functions |
 | [Chat webhooks](chat-webhooks.md) | Getting an incoming webhook from Slack, Mattermost, Microsoft Teams, Discord, and Google Chat for the Chat message action |
 | [Approvals, tasks, and the Inbox](people.md) | Bringing people into a run, and responding to requests |
-| [Runs](runs.md) | Test runs, the run page, statuses, retries, error paths, concurrency, and log retention |
+| [Runs](runs.md) | Test runs, the run page, statuses, retries, error outputs, concurrency, and log retention |
 | [Workspaces](workspaces.md) | Members and roles, the data store, secrets, credentials, workspace settings, and the audit log |
 | [API and MCP server](api.md) | API tokens, the REST API, and connecting AI assistants such as Claude |
 | [Organization administration](administration.md) | Users, workspaces, sign-in, sign-in providers (with guides for Authentik, Authelia, Keycloak, Microsoft Entra ID, and Google Workspace), email, and organization defaults |

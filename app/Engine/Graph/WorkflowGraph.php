@@ -56,7 +56,7 @@ final readonly class WorkflowGraph
         }
 
         // A node with error connections always shows its error output, so
-        // graphs saved before the setting existed keep their error paths.
+        // graphs saved before the setting existed keep their error outputs.
         foreach ($edges as $edge) {
             if ($edge->sourcePort === 'error' && isset($nodes[$edge->source]) && ! $nodes[$edge->source]->errorPath) {
                 $nodes[$edge->source] = $nodes[$edge->source]->withErrorPath(true);
