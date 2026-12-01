@@ -59,3 +59,76 @@ composer run types:check     # static analysis (Larastan)
 ```
 
 `composer test` runs all three. CI runs the same three on every pull request with `composer ci:check`, which runs the test suite in parallel.
+
+## Developing a package locally
+
+To work on a Composer package alongside the app, such as a package of your own nodes, install it from a folder on your machine without touching the checkout's `composer.json`.
+
+Two things make this work, and Git ignores both:
+
+- **`packages/`** is where the package lives.
+- **`composer.local.json`**, in the project root, tells Composer to use it. The [Composer merge plugin](https://github.com/wikimedia/composer-merge-plugin), a development dependency, merges that file into `composer.json` each time Composer runs.
+
+For example, to work on a package named `acme/wag-nodes`, clone it into `packages/`:
+
+```bash
+git clone https://github.com/acme/wag-nodes.git packages/acme-nodes
+```
+
+Then create `composer.local.json` with a `path` repository and the package itself:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": { "symlink": true }
+        }
+    ],
+    "require": {
+        "acme/wag-nodes": "@dev"
+    }
+}
+```
+
+Update the package so Composer symlinks your clone into `vendor/`:
+
+```bash
+composer update acme/wag-nodes
+```
+
+Changes you make in `packages/acme-nodes` now take effect straight away.
+
+### Working on a package wag.run already requires
+
+For a package that is already in `composer.json`, leave out the `require` entry and give the `path` repository the version `composer.json` asks for. Composer would otherwise take the version from the clone's branch name, which doesn't satisfy a requirement such as `^1.2`:
+
+```json
+"options": {
+    "symlink": true,
+    "versions": { "acme/example": "1.2.0" }
+}
+```
+
+### Pulling changes while a local package is installed
+
+Installing a local package changes your copy of `composer.lock`. Don't commit that change. Before you pull, put the lock file back, then install your package again:
+
+```bash
+git checkout composer.lock
+```
+
+```bash
+git pull
+```
+
+```bash
+composer update acme/wag-nodes
+```
+
+The last command also installs whatever the pull changed. Running `composer install` instead stops with "Required package is not present in the lock file".
+
+### Removing a local package
+
+Delete `composer.local.json` and run the same `composer update` command again.

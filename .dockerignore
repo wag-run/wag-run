@@ -47,3 +47,6 @@ pint.json
 AGENTS.md
 boost.json
 .mcp.json
+
+# Merged by a development-only Composer plugin, which is not in the image.
+composer.local.json
