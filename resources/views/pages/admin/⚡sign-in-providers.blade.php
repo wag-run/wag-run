@@ -4,11 +4,14 @@ use App\Support\DnsTxtLookup;
 use Illuminate\Validation\Rule;
 use App\Enums\TwoFactorPolicy;
 use App\Models\OidcDomain;
+use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
 use App\Models\Organization;
+use App\Models\User;
 use App\Support\Audit;
 use App\Support\OidcClient;
 use Flux\Flux;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -77,8 +80,10 @@ new class extends Component {
     }
 
     /**
-     * Save the sign-in methods form. Password sign-in can only be turned off
-     * while an enabled provider gives people another way in.
+     * Save the sign-in methods form. Turning password sign-in off needs an
+     * enabled provider that the admin has signed in with themselves, so they
+     * know it works, and that leaves nobody in the organization without a way
+     * in ({@see peopleWithoutAWayIn()}).
      */
     public function saveSignInMethods(): void
     {
@@ -86,9 +91,7 @@ new class extends Component {
 
         $organization = Organization::current();
 
-        if (! $this->passwordSignIn && ! $organization->oidcProviders()->where('enabled', true)->exists()) {
-            $this->addError('passwordSignIn', __('admin.sign_in_providers.add_and_enable_a_sign'));
-
+        if (! $this->passwordSignIn && $organization->password_sign_in && ! $this->mayTurnPasswordsOff($organization)) {
             return;
         }
 
@@ -107,14 +110,78 @@ new class extends Component {
     }
 
     /**
-     * Whether turning this provider off, or deleting it, would leave no way in:
-     * password sign-in is off and it's the only enabled provider.
+     * Whether password sign-in may be turned off, adding the reason to the
+     * form when it may not.
      */
-    protected function isLastWayIn(OidcProvider $provider): bool
+    protected function mayTurnPasswordsOff(Organization $organization): bool
     {
-        return ! Organization::current()->password_sign_in
-            && $provider->enabled
-            && ! Organization::current()->oidcProviders()->where('enabled', true)->whereKeyNot($provider->id)->exists();
+        $enabledProviders = $organization->oidcProviders()->where('enabled', true);
+
+        if (! $enabledProviders->exists()) {
+            $this->addError('passwordSignIn', __('admin.sign_in_providers.add_and_enable_a_sign'));
+
+            return false;
+        }
+
+        if (! OidcIdentity::query()->where('user_id', auth()->id())->whereIn('oidc_provider_id', $enabledProviders->select('id'))->exists()) {
+            $this->addError('passwordSignIn', __('admin.sign_in_providers.sign_in_with_a_provider_yourself'));
+
+            return false;
+        }
+
+        $stranded = $this->peopleWithoutAWayIn(passwordSignIn: false);
+
+        if ($stranded->isNotEmpty()) {
+            $this->addError('passwordSignIn', $this->strandedMessage($stranded));
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The organization's active people who would have no way to sign in with
+     * these settings: those whose email none of its enabled providers, except
+     * the one left out, accepts, and who can't use a password. A managed
+     * account never can, and nobody can while password sign-in is off.
+     *
+     * @return Collection<int, User>
+     */
+    protected function peopleWithoutAWayIn(?OidcProvider $leavingOut = null, ?bool $passwordSignIn = null): Collection
+    {
+        $organization = Organization::current();
+        $passwordSignIn ??= $organization->password_sign_in;
+
+        $providers = $organization->oidcProviders()
+            ->where('enabled', true)
+            ->when($leavingOut, fn ($query) => $query->whereKeyNot($leavingOut->id))
+            ->with('domains')
+            ->get();
+
+        return $organization->users()->wherePivotNull('deactivated_at')->orderBy('name')->get()
+            ->filter(fn (User $user) => (! $passwordSignIn || $user->isManaged())
+                && ! $providers->contains(fn (OidcProvider $provider) => $provider->acceptsEmail($user->email)))
+            ->values()
+            ->toBase();
+    }
+
+    /**
+     * Why a change is refused: who it would leave with no way in, by name.
+     *
+     * @param  Collection<int, User>  $people
+     */
+    protected function strandedMessage(Collection $people): string
+    {
+        $names = $people->take(3)->pluck('name');
+
+        if ($people->count() > 3) {
+            $names->push(trans_choice('admin.sign_in_providers.count_others', $people->count() - 3, ['count' => $people->count() - 3]));
+        }
+
+        $names = $names->join(', ', $names->count() > 2 ? __('common.and_ending_a_list') : __('common.and'));
+
+        return trans_choice('admin.sign_in_providers.this_would_leave_people_with', $people->count(), ['count' => $people->count(), 'names' => $names]);
     }
 
     #[Computed]
@@ -201,8 +268,11 @@ new class extends Component {
             return;
         }
 
-        if (! $this->enabled && $this->editingId && $this->isLastWayIn($this->findProvider($this->editingId))) {
-            $this->addError('enabled', __('admin.sign_in_providers.this_is_the_only_way'));
+        $turningOff = $this->editingId && ! $this->enabled && $this->findProvider($this->editingId)->enabled;
+        $stranded = $turningOff ? $this->peopleWithoutAWayIn(leavingOut: $this->findProvider($this->editingId)) : collect();
+
+        if ($stranded->isNotEmpty()) {
+            $this->addError('enabled', $this->strandedMessage($stranded));
 
             return;
         }
@@ -255,9 +325,10 @@ new class extends Component {
         $this->authorize('org-admin');
 
         $provider = $this->findProvider($id);
+        $stranded = $provider->enabled ? $this->peopleWithoutAWayIn(leavingOut: $provider) : collect();
 
-        if ($this->isLastWayIn($provider)) {
-            Flux::toast(variant: 'danger', text: __('admin.sign_in_providers.this_is_the_only_way'));
+        if ($stranded->isNotEmpty()) {
+            Flux::toast(variant: 'danger', text: $this->strandedMessage($stranded));
 
             return;
         }
