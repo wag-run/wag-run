@@ -23,7 +23,9 @@ FROM base AS vendor
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 RUN apk add --no-cache git unzip
 
+# packages/ holds any local packages the lock file installs from a path.
 COPY composer.json composer.lock ./
+COPY packages ./packages
 RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
 
 COPY . .
