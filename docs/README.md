@@ -21,6 +21,7 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 | [Self-hosting](self-hosting.md) | Running wag.run with Docker: settings, HTTPS, backups, and upgrades |
 | [Local development](development.md) | Setting up a checkout to work on the code, including the AI agent skills |
 | [Creating nodes](custom-nodes.md) | Writing your own actions, triggers, and credential types as PHP classes |
+| [Glossary](glossary.md) | The key terms used across wag.run and these docs, with links to where each is covered |
 
 ## What you can do with it
 
@@ -34,6 +35,8 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 - **See what happened.** Every run is recorded with each step's input, output, and error, shown on the same canvas you built it on.
 
 ## Key concepts
+
+The ideas below come up on every page. For a quick definition of any term, see the [Glossary](glossary.md).
 
 ### Organization
 
