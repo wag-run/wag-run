@@ -227,9 +227,9 @@ The key that names one item of a data store [collection](#collection), usually t
 
 ### Iteration
 
-One time through a [For loop](#for-loop), for one item. On the run page, step through them with **Previous iteration** and **Next iteration**. The While loop's equivalent is a [pass](#pass).
+One time through a loop: once per item in a [For loop](#for-loop), and once each time a [While loop](#while-loop) repeats. Inside a While loop, nodes can read the iteration before as `loop.previous`. On the run page, a step inside a loop is labelled with its iteration, such as **Iteration 2 of 5** in a For loop or **Iteration 2** in a While loop, which doesn't know how many times it will run. Step through them with **Previous iteration** and **Next iteration**.
 
-**Used in:** [Runs › Loops](runs.md#loops) · [Actions › For loop](actions.md#for-loop) · [API and MCP server › Loops in a run's steps](api.md#loops-in-a-runs-steps)
+**Used in:** [Runs › Loops](runs.md#loops) · [Actions › For loop](actions.md#for-loop) · [Actions › While loop](actions.md#while-loop) · [API and MCP server › Loops in a run's steps](api.md#loops-in-a-runs-steps)
 
 ## L
 
@@ -313,12 +313,6 @@ Someone who looks after the whole install: user accounts, workspaces, sign-in, e
 **Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Data and placeholders › Nodes inside results](data-and-placeholders.md#nodes-inside-results) · [The workflow editor › Connecting nodes](editor.md#connecting-nodes)
 
 ## P
-
-### Pass
-
-One time through a [While loop](#while-loop). Nodes in a pass can read the pass before it as `loop.previous`. On the run page, passes are labelled **Pass 1**, **Pass 2**, and so on.
-
-**Used in:** [Actions › While loop](actions.md#while-loop) · [Runs › Loops](runs.md#loops)
 
 ### Personal access token
 
@@ -441,7 +435,7 @@ Where a [run](#run) stands:
 
 ### Step
 
-One node's work within a [run](#run). A node runs as one step, or as one step per [iteration](#iteration) or [pass](#pass) inside a loop. The run page lists them under **Steps**.
+One node's work within a [run](#run). A node runs as one step, or as one step per [iteration](#iteration) inside a loop. The run page lists them under **Steps**.
 
 **Used in:** [Runs › The run page](runs.md#the-run-page) · [API and MCP server › Loops in a run's steps](api.md#loops-in-a-runs-steps)
 
@@ -531,7 +525,7 @@ A [trigger](#trigger) that starts a run when another system sends an HTTP reques
 
 ### While loop
 
-A node that repeats part of a workflow while a [condition](#condition) is true, one [pass](#pass) at a time, up to **Maximum passes**. With **Check condition after pass** on, it's called a **Do while loop** and always runs at least once.
+A node that repeats part of a workflow while a [condition](#condition) is true, one [iteration](#iteration) at a time, up to **Maximum iterations**. With **Check condition after each iteration** on, it's called a **Do while loop** and always runs at least once.
 
 **Used in:** [Actions › While loop](actions.md#while-loop) · [Runs › Loops](runs.md#loops)
 
@@ -562,6 +556,5 @@ Where a team's work happens. Each has its own workflows, runs, [data store](#dat
 | [Draft](#draft) and [published version](#published-version) | The draft is what you're editing, and only [test runs](#test-run) use it. Everything else runs the published version. |
 | [Webhook trigger](#webhook-trigger), [chat webhook](#chat-webhook), and a GitHub webhook | A webhook trigger receives requests to start a run. A chat webhook is an address wag.run sends messages to. A GitHub webhook is one wag.run adds to a repository so a GitHub trigger hears about events. |
 | [Personal access token](#personal-access-token) and the **API token** credential | A personal access token lets others call wag.run's API as you. An **API token** credential holds another service's token, for HTTP calls. To call wag.run from a workflow, store a personal access token in a **wag.run API token** credential. |
-| [Iteration](#iteration) and [pass](#pass) | An iteration is one item of a For loop. A pass is one time through a While loop. |
 | [Merge](#merge) and [Wait for all incoming branches](#wait-for-all-incoming-branches) | Both wait for every branch. Merge also gathers the branches' outputs in one place. |
 | [Admin](#admin) and [organization admin](#organization-admin) | An Admin manages one workspace. An organization admin manages the whole install, and acts as Admin in every workspace. |
