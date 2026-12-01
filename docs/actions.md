@@ -192,7 +192,7 @@ Other branches still going are stopped too.
 
 ### Respond to webhook
 
-Answers the request that started the run, when its [Webhook trigger](triggers.md#webhook) has **Respond** set to **When the workflow responds**. The run carries on after this node, so a workflow can answer quickly and then do the slow work.
+Answers the request that started the run, when its [Webhook trigger](triggers.md#webhook) has **Respond** set to **Using a Respond to webhook node**. The run carries on after this node, so a workflow can answer quickly and then do the slow work.
 
 | Setting | What it does |
 |---|---|

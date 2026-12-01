@@ -70,7 +70,7 @@ class WebhookTrigger extends Node
             new Field('allowed_ips', __('nodes.webhook_trigger.allowed_ips'), Field::TEXTAREA, required: true, description: __('nodes.webhook_trigger.one_ip_address_or_cidr'), visibleWhen: ['verification' => 'ip']),
             new Field('respond', __('nodes.webhook_trigger.respond'), Field::SELECT, default: 'immediately', options: [
                 'immediately' => __('nodes.webhook_trigger.respond_immediately'),
-                'wait' => __('nodes.webhook_trigger.respond_when_the_workflow_responds'),
+                'wait' => __('nodes.webhook_trigger.respond_using_a_respond_to_webhook_node'),
             ], description: __('nodes.webhook_trigger.respond_help')),
         ];
     }
