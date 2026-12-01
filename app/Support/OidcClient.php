@@ -125,11 +125,33 @@ class OidcClient
 
         $claims = $this->validatedIdToken($provider, $tokens['id_token'], $nonce);
 
-        if ((! isset($claims['email']) || ! isset($claims['name'])) && isset($document['userinfo_endpoint']) && is_string($tokens['access_token'] ?? null)) {
-            $claims = [...$this->userInfo((string) $document['userinfo_endpoint'], $tokens['access_token'], (string) $claims['sub']), ...array_filter($claims, fn (mixed $value) => $value !== null)];
+        return $this->completedFromUserInfo($claims, $document, $tokens);
+    }
+
+    /**
+     * The ID token's claims, with the email and name filled in from the
+     * userinfo endpoint when the token leaves either out. Where both give a
+     * value, the ID token's wins, since its claims were checked.
+     *
+     * @param  array<string, mixed>  $claims  from the checked ID token
+     * @param  array<string, mixed>  $document  the discovery document
+     * @param  array<string, mixed>  $tokens  the token endpoint's response
+     * @return array<string, mixed>
+     */
+    protected function completedFromUserInfo(array $claims, array $document, array $tokens): array
+    {
+        $lacksProfile = ! isset($claims['email']) || ! isset($claims['name']);
+        $endpoint = $document['userinfo_endpoint'] ?? null;
+        $accessToken = $tokens['access_token'] ?? null;
+
+        if (! $lacksProfile || ! is_string($endpoint) || ! is_string($accessToken)) {
+            return $claims;
         }
 
-        return $claims;
+        $userInfo = $this->userInfo($endpoint, $accessToken, (string) $claims['sub']);
+        $idTokenValues = array_filter($claims, fn (mixed $value) => $value !== null);
+
+        return [...$userInfo, ...$idTokenValues];
     }
 
     /**
