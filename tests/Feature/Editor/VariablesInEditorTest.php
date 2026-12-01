@@ -113,9 +113,9 @@ class VariablesInEditorTest extends TestCase
     #[TestWith(['9lives', 'number', '0', 'Variable "9lives": Use letters, numbers, and underscores, starting with a letter or underscore.'])]
     #[TestWith(['total', 'money', '0', 'Variable "total": Its type "money" is not one this install knows.'])]
     #[TestWith(['total', 'number', 'lots', 'Variable "total": Expected Number, but got the text "lots".'])]
-    #[TestWith(['total', 'number', '{{ vars.other }}', 'Variable "total": A starting value can read trigger, store, and execution, but not vars.'])]
-    #[TestWith(['total', 'number', '{{ nodes.fetch.output.count }}', 'Variable "total": A starting value can read trigger, store, and execution, but not nodes.'])]
-    #[TestWith(['total', 'string', '{{ secrets.api_key }}', 'Variable "total": A starting value can read trigger, store, and execution, but not secrets.'])]
+    #[TestWith(['total', 'number', '{{ vars.other }}', 'Variable "total": A starting value can read trigger, store, and run, but not vars.'])]
+    #[TestWith(['total', 'number', '{{ nodes.fetch.output.count }}', 'Variable "total": A starting value can read trigger, store, and run, but not nodes.'])]
+    #[TestWith(['total', 'string', '{{ secrets.api_key }}', 'Variable "total": A starting value can read trigger, store, and run, but not secrets.'])]
     #[TestWith(['total', 'number', '{{ trigger.values.count', 'Variable "total": Its starting value has a placeholder that can\'t be read. Check its brackets and quotes.'])]
     #[TestWith(['total', 'number', '{{ store.missing }}', 'Variable "total": {{ store.missing }} reads a data store entry that doesn\'t exist. Add it on the Data store page.'])]
     public function test_publishing_is_blocked_by_a_declaration_that_could_not_start_a_run(string $name, string $type, string $value, string $error): void
@@ -129,7 +129,7 @@ class VariablesInEditorTest extends TestCase
 
         $this->assertSame([], $this->publishErrors($this->draft([
             'since' => ['string', '{{ store.cursor }}'],
-            'who' => ['string', '{{ trigger.values.name }} in {{ execution.workflow }}'],
+            'who' => ['string', '{{ trigger.values.name }} in {{ run.workflow }}'],
         ])));
     }
 
@@ -156,13 +156,13 @@ class VariablesInEditorTest extends TestCase
 
         $this->editor($workflow)
             ->assertSeeHtml('data-test="variable-problems"')
-            ->assertSee('Variable "total": A starting value can read trigger, store, and execution, but not vars.')
+            ->assertSee('Variable "total": A starting value can read trigger, store, and run, but not vars.')
             ->call('selectNode', 'node')
             ->assertSeeHtml('data-test="node-problems"')
             ->assertSee('{{ vars.missing }} reads a variable this workflow doesn\'t declare.')
             ->call('publish')
             ->assertSet('publishErrors', [
-                'Variable "total": A starting value can read trigger, store, and execution, but not vars.',
+                'Variable "total": A starting value can read trigger, store, and run, but not vars.',
                 'Node "node": {{ vars.missing }} reads a variable this workflow doesn\'t declare. Add it under Variables in the workflow settings.',
             ]);
     }
@@ -299,10 +299,10 @@ class VariablesInEditorTest extends TestCase
             ->assertSeeHtml('data-test="starting-value-field"')
             ->assertSeeHtml('data-path="trigger.values.order_id"')
             ->assertSeeHtml('data-path="store.cursor"')
-            ->assertSeeHtml('data-path="execution.id"')
+            ->assertSeeHtml('data-path="run.id"')
             ->assertDontSeeHtml('data-path="nodes.node.output.value"');
 
-        $this->assertSame(['Trigger: start', 'Data store', 'Execution'], array_column($editor->instance()->startingValuePicker(), 'label'));
+        $this->assertSame(['Trigger: start', 'Data store', 'Run'], array_column($editor->instance()->startingValuePicker(), 'label'));
 
         $this->editor($workflow, WorkspaceRole::Viewer)->assertSeeHtml('data-test="starting-value-field"');
     }
@@ -326,7 +326,7 @@ class VariablesInEditorTest extends TestCase
             $this->startingValuePreview($editor, 'number', '{{ store.threshold }}'),
         );
         $this->assertSame('0', $this->startingValuePreview($editor, 'number', '{{ trigger.values.amount }}')['value']);
-        $this->assertSame('empty', $this->startingValuePreview($editor, 'string', '{{ execution.started_at }}')['status']);
+        $this->assertSame('empty', $this->startingValuePreview($editor, 'string', '{{ run.started_at }}')['status']);
         $this->assertNull($this->startingValuePreview($editor, 'number', '12'));
 
         $run = $this->runWorkflow($workflow, ['values' => ['amount' => '12.5', 'tags' => '["a","b"]']]);
@@ -336,7 +336,7 @@ class VariablesInEditorTest extends TestCase
         $this->assertSame(['value', '12.5', 'number'], [$amount['status'], $amount['value'], $amount['type']]);
         $this->assertStringContainsString(Execution::reference($run->id), $amount['source']);
         $this->assertSame('array', $this->startingValuePreview($editor, 'array', '{{ trigger.values.tags }}')['type']);
-        $this->assertSame($run->started_at->toIso8601String(), $this->startingValuePreview($editor, 'datetime', '{{ execution.started_at }}')['value']);
+        $this->assertSame($run->started_at->toIso8601String(), $this->startingValuePreview($editor, 'datetime', '{{ run.started_at }}')['value']);
     }
 
     public function test_a_starting_value_that_would_stop_a_run_from_starting_previews_the_reason(): void

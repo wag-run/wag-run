@@ -41,7 +41,7 @@ class EventWebhookController extends Controller
         }
 
         if (! $trigger->workflow->is_enabled) {
-            return response()->json(['execution_ids' => []], 202);
+            return response()->json(['run_ids' => []], 202);
         }
 
         $runs = array_map(
@@ -49,6 +49,6 @@ class EventWebhookController extends Controller
             $events,
         );
 
-        return response()->json(['execution_ids' => $runs], 202);
+        return response()->json(['run_ids' => $runs], 202);
     }
 }

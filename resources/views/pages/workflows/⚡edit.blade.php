@@ -2126,7 +2126,7 @@ new class extends Component {
                         </flux:select>
                         <flux:switch wire:model.live="customRetention" :label="__('workflows.edit.override_log_retention')" />
                         @if ($customRetention)
-                            <flux:input type="number" min="1" wire:model="retentionDays" :label="__('workflows.edit.keep_execution_logs_for_days')" />
+                            <flux:input type="number" min="1" wire:model="retentionDays" :label="__('workflows.edit.keep_run_logs_for_days')" />
                         @endif
                         <flux:switch wire:model.live="customRunLimit" :label="__('workflows.edit.override_run_limit')" />
                         @if ($customRunLimit)

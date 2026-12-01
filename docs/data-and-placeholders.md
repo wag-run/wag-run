@@ -15,7 +15,7 @@ Fields that accept placeholders have an **Insert data** button. It lists everyth
 - **Loop:** inside a For loop, **Current item**, **Item index**, and **Item count**. Inside a While loop, and in its own condition, **Iteration index** and the outputs of each node in the **Previous iteration**. A While loop's condition is also offered the nodes of the **Iteration just finished**.
 - **Error:** on a node connected to an **on error** output, **Error message** and **Attempt**.
 - **Variables** of the workflow, and **Data store** entries and **Secrets** of the workspace.
-- **Execution:** the run's ID, workflow name, and start time, and the trigger's ID, type, and settings.
+- **Run:** the run's ID, workflow name, and start time, and the trigger's ID, type, and settings.
 
 Pick a value to insert its placeholder at the cursor. If the cursor is already inside a placeholder, such as between the parentheses of `{{ upper() }}`, the value goes in without braces, as part of that expression. The picker only lists nodes that come before this one on a path to it, because those are the only ones whose output can exist when it runs. A node marked **No input**, because no trigger leads to it, isn't listed either.
 
@@ -38,8 +38,8 @@ While such a field has focus, a **Preview** below it shows what the field would 
 | `vars.<name>` | One of the workflow's [variables](editor.md#variables), as it is in this run when the step runs. One that isn't declared reads as empty. |
 | `store.<key>` | An entry of the workspace's [data store](workspaces.md#data-store), as it is when the step runs. `store.<key>[<item key>]` is one item of a collection, and `store.<key>` alone is the whole collection as an object. An entry or item that doesn't exist reads as empty. |
 | `secrets.<key>` | A workspace [secret](workspaces.md#secrets) |
-| `execution.id`, `execution.workflow`, `execution.trigger_type`, `execution.started_at` | About the run itself |
-| `execution.trigger.id`, `execution.trigger.type`, `execution.trigger.config` | The trigger that started the run: its ID, its node type (such as `core.form_trigger` or `core.schedule_trigger`), and its settings as the run's version has them, such as `execution.trigger.config.title` for a form. Useful when a workflow has more than one trigger. Secret settings hold the secret's name, never its value. |
+| `run.id`, `run.workflow`, `run.trigger_type`, `run.started_at` | About the run itself |
+| `run.trigger.id`, `run.trigger.type`, `run.trigger.config` | The trigger that started the run: its ID, its node type (such as `core.form_trigger` or `core.schedule_trigger`), and its settings as the run's version has them, such as `run.trigger.config.title` for a form. Useful when a workflow has more than one trigger. Secret settings hold the secret's name, never its value. |
 | `item`, `loop.index`, `loop.count` | Inside a [For loop](actions.md#for-loop): the current item, its position from 0, and the number of items |
 | `loop.index`, `loop.previous` | Inside a [While loop](actions.md#while-loop): the iteration's position from 0, and every node of the iteration before |
 | `error.message`, `error.attempt` | On a node reached through an **on error** connection: what went wrong, and on which attempt |

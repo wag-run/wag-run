@@ -1,6 +1,6 @@
 # Runs
 
-A run is one execution of a workflow, from its trigger to the last step. wag.run records every run, with each step's input, output, and error, so you can see exactly what happened.
+A run is one time a workflow runs, from its trigger to the last step. wag.run records every run, with each step's input, output, and error, so you can see exactly what happened.
 
 ## Starting runs
 

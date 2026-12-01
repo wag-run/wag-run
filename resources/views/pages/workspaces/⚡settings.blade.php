@@ -57,8 +57,8 @@ new class extends Component {
 
     <form wire:submit="save" class="max-w-2xl space-y-10">
         <div class="space-y-4">
-            <flux:heading>{{ __('workspaces.settings.execution_log_retention') }}</flux:heading>
-            <flux:text>{{ __('workspaces.settings.how_long_execution_logs_are') }}</flux:text>
+            <flux:heading>{{ __('workspaces.settings.run_log_retention') }}</flux:heading>
+            <flux:text>{{ __('workspaces.settings.how_long_run_logs_are') }}</flux:text>
 
             <flux:switch wire:model.live="customRetention" :label="__('workspaces.settings.use_a_workspace_specific_retention')" />
 

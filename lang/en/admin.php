@@ -20,8 +20,8 @@ return [
         'workspaces_users_sign_in_and' => 'Workspaces, users, sign-in, and email for the whole organization',
     ],
     'settings' => [
-        'default_execution_log_retention' => 'Default execution log retention',
-        'keep_execution_logs_forever' => 'Keep execution logs forever',
+        'default_run_log_retention' => 'Default run log retention',
+        'keep_run_logs_forever' => 'Keep run logs forever',
         'organization_name' => 'Organization name',
         'organization_settings_saved' => 'Organization settings saved.',
         'organization_wide_settings_workspaces_and' => 'Organization-wide settings. Workspaces and workflows can override the defaults.',
@@ -171,7 +171,7 @@ return [
     'workspaces' => [
         'data_store_entries' => 'Data store entries',
         'delete_workspace' => 'Delete workspace?',
-        'delete_name_its_workflows_execution' => 'Delete :name? Its workflows, execution logs, data store, secrets, and credentials are deleted too. This cannot be undone.',
+        'delete_name_its_workflows_run' => 'Delete :name? Its workflows, run logs, data store, secrets, and credentials are deleted too. This cannot be undone.',
         'each_workspace_keeps_its_own' => 'Each workspace keeps its own workflows, data store, secrets, credentials, and members.',
         'new_workspace' => 'New workspace',
         'no_workspaces_yet' => 'No workspaces yet.',
