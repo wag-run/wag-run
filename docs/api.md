@@ -29,9 +29,9 @@ The assistant gets these tools:
 | `get-run` | One run with its input, output, error, the current values of its workflow variables, and every step |
 | `cancel-run` | Cancel a run that's still going |
 
-An assistant that can't connect through OAuth can use a personal access token instead, sent as a bearer token. It's limited to the token's scopes.
+An assistant that can't connect through OAuth can use an [API token](#api-tokens) instead, sent as a bearer token. It's limited to the token's scopes.
 
-## Personal access tokens
+## API tokens
 
 Under **Preferences → API tokens**, give the token a name, choose what it may do, and choose **Create token**. Copy the token right away: it's shown only once. Tokens expire after a year, and you can revoke one at any time.
 

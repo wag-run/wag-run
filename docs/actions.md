@@ -522,7 +522,7 @@ Outputs: `file`, the `.xlsx` workbook; `export_id`; `created_at`; and `expires_a
 
 ## wag.run
 
-These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a [personal access token](api.md#personal-access-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
+These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
 
 If the API refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
