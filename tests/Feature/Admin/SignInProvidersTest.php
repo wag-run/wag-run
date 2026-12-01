@@ -6,6 +6,7 @@ use App\Models\AuditLog;
 use App\Models\OidcDomain;
 use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
+use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
@@ -29,11 +30,56 @@ class SignInProvidersTest extends TestCase
             ->assertHasNoErrors();
 
         $provider = OidcProvider::sole();
-        $this->assertSame('acme-id', $provider->slug);
         $this->assertSame('https://id.example.com', $provider->issuer);
         $this->assertSame('shh-secret', $provider->client_secret);
         $this->assertDatabaseMissing('oidc_providers', ['client_secret' => 'shh-secret']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'oidc_provider.created', 'subject_id' => $provider->id]);
+    }
+
+    public function test_the_redirect_uri_shown_before_saving_is_the_one_saved(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        OidcProvider::factory()->for(Organization::factory())->create(['name' => 'Okta']);
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('create')
+            ->set('name', 'Okta');
+
+        $shown = $component->instance()->callbackUrl();
+        $this->assertMatchesRegularExpression('#/auth/oidc/[0-9a-f-]{36}/callback$#', $shown);
+
+        $component->set('issuer', 'https://acme.okta.com')
+            ->set('clientId', 'wag-run')
+            ->set('clientSecret', 'shh')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $saved = $this->organization()->oidcProviders()->sole();
+        $this->assertSame($shown, route('oidc.callback', $saved));
+        $this->assertStringEndsWith('/auth/oidc/'.$saved->id.'/callback', $shown);
+    }
+
+    public function test_two_providers_in_one_organization_cant_share_a_name(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        OidcProvider::factory()->for($this->organization())->create(['name' => 'Okta']);
+        $other = OidcProvider::factory()->for($this->organization())->create(['name' => 'Entra ID']);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('create')
+            ->set('name', 'Okta')
+            ->set('issuer', 'https://acme.okta.com')
+            ->set('clientId', 'wag-run')
+            ->set('clientSecret', 'shh')
+            ->call('save')
+            ->assertHasErrors(['name' => 'Another provider already uses this name.'])
+            ->call('edit', $other->id)
+            ->set('name', 'Okta')
+            ->call('save')
+            ->assertHasErrors('name');
+
+        $this->assertSame(2, OidcProvider::count());
+        $this->assertSame('Entra ID', $other->refresh()->name);
     }
 
     public function test_changing_the_issuer_clears_the_providers_links_but_not_the_accounts(): void
@@ -102,7 +148,7 @@ class SignInProvidersTest extends TestCase
     public function test_editing_keeps_the_secret_and_the_redirect_uri_when_left_alone(): void
     {
         $admin = User::factory()->orgAdmin()->create();
-        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID', 'slug' => 'acme-id', 'client_secret' => 'original']);
+        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID', 'client_secret' => 'original']);
 
         Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
             ->call('edit', $provider->id)
@@ -111,9 +157,10 @@ class SignInProvidersTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
+        $redirectUri = route('oidc.callback', $provider);
         $provider->refresh();
         $this->assertSame('Acme Identity', $provider->name);
-        $this->assertSame('acme-id', $provider->slug);
+        $this->assertSame($redirectUri, route('oidc.callback', $provider));
         $this->assertSame('original', $provider->client_secret);
     }
 
@@ -130,7 +177,7 @@ class SignInProvidersTest extends TestCase
         $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
 
         Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSeeHtml('data-test="domains-'.$provider->slug.'"')
+            ->assertSeeHtml('data-test="domains-acme-id"')
             ->call('manageDomains', $provider->id)
             ->assertSee('No domains yet, so Acme ID accepts any email address.')
             ->set('addingDomain', true)
@@ -246,6 +293,69 @@ class SignInProvidersTest extends TestCase
             ->assertHasErrors('allowRegistration');
 
         $this->assertSame(0, OidcProvider::count());
+    }
+
+    public function test_the_create_accounts_switch_is_off_limits_until_the_provider_has_a_domain(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('create')
+            ->assertSet('canCreateAccounts', false)
+            ->assertSee('Save the provider, then add an email domain from its Domains column to turn this on.')
+            ->call('edit', $provider->id)
+            ->assertSet('canCreateAccounts', false)
+            ->assertSee('Add an email domain from the provider\'s Domains column to turn this on.');
+
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
+
+        $component->call('edit', $provider->id)
+            ->assertSet('canCreateAccounts', true)
+            ->assertDontSeeHtml('data-test="allow-registration-hint"');
+    }
+
+    public function test_on_the_hosted_version_creating_accounts_needs_a_verified_domain(): void
+    {
+        config(['app.self_hosted' => false]);
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+        $domain = OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => null]);
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->assertSee('Add and verify an email domain from the provider\'s Domains column to turn this on.')
+            ->set('allowRegistration', true)
+            ->call('save')
+            ->assertHasErrors('allowRegistration');
+
+        $this->assertFalse($provider->refresh()->allow_registration);
+
+        $domain->update(['verified_at' => now()]);
+
+        $component->call('edit', $provider->id)->set('allowRegistration', true)->call('save')->assertHasNoErrors();
+
+        $this->assertTrue($provider->refresh()->allow_registration);
+    }
+
+    public function test_a_provider_that_creates_accounts_can_still_be_saved_after_its_domain_loses_verification(): void
+    {
+        config(['app.self_hosted' => false]);
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->allowingRegistration()->create();
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => null]);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->set('name', 'Renamed')
+            ->call('save')
+            ->assertHasNoErrors()
+            ->call('edit', $provider->id)
+            ->set('allowRegistration', false)
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($provider->refresh()->allow_registration);
     }
 
     public function test_the_only_provider_a_managed_account_can_use_cant_be_turned_off_or_deleted(): void

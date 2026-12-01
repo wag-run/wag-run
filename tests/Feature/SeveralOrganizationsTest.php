@@ -58,8 +58,8 @@ class SeveralOrganizationsTest extends TestCase
     public function test_the_chosen_organization_s_ways_in_are_shown(): void
     {
         $this->beta->update(['password_sign_in' => false]);
-        OidcProvider::factory()->for($this->beta)->create(['name' => 'Beta SSO', 'slug' => 'beta-sso']);
-        OidcProvider::factory()->for($this->beta)->create(['name' => 'Beta Okta', 'slug' => 'beta-okta']);
+        OidcProvider::factory()->for($this->beta)->create(['name' => 'Beta SSO']);
+        OidcProvider::factory()->for($this->beta)->create(['name' => 'Beta Okta']);
 
         $this->withSession(['login.email' => 'ada@example.com'])
             ->post(route('login.organization'), ['organization' => $this->beta->id])

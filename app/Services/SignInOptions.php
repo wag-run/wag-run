@@ -7,7 +7,6 @@ use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Str;
 
 /**
  * Works out which ways in the sign-in page offers for an email address, from
@@ -45,14 +44,14 @@ class SignInOptions
     public function organizationsOf(string $email): Collection
     {
         return Organization::query()
-            ->whereHas('users', fn ($query) => $query->where('email', Str::lower(trim($email)))->where('organization_user.deactivated_at', null))
+            ->whereHas('users', fn ($query) => $query->withEmail($email)->where('organization_user.deactivated_at', null))
             ->orderBy('name')
             ->get();
     }
 
     public function organizationFor(string $email): ?Organization
     {
-        $user = User::query()->shared()->where('email', Str::lower(trim($email)))->first();
+        $user = User::query()->shared()->withEmail($email)->first();
 
         if ($user) {
             $active = $user->organizations()->wherePivotNull('deactivated_at');
@@ -80,7 +79,7 @@ class SignInOptions
         }
 
         return $organization->password_sign_in
-            && ! User::query()->managedBy($organization)->where('email', Str::lower(trim($email)))->exists();
+            && ! User::query()->managedBy($organization)->withEmail($email)->exists();
     }
 
     /**
@@ -126,13 +125,12 @@ class SignInOptions
 
         $organization = $organizations->firstWhere('id', $chosenOrganizationId) ?? $this->organizationFor($email);
         $providers = $this->providersFor($email, $organization);
-        $domain = OidcDomain::ofEmail($email);
 
         return [
             'organizations' => new Collection,
             'organization' => $organization,
             'providers' => $providers,
-            'claimingProvider' => $providers->first(fn (OidcProvider $provider) => $this->claims($provider, $domain)),
+            'claimingProvider' => $providers->first(fn (OidcProvider $provider) => $provider->claimsEmail($email)),
             'passwordAllowed' => $this->passwordAllowedIn($email, $organization),
         ];
     }
@@ -151,30 +149,13 @@ class SignInOptions
             return new Collection;
         }
 
-        $domain = OidcDomain::ofEmail($email);
-
         return $organization->oidcProviders()
             ->where('enabled', true)
             ->with('domains')
             ->orderBy('name')
             ->get()
-            ->filter(fn (OidcProvider $provider) => $provider->domains->isEmpty() || $this->claims($provider, $domain))
-            ->sortBy(fn (OidcProvider $provider) => $this->claims($provider, $domain) ? 0 : 1)
+            ->filter(fn (OidcProvider $provider) => $provider->acceptsEmail($email))
+            ->sortBy(fn (OidcProvider $provider) => $provider->claimsEmail($email) ? 0 : 1)
             ->values();
-    }
-
-    /**
-     * The provider whose domains include this email address, if any.
-     */
-    public function providerClaiming(string $email): ?OidcProvider
-    {
-        $domain = OidcDomain::ofEmail($email);
-
-        return $this->providersFor($email)->first(fn (OidcProvider $provider) => $this->claims($provider, $domain));
-    }
-
-    protected function claims(OidcProvider $provider, ?string $domain): bool
-    {
-        return $domain !== null && $provider->domains->contains('domain', $domain);
     }
 }

@@ -16,19 +16,20 @@ use RuntimeException;
  * domains turns away any other address first, on every sign-in, including
  * people linked before the domains were set.
  *
- * 1. A user already linked to the provider's subject signs in.
- * 2. Otherwise the organization's managed account for the email is linked.
- * 3. Otherwise, on the hosted version, when the provider doesn't own the
- *    email's domain, the person gets an account managed by the provider's
- *    organization ({@see ManagedAccounts}), never their shared one, so one
- *    organization's provider can't reach the account they use elsewhere:
- *    a member of the organization has their membership moved onto it, and
- *    someone with a pending invitation gets a new one.
- * 4. Otherwise a shared user whose email matches is linked.
- * 5. Otherwise, when the email has a pending invitation to the provider's
- *    organization, a shared account is created for it.
- * 6. Otherwise, when the provider creates accounts (its switch is on and it has
- *    email domains), a new organization Member is created with no workspace access.
+ * The account, first match wins:
+ *
+ * 1. The user already linked to the provider's subject. A provider that has
+ *    stopped owning a linked shared account's domain no longer reaches it:
+ *    the link ends, and the person's membership moves onto a managed account.
+ * 2. The organization's managed account for the email.
+ * 3. On the hosted version, when the provider doesn't own the email's domain,
+ *    an account managed by the provider's organization ({@see ManagedAccounts}),
+ *    never the person's shared one, so one organization's provider can't reach
+ *    the account they use elsewhere: a member has their membership moved onto
+ *    it, and someone with a pending invitation gets a new one.
+ * 4. The shared account with the email.
+ * 5. A new account, when the email has a pending invitation to the provider's
+ *    organization, or the provider creates accounts and owns the email's domain.
  *
  * Linking and creating need the provider to mark the email verified, or be
  * trusted for emails, so nobody can take over an account by registering its
@@ -36,8 +37,10 @@ use RuntimeException;
  * invitation to the provider's organization, so nobody has to open the link
  * before signing in.
  *
- * A provider that has stopped owning a linked shared account's domain no
- * longer reaches it: the person's membership is moved onto a managed account.
+ * Last, the account must belong to the provider's organization. Someone who
+ * doesn't yet joins as a Member when the provider creates accounts and owns
+ * their email's domain, whether their account is new or they already use
+ * wag.run elsewhere. Anyone else is turned away.
  */
 class OidcSignIn
 {
@@ -51,36 +54,25 @@ class OidcSignIn
     public function resolveUser(OidcProvider $provider, array $claims): User
     {
         $subject = (string) $claims['sub'];
-        $email = is_string($claims['email'] ?? null) ? Str::lower(trim($claims['email'])) : null;
+        $email = is_string($claims['email'] ?? null) ? User::normalizeEmail($claims['email']) : null;
         $emailTrusted = $email && (in_array($claims['email_verified'] ?? false, [true, 'true'], true) || $provider->trust_email);
 
         if (! $provider->acceptsEmail($email)) {
-            throw new RuntimeException(__('oidc.name_doesn_t_accept_this_email', ['name' => $provider->name]));
+            throw new RuntimeException($email === null
+                ? __('oidc.name_did_not_share_an', ['name' => $provider->name])
+                : __('oidc.name_doesn_t_accept_this_email', ['name' => $provider->name]));
         }
 
-        $identity = OidcIdentity::query()->with('user')->where('oidc_provider_id', $provider->id)->where('subject', $subject)->first();
+        return DB::transaction(function () use ($provider, $subject, $email, $emailTrusted, $claims) {
+            $user = $this->linkedUser($provider, $subject) ?? $this->linkOrCreate($provider, $email, $emailTrusted, $claims);
 
-        return DB::transaction(function () use ($provider, $identity, $subject, $email, $emailTrusted, $claims) {
-            $user = $identity?->user;
+            $this->refuseIfDeactivated($provider, $user);
 
-            if ($user && ! $user->isManaged() && $this->managedAccounts->needed($provider, $user->email)) {
-                $identity->delete();
-                $user = $user->membershipIn($provider->organization_id) ? $this->managedAccounts->moveMembership($provider, $user) : null;
-            }
-
-            $user ??= $this->linkOrCreate($provider, $email, $emailTrusted, $claims);
-
-            if ($user->membershipIn($provider->organization_id)?->deactivated_at !== null) {
-                throw new RuntimeException(__('oidc.this_account_has_been_deactivated'));
-            }
-
-            if ($emailTrusted && $email === Str::lower($user->email)) {
+            if ($emailTrusted && $email === $user->email) {
                 $this->invitations->acceptAll($provider->organization_id, $user);
             }
 
-            if (! $user->isActiveIn($provider->organization_id)) {
-                throw new RuntimeException(__('oidc.this_account_has_been_deactivated'));
-            }
+            $this->ensureMember($provider, $user);
 
             OidcIdentity::query()->updateOrCreate(
                 ['oidc_provider_id' => $provider->id, 'subject' => $subject],
@@ -92,11 +84,31 @@ class OidcSignIn
     }
 
     /**
+     * The user already linked to the subject. When the provider no longer
+     * owns a linked shared account's email domain, the link ends: a member of
+     * the organization gets their membership moved onto a managed account,
+     * and anyone else is matched again from scratch.
+     */
+    protected function linkedUser(OidcProvider $provider, string $subject): ?User
+    {
+        $identity = OidcIdentity::query()->with('user')->where('oidc_provider_id', $provider->id)->where('subject', $subject)->first();
+        $user = $identity?->user;
+
+        if (! $user || $user->isManaged() || ! $this->managedAccounts->needed($provider, $user->email)) {
+            return $user;
+        }
+
+        $identity->delete();
+
+        return $user->membershipIn($provider->organization_id) ? $this->managedAccounts->moveMembership($provider, $user) : null;
+    }
+
+    /**
      * @param  array<string, mixed>  $claims
      */
     protected function linkOrCreate(OidcProvider $provider, ?string $email, bool $emailTrusted, array $claims): User
     {
-        $managed = $email ? User::query()->managedBy($provider->organization_id)->whereRaw('lower(email) = ?', [$email])->first() : null;
+        $managed = $email ? User::query()->managedBy($provider->organization_id)->withEmail($email)->first() : null;
 
         if ($managed) {
             return $this->link($provider, $managed, $emailTrusted);
@@ -106,7 +118,7 @@ class OidcSignIn
             return $this->managedAccountFor($provider, $email, $emailTrusted, $claims);
         }
 
-        $existing = $email ? User::query()->shared()->whereRaw('lower(email) = ?', [$email])->first() : null;
+        $existing = $email ? User::query()->shared()->withEmail($email)->first() : null;
 
         if ($existing) {
             return $this->link($provider, $existing, $emailTrusted);
@@ -117,19 +129,43 @@ class OidcSignIn
             return $this->register($provider, $email, true, $claims);
         }
 
-        if (! $provider->createsAccounts() || ! $provider->ownsEmail($email)) {
+        if ($email === null || ! $provider->createsAccounts() || ! $provider->ownsEmail($email)) {
             throw new RuntimeException(__('oidc.there_is_no_account_for'));
         }
 
-        if (! $email) {
-            throw new RuntimeException(__('oidc.name_did_not_share_an', ['name' => $provider->name]));
+        // Joining the organization, next, gives the account its role.
+        return $this->register($provider, $email, $emailTrusted, $claims);
+    }
+
+    /**
+     * @throws RuntimeException when the user is deactivated in the provider's organization
+     */
+    protected function refuseIfDeactivated(OidcProvider $provider, User $user): void
+    {
+        if ($user->membershipIn($provider->organization_id)?->deactivated_at !== null) {
+            throw new RuntimeException(__('oidc.this_account_has_been_deactivated'));
+        }
+    }
+
+    /**
+     * Make sure the user belongs to the provider's organization. Someone who
+     * doesn't yet joins as a Member, with no workspace access, when the
+     * provider creates accounts and owns their email's domain.
+     *
+     * @throws RuntimeException when they don't belong and can't join
+     */
+    protected function ensureMember(OidcProvider $provider, User $user): void
+    {
+        if ($user->membershipIn($provider->organization_id)) {
+            return;
         }
 
-        $user = $this->register($provider, $email, $emailTrusted, $claims);
+        if (! $provider->createsAccounts() || ! $provider->ownsEmail($user->email)) {
+            throw new RuntimeException(__('oidc.there_is_no_account_for'));
+        }
 
         $user->organizations()->attach($provider->organization_id, ['role' => OrgRole::Member->value]);
-
-        return $user;
+        Audit::record('auth.oidc_joined', $user, metadata: ['provider' => $provider->name], label: $user->email, actor: $user, organization: $provider->organization);
     }
 
     /**
@@ -145,7 +181,7 @@ class OidcSignIn
             throw new RuntimeException(__('oidc.name_has_not_verified_your', ['name' => $provider->name]));
         }
 
-        $shared = User::query()->shared()->whereRaw('lower(email) = ?', [$email])->first();
+        $shared = User::query()->shared()->withEmail($email)->first();
 
         if ($shared?->membershipIn($provider->organization_id)) {
             return $this->managedAccounts->moveMembership($provider, $shared);
@@ -190,10 +226,16 @@ class OidcSignIn
     }
 
     /**
+     * The person's name from the provider, or the start of their email when it
+     * has none. Cut to the 255 characters an account's name holds, since a
+     * provider can send a longer one.
+     *
      * @param  array<string, mixed>  $claims
      */
     protected function nameFrom(array $claims, string $email): string
     {
-        return is_string($claims['name'] ?? null) && $claims['name'] !== '' ? $claims['name'] : Str::before($email, '@');
+        $name = is_string($claims['name'] ?? null) ? trim($claims['name']) : '';
+
+        return Str::substr($name !== '' ? $name : Str::before($email, '@'), 0, 255);
     }
 }

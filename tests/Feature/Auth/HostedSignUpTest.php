@@ -60,7 +60,7 @@ class HostedSignUpTest extends TestCase
 
     public function test_an_email_at_a_domain_an_organization_verified_is_sent_to_its_provider(): void
     {
-        $provider = OidcProvider::factory()->for(Organization::factory()->create())->create(['name' => 'Acme SSO', 'slug' => 'acme-sso']);
+        $provider = OidcProvider::factory()->for(Organization::factory()->create())->create(['name' => 'Acme SSO']);
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => now()]);
 
         $this->post(route('register.store'), $this->registration('Ada@Acme.com'))
