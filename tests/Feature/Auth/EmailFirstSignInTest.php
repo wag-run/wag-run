@@ -67,9 +67,9 @@ class EmailFirstSignInTest extends TestCase
 
     public function test_the_provider_claiming_the_email_comes_first_and_providers_for_other_domains_are_hidden(): void
     {
-        $okta = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta', 'slug' => 'okta']);
-        $entra = OidcProvider::factory()->for($this->organization)->create(['name' => 'Entra ID', 'slug' => 'entra-id']);
-        $contractors = OidcProvider::factory()->for($this->organization)->create(['name' => 'Contractors', 'slug' => 'contractors']);
+        $okta = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta']);
+        $entra = OidcProvider::factory()->for($this->organization)->create(['name' => 'Entra ID']);
+        $contractors = OidcProvider::factory()->for($this->organization)->create(['name' => 'Contractors']);
         OidcDomain::factory()->for($okta, 'provider')->create(['domain' => 'acme.com']);
         OidcDomain::factory()->for($contractors, 'provider')->create(['domain' => 'contractors.example']);
 
@@ -87,7 +87,7 @@ class EmailFirstSignInTest extends TestCase
 
     public function test_an_unknown_email_on_no_claimed_domain_gets_only_the_password(): void
     {
-        OidcProvider::factory()->for($this->organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id']);
+        OidcProvider::factory()->for($this->organization)->create(['name' => 'Acme ID']);
 
         $this->withSession(['login.email' => 'nobody@elsewhere.example'])->get(route('login'))
             ->assertSee('data-test="login-button"', false)
@@ -96,7 +96,7 @@ class EmailFirstSignInTest extends TestCase
 
     public function test_an_email_deactivated_everywhere_gets_the_same_as_an_unknown_one(): void
     {
-        OidcProvider::factory()->for($this->organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id']);
+        OidcProvider::factory()->for($this->organization)->create(['name' => 'Acme ID']);
         User::factory()->deactivated()->create(['email' => 'gone@elsewhere.example']);
 
         $this->withSession(['login.email' => 'gone@elsewhere.example'])->get(route('login'))
@@ -106,9 +106,9 @@ class EmailFirstSignInTest extends TestCase
     public function test_an_account_wins_over_a_domain_another_organization_claims(): void
     {
         $other = Organization::factory()->create();
-        $claiming = OidcProvider::factory()->for($other)->create(['name' => 'Other SSO', 'slug' => 'other-sso']);
+        $claiming = OidcProvider::factory()->for($other)->create(['name' => 'Other SSO']);
         OidcDomain::factory()->for($claiming, 'provider')->create(['domain' => 'acme.com']);
-        OidcProvider::factory()->for($this->organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id']);
+        OidcProvider::factory()->for($this->organization)->create(['name' => 'Acme ID']);
         User::factory()->orgMember()->create(['email' => 'ada@acme.com']);
 
         $this->withSession(['login.email' => 'ada@acme.com'])->get(route('login'))

@@ -5,7 +5,6 @@ namespace App\Models;
 use Database\Factories\OidcProviderFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
-use Illuminate\Database\Eloquent\Attributes\RouteKey;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -21,7 +20,6 @@ use Illuminate\Support\Carbon;
  * @property string $id a UUID
  * @property string $organization_id
  * @property string $name
- * @property string $slug
  * @property string $issuer
  * @property string $client_id
  * @property string $client_secret
@@ -34,9 +32,8 @@ use Illuminate\Support\Carbon;
  * @property-read Organization $organization
  * @property-read Collection<int, OidcDomain> $domains
  */
-#[Fillable(['name', 'slug', 'issuer', 'client_id', 'client_secret', 'scopes', 'enabled', 'allow_registration', 'trust_email'])]
+#[Fillable(['name', 'issuer', 'client_id', 'client_secret', 'scopes', 'enabled', 'allow_registration', 'trust_email'])]
 #[Hidden(['client_secret'])]
-#[RouteKey('slug')]
 class OidcProvider extends Model
 {
     /** @use HasFactory<OidcProviderFactory> */

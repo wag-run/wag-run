@@ -20,19 +20,12 @@ new class extends Component {
     public ?string $editingId = null;
 
     /**
-     * The slug is fixed when a provider is created, so renaming it does not
-     * change the redirect URI registered with the provider.
+     * The ID a new provider is saved with. It's picked before saving, because
+     * the redirect URI carries it and the form shows that URI to register
+     * with the provider.
      */
     #[Locked]
-    public ?string $editingSlug = null;
-
-    /**
-     * Added to a new provider's slug when another organization already uses
-     * it, picked when the form opens so the redirect URI it shows is the one
-     * saved.
-     */
-    #[Locked]
-    public string $slugSuffix = '';
+    public ?string $newProviderId = null;
 
     public string $name = '';
 
@@ -148,7 +141,7 @@ new class extends Component {
     {
         $this->authorize('org-admin');
         $this->resetExcept('passwordSignIn', 'twoFactor');
-        $this->slugSuffix = Str::lower(Str::random(4));
+        $this->newProviderId = (new OidcProvider)->newUniqueId();
         $this->resetValidation();
         Flux::modal('provider-form')->show();
     }
@@ -159,7 +152,6 @@ new class extends Component {
 
         $provider = $this->findProvider($id);
         $this->editingId = $provider->id;
-        $this->editingSlug = $provider->slug;
         $this->name = $provider->name;
         $this->issuer = $provider->issuer;
         $this->clientId = $provider->client_id;
@@ -193,13 +185,11 @@ new class extends Component {
             'scopes' => ['required', 'string', 'max:255'],
         ]);
 
-        if (! $this->editingId && $organization->oidcProviders()->where('slug', $this->baseSlug())->exists()) {
+        if ($organization->oidcProviders()->where('name', $this->name)->when($this->editingId, fn ($query) => $query->whereKeyNot($this->editingId))->exists()) {
             $this->addError('name', __('admin.sign_in_providers.another_provider_already_uses_this'));
 
             return;
         }
-
-        $slug = $this->editingSlug ?? $this->newSlug();
 
         if ($this->allowRegistration && (! $this->editingId || ! $this->findProvider($this->editingId)->domains()->exists())) {
             $this->addError('allowRegistration', __('admin.sign_in_providers.add_an_email_domain_first'));
@@ -213,11 +203,12 @@ new class extends Component {
             return;
         }
 
-        $provider = $this->editingId ? $this->findProvider($this->editingId) : $organization->oidcProviders()->make();
+        $provider = $this->editingId
+            ? $this->findProvider($this->editingId)
+            : $organization->oidcProviders()->make()->forceFill(['id' => $this->newProviderId ??= (new OidcProvider)->newUniqueId()]);
 
         $provider->fill([
             'name' => $this->name,
-            'slug' => $slug,
             'issuer' => rtrim($this->issuer, '/'),
             'client_id' => $this->clientId,
             'scopes' => $this->scopes,
@@ -396,35 +387,12 @@ new class extends Component {
         }
     }
 
-    public function callbackUrl(?string $slug = null): string
-    {
-        return route('oidc.callback', $slug ?? $this->editingSlug ?? $this->newSlug());
-    }
-
     /**
-     * The slug the provider's name gives, before any suffix.
+     * The redirect URI to register with the provider, which carries its ID.
      */
-    protected function baseSlug(): string
+    public function callbackUrl(): string
     {
-        return Str::slug($this->name) ?: 'provider';
-    }
-
-    /**
-     * The slug a new provider gets: slugs are unique across organizations,
-     * so one another organization already uses gets the form's suffix.
-     */
-    protected function newSlug(): string
-    {
-        $slug = $this->baseSlug();
-        $takenElsewhere = OidcProvider::query()->where('slug', $slug)->where('organization_id', '!=', Organization::current()->id)->exists();
-
-        if (! $takenElsewhere) {
-            return $slug;
-        }
-
-        $this->slugSuffix = $this->slugSuffix ?: Str::lower(Str::random(4));
-
-        return $slug.'-'.$this->slugSuffix;
+        return route('oidc.callback', $this->editingId ?? ($this->newProviderId ??= (new OidcProvider)->newUniqueId()));
     }
 
     protected function findProvider(string $id): OidcProvider
@@ -490,7 +458,7 @@ new class extends Component {
                         </flux:table.cell>
                         <flux:table.cell class="font-mono text-xs">{{ $provider->issuer }}</flux:table.cell>
                         <flux:table.cell>
-                            <button type="button" wire:click="manageDomains('{{ $provider->id }}')" data-test="domains-{{ $provider->slug }}"
+                            <button type="button" wire:click="manageDomains('{{ $provider->id }}')" data-test="domains-{{ str($provider->name)->slug() }}"
                                 class="cursor-pointer underline decoration-dotted decoration-zinc-400 underline-offset-4 dark:decoration-zinc-500 {{ $provider->domains->isEmpty() ? 'text-zinc-500 dark:text-zinc-400' : '' }}">
                                 @if ($provider->domains->isEmpty())
                                     {{ __('admin.sign_in_providers.any') }}

@@ -89,7 +89,7 @@ The list shows how many people have linked their account to each provider. Chang
 
 #### Redirect URI
 
-The redirect URI is `APP_URL/auth/oidc/<name>/callback`, where `<name>` is the provider's name in lowercase with spaces turned into hyphens. A provider named **Authentik** on `https://wag.example.com` uses `https://wag.example.com/auth/oidc/authentik/callback`, so you can register it with the provider before adding it here. It's fixed when you first save the provider, so renaming the provider later doesn't change it.
+The redirect URI is `APP_URL/auth/oidc/<id>/callback`, where `<id>` is the provider's ID, such as `https://wag.example.com/auth/oidc/9d3f1c2a-5b7e-4c1d-8f2a-6e4b3c2d1a0f/callback`. The form shows it as soon as you click **Add provider**, before you save, so copy it from there into the provider's settings. It never changes, even if you rename the provider.
 
 The address must match `APP_URL` exactly, including `https`. If wag.run sits behind a proxy, see [HTTPS](self-hosting.md#https).
 
@@ -127,7 +127,7 @@ To limit who can sign in, bind users, groups, or policies to the application in 
            require_pkce: true
            pkce_challenge_method: 'S256'
            redirect_uris:
-             - 'https://wag.example.com/auth/oidc/authelia/callback'
+             - 'https://wag.example.com/auth/oidc/<id>/callback' # the redirect URI from wag.run
            scopes:
              - 'openid'
              - 'email'
@@ -157,7 +157,7 @@ Keycloak marks each user's email as verified or not. Until a user's **Email veri
 #### Microsoft Entra ID
 
 1. In the Microsoft Entra admin center, go to **App registrations → New registration**.
-2. Enter a name, choose **Accounts in this organizational directory only**, and add the redirect URI with the **Web** platform. A provider named **Entra ID** uses `https://wag.example.com/auth/oidc/entra-id/callback`. Click **Register**.
+2. Enter a name, choose **Accounts in this organizational directory only**, and add the redirect URI with the **Web** platform. Click **Register**.
 3. From the app's **Overview**, copy the **Application (client) ID** and the **Directory (tenant) ID**.
 4. Under **Certificates & secrets → Client secrets**, add a secret and copy its **Value**, not its Secret ID. Secrets expire, so note the date and replace it in wag.run before then.
 5. In wag.run, use `https://login.microsoftonline.com/<tenant-id>/v2.0` as the **Issuer URL**, with the directory (tenant) ID. Don't use `common` or `organizations` in place of the tenant ID: their issuer doesn't match a single tenant, so **Check discovery** fails.
@@ -173,7 +173,7 @@ A few things to know:
 
 1. In the [Google Cloud console](https://console.cloud.google.com/), create or pick a project in your Google Workspace organization.
 2. Set up the OAuth consent screen (**Google Auth Platform**) and choose **Internal** as the audience, so that only accounts in your Workspace can sign in.
-3. Under **APIs & Services → Credentials**, choose **Create credentials → OAuth client ID**, of type **Web application**. Add the redirect URI as an **Authorized redirect URI**. A provider named **Google** uses `https://wag.example.com/auth/oidc/google/callback`. Copy the client ID and secret.
+3. Under **APIs & Services → Credentials**, choose **Create credentials → OAuth client ID**, of type **Web application**. Add the redirect URI as an **Authorized redirect URI**. Copy the client ID and secret.
 4. In wag.run, use `https://accounts.google.com` as the **Issuer URL**.
 
 The **Internal** audience keeps other Google accounts out. Add your Workspace domains to the provider's [email domains](#email-domains) too, so wag.run turns them away as well. With **External** and no email domains, anyone with a Google account could sign in, and get an account if **Create accounts for new people** is on.
