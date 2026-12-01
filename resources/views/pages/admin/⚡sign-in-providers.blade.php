@@ -129,6 +129,30 @@ new class extends Component {
             ->get();
     }
 
+    /**
+     * Whether the provider being edited may create accounts: it needs an email
+     * domain that counts as verified ({@see OidcProvider::createsAccounts()}).
+     * A new provider has none yet.
+     */
+    #[Computed]
+    public function canCreateAccounts(): bool
+    {
+        return $this->editingId !== null && $this->findProvider($this->editingId)->domains()->verified()->exists();
+    }
+
+    /**
+     * Why "Create accounts for new people" can't be turned on yet.
+     */
+    #[Computed]
+    public function createAccountsHint(): string
+    {
+        return match (true) {
+            $this->editingId === null => __('admin.sign_in_providers.save_the_provider_then_add'),
+            config('app.self_hosted') => __('admin.sign_in_providers.add_an_email_domain_from'),
+            default => __('admin.sign_in_providers.add_and_verify_an_email'),
+        };
+    }
+
     #[Computed]
     public function domainsProvider(): ?OidcProvider
     {
@@ -191,8 +215,10 @@ new class extends Component {
             return;
         }
 
-        if ($this->allowRegistration && (! $this->editingId || ! $this->findProvider($this->editingId)->domains()->exists())) {
-            $this->addError('allowRegistration', __('admin.sign_in_providers.add_an_email_domain_first'));
+        $alreadyCreatesAccounts = $this->editingId && $this->findProvider($this->editingId)->allow_registration;
+
+        if ($this->allowRegistration && ! $alreadyCreatesAccounts && ! $this->canCreateAccounts) {
+            $this->addError('allowRegistration', $this->createAccountsHint);
 
             return;
         }
@@ -598,8 +624,14 @@ new class extends Component {
                 <flux:input wire:model="scopes" :label="__('admin.sign_in_providers.scopes')" />
 
                 <flux:switch wire:model="enabled" :label="__('admin.sign_in_providers.show_on_the_sign_in')" />
-                <flux:switch wire:model="allowRegistration" :label="__('admin.sign_in_providers.create_accounts_for_new_people')"
-                    :description="__('admin.sign_in_providers.also_called_just_in_time_jit')" />
+                <div>
+                    <flux:switch wire:model="allowRegistration" :label="__('admin.sign_in_providers.create_accounts_for_new_people')"
+                        :description="__('admin.sign_in_providers.also_called_just_in_time_jit')"
+                        :disabled="! $allowRegistration && ! $this->canCreateAccounts" data-test="allow-registration" />
+                    @unless ($allowRegistration || $this->canCreateAccounts || $errors->has('allowRegistration'))
+                        <flux:text size="sm" class="mt-2" data-test="allow-registration-hint">{{ $this->createAccountsHint }}</flux:text>
+                    @endunless
+                </div>
                 <flux:switch wire:model="trustEmail" :label="__('admin.sign_in_providers.trust_email_addresses_from_this')"
                     :description="__('admin.sign_in_providers.link_sign_ins_to_existing')" />
 
