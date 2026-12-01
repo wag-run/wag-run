@@ -25,7 +25,7 @@ class PasswordSignInTest extends TestCase
         parent::setUp();
 
         $this->organization = $this->organization();
-        $this->provider = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta', 'slug' => 'okta']);
+        $this->provider = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta']);
     }
 
     private function signedInThroughTheProvider(User $user): User
@@ -163,7 +163,7 @@ class PasswordSignInTest extends TestCase
 
     public function test_the_sign_in_page_offers_no_password_when_the_organization_has_it_off(): void
     {
-        OidcProvider::factory()->for($this->organization)->create(['name' => 'Entra ID', 'slug' => 'entra-id']);
+        OidcProvider::factory()->for($this->organization)->create(['name' => 'Entra ID']);
         User::factory()->orgMember()->create(['email' => 'ada@example.com']);
         $this->turnPasswordsOff();
 

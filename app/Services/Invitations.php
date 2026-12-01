@@ -46,7 +46,7 @@ class Invitations
     ): array {
         $email = Str::lower(trim($email));
 
-        if (User::query()->where('email', $email)->whereHas('organizations', fn ($query) => $query->whereKey($organization->id))->exists()) {
+        if (User::query()->withEmail($email)->whereHas('organizations', fn ($query) => $query->whereKey($organization->id))->exists()) {
             throw ValidationException::withMessages(['email' => __('invitations.that_person_already_has_an')]);
         }
 

@@ -12,7 +12,6 @@ return new class extends Migration
             $table->uuid('id')->primary();
             $table->foreignUuid('organization_id')->constrained()->cascadeOnDelete();
             $table->string('name');
-            $table->string('slug');
             $table->string('issuer');
             $table->string('client_id');
             $table->text('client_secret');
@@ -21,8 +20,6 @@ return new class extends Migration
             $table->boolean('allow_registration')->default(false);
             $table->boolean('trust_email')->default(false);
             $table->timestamps();
-
-            $table->unique('slug');
         });
 
         Schema::create('oidc_identities', function (Blueprint $table) {

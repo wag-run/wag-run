@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\OidcProvider;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -17,11 +18,18 @@ use RuntimeException;
  * so, as OpenID Connect Core 3.1.3.7 allows, its issuer is trusted from the
  * TLS connection instead of a signature check. Its issuer, audience, expiry
  * and nonce are still checked. This is why the issuer must use https (plain
- * http is accepted only for localhost, for local development).
+ * http is accepted only for localhost on a self-hosted install, for local
+ * development).
+ *
+ * On the hosted version, organization admins choose the issuer, and its
+ * discovery document names the other endpoints, so every request the server
+ * makes is checked against internal addresses first ({@see NetworkGuard}).
  */
 class OidcClient
 {
     protected const CLOCK_SKEW_SECONDS = 120;
+
+    public function __construct(protected NetworkGuard $guard) {}
 
     /**
      * The provider's discovery document, cached for an hour.
@@ -36,7 +44,8 @@ class OidcClient
 
         return Cache::remember('oidc:discovery:'.sha1($provider->normalizedIssuer()), now()->addHour(), function () use ($provider) {
             try {
-                $response = Http::timeout(10)->acceptJson()->get($provider->normalizedIssuer().'/.well-known/openid-configuration');
+                $url = $provider->normalizedIssuer().'/.well-known/openid-configuration';
+                $response = $this->request($url)->get($url);
             } catch (ConnectionException) {
                 throw new RuntimeException(__('oidc.could_not_reach_name', ['name' => $provider->name]));
             }
@@ -105,9 +114,10 @@ class OidcClient
         $document = $this->discover($provider);
 
         try {
-            $response = Http::timeout(10)->acceptJson()->asForm()
+            $tokenEndpoint = (string) $document['token_endpoint'];
+            $response = $this->request($tokenEndpoint)->asForm()
                 ->withBasicAuth(rawurlencode($provider->client_id), rawurlencode($provider->client_secret))
-                ->post((string) $document['token_endpoint'], [
+                ->post($tokenEndpoint, [
                     'grant_type' => 'authorization_code',
                     'code' => $code,
                     'redirect_uri' => $redirectUri,
@@ -125,11 +135,33 @@ class OidcClient
 
         $claims = $this->validatedIdToken($provider, $tokens['id_token'], $nonce);
 
-        if ((! isset($claims['email']) || ! isset($claims['name'])) && isset($document['userinfo_endpoint']) && is_string($tokens['access_token'] ?? null)) {
-            $claims = [...$this->userInfo((string) $document['userinfo_endpoint'], $tokens['access_token'], (string) $claims['sub']), ...array_filter($claims, fn (mixed $value) => $value !== null)];
+        return $this->completedFromUserInfo($claims, $document, $tokens);
+    }
+
+    /**
+     * The ID token's claims, with the email and name filled in from the
+     * userinfo endpoint when the token leaves either out. Where both give a
+     * value, the ID token's wins, since its claims were checked.
+     *
+     * @param  array<string, mixed>  $claims  from the checked ID token
+     * @param  array<string, mixed>  $document  the discovery document
+     * @param  array<string, mixed>  $tokens  the token endpoint's response
+     * @return array<string, mixed>
+     */
+    protected function completedFromUserInfo(array $claims, array $document, array $tokens): array
+    {
+        $lacksProfile = ! isset($claims['email']) || ! isset($claims['name']);
+        $endpoint = $document['userinfo_endpoint'] ?? null;
+        $accessToken = $tokens['access_token'] ?? null;
+
+        if (! $lacksProfile || ! is_string($endpoint) || ! is_string($accessToken)) {
+            return $claims;
         }
 
-        return $claims;
+        $userInfo = $this->userInfo($endpoint, $accessToken, (string) $claims['sub']);
+        $idTokenValues = array_filter($claims, fn (mixed $value) => $value !== null);
+
+        return [...$userInfo, ...$idTokenValues];
     }
 
     /**
@@ -170,12 +202,40 @@ class OidcClient
     protected function userInfo(string $endpoint, string $accessToken, string $subject): array
     {
         try {
-            $info = Http::timeout(10)->acceptJson()->withToken($accessToken)->get($endpoint)->json();
-        } catch (ConnectionException) {
+            $info = $this->request($endpoint)->withToken($accessToken)->get($endpoint)->json();
+        } catch (ConnectionException|RuntimeException) {
             return [];
         }
 
         return is_array($info) && ($info['sub'] ?? null) === $subject ? $info : [];
+    }
+
+    /**
+     * A request to one of the provider's endpoints. On the hosted version the
+     * URL must not reach an internal address: the connection is pinned to the
+     * address that was checked, and redirects aren't followed, so neither DNS
+     * nor a redirect can send it somewhere else. A self-hosted install often
+     * runs its provider on its own network, so it isn't checked.
+     *
+     * @throws RuntimeException when the URL doesn't reach a public address
+     */
+    protected function request(string $url): PendingRequest
+    {
+        $request = Http::timeout(10)->acceptJson();
+
+        if (config('app.self_hosted')) {
+            return $request;
+        }
+
+        try {
+            $target = $this->guard->check($url, new AddressAllowlist([]));
+        } catch (RuntimeException) {
+            throw new RuntimeException(__('oidc.host_is_not_on_the_internet', ['host' => (string) parse_url($url, PHP_URL_HOST)]));
+        }
+
+        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
+
+        return $request->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]]);
     }
 
     protected function scopes(OidcProvider $provider): string
@@ -186,14 +246,14 @@ class OidcClient
     }
 
     /**
-     * @throws RuntimeException when the issuer is not https (or http on localhost)
+     * @throws RuntimeException when the issuer is not https (or, on a self-hosted install, http on localhost)
      */
     public static function assertSecureIssuer(string $issuer): void
     {
         $scheme = parse_url($issuer, PHP_URL_SCHEME);
         $host = parse_url($issuer, PHP_URL_HOST);
 
-        if ($scheme === 'https' || ($scheme === 'http' && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true))) {
+        if ($scheme === 'https' || ($scheme === 'http' && config('app.self_hosted') && in_array($host, ['localhost', '127.0.0.1', '[::1]'], true))) {
             return;
         }
 

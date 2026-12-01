@@ -30,7 +30,7 @@ class DomainVerificationTest extends TestCase
 
         config(['app.self_hosted' => false]);
         $this->organization = $this->organization();
-        $this->provider = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta', 'slug' => 'okta']);
+        $this->provider = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta']);
     }
 
     /**

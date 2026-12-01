@@ -17,12 +17,9 @@ class OidcProviderFactory extends Factory
      */
     public function definition(): array
     {
-        $name = fake()->unique()->company();
-
         return [
             'organization_id' => Organization::factory(),
-            'name' => $name,
-            'slug' => Str::slug($name),
+            'name' => fake()->unique()->company(),
             'issuer' => 'https://id.example.com',
             'client_id' => 'wag-run',
             'client_secret' => Str::random(32),

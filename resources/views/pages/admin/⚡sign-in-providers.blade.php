@@ -23,11 +23,12 @@ new class extends Component {
     public ?string $editingId = null;
 
     /**
-     * The slug is fixed when a provider is created, so renaming it does not
-     * change the redirect URI registered with the provider.
+     * The ID a new provider is saved with. It's picked before saving, because
+     * the redirect URI carries it and the form shows that URI to register
+     * with the provider.
      */
     #[Locked]
-    public ?string $editingSlug = null;
+    public ?string $newProviderId = null;
 
     public string $name = '';
 
@@ -195,6 +196,30 @@ new class extends Component {
             ->get();
     }
 
+    /**
+     * Whether the provider being edited may create accounts: it needs an email
+     * domain that counts as verified ({@see OidcProvider::createsAccounts()}).
+     * A new provider has none yet.
+     */
+    #[Computed]
+    public function canCreateAccounts(): bool
+    {
+        return $this->editingId !== null && $this->findProvider($this->editingId)->domains()->verified()->exists();
+    }
+
+    /**
+     * Why "Create accounts for new people" can't be turned on yet.
+     */
+    #[Computed]
+    public function createAccountsHint(): string
+    {
+        return match (true) {
+            $this->editingId === null => __('admin.sign_in_providers.save_the_provider_then_add'),
+            config('app.self_hosted') => __('admin.sign_in_providers.add_an_email_domain_from'),
+            default => __('admin.sign_in_providers.add_and_verify_an_email'),
+        };
+    }
+
     #[Computed]
     public function domainsProvider(): ?OidcProvider
     {
@@ -207,6 +232,7 @@ new class extends Component {
     {
         $this->authorize('org-admin');
         $this->resetExcept('passwordSignIn', 'twoFactor');
+        $this->newProviderId = (new OidcProvider)->newUniqueId();
         $this->resetValidation();
         Flux::modal('provider-form')->show();
     }
@@ -217,7 +243,6 @@ new class extends Component {
 
         $provider = $this->findProvider($id);
         $this->editingId = $provider->id;
-        $this->editingSlug = $provider->slug;
         $this->name = $provider->name;
         $this->issuer = $provider->issuer;
         $this->clientId = $provider->client_id;
@@ -251,20 +276,16 @@ new class extends Component {
             'scopes' => ['required', 'string', 'max:255'],
         ]);
 
-        $slug = $this->editingSlug ?? (Str::slug($this->name) ?: 'provider');
-
-        if (! $this->editingId && $organization->oidcProviders()->where('slug', $slug)->exists()) {
+        if ($organization->oidcProviders()->where('name', $this->name)->when($this->editingId, fn ($query) => $query->whereKeyNot($this->editingId))->exists()) {
             $this->addError('name', __('admin.sign_in_providers.another_provider_already_uses_this'));
 
             return;
         }
 
-        if (! $this->editingId && OidcProvider::query()->where('slug', $slug)->exists()) {
-            $slug .= '-'.Str::lower(Str::random(4));
-        }
+        $alreadyCreatesAccounts = $this->editingId && $this->findProvider($this->editingId)->allow_registration;
 
-        if ($this->allowRegistration && (! $this->editingId || ! $this->findProvider($this->editingId)->domains()->exists())) {
-            $this->addError('allowRegistration', __('admin.sign_in_providers.add_an_email_domain_first'));
+        if ($this->allowRegistration && ! $alreadyCreatesAccounts && ! $this->canCreateAccounts) {
+            $this->addError('allowRegistration', $this->createAccountsHint);
 
             return;
         }
@@ -278,11 +299,12 @@ new class extends Component {
             return;
         }
 
-        $provider = $this->editingId ? $this->findProvider($this->editingId) : $organization->oidcProviders()->make();
+        $provider = $this->editingId
+            ? $this->findProvider($this->editingId)
+            : $organization->oidcProviders()->make()->forceFill(['id' => $this->newProviderId ??= (new OidcProvider)->newUniqueId()]);
 
         $provider->fill([
             'name' => $this->name,
-            'slug' => $slug,
             'issuer' => rtrim($this->issuer, '/'),
             'client_id' => $this->clientId,
             'scopes' => $this->scopes,
@@ -298,9 +320,22 @@ new class extends Component {
         $creating = ! $provider->exists;
         $changed = array_values(array_diff(array_keys($provider->getDirty()), ['client_secret']));
         $secretChanged = $provider->isDirty('client_secret');
-        $provider->save();
 
-        Audit::record($creating ? 'oidc_provider.created' : 'oidc_provider.updated', $provider, metadata: $creating ? [] : array_filter(['changed' => $changed, 'client_secret' => $secretChanged ? 'replaced' : null]));
+        // People's IDs are only unique within one issuer, so links made
+        // through the old one could match someone else at the new one. Each
+        // person links again by email on their next sign-in.
+        $linksCleared = DB::transaction(function () use ($provider, $creating) {
+            $issuerChanged = ! $creating && $provider->isDirty('issuer');
+            $provider->save();
+
+            return $issuerChanged ? $provider->identities()->delete() : 0;
+        });
+
+        Audit::record($creating ? 'oidc_provider.created' : 'oidc_provider.updated', $provider, metadata: $creating ? [] : array_filter([
+            'changed' => $changed,
+            'client_secret' => $secretChanged ? 'replaced' : null,
+            'links_cleared' => $linksCleared ?: null,
+        ]));
 
         Flux::modal('provider-form')->close();
         Flux::toast(variant: 'success', text: __('admin.sign_in_providers.sign_in_provider_saved'));
@@ -465,9 +500,12 @@ new class extends Component {
         }
     }
 
-    public function callbackUrl(?string $slug = null): string
+    /**
+     * The redirect URI to register with the provider, which carries its ID.
+     */
+    public function callbackUrl(): string
     {
-        return route('oidc.callback', $slug ?? $this->editingSlug ?? (Str::slug($this->name) ?: 'provider'));
+        return route('oidc.callback', $this->editingId ?? ($this->newProviderId ??= (new OidcProvider)->newUniqueId()));
     }
 
     protected function findProvider(string $id): OidcProvider
@@ -533,7 +571,7 @@ new class extends Component {
                         </flux:table.cell>
                         <flux:table.cell class="font-mono text-xs">{{ $provider->issuer }}</flux:table.cell>
                         <flux:table.cell>
-                            <button type="button" wire:click="manageDomains('{{ $provider->id }}')" data-test="domains-{{ $provider->slug }}"
+                            <button type="button" wire:click="manageDomains('{{ $provider->id }}')" data-test="domains-{{ str($provider->name)->slug() }}"
                                 class="cursor-pointer underline decoration-dotted decoration-zinc-400 underline-offset-4 dark:decoration-zinc-500 {{ $provider->domains->isEmpty() ? 'text-zinc-500 dark:text-zinc-400' : '' }}">
                                 @if ($provider->domains->isEmpty())
                                     {{ __('admin.sign_in_providers.any') }}
@@ -548,7 +586,7 @@ new class extends Component {
                                 <span class="ms-1 inline-block size-2 rounded-full bg-amber-500 align-middle" title="{{ __('admin.sign_in_providers.a_domain_is_waiting_on') }}" aria-label="{{ __('admin.sign_in_providers.a_domain_is_waiting_on') }}" data-test="pending-domains"></span>
                             @endif
                         </flux:table.cell>
-                        <flux:table.cell>{{ $provider->allow_registration && $provider->domains->contains(fn ($domain) => $domain->isVerified()) ? __('admin.sign_in_providers.get_an_account') : __('admin.sign_in_providers.need_an_invitation') }}</flux:table.cell>
+                        <flux:table.cell>{{ $provider->createsAccounts() ? __('admin.sign_in_providers.get_an_account') : __('admin.sign_in_providers.need_an_invitation') }}</flux:table.cell>
                         <flux:table.cell>{{ $provider->identities_count }}</flux:table.cell>
                         <flux:table.cell align="end">
                             <flux:button size="sm" variant="ghost" icon="signal" wire:click="test('{{ $provider->id }}')" :tooltip="__('admin.sign_in_providers.check_discovery')" :aria-label="__('admin.sign_in_providers.check_discovery')" />
@@ -673,8 +711,14 @@ new class extends Component {
                 <flux:input wire:model="scopes" :label="__('admin.sign_in_providers.scopes')" />
 
                 <flux:switch wire:model="enabled" :label="__('admin.sign_in_providers.show_on_the_sign_in')" />
-                <flux:switch wire:model="allowRegistration" :label="__('admin.sign_in_providers.create_accounts_for_new_people')"
-                    :description="__('admin.sign_in_providers.also_called_just_in_time_jit')" />
+                <div>
+                    <flux:switch wire:model="allowRegistration" :label="__('admin.sign_in_providers.create_accounts_for_new_people')"
+                        :description="__('admin.sign_in_providers.also_called_just_in_time_jit')"
+                        :disabled="! $allowRegistration && ! $this->canCreateAccounts" data-test="allow-registration" />
+                    @unless ($allowRegistration || $this->canCreateAccounts || $errors->has('allowRegistration'))
+                        <flux:text size="sm" class="mt-2" data-test="allow-registration-hint">{{ $this->createAccountsHint }}</flux:text>
+                    @endunless
+                </div>
                 <flux:switch wire:model="trustEmail" :label="__('admin.sign_in_providers.trust_email_addresses_from_this')"
                     :description="__('admin.sign_in_providers.link_sign_ins_to_existing')" />
 
