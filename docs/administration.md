@@ -34,7 +34,7 @@ Only the install's first account registers itself. After that, people join by [i
 
 **Password sign-in**, under **Sign-in methods**, is on by default. Turn it off and click **Save settings** to have people sign in only through a [sign-in provider](#sign-in-providers). First, you need at least one enabled provider, and to have signed in with one yourself, so you know it works.
 
-wag.run won't turn password sign-in off, or turn off or delete a provider, while that would leave someone in the organization with no way to sign in: someone whose email address no remaining provider accepts, such as a person outside the providers' [email domains](#email-domains). It names them, so you can add or turn on a provider that accepts their email address, or deactivate them, first.
+wag.run won't turn password sign-in off, turn off or delete a provider, or add an email domain to one, while that would leave someone in the organization with no way to sign in: someone whose email address no remaining provider accepts, such as a person outside the providers' [email domains](#email-domains). It names them, so you can add or turn on a provider that accepts their email address, or deactivate them, first.
 
 With password sign-in off:
 

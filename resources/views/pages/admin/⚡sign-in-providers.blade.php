@@ -415,7 +415,23 @@ new class extends Component {
             return;
         }
 
+        // A provider with domains accepts only emails on them, so a new
+        // domain can leave people out. It's added, checked, and taken back
+        // if it would leave anyone new with no way in.
+        $strandedBefore = $this->peopleWithoutAWayIn();
+
+        DB::beginTransaction();
         $domain = $provider->domains()->create(['organization_id' => $organization->id, 'domain' => $this->newDomain]);
+        $newlyStranded = $this->peopleWithoutAWayIn()->whereNotIn('id', $strandedBefore->pluck('id'));
+
+        if ($newlyStranded->isNotEmpty()) {
+            DB::rollBack();
+            $this->addError('newDomain', $this->strandedMessage($newlyStranded->values()));
+
+            return;
+        }
+
+        DB::commit();
         Audit::record('oidc_provider.domain_added', $domain, metadata: ['provider' => $provider->name], label: $domain->domain);
 
         $this->reset('addingDomain', 'newDomain');
