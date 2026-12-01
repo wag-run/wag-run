@@ -54,7 +54,7 @@ class OidcSignIn
     public function resolveUser(OidcProvider $provider, array $claims): User
     {
         $subject = (string) $claims['sub'];
-        $email = is_string($claims['email'] ?? null) ? Str::lower(trim($claims['email'])) : null;
+        $email = is_string($claims['email'] ?? null) ? User::normalizeEmail($claims['email']) : null;
         $emailTrusted = $email && (in_array($claims['email_verified'] ?? false, [true, 'true'], true) || $provider->trust_email);
 
         if (! $provider->acceptsEmail($email)) {
@@ -68,7 +68,7 @@ class OidcSignIn
 
             $this->refuseIfDeactivated($provider, $user);
 
-            if ($emailTrusted && $email === Str::lower($user->email)) {
+            if ($emailTrusted && $email === $user->email) {
                 $this->invitations->acceptAll($provider->organization_id, $user);
             }
 
@@ -108,7 +108,7 @@ class OidcSignIn
      */
     protected function linkOrCreate(OidcProvider $provider, ?string $email, bool $emailTrusted, array $claims): User
     {
-        $managed = $email ? User::query()->managedBy($provider->organization_id)->whereRaw('lower(email) = ?', [$email])->first() : null;
+        $managed = $email ? User::query()->managedBy($provider->organization_id)->withEmail($email)->first() : null;
 
         if ($managed) {
             return $this->link($provider, $managed, $emailTrusted);
@@ -118,7 +118,7 @@ class OidcSignIn
             return $this->managedAccountFor($provider, $email, $emailTrusted, $claims);
         }
 
-        $existing = $email ? User::query()->shared()->whereRaw('lower(email) = ?', [$email])->first() : null;
+        $existing = $email ? User::query()->shared()->withEmail($email)->first() : null;
 
         if ($existing) {
             return $this->link($provider, $existing, $emailTrusted);
@@ -181,7 +181,7 @@ class OidcSignIn
             throw new RuntimeException(__('oidc.name_has_not_verified_your', ['name' => $provider->name]));
         }
 
-        $shared = User::query()->shared()->whereRaw('lower(email) = ?', [$email])->first();
+        $shared = User::query()->shared()->withEmail($email)->first();
 
         if ($shared?->membershipIn($provider->organization_id)) {
             return $this->managedAccounts->moveMembership($provider, $shared);
@@ -226,10 +226,16 @@ class OidcSignIn
     }
 
     /**
+     * The person's name from the provider, or the start of their email when it
+     * has none. Cut to the 255 characters an account's name holds, since a
+     * provider can send a longer one.
+     *
      * @param  array<string, mixed>  $claims
      */
     protected function nameFrom(array $claims, string $email): string
     {
-        return is_string($claims['name'] ?? null) && $claims['name'] !== '' ? $claims['name'] : Str::before($email, '@');
+        $name = is_string($claims['name'] ?? null) ? trim($claims['name']) : '';
+
+        return Str::substr($name !== '' ? $name : Str::before($email, '@'), 0, 255);
     }
 }

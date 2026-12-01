@@ -39,7 +39,7 @@ class ManagedAccounts
         $user = new User;
         $user->forceFill([
             'name' => $name,
-            'email' => Str::lower(trim($email)),
+            'email' => $email,
             'password' => Str::password(40),
             'managed_by_organization_id' => $provider->organization_id,
             'email_verified_at' => now(),
