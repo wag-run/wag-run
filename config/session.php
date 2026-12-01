@@ -16,9 +16,12 @@ return [
     | Supported: "file", "cookie", "database", "memcached",
     |            "redis", "dynamodb", "array"
     |
+    | With REDIS_HOST set, sessions use Redis or Valkey unless SESSION_DRIVER
+    | says otherwise. Without it, sessions live in the database.
+    |
     */
 
-    'driver' => env('SESSION_DRIVER', 'database'),
+    'driver' => env('SESSION_DRIVER') ?: (env('REDIS_HOST') ? 'redis' : 'database'),
 
     /*
     |--------------------------------------------------------------------------
