@@ -1,12 +1,12 @@
 # Self-hosting
 
-wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, and the scheduler. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. All three are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
+wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, the scheduler, and the WebSocket server that keeps open pages up to date. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. All three are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
 
 ## Requirements
 
 - Docker with the Compose plugin. Rootless Docker and Podman work too.
 - About 1 GB of memory each for the app and the database, and 256 MB for Valkey. You can change the limits in the settings.
-- A domain name and a reverse proxy for HTTPS if people will reach the install over the internet.
+- A domain name and a reverse proxy for HTTPS if people will reach the install over the internet. The proxy must pass WebSocket connections through (see [WebSockets](#websockets)).
 
 ## Install
 
@@ -158,6 +158,22 @@ Set `TRUSTED_PROXIES` to the address your proxy connects from. Without it, the a
 A webhook set to [wait for its workflow's response](triggers.md#waiting-for-the-workflows-response) can hold its request for up to 30 seconds. If your proxy times out reading from the app sooner, raise its timeout above 30 seconds, such as `proxy_read_timeout 60s;` in nginx, or callers will see the proxy's error instead of the answer.
 
 Requests to the app, such as webhook calls and form uploads, can be up to 55 MB, and each file in them up to 50 MB (see `WORKFLOW_FILES_MAX_MB`). If your proxy limits request size, as nginx does at 1 MB by default, raise its limit to match, such as `client_max_body_size 55m;`.
+
+### WebSockets
+
+Open pages stay up to date over a WebSocket connection: the unread count on the account menu changes as items arrive, and people editing the same workflow see each other's changes. The browser connects to the same address as the app, under `/app/`, so there is no extra port to publish.
+
+Your reverse proxy must pass WebSocket upgrades through to the app. Caddy and Traefik do this without any settings. nginx needs these lines in the `location` that forwards to the app:
+
+```nginx
+proxy_http_version 1.1;
+proxy_set_header Upgrade $http_upgrade;
+proxy_set_header Connection "upgrade";
+```
+
+If the proxy blocks WebSockets, the app still works, but pages only show changes after a reload.
+
+The WebSocket server handles one app container. To run more than one, set `REVERB_SCALING_ENABLED=true`, so the containers share messages through [Valkey](#valkey).
 
 ## The encryption key
 
@@ -389,5 +405,13 @@ Besides the web server, which serves the `public` folder, it needs:
   ```bash
   php artisan schedule:run
   ```
+
+- **The WebSocket server**, kept running, with `BROADCAST_CONNECTION=reverb` in `.env`. It keeps open pages up to date.
+
+  ```bash
+  php artisan reverb:start
+  ```
+
+  It listens on `127.0.0.1:8081`. Have your web server forward `/app/` to it, passing WebSocket upgrades through, as in [WebSockets](#websockets). Restart it after every upgrade.
 
 - **`APP_URL`** set to the public address, because webhook and form links are built from it.

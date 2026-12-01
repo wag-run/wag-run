@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\InboxChanged;
 use App\Enums\AssignmentStatus;
 use App\Models\Assignment;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -48,6 +49,7 @@ new class extends Component {
     {
         $notification = Auth::user()->notifications()->findOrFail($id);
         $notification->markAsRead();
+        InboxChanged::for(Auth::user());
 
         $this->redirect($notification->data['url'] ?? route('dashboard'), navigate: true);
     }
@@ -55,6 +57,7 @@ new class extends Component {
     public function markAllRead(): void
     {
         Auth::user()->unreadNotifications()->update(['read_at' => now()]);
+        InboxChanged::for(Auth::user());
         unset($this->items);
     }
 
