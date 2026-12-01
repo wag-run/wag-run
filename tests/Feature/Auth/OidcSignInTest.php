@@ -39,6 +39,13 @@ class OidcSignInTest extends TestCase
      */
     private array $tokenClaims = [];
 
+    /**
+     * What the fake provider's userinfo endpoint answers.
+     *
+     * @var array<string, mixed>
+     */
+    private array $userInfo = ['sub' => 'user-1', 'name' => 'From Userinfo'];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -68,7 +75,7 @@ class OidcSignInTest extends TestCase
                 'userinfo_endpoint' => self::ISSUER.'/userinfo',
             ]),
             self::ISSUER.'/token' => fn () => Http::response(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'token_type' => 'Bearer']),
-            self::ISSUER.'/userinfo' => Http::response(['sub' => 'user-1', 'name' => 'From Userinfo']),
+            self::ISSUER.'/userinfo' => fn () => Http::response($this->userInfo),
         ]);
     }
 
@@ -253,6 +260,30 @@ class OidcSignInTest extends TestCase
 
         $this->signInWith(['email' => null])->assertRedirect(route('login'))
             ->assertSessionHasErrors(['email' => "Acme ID did not share an email address, which is needed to sign you in. Ask an admin to check the provider's scopes."]);
+    }
+
+    public function test_userinfo_fills_in_what_the_id_token_leaves_out_but_never_overrides_it(): void
+    {
+        $this->userInfo = ['sub' => 'user-1', 'email' => 'other@example.com', 'email_verified' => true, 'name' => 'From Userinfo'];
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => null])->assertRedirect(route('dashboard'));
+
+        $user = User::sole();
+        $this->assertSame('From Userinfo', $user->name);
+        $this->assertSame('ada@example.com', $user->email);
+    }
+
+    public function test_userinfo_for_another_subject_is_ignored(): void
+    {
+        $this->userInfo = ['sub' => 'someone-else', 'name' => 'Not Ada'];
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => null])->assertRedirect(route('dashboard'));
+
+        $this->assertSame('ada', User::sole()->name);
     }
 
     public function test_deactivated_users_cannot_sign_in(): void
