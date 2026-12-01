@@ -4,12 +4,14 @@ namespace Tests\Feature\Editor;
 
 use App\Engine\Graph\GraphNode;
 use App\Enums\WorkspaceRole;
+use App\Events\EditorFocusChanged;
 use App\Exceptions\DraftChanged;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
@@ -169,5 +171,39 @@ class ConcurrentEditingTest extends TestCase
         $this->expectException(DraftChanged::class);
 
         app(Workflows::class)->saveDraft($stale, $stale->draft(), $this->user);
+    }
+
+    public function test_the_editor_catches_up_when_it_hears_the_draft_changed(): void
+    {
+        $editor = $this->editor()->call('moveNode', 'check', ['x' => 400, 'y' => 80])->call('selectNode', 'check');
+
+        $this->danaChangesUrlOf('fetch');
+
+        $editor->call('syncDraft')
+            ->assertSet('seenRevision', $this->workflow->fresh()->draft_revision)
+            ->assertSet('selected', 'check')
+            ->assertSet('canUndo', false)
+            ->assertDontSee('data-test="draft-changed-badge"', false);
+    }
+
+    public function test_opening_and_closing_a_nodes_settings_tells_the_others_which_node_it_is(): void
+    {
+        Event::fake([EditorFocusChanged::class]);
+
+        $editor = $this->editor()->call('selectNode', 'fetch');
+        Event::assertDispatched(fn (EditorFocusChanged $event) => $event->user === $this->user->id && $event->node === 'fetch');
+
+        $editor->call('deselect');
+        Event::assertDispatched(fn (EditorFocusChanged $event) => $event->user === $this->user->id && $event->node === null);
+    }
+
+    public function test_a_viewer_opening_a_node_is_not_announced(): void
+    {
+        Event::fake([EditorFocusChanged::class]);
+        $viewer = User::factory()->memberOf($this->workspace, WorkspaceRole::Viewer)->create();
+
+        $this->editor($viewer)->call('selectNode', 'fetch');
+
+        Event::assertNotDispatched(EditorFocusChanged::class);
     }
 }

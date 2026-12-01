@@ -2,11 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Engine\Graph\WorkflowGraph;
 use App\Enums\WorkspaceRole;
 use App\Events\InboxChanged;
+use App\Events\WorkflowDraftChanged;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Notifications\WorkflowNotification;
+use App\Services\Workflows;
+use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -104,5 +109,47 @@ class LiveUpdatesTest extends TestCase
             ->assertSee('name="wag-reverb"', false)
             ->assertSee(config('broadcasting.connections.reverb.key'))
             ->assertDontSee(config('broadcasting.connections.reverb.secret'));
+    }
+
+    public function test_saving_a_draft_tells_the_workflows_channel_its_new_revision(): void
+    {
+        $workflow = Workflow::factory()->for($this->workspace)->create();
+
+        Event::fake([WorkflowDraftChanged::class]);
+
+        app(Workflows::class)->saveDraft($workflow, WorkflowGraph::fromArray(['nodes' => [['id' => 'start', 'type' => 'core.manual_trigger', 'name' => 'Start']], 'edges' => []]), $this->user);
+
+        Event::assertDispatched(fn (WorkflowDraftChanged $event) => $event->revision === 1
+            && $event->broadcastOn() == new PresenceChannel('workflows.'.$workflow->id)
+            && $event->broadcastAs() === 'draft.changed');
+    }
+
+    public function test_renaming_a_workflow_does_not_tell_editors_the_draft_changed(): void
+    {
+        $workflow = Workflow::factory()->for($this->workspace)->create();
+
+        Event::fake([WorkflowDraftChanged::class]);
+
+        $workflow->update(['name' => 'Renamed']);
+
+        Event::assertNotDispatched(WorkflowDraftChanged::class);
+    }
+
+    public function test_the_workflow_channel_lists_editors_and_viewers_and_refuses_everyone_else(): void
+    {
+        $this->useReverb();
+        $workflow = Workflow::factory()->for($this->workspace)->create();
+        $viewer = User::factory()->memberOf($this->workspace, WorkspaceRole::Viewer)->create(['name' => 'Riley Park']);
+        $outsider = User::factory()->memberOf(Workspace::factory()->create(), WorkspaceRole::Admin)->create();
+        $join = ['socket_id' => '1234.5678', 'channel_name' => 'presence-workflows.'.$workflow->id];
+
+        $editor = json_decode($this->actingAs($this->user)->post('/broadcasting/auth', $join)->assertOk()->json('channel_data'), true);
+        $this->assertSame($this->user->id, $editor['user_info']['id']);
+        $this->assertFalse($editor['user_info']['view_only']);
+
+        $viewing = json_decode($this->actingAs($viewer)->post('/broadcasting/auth', $join)->assertOk()->json('channel_data'), true);
+        $this->assertSame(['id' => $viewer->id, 'name' => 'Riley Park', 'initials' => 'RP', 'view_only' => true], $viewing['user_info']);
+
+        $this->actingAs($outsider)->post('/broadcasting/auth', $join)->assertForbidden();
     }
 }

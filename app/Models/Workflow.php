@@ -7,6 +7,7 @@ use App\Engine\Graph\WorkflowGraph;
 use App\Engine\NodeRegistry;
 use App\Enums\ConcurrencyPolicy;
 use App\Enums\ExecutionStatus;
+use App\Events\WorkflowDraftChanged;
 use Database\Factories\WorkflowFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -61,6 +62,12 @@ class Workflow extends Model
         static::updating(function (Workflow $workflow): void {
             if ($workflow->isDirty('draft_graph')) {
                 $workflow->draft_revision++;
+            }
+        });
+
+        static::updated(function (Workflow $workflow): void {
+            if ($workflow->wasChanged('draft_graph')) {
+                WorkflowDraftChanged::for($workflow);
             }
         });
     }

@@ -906,3 +906,94 @@ document.addEventListener('alpine:init', () => {
     }));
 });
 
+
+/**
+ * Who else has the open workflow in the editor, and which node's settings
+ * each of them has open. The editor's toolbar and the canvas nodes read it.
+ */
+document.addEventListener('alpine:init', () => {
+    window.Alpine.store('presence', {
+        people: [],
+        focus: {},
+
+        show(people, me) {
+            const others = new Map(people.filter((person) => person.id !== me).map((person) => [person.id, person]));
+
+            this.people = [...others.values()].sort((a, b) => Number(a.view_only) - Number(b.view_only) || a.name.localeCompare(b.name));
+            this.focus = Object.fromEntries(Object.entries(this.focus).filter(([id]) => others.has(id)));
+        },
+
+        on(nodeId) {
+            return this.people.filter((person) => this.focus[person.id] === nodeId);
+        },
+    });
+
+    /**
+     * Joins the workflow's channel while the editor is open. It keeps the
+     * presence store current, and when someone else saves the draft it has
+     * the editor catch up, waiting until the person stops dragging or typing.
+     */
+    window.Alpine.data('wagPresence', (workflowId, me) => ({
+        channel: `workflows.${workflowId}`,
+        members: [],
+        pointerDown: false,
+        syncTimer: null,
+
+        init() {
+            if (! window.Echo) {
+                return;
+            }
+
+            this.onPointerDown = (event) => { this.pointerDown = event.target.closest?.('.flow-container') !== null; };
+            this.onPointerUp = () => { this.pointerDown = false; };
+            this.onConnected = () => this.syncSoon();
+            window.addEventListener('pointerdown', this.onPointerDown, true);
+            window.addEventListener('pointerup', this.onPointerUp, true);
+            window.Echo.connector.pusher.connection.bind('connected', this.onConnected);
+
+            window.Echo.join(this.channel)
+                .here((members) => this.setMembers(members))
+                .joining((member) => {
+                    this.setMembers([...this.members, member]);
+
+                    if (this.$wire.selected) {
+                        this.$wire.announceFocus();
+                    }
+                })
+                .leaving((member) => this.setMembers(this.members.filter((other) => other.id !== member.id)))
+                .listen('.draft.changed', (event) => event.revision > this.$wire.seenRevision && this.syncSoon())
+                .listen('.focus.changed', (event) => {
+                    if (event.user !== me) {
+                        this.$store.presence.focus = { ...this.$store.presence.focus, [event.user]: event.node };
+                    }
+                });
+        },
+
+        destroy() {
+            if (! window.Echo) {
+                return;
+            }
+
+            clearTimeout(this.syncTimer);
+            window.removeEventListener('pointerdown', this.onPointerDown, true);
+            window.removeEventListener('pointerup', this.onPointerUp, true);
+            window.Echo.connector.pusher.connection.unbind('connected', this.onConnected);
+            window.Echo.leave(this.channel);
+            this.$store.presence.show([], me);
+        },
+
+        setMembers(members) {
+            this.members = members;
+            this.$store.presence.show(members, me);
+        },
+
+        busy() {
+            return this.pointerDown || document.activeElement?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])') != null;
+        },
+
+        syncSoon() {
+            clearTimeout(this.syncTimer);
+            this.syncTimer = setTimeout(() => (this.busy() ? this.syncSoon() : this.$wire.syncDraft()), 400);
+        },
+    }));
+});

@@ -45,6 +45,8 @@ return [
         'these_settings_have_changed' => 'These settings have changed',
         'settings_changed_so_not_saved' => 'The workflow settings were changed after you opened them, so yours were not saved. Reload to see the latest.',
         'reload_settings' => 'Reload settings',
+        'name_view_only' => ':name · View only',
+        'name_is_editing' => ':name is editing',
         'each_publish_is_a_version' => 'Each publish is a version. Runs stay on the version they started with. Rolling back publishes an old version again as a new one.',
         'each_retry_waits_twice_as' => 'Each retry waits twice as long as the one before.',
         'empty_note' => 'Empty note. Select it to write.',

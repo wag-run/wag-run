@@ -23,6 +23,7 @@ use App\Engine\Redactor;
 use App\Enums\ConcurrencyPolicy;
 use App\Enums\NodeKind;
 use App\Enums\ValueType;
+use App\Events\EditorFocusChanged;
 use App\Exceptions\DraftChanged;
 use App\Models\ExecutionStep;
 use App\Models\Organization;
@@ -42,6 +43,7 @@ use ArtisanFlow\WireFlow\View\Components\WireFlow;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Js;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -299,6 +301,33 @@ new class extends Component {
             $this->deselect();
         } elseif (! $this->selectedNodeIsCurrent()) {
             $this->selectNode($this->selected);
+        }
+    }
+
+    /**
+     * Catch up with a draft that someone else changed, when the editor
+     * hears of it over the socket.
+     */
+    public function syncDraft(): void
+    {
+        if (! $this->draftIsBehind()) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->reloadDraft();
+    }
+
+    /**
+     * Tell the others on this workflow which node's settings this person
+     * has open. People who can only view it are not announced.
+     */
+    #[Renderless]
+    public function announceFocus(): void
+    {
+        if ($this->canEdit) {
+            EditorFocusChanged::dispatch($this->workflow->id, Auth::id(), $this->selected);
         }
     }
 
@@ -895,8 +924,14 @@ new class extends Component {
         }
 
         $node = $this->graph->node($nodeId);
+        $focusMoved = $this->selected !== $nodeId;
         $this->selected = $nodeId;
         $this->selectedFingerprint = $this->fingerprintNode($node);
+
+        if ($focusMoved) {
+            $this->announceFocus();
+        }
+
         $this->nodeName = $node->name;
         $this->retry = [
             'max_retries' => $node->retry['max_retries'] ?? 0,
@@ -1104,8 +1139,14 @@ new class extends Component {
 
     public function deselect(): void
     {
+        $focusMoved = $this->selected !== null;
         $this->selected = null;
         $this->form = [];
+
+        if ($focusMoved) {
+            $this->announceFocus();
+        }
+
         $this->dispatch('wag-node-deselected');
     }
 
@@ -1818,6 +1859,21 @@ new class extends Component {
 
         <flux:spacer />
 
+        <div class="flex items-center -space-x-1.5" x-data="wagPresence({{ Js::from($workflow->id) }}, {{ Js::from(auth()->id()) }})" x-show="$store.presence.people.length" x-cloak data-test="presence">
+            <template x-for="person in $store.presence.people.slice(0, 4)" :key="person.id">
+                <flux:avatar size="xs" circle class="ring-2 ring-white dark:ring-zinc-900" x-bind:title="person.view_only ? {{ Js::from(__('workflows.edit.name_view_only')) }}.replace(':name', person.name) : person.name" x-bind:data-view-only="person.view_only">
+                    <span x-text="person.initials"></span>
+                    <x-slot:badge circle color="zinc" position="bottom right" variant="outline" class="flex items-center justify-center" x-show="person.view_only">
+                        <flux:icon.eye variant="micro" class="size-2.5 text-white" />
+                    </x-slot:badge>
+                </flux:avatar>
+            </template>
+            <template x-if="$store.presence.people.length > 4">
+                <flux:avatar size="xs" circle class="ring-2 ring-white dark:ring-zinc-900" x-bind:title="$store.presence.people.slice(4).map((person) => person.name).join(', ')">
+                    <span x-text="'+' + ($store.presence.people.length - 4)"></span>
+                </flux:avatar>
+            </template>
+        </div>
         @if ($this->canEdit)
             <flux:button.group>
                 <flux:button size="sm" icon="arrow-uturn-left" wire:click="undo" :disabled="! $canUndo" :tooltip="__('workflows.edit.undo_shortcut')" :aria-label="__('workflows.edit.undo')" data-test="undo-button" />
