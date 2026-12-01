@@ -200,6 +200,7 @@ The issuer must use `https`. Plain `http` works only for `localhost`.
 | **The issuer in …'s discovery document does not match the configured issuer** | Copy the `issuer` value from that discovery document exactly. A trailing slash doesn't matter. |
 | An error about the redirect URI on the provider's page | The redirect URI registered with the provider doesn't match the one shown in wag.run, often because of `http` and `https`, or a different `APP_URL`. |
 | **… did not accept the sign-in** | The client secret is wrong, or the provider expects a different client authentication method. |
+| **… did not share an email address** | The provider's response had no `email`. Check that the provider's **Scopes** include `email` and that the provider's app is allowed to share it. |
 | **… has not verified this email address** | The provider doesn't mark the email as verified. Verify it in the provider, or turn on **Trust email addresses from this provider** if you control who can set email addresses there. |
 | **There is no account for this sign-in** | The person isn't in the organization, and **Create accounts for new people** is off or their email isn't on one of the provider's domains. Invite them first, or turn it on. |
 | **… doesn't accept this email address** | The provider has [email domains](#email-domains), and the person's email isn't on one of them. Add the domain, or have them sign in another way. |

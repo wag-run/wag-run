@@ -15,7 +15,7 @@ Fields that accept placeholders have an **Insert data** button. It lists everyth
 - **Loop:** inside a For loop, **Current item**, **Item index**, and **Item count**. Inside a While loop, and in its own condition, **Pass index** and the outputs of each node in the **Previous pass**. A While loop's condition is also offered the nodes of the **Pass just finished**.
 - **Error:** on a node connected to an **on error** output, **Error message** and **Attempt**.
 - **Variables** of the workflow, and **Data store** entries and **Secrets** of the workspace.
-- **Execution:** the run's ID, workflow name, trigger type, and start time.
+- **Execution:** the run's ID, workflow name, and start time, and the trigger's ID, type, and settings.
 
 Pick a value to insert its placeholder at the cursor. If the cursor is already inside a placeholder, such as between the parentheses of `{{ upper() }}`, the value goes in without braces, as part of that expression. The picker only lists nodes that come before this one on a path to it, because those are the only ones whose output can exist when it runs. A node marked **No input**, because no trigger leads to it, isn't listed either.
 
