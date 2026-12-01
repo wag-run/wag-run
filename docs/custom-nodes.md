@@ -2,7 +2,7 @@
 
 Every trigger and action in wag.run is a PHP class that extends `App\Engine\Node`. The nodes that ship with the app are written against the same class, so anything they can do, yours can do too. This page shows how to write an action, a trigger, and a credential type to go with them.
 
-Custom nodes are for self-hosted installs. They are PHP code in the app, so adding one means running your own build: see [Local development](development.md) to set up a checkout and [Building the image yourself](self-hosting.md#building-the-image-yourself) to deploy it.
+Custom nodes are for self-hosted installs. They are PHP code that runs in the app, so adding one means running your own build: see [Local development](development.md) to set up a checkout and [Building the image yourself](self-hosting.md#building-the-image-yourself) to deploy it.
 
 ## How a node fits in
 
@@ -19,7 +19,9 @@ You then register the class, and it appears in the palette.
 
 ## Where the code goes
 
-Follow the layout the built-in nodes use:
+Nodes of your own are best kept in a Composer package, which leaves the checkout unchanged so you can keep updating wag.run. [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages) shows how to set one up and install it. The classes on this page are the same there, in the package's namespace instead of `App\`.
+
+The examples on this page put the code in the app itself, which is where a node [contributed to wag.run](#contributing-a-node-to-wagrun) goes. They follow the layout the built-in nodes use:
 
 | What | Where |
 |---|---|
