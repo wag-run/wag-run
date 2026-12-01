@@ -6,11 +6,13 @@ use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\StoreReferenceValidator;
 use App\Engine\Graph\VariableValidator;
 use App\Engine\Graph\WorkflowGraph;
+use App\Exceptions\DraftChanged;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
 use App\Models\Workspace;
 use App\Support\Audit;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -40,12 +42,26 @@ class Workflows
         return $workflow;
     }
 
-    public function saveDraft(Workflow $workflow, WorkflowGraph $graph): void
+    /**
+     * Save the draft, on top of the revision the given workflow was loaded at.
+     *
+     * @throws DraftChanged when someone else saved the draft in the meantime
+     */
+    public function saveDraft(Workflow $workflow, WorkflowGraph $graph, ?User $editor = null): void
     {
-        $workflow->forceFill([
-            'draft_graph' => $graph->toArray(),
-            'draft_updated_at' => now(),
-        ])->save();
+        DB::transaction(function () use ($workflow, $graph, $editor): void {
+            $saved = Workflow::query()->whereKey($workflow->getKey())->lockForUpdate()->value('draft_revision');
+
+            if ((int) $saved !== $workflow->draft_revision) {
+                throw new DraftChanged;
+            }
+
+            $workflow->forceFill([
+                'draft_graph' => $graph->toArray(),
+                'draft_updated_at' => now(),
+                'draft_updated_by' => ($editor ?? Auth::user())?->id,
+            ])->save();
+        });
     }
 
     /**
@@ -85,7 +101,7 @@ class Workflows
         return DB::transaction(function () use ($workflow, $target, $publisher) {
             $version = $this->newVersion($workflow, $target->toGraph(), $publisher, __('workflows.rollback_to_version_number', ['number' => $target->number]));
 
-            $workflow->forceFill(['draft_graph' => $target->graph, 'draft_updated_at' => now()])->save();
+            $workflow->forceFill(['draft_graph' => $target->graph, 'draft_updated_at' => now(), 'draft_updated_by' => $publisher?->id])->save();
 
             Audit::record('workflow.rolled_back', $workflow, $workflow->workspace, ['to' => $target->number, 'version' => $version->number]);
 
@@ -105,7 +121,7 @@ class Workflows
             return;
         }
 
-        $workflow->forceFill(['draft_graph' => $published->graph, 'draft_updated_at' => now()])->save();
+        $workflow->forceFill(['draft_graph' => $published->graph, 'draft_updated_at' => now(), 'draft_updated_by' => Auth::id()])->save();
 
         Audit::record('workflow.draft_discarded', $workflow, $workflow->workspace, ['version' => $published->number]);
     }

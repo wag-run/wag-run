@@ -89,6 +89,14 @@ When you click **Publish**, the editor checks the workflow first. If something n
 
 To throw away your changes, click **Discard draft**. The draft goes back to the published version. You can undo a discard until you leave the editor.
 
+### When someone else changes the draft
+
+Two people can work on the same draft. Moving, adding, connecting, and deleting nodes from both editors are all kept. When the draft has changed since your editor loaded it, the toolbar shows **Changed by** and the person's name. Click it to reload the canvas.
+
+Until you reload, the editor refuses the actions that would lose the other person's work or publish changes you haven't seen: **Undo**, **Redo**, **Publish**, **Discard draft**, and rolling back to a version. It also refuses to save a node's settings when someone else has changed that node, and to save the workflow settings when someone else has changed those. Each time, it tells you and offers to reload.
+
+Reloading clears your undo history. If you have a node's settings open and nobody else changed that node, what you typed stays.
+
 ## Versions and rolling back
 
 **Versions** lists every published version, newest first, with who published it and when. The one new runs use is marked **Live**.

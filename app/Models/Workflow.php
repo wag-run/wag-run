@@ -28,6 +28,9 @@ use Illuminate\Support\Carbon;
  * @property int|null $max_runs_per_minute overrides the organization's default when set
  * @property array<string, mixed> $draft_graph
  * @property Carbon|null $draft_updated_at
+ * @property int $draft_revision
+ * @property string|null $draft_updated_by
+ * @property-read User|null $draftUpdatedBy
  * @property int|null $published_version_id
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
@@ -46,7 +49,21 @@ class Workflow extends Model
      */
     protected $attributes = [
         'is_enabled' => true,
+        'draft_revision' => 0,
     ];
+
+    /**
+     * Count every change to the draft, so an editor can tell that the draft
+     * it loaded is no longer the saved one.
+     */
+    protected static function booted(): void
+    {
+        static::updating(function (Workflow $workflow): void {
+            if ($workflow->isDirty('draft_graph')) {
+                $workflow->draft_revision++;
+            }
+        });
+    }
 
     protected function casts(): array
     {
@@ -57,6 +74,7 @@ class Workflow extends Model
             'max_runs_per_minute' => 'integer',
             'draft_graph' => 'array',
             'draft_updated_at' => 'datetime',
+            'draft_revision' => 'integer',
         ];
     }
 
@@ -114,6 +132,16 @@ class Workflow extends Model
     public function hasRunInProgress(): bool
     {
         return $this->executions()->whereIn('status', ExecutionStatus::inProgress())->exists();
+    }
+
+    /**
+     * The person who last changed the draft.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function draftUpdatedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'draft_updated_by');
     }
 
     /**

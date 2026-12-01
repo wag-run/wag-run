@@ -20,6 +20,8 @@ return new class extends Migration
             $table->unsignedSmallInteger('max_runs_per_minute')->nullable();
             $table->json('draft_graph');
             $table->timestamp('draft_updated_at')->nullable();
+            $table->unsignedBigInteger('draft_revision')->default(0);
+            $table->foreignUuid('draft_updated_by')->nullable()->constrained('users')->nullOnDelete();
             $table->unsignedBigInteger('published_version_id')->nullable();
             $table->timestamps();
         });
