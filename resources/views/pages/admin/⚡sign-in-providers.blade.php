@@ -9,6 +9,7 @@ use App\Models\Organization;
 use App\Support\Audit;
 use App\Support\OidcClient;
 use Flux\Flux;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Locked;
@@ -227,9 +228,22 @@ new class extends Component {
         $creating = ! $provider->exists;
         $changed = array_values(array_diff(array_keys($provider->getDirty()), ['client_secret']));
         $secretChanged = $provider->isDirty('client_secret');
-        $provider->save();
 
-        Audit::record($creating ? 'oidc_provider.created' : 'oidc_provider.updated', $provider, metadata: $creating ? [] : array_filter(['changed' => $changed, 'client_secret' => $secretChanged ? 'replaced' : null]));
+        // People's IDs are only unique within one issuer, so links made
+        // through the old one could match someone else at the new one. Each
+        // person links again by email on their next sign-in.
+        $linksCleared = DB::transaction(function () use ($provider, $creating) {
+            $issuerChanged = ! $creating && $provider->isDirty('issuer');
+            $provider->save();
+
+            return $issuerChanged ? $provider->identities()->delete() : 0;
+        });
+
+        Audit::record($creating ? 'oidc_provider.created' : 'oidc_provider.updated', $provider, metadata: $creating ? [] : array_filter([
+            'changed' => $changed,
+            'client_secret' => $secretChanged ? 'replaced' : null,
+            'links_cleared' => $linksCleared ?: null,
+        ]));
 
         Flux::modal('provider-form')->close();
         Flux::toast(variant: 'success', text: __('admin.sign_in_providers.sign_in_provider_saved'));
