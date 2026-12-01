@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Invitations;
+use App\Support\HostResolver;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -44,6 +45,20 @@ class OidcSignInTest extends TestCase
 
         $organization = Organization::factory()->create();
         $this->provider = OidcProvider::factory()->for($organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id', 'issuer' => self::ISSUER, 'client_id' => 'wag-run']);
+
+        $this->app->instance(HostResolver::class, new class extends HostResolver
+        {
+            /** @var array<string, list<string>> */
+            public array $answers = [
+                'id.example.com' => ['93.184.215.14'],
+                'internal.example.com' => ['10.0.0.5'],
+            ];
+
+            public function resolve(string $host): array
+            {
+                return $this->answers[$host] ?? [];
+            }
+        });
 
         Http::fake([
             self::ISSUER.'/.well-known/openid-configuration' => Http::response([
@@ -186,6 +201,58 @@ class OidcSignInTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertFalse($user->isOrgAdmin());
         $this->assertSame(["From's workspace"], $user->accessibleWorkspaces()->pluck('name')->all());
+    }
+
+    public function test_someone_who_already_uses_wag_run_joins_when_the_provider_creates_accounts(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $other = Organization::factory()->create();
+        $shared = User::factory()->create(['email' => 'ada@example.com']);
+        $shared->organizations()->attach($other, ['role' => 'admin']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($shared);
+        $this->assertSame(OrgRole::Member, $shared->membershipIn($this->provider->organization_id)?->role);
+        $this->assertSame(OrgRole::Admin, $shared->membershipIn($other)?->role);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.oidc_joined', 'subject_id' => $shared->id, 'organization_id' => $this->provider->organization_id]);
+    }
+
+    public function test_someone_who_already_uses_wag_run_is_told_to_get_an_invitation_when_the_provider_creates_no_accounts(): void
+    {
+        config(['app.self_hosted' => false]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        User::factory()->create(['email' => 'ada@example.com'])->organizations()->attach(Organization::factory()->create(), ['role' => 'member']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, OidcIdentity::count());
+    }
+
+    public function test_someone_removed_from_the_organization_rejoins_only_while_the_provider_creates_accounts(): void
+    {
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->isActiveIn($this->provider->organization_id));
+    }
+
+    public function test_a_provider_with_email_domains_that_shares_no_email_says_so(): void
+    {
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['email' => null])->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => "Acme ID did not share an email address, which is needed to sign you in. Ask an admin to check the provider's scopes."]);
     }
 
     public function test_deactivated_users_cannot_sign_in(): void
@@ -493,5 +560,46 @@ class OidcSignInTest extends TestCase
         $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
 
         $this->assertSame(0, User::query()->managedBy($this->provider->organization_id)->count());
+    }
+
+    public function test_on_the_hosted_version_an_issuer_on_an_internal_address_is_never_called(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['issuer' => 'https://internal.example.com']);
+
+        $this->get(route('oidc.redirect', $this->provider))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => "internal.example.com can't be used for sign-in: it doesn't resolve to a public internet address."]);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_on_the_hosted_version_a_token_endpoint_on_an_internal_address_is_never_called(): void
+    {
+        config(['app.self_hosted' => false]);
+        Http::fake([
+            'https://id2.example.com/.well-known/openid-configuration' => Http::response([
+                'issuer' => 'https://id2.example.com',
+                'authorization_endpoint' => 'https://id2.example.com/authorize',
+                'token_endpoint' => 'https://internal.example.com/token',
+            ]),
+        ]);
+        $this->app->make(HostResolver::class)->answers['id2.example.com'] = ['93.184.215.15'];
+        $this->provider->update(['issuer' => 'https://id2.example.com']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'internal.example.com'));
+    }
+
+    public function test_a_self_hosted_install_may_run_its_provider_on_its_own_network(): void
+    {
+        $this->app->make(HostResolver::class)->answers['id.example.com'] = ['10.0.0.6'];
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        $user->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
     }
 }
