@@ -289,10 +289,6 @@ To keep the queue, cache, and sessions in the database:
 1. set `REDIS_HOST` to empty in `.env`
 2. delete the `valkey` service, its entry under the app's `depends_on`, and the `valkey` volume from `docker-compose.yml`
 
-Switching either way signs everyone out, and steps that were queued at that moment start within two minutes, when the scheduler queues them again.
-
-To move only some of the three, leave `REDIS_HOST` set and choose each one in `.env`: `QUEUE_CONNECTION`, `CACHE_STORE`, and `SESSION_DRIVER` take `redis` for Valkey or `database` for the database.
-
 ### Using your own Valkey or Redis
 
 To use a Valkey or Redis server you already run, point `REDIS_HOST`, `REDIS_PORT`, and `REDIS_PASSWORD` at it. The app keeps the queue and sessions in its database 0 and the cache in database 1. Don't let the server evict keys (keep its `maxmemory-policy` at `noeviction`), because an evicted key can be a queued step or a session.
