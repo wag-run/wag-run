@@ -51,7 +51,7 @@ new #[Layout('layouts::auth')] class extends Component {
     #[Computed]
     public function accountExists(): bool
     {
-        return $this->invitation && User::query()->shared()->where('email', $this->invitation->email)->exists();
+        return $this->invitation && User::query()->shared()->withEmail($this->invitation->email)->exists();
     }
 
     /**

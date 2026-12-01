@@ -51,7 +51,7 @@ class OidcSignIn
     public function resolveUser(OidcProvider $provider, array $claims): User
     {
         $subject = (string) $claims['sub'];
-        $email = is_string($claims['email'] ?? null) ? Str::lower(trim($claims['email'])) : null;
+        $email = is_string($claims['email'] ?? null) ? User::normalizeEmail($claims['email']) : null;
         $emailTrusted = $email && (in_array($claims['email_verified'] ?? false, [true, 'true'], true) || $provider->trust_email);
 
         if (! $provider->acceptsEmail($email)) {
@@ -74,7 +74,7 @@ class OidcSignIn
                 throw new RuntimeException(__('oidc.this_account_has_been_deactivated'));
             }
 
-            if ($emailTrusted && $email === Str::lower($user->email)) {
+            if ($emailTrusted && $email === $user->email) {
                 $this->invitations->acceptAll($provider->organization_id, $user);
             }
 
@@ -96,7 +96,7 @@ class OidcSignIn
      */
     protected function linkOrCreate(OidcProvider $provider, ?string $email, bool $emailTrusted, array $claims): User
     {
-        $managed = $email ? User::query()->managedBy($provider->organization_id)->whereRaw('lower(email) = ?', [$email])->first() : null;
+        $managed = $email ? User::query()->managedBy($provider->organization_id)->withEmail($email)->first() : null;
 
         if ($managed) {
             return $this->link($provider, $managed, $emailTrusted);
@@ -106,7 +106,7 @@ class OidcSignIn
             return $this->managedAccountFor($provider, $email, $emailTrusted, $claims);
         }
 
-        $existing = $email ? User::query()->shared()->whereRaw('lower(email) = ?', [$email])->first() : null;
+        $existing = $email ? User::query()->shared()->withEmail($email)->first() : null;
 
         if ($existing) {
             return $this->link($provider, $existing, $emailTrusted);
@@ -145,7 +145,7 @@ class OidcSignIn
             throw new RuntimeException(__('oidc.name_has_not_verified_your', ['name' => $provider->name]));
         }
 
-        $shared = User::query()->shared()->whereRaw('lower(email) = ?', [$email])->first();
+        $shared = User::query()->shared()->withEmail($email)->first();
 
         if ($shared?->membershipIn($provider->organization_id)) {
             return $this->managedAccounts->moveMembership($provider, $shared);
