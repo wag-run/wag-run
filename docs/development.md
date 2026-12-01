@@ -62,20 +62,20 @@ composer run types:check     # static analysis (Larastan)
 
 ## Developing a package locally
 
-To work on a Composer package alongside the app, such as a fix to one of wag.run's dependencies, install it from a folder on your machine without touching the checkout's `composer.json`.
+To work on a Composer package alongside the app, such as a package of your own nodes, install it from a folder on your machine without touching the checkout's `composer.json`.
 
 Two things make this work, and Git ignores both:
 
-- **`packages/`** is where you clone the package.
+- **`packages/`** is where the package lives.
 - **`composer.local.json`**, in the project root, tells Composer to use it. The [Composer merge plugin](https://github.com/wikimedia/composer-merge-plugin), a development dependency, merges that file into `composer.json` each time Composer runs.
 
-For example, to work on WireFlow, clone it into `packages/`:
+For example, to work on a package named `acme/wag-nodes`, clone it into `packages/`:
 
 ```bash
-git clone https://github.com/getartisanflow/wireflow.git packages/wireflow
+git clone https://github.com/acme/wag-nodes.git packages/acme-nodes
 ```
 
-Then create `composer.local.json` with a `path` repository and the version `composer.json` asks for. Composer would otherwise take the version from the clone's branch name, which doesn't satisfy a requirement such as `^0.2.4@alpha`:
+Then create `composer.local.json` with a `path` repository and the package itself:
 
 ```json
 {
@@ -83,24 +83,33 @@ Then create `composer.local.json` with a `path` repository and the version `comp
         {
             "type": "path",
             "url": "packages/*",
-            "options": {
-                "symlink": true,
-                "versions": { "getartisanflow/wireflow": "0.2.4-alpha" }
-            }
+            "options": { "symlink": true }
         }
-    ]
+    ],
+    "require": {
+        "acme/wag-nodes": "@dev"
+    }
 }
 ```
 
 Update the package so Composer symlinks your clone into `vendor/`:
 
 ```bash
-composer update getartisanflow/wireflow
+composer update acme/wag-nodes
 ```
 
-Changes you make in `packages/wireflow` now take effect straight away.
+Changes you make in `packages/acme-nodes` now take effect straight away.
 
-A package wag.run doesn't already depend on also needs a `require` entry in `composer.local.json`, such as `"acme/example": "@dev"`, and no `versions` option.
+### Working on a package wag.run already requires
+
+For a package that is already in `composer.json`, leave out the `require` entry and give the `path` repository the version `composer.json` asks for. Composer would otherwise take the version from the clone's branch name, which doesn't satisfy a requirement such as `^1.2`:
+
+```json
+"options": {
+    "symlink": true,
+    "versions": { "acme/example": "1.2.0" }
+}
+```
 
 ### Pulling changes while a local package is installed
 
@@ -115,11 +124,11 @@ git pull
 ```
 
 ```bash
-composer update getartisanflow/wireflow
+composer update acme/wag-nodes
 ```
 
-The last command also installs whatever the pull changed. Running `composer install` instead stops with "Required package is not present in the lock file" for a package that only `composer.local.json` requires.
+The last command also installs whatever the pull changed. Running `composer install` instead stops with "Required package is not present in the lock file".
 
-### Going back to the published package
+### Removing a local package
 
 Delete `composer.local.json` and run the same `composer update` command again.
