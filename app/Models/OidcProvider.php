@@ -85,13 +85,25 @@ class OidcProvider extends Model
     }
 
     /**
+     * The provider's domain that the email is on, verified or not, or null
+     * when it has none. Each check below reads the provider's loaded domains,
+     * so working through several costs one query.
+     */
+    public function domainFor(?string $email): ?OidcDomain
+    {
+        $domain = OidcDomain::ofEmail($email);
+
+        return $domain === null ? null : $this->domains->firstWhere('domain', $domain);
+    }
+
+    /**
      * Whether the provider gives new people an account. It needs verified
      * email domains as well as the switch, because only people on its domains
      * can reach it from the sign-in page, and its sign-in URL is public.
      */
     public function createsAccounts(): bool
     {
-        return $this->allow_registration && $this->domains()->verified()->exists();
+        return $this->allow_registration && $this->domains->contains(fn (OidcDomain $domain) => $domain->isVerified());
     }
 
     /**
@@ -101,9 +113,16 @@ class OidcProvider extends Model
      */
     public function ownsEmail(?string $email): bool
     {
-        $domain = OidcDomain::ofEmail($email);
+        return $this->domainFor($email)?->isVerified() ?? false;
+    }
 
-        return $domain !== null && $this->domains()->verified()->where('domain', $domain)->exists();
+    /**
+     * Whether one of the provider's domains, verified or not, includes the
+     * email. The sign-in page lists such a provider first.
+     */
+    public function claimsEmail(?string $email): bool
+    {
+        return $this->domainFor($email) !== null;
     }
 
     /**
@@ -112,12 +131,6 @@ class OidcProvider extends Model
      */
     public function acceptsEmail(?string $email): bool
     {
-        if (! $this->domains()->exists()) {
-            return true;
-        }
-
-        $domain = OidcDomain::ofEmail($email);
-
-        return $domain !== null && $this->domains()->where('domain', $domain)->exists();
+        return $this->domains->isEmpty() || $this->claimsEmail($email);
     }
 }

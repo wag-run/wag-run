@@ -18,6 +18,7 @@ use App\Support\HostResolver;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -38,6 +39,13 @@ class OidcSignInTest extends TestCase
      * @var array<string, mixed>
      */
     private array $tokenClaims = [];
+
+    /**
+     * What the fake provider's userinfo endpoint answers.
+     *
+     * @var array<string, mixed>
+     */
+    private array $userInfo = ['sub' => 'user-1', 'name' => 'From Userinfo'];
 
     protected function setUp(): void
     {
@@ -68,7 +76,7 @@ class OidcSignInTest extends TestCase
                 'userinfo_endpoint' => self::ISSUER.'/userinfo',
             ]),
             self::ISSUER.'/token' => fn () => Http::response(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'token_type' => 'Bearer']),
-            self::ISSUER.'/userinfo' => Http::response(['sub' => 'user-1', 'name' => 'From Userinfo']),
+            self::ISSUER.'/userinfo' => fn () => Http::response($this->userInfo),
         ]);
     }
 
@@ -201,6 +209,101 @@ class OidcSignInTest extends TestCase
         $this->assertNotNull($user->email_verified_at);
         $this->assertFalse($user->isOrgAdmin());
         $this->assertSame(["From's workspace"], $user->accessibleWorkspaces()->pluck('name')->all());
+    }
+
+    public function test_someone_who_already_uses_wag_run_joins_when_the_provider_creates_accounts(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $other = Organization::factory()->create();
+        $shared = User::factory()->create(['email' => 'ada@example.com']);
+        $shared->organizations()->attach($other, ['role' => 'admin']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($shared);
+        $this->assertSame(OrgRole::Member, $shared->membershipIn($this->provider->organization_id)?->role);
+        $this->assertSame(OrgRole::Admin, $shared->membershipIn($other)?->role);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.oidc_joined', 'subject_id' => $shared->id, 'organization_id' => $this->provider->organization_id]);
+    }
+
+    public function test_someone_who_already_uses_wag_run_is_told_to_get_an_invitation_when_the_provider_creates_no_accounts(): void
+    {
+        config(['app.self_hosted' => false]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        User::factory()->create(['email' => 'ada@example.com'])->organizations()->attach(Organization::factory()->create(), ['role' => 'member']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, OidcIdentity::count());
+    }
+
+    public function test_someone_removed_from_the_organization_rejoins_only_while_the_provider_creates_accounts(): void
+    {
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->isActiveIn($this->provider->organization_id));
+    }
+
+    public function test_a_provider_with_email_domains_that_shares_no_email_says_so(): void
+    {
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['email' => null])->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => "Acme ID did not share an email address, which is needed to sign you in. Ask an admin to check the provider's scopes."]);
+    }
+
+    public function test_userinfo_fills_in_what_the_id_token_leaves_out_but_never_overrides_it(): void
+    {
+        $this->userInfo = ['sub' => 'user-1', 'email' => 'other@example.com', 'email_verified' => true, 'name' => 'From Userinfo'];
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => null])->assertRedirect(route('dashboard'));
+
+        $user = User::sole();
+        $this->assertSame('From Userinfo', $user->name);
+        $this->assertSame('ada@example.com', $user->email);
+    }
+
+    public function test_userinfo_for_another_subject_is_ignored(): void
+    {
+        $this->userInfo = ['sub' => 'someone-else', 'name' => 'Not Ada'];
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => null])->assertRedirect(route('dashboard'));
+
+        $this->assertSame('ada', User::sole()->name);
+    }
+
+    public function test_a_sign_in_reads_the_providers_domains_once(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $redirect = $this->get(route('oidc.redirect', $this->provider));
+        parse_str((string) parse_url((string) $redirect->headers->get('Location'), PHP_URL_QUERY), $authorization);
+        $this->tokenClaims = ['iss' => self::ISSUER, 'aud' => 'wag-run', 'sub' => 'user-1', 'exp' => time() + 300, 'nonce' => $authorization['nonce'], 'email' => 'ada@example.com', 'email_verified' => true, 'name' => 'Ada'];
+
+        $domainQueries = 0;
+        DB::listen(function ($query) use (&$domainQueries) {
+            $domainQueries += str_contains($query->sql, '"oidc_domains"') ? 1 : 0;
+        });
+
+        $this->get(route('oidc.callback', [$this->provider, 'code' => 'code-xyz', 'state' => $authorization['state']]))->assertRedirect(route('dashboard'));
+
+        $this->assertSame(1, $domainQueries);
     }
 
     public function test_deactivated_users_cannot_sign_in(): void

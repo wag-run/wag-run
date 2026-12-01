@@ -18,6 +18,7 @@ return [
         'auth' => [
             'managed_account_created' => 'Managed account created',
             'managed_account_moved' => 'Membership moved to a managed account',
+            'oidc_joined' => 'Joined through sign-in provider',
             'oidc_linked' => 'Sign-in provider linked',
             'oidc_registered' => 'Account created by sign-in provider',
             'signed_in' => 'Signed in',

@@ -54,7 +54,7 @@ new class extends Component {
         // else, with an account elsewhere or none, gets an invitation, so this
         // never reveals whether an email has an account.
         $user = User::query()
-            ->where('email', $this->email)
+            ->withEmail($this->email)
             ->whereHas('organizations', fn ($query) => $query->whereKey($this->workspace->organization_id))
             ->first();
 

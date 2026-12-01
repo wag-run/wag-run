@@ -16,6 +16,7 @@ use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -176,7 +177,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
 
         return static::query()
             ->whereKeyNot($this->id)
-            ->whereRaw('lower(email) = ?', [Str::lower($this->email)])
+            ->withEmail($this->email)
             ->get()
             ->flatMap(fn (User $account) => $account->organizations()->wherePivotNull('deactivated_at')->get()
                 ->map(fn (Organization $organization) => ['organization' => $organization, 'managed' => $account->isManaged()])
@@ -203,6 +204,37 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
     public function scopeManagedBy(Builder $query, Organization|string $organization): void
     {
         $query->where('managed_by_organization_id', $organization instanceof Organization ? $organization->id : $organization);
+    }
+
+    /**
+     * Accounts with this email address, however it's typed. Emails are
+     * stored lowercase ({@see email()}), so this compares them as stored and
+     * can use the index.
+     *
+     * @param  Builder<User>  $query
+     */
+    public function scopeWithEmail(Builder $query, string $email): void
+    {
+        $query->where('email', static::normalizeEmail($email));
+    }
+
+    /**
+     * An email address as accounts store it: trimmed and lowercase.
+     */
+    public static function normalizeEmail(string $email): string
+    {
+        return Str::lower(trim($email));
+    }
+
+    /**
+     * Stores the email normalized, however it was set, so every lookup can
+     * match it with {@see scopeWithEmail()}.
+     *
+     * @return Attribute<string, string>
+     */
+    protected function email(): Attribute
+    {
+        return Attribute::make(set: fn (string $value) => static::normalizeEmail($value));
     }
 
     /**
