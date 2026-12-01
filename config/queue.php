@@ -11,9 +11,12 @@ return [
     | API, giving you convenient access to each backend using identical
     | syntax for each. The default queue connection is defined below.
     |
+    | With REDIS_HOST set, jobs go through Redis or Valkey unless
+    | QUEUE_CONNECTION says otherwise. Without it, they use the jobs table.
+    |
     */
 
-    'default' => env('QUEUE_CONNECTION', 'database'),
+    'default' => env('QUEUE_CONNECTION') ?: (env('REDIS_HOST') ? 'redis' : 'database'),
 
     /*
     |--------------------------------------------------------------------------
@@ -69,7 +72,9 @@ return [
             'connection' => env('REDIS_QUEUE_CONNECTION', 'default'),
             'queue' => env('REDIS_QUEUE', 'default'),
             'retry_after' => (int) env('REDIS_QUEUE_RETRY_AFTER', 90),
-            'block_for' => null,
+            // Seconds a worker waits inside Redis for a job on the first queue
+            // it serves before checking the others and its restart signal.
+            'block_for' => (float) env('REDIS_QUEUE_BLOCK_FOR', 1),
             'after_commit' => false,
         ],
 

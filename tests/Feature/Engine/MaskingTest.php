@@ -280,7 +280,7 @@ class MaskingTest extends TestCase
         $this->assertStringNotContainsString('tok-bbbb-2222', $this->rows($execution));
     }
 
-    public function test_a_while_loops_passes_keep_their_real_values_for_later_steps_and_show_masked(): void
+    public function test_a_while_loops_iterations_keep_their_real_values_for_later_steps_and_show_masked(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             [
@@ -289,7 +289,7 @@ class MaskingTest extends TestCase
                 'grab' => ['capture', ['value' => '{{ trigger.token }}-{{ loop.index }}']],
                 'after' => ['capture', ['value' => '{{ nodes.poll.output.last.grab.output.token }}']],
             ],
-            ['start->poll', 'poll:pass->grab', 'poll:done->after'],
+            ['start->poll', 'poll:iteration->grab', 'poll:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow, ['token' => 'while-secret']);
@@ -438,12 +438,12 @@ class MaskingTest extends TestCase
         $workflow = $this->publishedWorkflow($this->withMasking($this->graph(
             [
                 'start' => 'start',
-                'passes' => ['core.for_loop', ['items' => '[1, 2]']],
+                'twice' => ['core.for_loop', ['items' => '[1, 2]']],
                 'list' => ['emit', ['value' => '{{ trigger.definitions }}']],
                 'each' => ['core.for_loop', ['items' => '{{ nodes.list.output.value }}']],
                 'upload' => ['emit', ['value' => '{{ item }}']],
             ],
-            ['start->passes', 'passes:item->list', 'list->each', 'each:item->upload'],
+            ['start->twice', 'twice:item->list', 'list->each', 'each:item->upload'],
         ), [
             'start' => ['never' => ['definitions[*].headers.Authorization', 'definitions[*].body']],
             'list' => ['never' => ['value[*].headers.Authorization', 'value[*].body']],
@@ -456,8 +456,8 @@ class MaskingTest extends TestCase
         $this->assertSame($definitions, $execution->input['definitions']);
         $this->assertStringNotContainsString(Redactor::MASK, $this->rows($execution));
 
-        foreach ($execution->steps()->where('node_id', 'list')->get() as $pass) {
-            $this->assertSame($definitions, $pass->output['value']);
+        foreach ($execution->steps()->where('node_id', 'list')->get() as $list) {
+            $this->assertSame($definitions, $list->output['value']);
         }
 
         foreach ($execution->steps()->where('node_id', 'upload')->get() as $upload) {

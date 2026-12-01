@@ -9,6 +9,7 @@ use App\Engine\Graph\WorkflowGraph;
 use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowTrigger;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Carbon\CarbonImmutable;
@@ -281,17 +282,17 @@ class WorkflowEditorTest extends TestCase
             ->call('addNode', 'core.while_loop')
             ->assertSet('selected', 'while_loop')
             ->assertSet('nodeName', 'While loop')
-            ->assertSet('form.max_passes', 100)
-            ->assertSee('Checked before each pass, so the loop may not run at all if false.')
+            ->assertSet('form.max_iterations', 100)
+            ->assertSee('Checked before each iteration, so the loop may not run at all if false.')
             ->set('form.check_after', true)
             ->assertSet('nodeName', 'Do while loop')
             ->assertSeeHtml('data-test="inspector-heading"')
-            ->assertSee('Checked after each pass, so the loop runs at least once.');
+            ->assertSee('Checked after each iteration, so the loop runs at least once.');
 
         $node = $workflow->refresh()->draft()->node('while_loop');
         $this->assertSame('Do while loop', $node->name);
         $this->assertSame('Do while loop', app(CanvasMapper::class)->node($node)['data']['typeLabel']);
-        $this->assertSame(['each pass', 'done'], array_column(app(CanvasMapper::class)->node($node)['data']['ports'], 'label'));
+        $this->assertSame(['each iteration', 'done'], array_column(app(CanvasMapper::class)->node($node)['data']['ports'], 'label'));
 
         $editor->set('nodeName', 'Pages')->set('form.check_after', false)->assertSet('nodeName', 'Pages');
 
@@ -878,5 +879,48 @@ class WorkflowEditorTest extends TestCase
             ->assertForbidden();
 
         $this->assertTrue($workflow->refresh()->draft()->has('fetch'));
+    }
+
+    public function test_a_webhook_or_form_trigger_shows_its_url_once_published_and_workflow_settings_do_not(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph([
+            'hook' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']],
+            'signup' => ['core.form_trigger', ['title' => 'Signup', 'access' => 'public', 'fields' => [['name' => 'email', 'label' => 'Email', 'type' => 'email']]]],
+        ]));
+
+        $this->editor($workspace, $workflow, $user)->call('selectNode', 'hook')
+            ->assertSeeHtml('data-test="trigger-url"')
+            ->assertSee('Gets its URL when the workflow is published.');
+
+        app(Workflows::class)->publish($workflow, $user);
+        $hookUrl = $workflow->triggers()->where('node_id', 'hook')->sole()->url();
+        $formUrl = $workflow->triggers()->where('node_id', 'signup')->sole()->url();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+
+        $this->editor($workspace, $workflow, $viewer)
+            ->assertDontSee($hookUrl)
+            ->call('selectNode', 'hook')
+            ->assertSee('Webhook URL')
+            ->assertSee($hookUrl)
+            ->assertDontSee('Gets its URL when the workflow is published.')
+            ->call('selectNode', 'signup')
+            ->assertSee('Form URL')
+            ->assertSee($formUrl);
+    }
+
+    public function test_an_event_trigger_shows_how_its_events_are_arriving(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(['rows' => 'google.new_sheet_row']));
+        $trigger = WorkflowTrigger::query()->create(['workflow_id' => $workflow->id, 'workspace_id' => $workspace->id, 'node_id' => 'rows', 'type' => WorkflowTrigger::POLL, 'state' => ['checked_at' => now()->subMinutes(3)->toIso8601String()]]);
+        $editor = $this->editor($workspace, $workflow, $user);
+
+        $editor->assertDontSeeHtml('data-test="event-trigger-status"')
+            ->call('selectNode', 'rows')
+            ->assertSeeHtml('data-test="event-trigger-status"')
+            ->assertSee('Last checked 3 minutes ago.')
+            ->assertDontSeeHtml('data-test="trigger-url"');
+
+        $trigger->update(['state' => ['error' => 'The sheet is gone.']]);
+        $editor->call('selectNode', 'rows')->assertSee('Not working: The sheet is gone.');
     }
 }

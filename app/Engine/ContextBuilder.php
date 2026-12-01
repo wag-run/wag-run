@@ -28,7 +28,7 @@ use Illuminate\Database\Eloquent\Collection;
  *                        trigger node that started the run
  *     item, loop         inside a For loop: the current item, and loop.index
  *                        and loop.count. Inside a While loop: loop.index
- *                        and loop.previous (the pass before, each node as
+ *                        and loop.previous (the iteration before, each node as
  *                        in nodes.<id>)
  *     error              for steps reached through an error output
  *
@@ -42,11 +42,11 @@ class ContextBuilder
     public function __construct(protected DataStore $store, protected MaskedValues $masked) {}
 
     /**
-     * @param  string|null  $scope  read the run's data from this scope instead of the step's own, as a loop does when it looks at the pass it just finished
-     * @param  bool  $beforeFirstPass  for a loop that repeats, before it has run a pass: loop is its own, with no pass in it yet
+     * @param  string|null  $scope  read the run's data from this scope instead of the step's own, as a loop does when it looks at the iteration it just finished
+     * @param  bool  $beforeFirstIteration  for a loop that repeats, before it has run an iteration: loop is its own, with no iteration in it yet
      * @return array<string, mixed>
      */
-    public function build(ExecutionStep $step, ?string $scope = null, bool $beforeFirstPass = false): array
+    public function build(ExecutionStep $step, ?string $scope = null, bool $beforeFirstIteration = false): array
     {
         $execution = $step->execution;
         $scope ??= $step->scope_key;
@@ -70,7 +70,7 @@ class ContextBuilder
 
         $data = [...$data, ...$this->loopData($scope, $results, $kept)];
 
-        if ($beforeFirstPass) {
+        if ($beforeFirstIteration) {
             $data['loop'] = ['index' => null, 'previous' => null];
         }
 
