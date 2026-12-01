@@ -474,7 +474,7 @@ new class extends Component {
                                 <span class="ms-1 inline-block size-2 rounded-full bg-amber-500 align-middle" title="{{ __('admin.sign_in_providers.a_domain_is_waiting_on') }}" aria-label="{{ __('admin.sign_in_providers.a_domain_is_waiting_on') }}" data-test="pending-domains"></span>
                             @endif
                         </flux:table.cell>
-                        <flux:table.cell>{{ $provider->allow_registration && $provider->domains->contains(fn ($domain) => $domain->isVerified()) ? __('admin.sign_in_providers.get_an_account') : __('admin.sign_in_providers.need_an_invitation') }}</flux:table.cell>
+                        <flux:table.cell>{{ $provider->createsAccounts() ? __('admin.sign_in_providers.get_an_account') : __('admin.sign_in_providers.need_an_invitation') }}</flux:table.cell>
                         <flux:table.cell>{{ $provider->identities_count }}</flux:table.cell>
                         <flux:table.cell align="end">
                             <flux:button size="sm" variant="ghost" icon="signal" wire:click="test('{{ $provider->id }}')" :tooltip="__('admin.sign_in_providers.check_discovery')" :aria-label="__('admin.sign_in_providers.check_discovery')" />
