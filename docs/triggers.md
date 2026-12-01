@@ -30,7 +30,7 @@ When another workflow starts this one with [Trigger other workflow](actions.md#t
 
 ## Webhook
 
-Another system starts the run by sending an HTTP request to the workflow's own address. After you publish, find it under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings). It looks like:
+Another system starts the run by sending an HTTP request to the workflow's own address. After you publish, select the trigger and copy its **Webhook URL** from the [settings panel](editor.md#configuring-a-node). It looks like:
 
 ```text
 https://wag.example.com/hooks/9f2c…
@@ -116,7 +116,7 @@ If a run is still going when the next one is due, the workflow's **Concurrent ru
 
 ## Form
 
-People start the run by filling in a web form. After you publish, find the form's address under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings) and share it.
+People start the run by filling in a web form. After you publish, select the trigger, copy its **Form URL** from the [settings panel](editor.md#configuring-a-node), and share it.
 
 | Setting | What it does |
 |---|---|
@@ -146,7 +146,7 @@ Three triggers start a workflow on a GitHub repository's events: **New tag**, **
 - **Checking every few minutes** (the default): wag.run asks GitHub what's new every **Check every (minutes)**, 5 by default. It works even when GitHub can't reach your install. The first check after publishing only notes what already exists, so publishing doesn't start runs for old tags or releases.
 - **A webhook on the repository**: when you publish, wag.run adds a webhook to the repository, and GitHub sends each event as it happens. GitHub must be able to reach your install's `APP_URL`, and the connected account needs admin access to the repository. Changing the trigger, unpublishing it, or deleting the workflow removes the webhook.
 
-Under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings), each GitHub trigger shows when it last checked or whether its webhook is registered, and what's wrong if it isn't working. Runs it starts show **Another app** as their trigger.
+Once the workflow is published, select a GitHub trigger to see in the [settings panel](editor.md#configuring-a-node) when it last checked or whether its webhook is registered, and what's wrong if it isn't working. Runs it starts show **Another app** as their trigger.
 
 ### New tag
 
@@ -195,7 +195,7 @@ A workflow that a GitHub trigger starts, and that changes the same repository, c
 
 Fires when a row is added to a sheet of a Google Sheets spreadsheet. It's under **Triggers › Other apps › Google** in the palette, and needs a **Google account**, which you can connect right from the node with **Connect Google** (see [Connecting an account](workspaces.md#connecting-an-account)), the **Spreadsheet**'s URL or ID, and the **Sheet**'s name.
 
-Google Sheets doesn't send webhooks, so wag.run reads the sheet every **Check every (minutes)**, 5 by default, and remembers how many rows it had. Each row below those is new, and starts a run, up to 100 a check: the rest start runs at the next check. The first check after publishing only notes what's already there, so publishing doesn't start runs for old rows. Under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings), the trigger shows when it last checked, and what's wrong if it isn't working.
+Google Sheets doesn't send webhooks, so wag.run reads the sheet every **Check every (minutes)**, 5 by default, and remembers how many rows it had. Each row below those is new, and starts a run, up to 100 a check: the rest start runs at the next check. The first check after publishing only notes what's already there, so publishing doesn't start runs for old rows. Select the trigger to see in the [settings panel](editor.md#configuring-a-node) when it last checked, and what's wrong if it isn't working.
 
 The run gets the row as [Read rows from sheet](actions.md#read-rows-from-sheet) gives it:
 
@@ -220,7 +220,7 @@ Fires when a buy or a sale is added to a portfolio in [Investbrain](https://inve
 
 Leave **Portfolio** and **Symbol** empty to hear about every transaction you can see, or set them to only hear about one portfolio (its ID or its address in Investbrain) or one ticker symbol. **Type** narrows it to **Buys** or **Sales**. Investbrain adds transactions of its own for stock splits and reinvested dividends; turn on **Include splits and reinvested dividends** to start runs for those too.
 
-Investbrain doesn't send webhooks, so wag.run checks for new transactions every **Check every (minutes)**, 5 by default. Each check reads the 100 transactions added most recently. The first check after publishing only notes what already exists, so publishing doesn't start runs for old transactions. Importing transactions into Investbrain starts a run for each one, up to 100 a check. Under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings), the trigger shows when it last checked, and what's wrong if it isn't working.
+Investbrain doesn't send webhooks, so wag.run checks for new transactions every **Check every (minutes)**, 5 by default. Each check reads the 100 transactions added most recently. The first check after publishing only notes what already exists, so publishing doesn't start runs for old transactions. Importing transactions into Investbrain starts a run for each one, up to 100 a check. Select the trigger to see in the [settings panel](editor.md#configuring-a-node) when it last checked, and what's wrong if it isn't working.
 
 | Placeholder | What it holds |
 |---|---|
