@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -194,8 +195,8 @@ class GitHubTriggersTest extends TestCase
         $this->assertSame('GitHub answered 404: Not Found', $workflow->triggers()->sole()->state['error']);
 
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
-        $this->actingAs($user)->get(route('workspaces.workflows.edit', [$this->workspace, $workflow]))
-            ->assertOk()
+        Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
+            ->call('selectNode', 'on')
             ->assertSee('Not working: GitHub answered 404: Not Found');
     }
 
@@ -213,7 +214,7 @@ class GitHubTriggersTest extends TestCase
             && $request['config']['url'] === route('integrations.events', $trigger->key)
             && $request['config']['secret'] === $trigger->state['secret']);
 
-        $this->deliver($trigger, 'ping', ['zen' => 'Keep it simple'])->assertAccepted()->assertJson(['execution_ids' => []]);
+        $this->deliver($trigger, 'ping', ['zen' => 'Keep it simple'])->assertAccepted()->assertJson(['run_ids' => []]);
         $this->deliver($trigger, 'push', ['ref' => 'refs/heads/main', 'created' => false, 'after' => 'x'])->assertAccepted();
         $this->deliver($trigger, 'push', ['ref' => 'refs/tags/v2.0', 'created' => true, 'deleted' => false, 'after' => 'abc'])->assertAccepted();
         $this->deliver($trigger, 'push', ['ref' => 'refs/tags/v3.0', 'created' => true, 'after' => 'def'], secret: 'wrong')->assertForbidden();
@@ -249,7 +250,7 @@ class GitHubTriggersTest extends TestCase
         $trigger = $workflow->triggers()->sole();
         $workflow->forceFill(['is_enabled' => false])->save();
 
-        $this->deliver($trigger, 'push', ['ref' => 'refs/tags/v2.0', 'created' => true, 'after' => 'abc'])->assertAccepted()->assertJson(['execution_ids' => []]);
+        $this->deliver($trigger, 'push', ['ref' => 'refs/tags/v2.0', 'created' => true, 'after' => 'abc'])->assertAccepted()->assertJson(['run_ids' => []]);
         $this->deliver($trigger, 'push', ['ref' => 'refs/tags/v3.0', 'created' => true, 'after' => 'def'], secret: 'wrong')->assertForbidden();
         $this->assertSame(0, Execution::count());
     }

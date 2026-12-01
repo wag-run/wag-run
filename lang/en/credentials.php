@@ -102,7 +102,7 @@ return [
         'username' => 'Username',
     ],
     'wag_run' => [
-        'description' => 'A personal access token for the :app API, for the :app nodes. Create one under Settings → API tokens, with the "workflows:read" scope to list workspaces and workflows.',
+        'description' => 'An API token for the :app API, for the :app nodes. Create one under Preferences → API tokens, with the "workflows:read" scope to list workspaces and workflows.',
         'label' => ':app API token',
         'token' => 'Token',
         'url' => 'Address',

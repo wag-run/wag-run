@@ -27,7 +27,7 @@ class Terminate extends Node
 
     public function description(): string
     {
-        return __('nodes.terminate.ends_the_execution_here_with');
+        return __('nodes.terminate.ends_the_run_here_with');
     }
 
     public function kind(): NodeKind
@@ -63,7 +63,7 @@ class Terminate extends Node
                 'failed' => __('common.failed'),
                 'cancelled' => __('common.cancelled'),
             ]),
-            new Field('output', __('common.output'), Field::TEXTAREA, templated: true, description: __('nodes.terminate.optional_becomes_the_execution_s')),
+            new Field('output', __('common.output'), Field::TEXTAREA, templated: true, description: __('nodes.terminate.optional_becomes_the_run_s')),
         ];
     }
 

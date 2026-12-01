@@ -30,7 +30,7 @@ When another workflow starts this one with [Trigger other workflow](actions.md#t
 
 ## Webhook
 
-Another system starts the run by sending an HTTP request to the workflow's own address. After you publish, find it under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings). It looks like:
+Another system starts the run by sending an HTTP request to the workflow's own address. After you publish, select the trigger and copy its **Webhook URL** from the [settings panel](editor.md#configuring-a-node). It looks like:
 
 ```text
 https://wag.example.com/hooks/9f2c…
@@ -45,6 +45,7 @@ https://wag.example.com/hooks/9f2c…
 | **Token or signing secret** | For token and signature checks: a [secret](workspaces.md#secrets) from this workspace |
 | **Header** | For token and signature checks: which header holds the token or signature. Defaults to `X-Webhook-Token` or `X-Signature`. |
 | **Allowed IPs** | For an IP allowlist: one IP address or CIDR range per line, such as `203.0.113.7` or `10.0.0.0/8` |
+| **Respond** | **Immediately** (the default) answers `202` as soon as the run starts. **When the workflow responds** holds the request until a [Respond to webhook](actions.md#respond-to-webhook) node answers it, for up to 30 seconds. See [Waiting for the workflow's response](#waiting-for-the-workflows-response). |
 
 ### Verifying requests
 
@@ -65,14 +66,32 @@ https://wag.example.com/hooks/9f2c…
 
 | Response | When |
 |---|---|
-| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. |
+| `202` with `{"run_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. With **Respond** set to **When the workflow responds**, the `202` comes only if the workflow doesn't answer in time. |
+| What the workflow sets | **Respond** is set to **When the workflow responds** and a Respond to webhook node answered in time |
+| `200` or `500` with `{"run_id": "…", "status": "complete"}` | **Respond** is set to **When the workflow responds**, and the run ended before any Respond to webhook node answered: `200` if it completed, `500` if it failed or was cancelled |
 | `403` | The request failed verification |
 | `404` | The address doesn't exist, or the workflow has no published version |
 | `405` | The request used a method the trigger doesn't accept |
 | `409` | The workflow is [disabled](editor.md#workflow-settings). No run is recorded. |
 | `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can start only so many runs a minute (see [Runs per minute](runs.md#runs-per-minute)). A run refused for the workflow's limit is still recorded, as **Cancelled**. |
 
-The webhook answers as soon as the run starts. It doesn't wait for the run to finish or return its output.
+### Waiting for the workflow's response
+
+By default the webhook answers as soon as the run starts. Set **Respond** to **When the workflow responds** to let the workflow choose the answer instead, with a [Respond to webhook](actions.md#respond-to-webhook) node. This makes a workflow work as a small API, a slash-command handler, or a form processor that replies with a result.
+
+The request is held until the first of these:
+
+- A Respond to webhook node runs. The caller gets its status code, headers, and body, and the run carries on with the steps after it.
+- The run ends. The caller gets `200` or `500` with only the run's id and status, never its output.
+- 30 seconds pass. The caller gets the usual `202` and the run carries on. A Respond to webhook node that runs later sends nothing.
+
+The steps run on the app's queue workers, which check for new work once a second, so a Respond to webhook node right after the trigger answers in about a second.
+
+If the run is waiting only on people (an [Approval](actions.md#approval) or a [Task](actions.md#task)), or on a [Wait](actions.md#wait) that ends after the 30 seconds, the caller gets the `202` at once instead of being held.
+
+Each held request keeps one of the app's web workers busy. Only 8 can be held at once by default; past that, callers get the `202` straight away. Self-hosters can change this with `WEBHOOK_MAX_WAITING` (see [Settings](self-hosting.md#settings)).
+
+Every answer a workflow sets is sent with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, because hook addresses share the app's address. An HTML answer can still be shown, but it can't run scripts as the app.
 
 ### What the run receives
 
@@ -116,7 +135,7 @@ If a run is still going when the next one is due, the workflow's **Concurrent ru
 
 ## Form
 
-People start the run by filling in a web form. After you publish, find the form's address under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings) and share it.
+People start the run by filling in a web form. After you publish, select the trigger, copy its **Form URL** from the [settings panel](editor.md#configuring-a-node), and share it.
 
 | Setting | What it does |
 |---|---|
@@ -146,7 +165,7 @@ Three triggers start a workflow on a GitHub repository's events: **New tag**, **
 - **Checking every few minutes** (the default): wag.run asks GitHub what's new every **Check every (minutes)**, 5 by default. It works even when GitHub can't reach your install. The first check after publishing only notes what already exists, so publishing doesn't start runs for old tags or releases.
 - **A webhook on the repository**: when you publish, wag.run adds a webhook to the repository, and GitHub sends each event as it happens. GitHub must be able to reach your install's `APP_URL`, and the connected account needs admin access to the repository. Changing the trigger, unpublishing it, or deleting the workflow removes the webhook.
 
-Under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings), each GitHub trigger shows when it last checked or whether its webhook is registered, and what's wrong if it isn't working. Runs it starts show **Another app** as their trigger.
+Once the workflow is published, select a GitHub trigger to see in the [settings panel](editor.md#configuring-a-node) when it last checked or whether its webhook is registered, and what's wrong if it isn't working. Runs it starts show **Another app** as their trigger.
 
 ### New tag
 
@@ -195,7 +214,7 @@ A workflow that a GitHub trigger starts, and that changes the same repository, c
 
 Fires when a row is added to a sheet of a Google Sheets spreadsheet. It's under **Triggers › Other apps › Google** in the palette, and needs a **Google account**, which you can connect right from the node with **Connect Google** (see [Connecting an account](workspaces.md#connecting-an-account)), the **Spreadsheet**'s URL or ID, and the **Sheet**'s name.
 
-Google Sheets doesn't send webhooks, so wag.run reads the sheet every **Check every (minutes)**, 5 by default, and remembers how many rows it had. Each row below those is new, and starts a run, up to 100 a check: the rest start runs at the next check. The first check after publishing only notes what's already there, so publishing doesn't start runs for old rows. Under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings), the trigger shows when it last checked, and what's wrong if it isn't working.
+Google Sheets doesn't send webhooks, so wag.run reads the sheet every **Check every (minutes)**, 5 by default, and remembers how many rows it had. Each row below those is new, and starts a run, up to 100 a check: the rest start runs at the next check. The first check after publishing only notes what's already there, so publishing doesn't start runs for old rows. Select the trigger to see in the [settings panel](editor.md#configuring-a-node) when it last checked, and what's wrong if it isn't working.
 
 The run gets the row as [Read rows from sheet](actions.md#read-rows-from-sheet) gives it:
 
@@ -220,7 +239,7 @@ Fires when a buy or a sale is added to a portfolio in [Investbrain](https://inve
 
 Leave **Portfolio** and **Symbol** empty to hear about every transaction you can see, or set them to only hear about one portfolio (its ID or its address in Investbrain) or one ticker symbol. **Type** narrows it to **Buys** or **Sales**. Investbrain adds transactions of its own for stock splits and reinvested dividends; turn on **Include splits and reinvested dividends** to start runs for those too.
 
-Investbrain doesn't send webhooks, so wag.run checks for new transactions every **Check every (minutes)**, 5 by default. Each check reads the 100 transactions added most recently. The first check after publishing only notes what already exists, so publishing doesn't start runs for old transactions. Importing transactions into Investbrain starts a run for each one, up to 100 a check. Under **Trigger URLs** in the [workflow settings](editor.md#workflow-settings), the trigger shows when it last checked, and what's wrong if it isn't working.
+Investbrain doesn't send webhooks, so wag.run checks for new transactions every **Check every (minutes)**, 5 by default. Each check reads the 100 transactions added most recently. The first check after publishing only notes what already exists, so publishing doesn't start runs for old transactions. Importing transactions into Investbrain starts a run for each one, up to 100 a check. Select the trigger to see in the [settings panel](editor.md#configuring-a-node) when it last checked, and what's wrong if it isn't working.
 
 | Placeholder | What it holds |
 |---|---|

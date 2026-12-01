@@ -3,8 +3,12 @@
 namespace App\Http\Controllers;
 
 use App\Engine\Engine;
+use App\Engine\Nodes\Triggers\WebhookTrigger;
+use App\Enums\ExecutionStatus;
+use App\Models\Execution;
 use App\Models\WorkflowTrigger;
 use App\Models\Workspace;
+use App\Services\WebhookResponses;
 use App\Services\WorkflowFiles;
 use App\Support\AddressAllowlist;
 use App\Support\RunChain;
@@ -14,15 +18,21 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Str;
 use RuntimeException;
+use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Mime\MimeTypes;
 
 /**
  * Receives requests for webhook triggers and starts the workflow. A
  * disabled workflow refuses verified requests with a 409, starting no run.
+ *
+ * A trigger set to wait holds the request until the run answers it (see
+ * WebhookResponses), if one of the few wait slots is free. Every answer a
+ * workflow sets goes out sandboxed: hook addresses share the app's origin,
+ * so an HTML answer must not be able to run script as the app.
  */
 class WebhookController extends Controller
 {
-    public function __invoke(Request $request, string $key, Engine $engine): JsonResponse
+    public function __invoke(Request $request, string $key, Engine $engine, WebhookResponses $responses): Response
     {
         $trigger = WorkflowTrigger::query()
             ->where('type', WorkflowTrigger::WEBHOOK)
@@ -56,10 +66,51 @@ class WebhookController extends Controller
         $execution = $engine->start($trigger->workflow, $payload, triggerType: 'webhook', triggerNodeId: $trigger->node_id, startedBy: RunChain::from($request));
 
         if (($execution->error['code'] ?? null) === Engine::RUN_LIMIT_REACHED) {
-            return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value, 'message' => $execution->error['message']], 429, ['Retry-After' => '60']);
+            return response()->json(['run_id' => $execution->id, 'status' => $execution->status->value, 'message' => $execution->error['message']], 429, ['Retry-After' => '60']);
         }
 
-        return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value], 202);
+        if (! WebhookTrigger::waitsForResponse($config) || $execution->status === ExecutionStatus::Skipped) {
+            return $this->accepted($execution);
+        }
+
+        // The slot is taken only now, so its lock outlasts the whole wait
+        // however long starting the run took.
+        $slot = $responses->claimSlot();
+
+        try {
+            $answer = $slot === null ? $responses->close($execution) : $responses->wait($execution);
+
+            return $answer === null ? $this->accepted($execution->refresh()) : $this->answer($answer);
+        } finally {
+            $slot?->release();
+        }
+    }
+
+    /**
+     * Today's answer: the run started, with its id and status.
+     */
+    protected function accepted(Execution $execution): JsonResponse
+    {
+        return response()->json(['run_id' => $execution->id, 'status' => $execution->status->value], 202);
+    }
+
+    /**
+     * @param  array{status: int, headers: array<string, string>, body: string}  $answer
+     */
+    protected function answer(array $answer): Response
+    {
+        $response = new Response($answer['body'], $answer['status']);
+
+        foreach ($answer['headers'] as $name => $value) {
+            if (! in_array(strtolower($name), WebhookResponses::REFUSED_HEADERS, true)) {
+                $response->headers->set($name, $value);
+            }
+        }
+
+        $response->headers->set('Content-Security-Policy', 'sandbox');
+        $response->headers->set('X-Content-Type-Options', 'nosniff');
+
+        return $response;
     }
 
     /**

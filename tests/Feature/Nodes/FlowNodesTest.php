@@ -2,17 +2,22 @@
 
 namespace Tests\Feature\Nodes;
 
+use App\Engine\Engine;
 use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\NodeRegistry;
+use App\Engine\Nodes\Actions\RespondToWebhook;
 use App\Enums\ExecutionStatus;
 use App\Enums\NodeKind;
 use App\Enums\StepStatus;
 use App\Models\Execution;
 use App\Models\Organization;
 use App\Models\StoreEntry;
+use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Providers\WorkflowServiceProvider;
+use App\Services\WebhookResponses;
+use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsWorkflows;
@@ -27,7 +32,7 @@ class FlowNodesTest extends TestCase
         $registry = app(NodeRegistry::class);
         $types = array_map(fn (string $class) => $class::type(), WorkflowServiceProvider::BUILT_IN_NODES);
 
-        $this->assertCount(48, array_unique($types));
+        $this->assertCount(49, array_unique($types));
         $this->assertSame(9, count($registry->ofKind(NodeKind::Trigger)));
 
         foreach ($types as $type) {
@@ -93,7 +98,7 @@ class FlowNodesTest extends TestCase
         $this->assertSame('Items must be an array.', $execution->error['message']);
     }
 
-    public function test_while_loop_repeats_its_body_while_the_condition_is_true_and_reads_the_previous_pass(): void
+    public function test_while_loop_repeats_its_body_while_the_condition_is_true_and_reads_the_previous_iteration(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger',
@@ -101,7 +106,7 @@ class FlowNodesTest extends TestCase
                 'fetch' => ['core.compose', ['template' => '{{ (loop.previous.fetch.output.value ?? 0) + 1 }}']],
                 'seen' => ['core.compose', ['template' => '{{ loop.index }}:{{ loop.previous.fetch.output.value ?? "none" }}']],
                 'after' => ['core.compose', ['template' => '{{ nodes.pages.output.count }} / {{ nodes.pages.output.last.fetch.output.value }} / {{ nodes.pages.output.results[0].fetch.output.value }} / {{ nodes.pages.output.results[1].seen.output.value }} / {{ nodes.pages.output.last.fetch.port }}']]],
-            ['start->pages', 'pages:pass->fetch', 'fetch->seen', 'pages:done->after'],
+            ['start->pages', 'pages:iteration->fetch', 'fetch->seen', 'pages:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow);
@@ -113,13 +118,13 @@ class FlowNodesTest extends TestCase
         $this->assertSame(['count' => 3], $this->stepFor($execution, 'pages')->output);
     }
 
-    public function test_while_loop_skips_its_body_when_the_condition_is_false_before_the_first_pass(): void
+    public function test_while_loop_skips_its_body_when_the_condition_is_false_before_the_first_iteration(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'pages' => ['core.while_loop', ['condition' => '{{ trigger.values.go }}']],
                 'body' => ['core.compose', ['template' => 'ran']],
                 'after' => ['core.compose', ['template' => '{{ nodes.pages.output.count }}|{{ nodes.pages.output.last == null }}|{{ length(nodes.pages.output.results) }}']]],
-            ['start->pages', 'pages:pass->body', 'pages:done->after'],
+            ['start->pages', 'pages:iteration->body', 'pages:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow, ['values' => ['go' => false]]);
@@ -128,12 +133,12 @@ class FlowNodesTest extends TestCase
         $this->assertSame('0|true|0', $this->stepFor($execution, 'after')->output['value']);
     }
 
-    public function test_while_loop_that_checks_after_each_pass_runs_at_least_once(): void
+    public function test_while_loop_that_checks_after_each_iteration_runs_at_least_once(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'pages' => ['core.while_loop', ['condition' => '{{ trigger.values.go }}', 'check_after' => true]],
                 'body' => ['core.compose', ['template' => 'ran']]],
-            ['start->pages', 'pages:pass->body'],
+            ['start->pages', 'pages:iteration->body'],
         ));
 
         $execution = $this->runWorkflow($workflow, ['values' => ['go' => false]]);
@@ -143,37 +148,37 @@ class FlowNodesTest extends TestCase
         $this->assertSame('ran', $execution->output['pages']['output']['last']['body']['output']['value']);
     }
 
-    public function test_while_loop_fails_when_its_condition_is_still_true_after_the_maximum_passes(): void
+    public function test_while_loop_fails_when_its_condition_is_still_true_after_the_maximum_iterations(): void
     {
         $graph = fn (array $edges) => $this->graph(
-            ['start' => 'core.manual_trigger', 'spin' => ['core.while_loop', ['condition' => '{{ true }}', 'max_passes' => 3]],
+            ['start' => 'core.manual_trigger', 'spin' => ['core.while_loop', ['condition' => '{{ true }}', 'max_iterations' => 3]],
                 'body' => ['core.compose', ['template' => '{{ loop.index }}']],
                 'caught' => ['core.compose', ['template' => '{{ error.message }}']], 'after' => ['core.compose', ['template' => 'done']]],
-            ['start->spin', 'spin:pass->body', 'spin:done->after', ...$edges],
+            ['start->spin', 'spin:iteration->body', 'spin:done->after', ...$edges],
         );
 
         $failed = $this->runWorkflow($this->publishedWorkflow($graph([])));
 
         $this->assertSame(ExecutionStatus::Failed, $failed->status);
-        $this->assertSame('The condition was still true after 3 passes, the most this loop may run.', $failed->error['message']);
+        $this->assertSame('The condition was still true after 3 iterations, the most this loop may run.', $failed->error['message']);
         $this->assertSame(3, $failed->steps()->where('node_id', 'body')->count());
         $this->assertSame(StepStatus::Failed, $this->stepFor($failed, 'spin')->status);
 
         $caught = $this->runWorkflow($this->publishedWorkflow($graph(['spin:error->caught'])));
 
         $this->assertSame(ExecutionStatus::Complete, $caught->status);
-        $this->assertSame('The condition was still true after 3 passes, the most this loop may run.', $this->stepFor($caught, 'caught')->output['value']);
+        $this->assertSame('The condition was still true after 3 iterations, the most this loop may run.', $this->stepFor($caught, 'caught')->output['value']);
         $this->assertSame(0, $caught->steps()->where('node_id', 'after')->count());
     }
 
-    public function test_while_loop_inside_a_for_loop_reads_the_item_and_its_own_passes(): void
+    public function test_while_loop_inside_a_for_loop_reads_the_item_and_its_own_iterations(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'each' => ['core.for_loop', ['items' => '{{ [2, 1] }}']],
                 'poll' => ['core.while_loop', ['condition' => '{{ nodes.tick.output.value < item }}', 'check_after' => true]],
                 'tick' => ['core.compose', ['template' => '{{ loop.index + 1 }}']],
                 'after' => ['core.compose', ['template' => "{{ join(column(column(column(nodes.each.output.results, 'poll'), 'output'), 'count'), ',') }}"]]],
-            ['start->each', 'each:item->poll', 'poll:pass->tick', 'each:done->after'],
+            ['start->each', 'each:item->poll', 'poll:iteration->tick', 'each:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow);
@@ -187,14 +192,14 @@ class FlowNodesTest extends TestCase
     {
         $node = app(NodeRegistry::class)->make('core.while_loop');
 
-        $this->assertSame([], $node->configProblems(['condition' => '{{ vars.more }}', 'max_passes' => '250']));
+        $this->assertSame([], $node->configProblems(['condition' => '{{ vars.more }}', 'max_iterations' => '250']));
         $this->assertSame([], $node->configProblems(['condition' => '{{ vars.more }}']));
         $this->assertSame(['its condition must be one {{ }} placeholder, such as {{ nodes.fetch.output.body.next_cursor }}.'], $node->configProblems(['condition' => 'yes {{ vars.more }}']));
-        $this->assertSame(['its maximum passes must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_passes' => 10001]));
-        $this->assertSame(['its maximum passes must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_passes' => 0]));
+        $this->assertSame(['its maximum iterations must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_iterations' => 10001]));
+        $this->assertSame(['its maximum iterations must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_iterations' => 0]));
     }
 
-    public function test_while_loop_is_called_do_while_loop_when_it_checks_after_each_pass(): void
+    public function test_while_loop_is_called_do_while_loop_when_it_checks_after_each_iteration(): void
     {
         $node = app(NodeRegistry::class)->make('core.while_loop');
         $condition = collect($node->inputs())->firstWhere('name', 'condition');
@@ -202,9 +207,9 @@ class FlowNodesTest extends TestCase
         $this->assertSame('While loop', $node->label());
         $this->assertSame('While loop', $node->labelFor([]));
         $this->assertSame('Do while loop', $node->labelFor(['check_after' => true]));
-        $this->assertStringContainsString('Checked before each pass, so the loop may not run at all if false.', $node->fieldHelp($condition, []));
-        $this->assertStringContainsString('Checked after each pass, so the loop runs at least once.', $node->fieldHelp($condition, ['check_after' => '1']));
-        $this->assertSame('each pass', $node->portLabel('pass'));
+        $this->assertStringContainsString('Checked before each iteration, so the loop may not run at all if false.', $node->fieldHelp($condition, []));
+        $this->assertStringContainsString('Checked after each iteration, so the loop runs at least once.', $node->fieldHelp($condition, ['check_after' => '1']));
+        $this->assertSame('each iteration', $node->portLabel('iteration'));
     }
 
     public function test_every_connection_from_one_output_runs_and_merge_collects_their_outputs(): void
@@ -361,7 +366,7 @@ class FlowNodesTest extends TestCase
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
         $this->assertSame(ExecutionStatus::Waiting, $childRun->status);
         $this->assertNull($childRun->parent_step_id);
-        $this->assertSame($childRun->id, $this->stepFor($execution, 'call')->output['execution_id']);
+        $this->assertSame($childRun->id, $this->stepFor($execution, 'call')->output['run_id']);
     }
 
     public function test_trigger_other_workflow_fails_when_a_required_input_of_its_trigger_is_missing(): void
@@ -534,5 +539,68 @@ class FlowNodesTest extends TestCase
 
         $this->assertContains('Node "keep": its array must be one {{ }} placeholder, such as {{ nodes.fetch.output.body.items }}.', $problems);
         $this->assertContains('Node "keep": its condition must be one {{ }} placeholder, such as {{ item.amount > 100 }}.', $problems);
+    }
+
+    /**
+     * A graph with a Manual trigger and a waiting Webhook trigger, both
+     * leading to a Respond to webhook node.
+     *
+     * @param  array<string, mixed>  $respond
+     * @return array<string, mixed>
+     */
+    private function respondingGraph(array $respond = []): array
+    {
+        return $this->graph(
+            ['start' => 'core.manual_trigger', 'hook' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none', 'respond' => 'wait']],
+                'reply' => ['core.respond_to_webhook', ['status' => 200, 'body_type' => 'json', 'body' => '{"ok": true}', ...$respond]]],
+            ['start->reply', 'hook->reply'],
+        );
+    }
+
+    public function test_respond_to_webhook_sends_nothing_when_no_webhook_started_the_run(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph()));
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
+        $this->assertSame(['sent' => false, 'status' => 200, 'reason' => WebhookResponses::NO_CALLER], $this->stepFor($execution, 'reply')->output);
+        $this->assertSame('{"ok": true}', $this->stepFor($execution, 'reply')->input['body'], 'Its input still shows what it would have sent.');
+    }
+
+    public function test_respond_to_webhook_sends_nothing_in_a_test_run(): void
+    {
+        $workflow = Workflow::factory()->create(['draft_graph' => $this->respondingGraph()]);
+        $snapshot = app(Workflows::class)->draftSnapshot($workflow);
+
+        $execution = app(Engine::class)->start($workflow, ['body' => []], triggerType: 'webhook', triggerNodeId: 'hook', version: $snapshot)->refresh();
+
+        $this->assertSame(WebhookResponses::NO_CALLER, $this->stepFor($execution, 'reply')->output['reason']);
+    }
+
+    public function test_respond_to_webhook_refuses_bad_status_codes_and_headers_it_cannot_set(): void
+    {
+        $node = app(NodeRegistry::class)->make(RespondToWebhook::type());
+
+        $this->assertSame([], $node->configProblems(['status' => 302, 'headers' => ['Location' => '/thanks']]));
+        $this->assertSame([
+            'its status code must be a whole number from 200 to 599.',
+            'the Set-Cookie header cannot be set.',
+            'the content-length header cannot be set.',
+        ], $node->configProblems(['status' => 101, 'headers' => ['Set-Cookie' => 'a=b', 'X-Ok' => '1', 'content-length' => '3']]));
+    }
+
+    public function test_respond_to_webhook_fails_on_a_body_that_is_not_json(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph(['body' => '{"ok": '])));
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringStartsWith('The JSON body is not valid', $this->stepFor($execution, 'reply')->error['message']);
+    }
+
+    public function test_respond_to_webhook_fails_on_a_header_it_cannot_send(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph(['headers' => ['X-Note' => "{{ 'one' ~ \"\\n\" ~ 'two' }}"]])));
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringStartsWith('The X-Note header cannot be sent', $this->stepFor($execution, 'reply')->error['message']);
     }
 }

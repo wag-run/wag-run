@@ -50,6 +50,19 @@ if [ "${DB_CONNECTION:-}" = "sqlite" ] && [ ! -e "$DB_DATABASE" ]; then
     touch "$DB_DATABASE"
 fi
 
+# Database workers check the jobs table every second. Workers on Valkey block
+# inside Valkey until a job arrives (see block_for in config/queue.php), so
+# they go straight back to waiting. This mirrors the queue default in
+# config/queue.php: Valkey whenever REDIS_HOST is set, unless
+# QUEUE_CONNECTION names another queue.
+if [ -z "${QUEUE_SLEEP:-}" ]; then
+    QUEUE_SLEEP=1
+    if [ -n "${REDIS_HOST:-}" ] && { [ -z "${QUEUE_CONNECTION:-}" ] || [ "$QUEUE_CONNECTION" = "redis" ]; }; then
+        QUEUE_SLEEP=0
+    fi
+fi
+export QUEUE_SLEEP
+
 # One-off commands, such as `docker compose run --rm app php artisan tinker`,
 # skip the migrations and caches below.
 if [ "${1:-}" != "supervisord" ]; then

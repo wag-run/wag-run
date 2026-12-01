@@ -8,6 +8,7 @@ use App\Enums\StepStatus;
 use App\Enums\WaitType;
 use App\Models\Execution;
 use App\Models\ExecutionStep;
+use App\Services\WebhookResponses;
 
 /**
  * The scheduled safety net. Queue workers run steps; the sweep catches rows
@@ -29,18 +30,20 @@ class Sweeper
     public function __construct(
         protected Coordinator $coordinator,
         protected NodeRegistry $registry,
+        protected WebhookResponses $responses,
     ) {}
 
     /**
-     * @return array{requeued: int, worker_lost: int, resumed: int, resettled: int}
+     * @return array{requeued: int, worker_lost: int, resumed: int, resettled: int, responses_cleared: int}
      */
     public function sweep(): array
     {
         return [
             'requeued' => $this->requeueStalePending(),
             'worker_lost' => $this->failLostWorkers(),
-            'resumed' => $this->resumeElapsedWaits() + $this->resumeFinishedPasses(),
+            'resumed' => $this->resumeElapsedWaits() + $this->resumeFinishedIterations(),
             'resettled' => $this->resettleWaitingExecutions(),
+            'responses_cleared' => $this->responses->pruneExpired(),
         ];
     }
 
@@ -104,10 +107,10 @@ class Sweeper
     }
 
     /**
-     * A loop whose finished pass has waited a while to be looked at: the
+     * A loop whose finished iteration has waited a while to be looked at: the
      * job that should have done it was lost, so it is queued again.
      */
-    protected function resumeFinishedPasses(): int
+    protected function resumeFinishedIterations(): int
     {
         $steps = ExecutionStep::query()
             ->where('status', StepStatus::Waiting)
@@ -117,7 +120,7 @@ class Sweeper
             ->get();
 
         foreach ($steps as $step) {
-            $this->coordinator->dispatchResume($step, ResumeReason::PassFinished);
+            $this->coordinator->dispatchResume($step, ResumeReason::IterationFinished);
         }
 
         return $steps->count();

@@ -47,7 +47,7 @@ class ExecutionFlowTest extends TestCase
             [
                 'manual' => 'core.manual_trigger',
                 'form' => ['core.form_trigger', ['title' => 'New hire', 'fields' => [['name' => 'who', 'label' => 'Who', 'type' => 'text']]]],
-                'say' => ['core.compose', ['template' => '{{ execution.trigger.id }} {{ execution.trigger.type }} {{ execution.trigger.config.title }}']],
+                'say' => ['core.compose', ['template' => '{{ run.trigger.id }} {{ run.trigger.type }} {{ run.trigger.config.title }}']],
             ],
             ['manual->say', 'form->say'],
         ));

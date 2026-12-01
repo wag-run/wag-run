@@ -4,7 +4,7 @@ Actions are the nodes that do the work after a trigger. They're grouped in the p
 
 Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](data-and-placeholders.md).
 
-Every action also has **Retries**, **Backoff (s)**, and **Show "on error" path** in its settings. See [Retries and error paths](runs.md#retries-and-error-paths).
+Every action also has **Retries**, **Backoff (s)**, and **Add an "on error" output** in its settings. See [Retries and error outputs](runs.md#retries-and-error-outputs).
 
 ## Flow
 
@@ -73,38 +73,38 @@ On the run page, use the arrows on a loop's steps to step through the iterations
 
 ### While loop
 
-Repeats part of the workflow while a condition is true, one pass at a time. Use it when you don't know up front how many times to repeat: fetching every page of an API, checking a job until it's done, or trying again until a result passes a check. It replaces the old workaround of a Conditional that starts the same workflow again with Trigger other workflow.
+Repeats part of the workflow while a condition is true, one iteration at a time. Use it when you don't know up front how many times to repeat: fetching every page of an API, checking a job until it's done, or trying again until a result passes a check. It replaces the old workaround of a Conditional that starts the same workflow again with Trigger other workflow.
 
 | Setting | What it does |
 |---|---|
 | **Condition** | One `{{ }}` placeholder that is true or false, such as `{{ nodes.fetch.output.body.next_cursor }}`. The loop keeps going while it is true. |
-| **Check condition after pass** | Off: the condition is checked before each pass, so the loop may not run at all. On: it is checked after each pass, so the loop runs at least once. The node is then called **Do while loop**. |
-| **Maximum passes** | The most passes the loop may run. 100 by default, 10,000 at most. |
+| **Check condition after each iteration** | Off: the condition is checked before each iteration, so the loop may not run at all. On: it is checked after each iteration, so the loop runs at least once. The node is then called **Do while loop**. |
+| **Maximum iterations** | The most iterations the loop may run. 100 by default, 10,000 at most. |
 
-Connect the steps to repeat to the **each pass** output. When the condition is false, the run continues down **done**.
+Connect the steps to repeat to the **each iteration** output. When the condition is false, the run continues down **done**.
 
-Turning **Check condition after pass** on or off never changes what the condition means, only when it is first checked. Publishing is refused if the condition isn't a single placeholder.
+Turning **Check condition after each iteration** on or off never changes what the condition means, only when it is first checked. Publishing is refused if the condition isn't a single placeholder.
 
-If the condition is still true after **Maximum passes**, the loop fails. Like any failed step, it then follows its [**on error** path](runs.md#retries-and-error-paths) if it has one, or fails the run. A loop never stops quietly at its limit.
+If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](runs.md#retries-and-error-outputs) if it has one, or fails the run. A loop never stops quietly at its limit.
 
 #### What the condition reads
 
-A check that follows a pass reads the run's data the way a node inside that pass does, so `nodes.fetch` is what `fetch` produced in the pass that just finished.
+A check that follows an iteration reads the run's data the way a node inside that iteration does, so `nodes.fetch` is what `fetch` produced in the iteration that just finished.
 
-The check before the first pass has no pass to read. Nodes inside the loop read as empty there, so allow for it: `{{ nodes.fetch == null or nodes.fetch.output.body.next_cursor }}`. With **Check condition after pass** on there is no such check, and `{{ nodes.fetch.output.body.next_cursor }}` is enough.
+The check before the first iteration has no iteration to read. Nodes inside the loop read as empty there, so allow for it: `{{ nodes.fetch == null or nodes.fetch.output.body.next_cursor }}`. With **Check condition after each iteration** on there is no such check, and `{{ nodes.fetch.output.body.next_cursor }}` is enough.
 
-#### Inside a pass
+#### Inside an iteration
 
-Nodes in a pass can read the nodes before them in the same pass as `nodes.<id>`, and:
+Nodes in an iteration can read the nodes before them in the same iteration as `nodes.<id>`, and:
 
 | Placeholder | What it holds |
 |---|---|
-| `loop.index` | The pass's position, starting at 0 |
-| `loop.previous` | Every node of the pass before this one, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). Empty on the first pass. |
+| `loop.index` | The iteration's position, starting at 0 |
+| `loop.previous` | Every node of the iteration before this one, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). Empty on the first iteration. |
 
-`loop.previous` is how one pass hands data to the next. An HTTP call `fetch` asks for the next page with the cursor the previous pass got: `https://api.example.com/issues?cursor={{ url_encode(loop.previous.fetch.output.body.next_cursor) }}`. On the first pass the cursor is empty, so it gets the first page.
+`loop.previous` is how one iteration hands data to the next. An HTTP call `fetch` asks for the next page with the cursor the previous iteration got: `https://api.example.com/issues?cursor={{ url_encode(loop.previous.fetch.output.body.next_cursor) }}`. On the first iteration the cursor is empty, so it gets the first page.
 
-A pass can read only the pass before it. To keep something across more passes, such as a running total or everything collected so far, use a [workflow variable](editor.md#variables) and an [Update variable](#update-variable) node.
+An iteration can read only the iteration before it. To keep something across more iterations, such as a running total or everything collected so far, use a [workflow variable](editor.md#variables) and an [Update variable](#update-variable) node.
 
 A While loop inside a [For loop](#for-loop) can still read the For loop's `item`.
 
@@ -112,29 +112,29 @@ A While loop inside a [For loop](#for-loop) can still read the For loop's `item`
 
 On **done**, the same three as a [For loop](#for-loop):
 
-- `results`: a list with one entry per pass. Each entry holds every node that ran in that pass, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results).
-- `count`: how many passes ran.
-- `last`: the final pass on its own, like one entry of `results`. Empty if no pass ran.
+- `results`: a list with one entry per iteration. Each entry holds every node that ran in that iteration, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results).
+- `count`: how many iterations ran.
+- `last`: the final iteration on its own, like one entry of `results`. Empty if no iteration ran.
 
 For a loop `pages` whose body has a node `fetch`:
 
 | Placeholder | What it holds |
 |---|---|
-| `{{ nodes.pages.output.last.fetch.output.body }}` | What `fetch` got in the final pass |
-| `{{ nodes.pages.output.results[0].fetch.output.body }}` | What `fetch` got in the first pass |
-| `{{ nodes.pages.output.count }}` | How many passes ran |
+| `{{ nodes.pages.output.last.fetch.output.body }}` | What `fetch` got in the final iteration |
+| `{{ nodes.pages.output.results[0].fetch.output.body }}` | What `fetch` got in the first iteration |
+| `{{ nodes.pages.output.count }}` | How many iterations ran |
 
-#### Waiting between passes
+#### Waiting between iterations
 
-The loop has no delay of its own. To check something every so often, put a [Wait](#wait) node inside the pass:
+The loop has no delay of its own. To check something every so often, put a [Wait](#wait) node inside the iteration:
 
-1. A **While loop** with **Check condition after pass** on and the condition `{{ nodes.status.output.body.state != "done" }}`.
-2. On **each pass**, a **Wait** of 30 seconds.
+1. A **While loop** with **Check condition after each iteration** on and the condition `{{ nodes.status.output.body.state != "done" }}`.
+2. On **each iteration**, a **Wait** of 30 seconds.
 3. After it, an **HTTP call** `status` that asks for the job's state.
 
-The run is **Waiting** between checks and holds no worker. Set **Maximum passes** to cover how long you're willing to wait: 120 passes of 30 seconds is an hour.
+The run is **Waiting** between checks and holds no worker. Set **Maximum iterations** to cover how long you're willing to wait: 120 iterations of 30 seconds is an hour.
 
-On the run page, a While loop's steps are labelled **Pass 1**, **Pass 2**, and so on.
+On the run page, a While loop's steps are labelled **Iteration 1**, **Iteration 2**, and so on, with no total, since the loop doesn't know how many times it will run.
 
 ### Merge
 
@@ -173,7 +173,7 @@ Starts another workflow in the same workspace.
 Outputs:
 
 - **Wait for it to finish**: `results`, the last node on each path of the other workflow, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). For a workflow that ends in a node `reply`, `{{ nodes.call.output.results.reply.output.value }}` is that node's value. If the other run fails or is cancelled, this step fails.
-- **Start it and move on**: `execution_id` and `status` of the run it started.
+- **Start it and move on**: `run_id` and `status` of the run it started.
 
 See [What a run returns](runs.md#what-a-run-returns) for which nodes of the other workflow that includes, and how the other workflow can return a value it chooses.
 
@@ -189,6 +189,37 @@ Ends the run here.
 | **Output** | Optional. Becomes [what the run returns](runs.md#what-a-run-returns), in place of the last node on each path. |
 
 Other branches still going are stopped too.
+
+### Respond to webhook
+
+Answers the request that started the run, when its [Webhook trigger](triggers.md#webhook) has **Respond** set to **Using a Respond to webhook node**. The run carries on after this node, so a workflow can answer quickly and then do the slow work.
+
+| Setting | What it does |
+|---|---|
+| **Status code** | From 200 to 599. Defaults to 200. |
+| **Headers** | Headers to send, with placeholders. A redirect is a `302` with a `Location` header. `Set-Cookie`, `Clear-Site-Data`, `Content-Security-Policy`, `Content-Length`, `Transfer-Encoding`, and `Connection` can't be set. |
+| **Body** | **None**, **JSON** (the default), **Text**, or **HTML**. Sets the `Content-Type` header, unless you set one yourself. |
+| **Body content** | The body, with placeholders. A JSON body must be valid JSON once the placeholders are filled in. Up to 1 MB. |
+
+Placeholders are filled in with real values, [secrets](workspaces.md#secrets) included, just as in an [HTTP call](#http-call). Whatever the body holds goes to whoever called the webhook, so check what you send, especially if the trigger verifies requests by **Nothing**. The step's input in the run still shows secrets masked.
+
+Only the first answer is sent. The node never fails because nothing was sent; its output says what happened:
+
+| Output | What it holds |
+|---|---|
+| `sent` | `true` if the answer reached the waiting caller in time |
+| `status` | The status code |
+| `reason` | When nothing was sent: `not_waiting` (the caller already got the `202`), `already_responded` (another Respond to webhook node answered first), or `no_caller` (the run wasn't started by a Webhook trigger set to wait, such as a test run, a manual run, or a run of another workflow) |
+
+A workflow can branch on `{{ nodes.reply.output.sent }}` if it needs to know. A workflow with this node can't be published unless one of its Webhook triggers is set to wait.
+
+For example, a chat slash command must be answered within a few seconds, but the work behind it takes longer. Connect the Webhook trigger to a Respond to webhook node with:
+
+```json
+{"text": "Working on it, {{ trigger.body.user_name }}…"}
+```
+
+then follow it with the slow steps, ending in a [Chat message](#chat-message) with the result. The caller gets the acknowledgement at once, and the message arrives when the work is done.
 
 ## Data
 
@@ -286,7 +317,7 @@ The value has to fit the variable's type. [Exact conversions](workspaces.md#valu
 How variables behave across a run:
 
 - **Parallel branches.** Append and Increment from branches that run at the same time all apply: two branches that each add 1 add 2. With **Set**, the branch that finishes last wins, and which one that is isn't predictable, so don't Set the same variable from two branches.
-- **Loops.** A variable belongs to the run, not to a loop item or pass. One changed inside a [For loop](#for-loop) or a [While loop](#while-loop) keeps its value for the next item and after the loop, which makes a variable the way to total or collect across items.
+- **Loops.** A variable belongs to the run, not to a loop item or iteration. One changed inside a [For loop](#for-loop) or a [While loop](#while-loop) keeps its value for the next item and after the loop, which makes a variable the way to total or collect across items.
 - **Retries.** A change is saved together with its step, so a step that fails and is retried never applies its change twice.
 - **Other workflows.** A workflow started by [Trigger other workflow](#trigger-other-workflow) has its own variables and doesn't see the caller's. Pass values through its inputs and read its output.
 - **Secrets.** A secret, or a token a step received, is masked in the variable as it shows in the run's steps and on the run page. Later steps in the same run still read the real value, so a token saved to a variable can be used until the run ends. See [Secrets in logs](data-and-placeholders.md#secrets-in-logs).
@@ -485,13 +516,13 @@ Outputs: `symbol`, `name`, `market_value` (the price), `fifty_two_week_low`, `fi
 
 Exports the backup workbook that Investbrain's **Import / Export** page makes, with everything the token's person can see, as a file. Investbrain builds the workbook in the background, so the step starts the export, then checks on it every 5 seconds, up to 12 times. Once the workbook is ready, the step downloads it. To keep a copy somewhere else, pass `{{ nodes.<id>.output.file }}` to [Upload to S3](#upload-to-s3) or attach it to a [Send email](#send-email).
 
-If the workbook isn't ready after a minute, or Investbrain couldn't build it, the step fails. Give the step [retries](runs.md#retries-and-error-paths) for a large backup: a retry picks up the export that's still being built instead of starting another. Investbrain keeps only your latest export, allows 3 exports a minute, and deletes an export after 24 hours.
+If the workbook isn't ready after a minute, or Investbrain couldn't build it, the step fails. Give the step [retries](runs.md#retries-and-error-outputs) for a large backup: a retry picks up the export that's still being built instead of starting another. Investbrain keeps only your latest export, allows 3 exports a minute, and deletes an export after 24 hours.
 
 Outputs: `file`, the `.xlsx` workbook; `export_id`; `created_at`; and `expires_at`, when Investbrain deletes the export.
 
 ## wag.run
 
-These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a [personal access token](api.md#personal-access-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
+These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
 
 If the API refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
@@ -525,7 +556,7 @@ This saves every workflow to an S3 bucket each week, one file per workflow, in a
 6. On its **each item** output, [Upload to S3](#upload-to-s3) with **Content** `{{ item.definition }}` and this **Key**:
 
 ```text
-{{ date(execution.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json
+{{ date(run.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json
 ```
 
 The folder is named for the day the run started, so a run that crosses midnight still fills one folder.

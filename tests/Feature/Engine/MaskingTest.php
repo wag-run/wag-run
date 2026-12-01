@@ -18,11 +18,14 @@ use App\Models\ExecutionMaskedValue;
 use App\Models\Organization;
 use App\Models\Secret;
 use App\Models\User;
+use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\WorkflowApi;
+use App\Services\Workflows;
 use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Passport\Passport;
 use Tests\Concerns\RunsWorkflows;
@@ -106,6 +109,25 @@ class MaskingTest extends TestCase
         $rows = json_encode($execution->steps()->get()->toArray()).json_encode($execution->withoutRelations()->toArray());
         $this->assertStringNotContainsString('sk_live_supersecret', $rows);
         $this->assertStringNotContainsString('ghp_tokenvalue', $rows);
+    }
+
+    public function test_a_webhook_response_sends_the_real_secret_while_the_run_records_the_mask(): void
+    {
+        $workspace = Workspace::factory()->create();
+        Secret::factory()->for($workspace)->create(['key' => 'api_key', 'value' => 'sk_live_supersecret']);
+        $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(
+            ['hook' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none', 'respond' => 'wait']],
+                'reply' => ['core.respond_to_webhook', ['status' => 200, 'body_type' => 'json', 'body' => '{"key": "{{ secrets.api_key }}"}']]],
+            ['hook->reply'],
+        )]);
+        app(Workflows::class)->publish($workflow);
+
+        $this->postJson(route('webhooks.receive', $workflow->triggers()->sole()->key))->assertOk()->assertExactJson(['key' => 'sk_live_supersecret']);
+
+        $execution = Execution::query()->sole();
+        $this->assertSame('{"key": "'.Redactor::MASK.'"}', $this->stepFor($execution, 'reply')->input['body']);
+        $this->assertStringNotContainsString('sk_live_supersecret', json_encode(Cache::get("webhook-response:{$execution->id}")));
+        $this->assertStringNotContainsString('sk_live_supersecret', $this->rows($execution));
     }
 
     public function test_short_values_and_other_workspaces_secrets_are_not_masked(): void
@@ -258,7 +280,7 @@ class MaskingTest extends TestCase
         $this->assertStringNotContainsString('tok-bbbb-2222', $this->rows($execution));
     }
 
-    public function test_a_while_loops_passes_keep_their_real_values_for_later_steps_and_show_masked(): void
+    public function test_a_while_loops_iterations_keep_their_real_values_for_later_steps_and_show_masked(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             [
@@ -267,7 +289,7 @@ class MaskingTest extends TestCase
                 'grab' => ['capture', ['value' => '{{ trigger.token }}-{{ loop.index }}']],
                 'after' => ['capture', ['value' => '{{ nodes.poll.output.last.grab.output.token }}']],
             ],
-            ['start->poll', 'poll:pass->grab', 'poll:done->after'],
+            ['start->poll', 'poll:iteration->grab', 'poll:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow, ['token' => 'while-secret']);
@@ -416,12 +438,12 @@ class MaskingTest extends TestCase
         $workflow = $this->publishedWorkflow($this->withMasking($this->graph(
             [
                 'start' => 'start',
-                'passes' => ['core.for_loop', ['items' => '[1, 2]']],
+                'twice' => ['core.for_loop', ['items' => '[1, 2]']],
                 'list' => ['emit', ['value' => '{{ trigger.definitions }}']],
                 'each' => ['core.for_loop', ['items' => '{{ nodes.list.output.value }}']],
                 'upload' => ['emit', ['value' => '{{ item }}']],
             ],
-            ['start->passes', 'passes:item->list', 'list->each', 'each:item->upload'],
+            ['start->twice', 'twice:item->list', 'list->each', 'each:item->upload'],
         ), [
             'start' => ['never' => ['definitions[*].headers.Authorization', 'definitions[*].body']],
             'list' => ['never' => ['value[*].headers.Authorization', 'value[*].body']],
@@ -434,8 +456,8 @@ class MaskingTest extends TestCase
         $this->assertSame($definitions, $execution->input['definitions']);
         $this->assertStringNotContainsString(Redactor::MASK, $this->rows($execution));
 
-        foreach ($execution->steps()->where('node_id', 'list')->get() as $pass) {
-            $this->assertSame($definitions, $pass->output['value']);
+        foreach ($execution->steps()->where('node_id', 'list')->get() as $list) {
+            $this->assertSame($definitions, $list->output['value']);
         }
 
         foreach ($execution->steps()->where('node_id', 'upload')->get() as $upload) {

@@ -270,7 +270,7 @@ If the address your node calls comes from a setting, check it with `App\Support\
 | `NodeResult::waitUntil($time, $state)` | Parks the step with no worker held, and resumes it at `$time` |
 | `NodeResult::waitForResponse($timeout, $state)` | Parks the step until something answers it, or until the timeout |
 | `NodeResult::iterate($items)` | Runs the part of the flow on the `item` output once per item, then continues from `done`. The step's output is `results`, with every node of each iteration, `count`, and `last`, as for a [For loop](actions.md#for-loop). |
-| `NodeResult::repeat()` | Runs the part of the flow on the `pass` output once, then calls the node's `resume()` so it can decide whether to run it again. See [Repeating](#repeating). |
+| `NodeResult::repeat()` | Runs the part of the flow on the `iteration` output once, then calls the node's `resume()` so it can decide whether to run it again. See [Repeating](#repeating). |
 | `NodeResult::runChild($workflow, $input)` | Starts another workflow and waits for it |
 | `NodeResult::updateVariable($name, $operation, $operand)` | Changes one of the workflow's variables and completes the step. The engine applies the change, so parallel branches can't lose each other's, and the step's output is the value before and after. `$operation` is an `App\Enums\ValueOperation`. |
 | `NodeResult::terminate($status, $output)` | Ends the whole run with that status |
@@ -313,7 +313,7 @@ The default `resume()` completes the step when a timer passes or an answer arriv
 
 ### Repeating
 
-A node that repeats part of the flow without knowing how often, as the [While loop](actions.md#while-loop) does, returns `NodeResult::repeat()` from `execute()` and declares `repeats()` as true. The steps connected to its `pass` output run once. When they have all finished, the app calls `resume()` with `ResumeReason::PassFinished`, and the node returns `repeat()` for another pass or `complete()` to stop:
+A node that repeats part of the flow without knowing how often, as the [While loop](actions.md#while-loop) does, returns `NodeResult::repeat()` from `execute()` and declares `repeats()` as true. The steps connected to its `iteration` output run once. When they have all finished, the app calls `resume()` with `ResumeReason::IterationFinished`, and the node returns `repeat()` for another iteration or `complete()` to stop:
 
 ```php
 public function repeats(): bool
@@ -323,23 +323,23 @@ public function repeats(): bool
 
 public function resume(NodeContext $context, Resumption $resumption): NodeResult
 {
-    if ($resumption->reason !== ResumeReason::PassFinished) {
+    if ($resumption->reason !== ResumeReason::IterationFinished) {
         return parent::resume($context, $resumption);
     }
 
-    $passes = $context->state()['index'] + 1;
+    $iterations = $context->state()['index'] + 1;
 
-    if ($passes < 50 && $context->input('keep_going')) {
+    if ($iterations < 50 && $context->input('keep_going')) {
         return NodeResult::repeat();
     }
 
-    return NodeResult::complete(['count' => $passes], 'done');
+    return NodeResult::complete(['count' => $iterations], 'done');
 }
 ```
 
-In that call the node's inputs are filled in from the run's data as a node inside the finished pass reads it, so a placeholder such as `{{ nodes.fetch.output.done }}` refers to that pass. `$context->state()['index']` is the position of the pass that just finished, from 0.
+In that call the node's inputs are filled in from the run's data as a node inside the finished iteration reads it, so a placeholder such as `{{ nodes.fetch.output.done }}` refers to that iteration. `$context->state()['index']` is the position of the iteration that just finished, from 0.
 
-Complete with the number of passes as `count`, and the app adds `results` and `last` to the step's output, as for a While loop. Always limit the passes yourself: nothing else stops a node that keeps returning `repeat()`. The default `resume()` stops after one pass.
+Complete with the number of iterations as `count`, and the app adds `results` and `last` to the step's output, as for a While loop. Always limit the iterations yourself: nothing else stops a node that keeps returning `repeat()`. The default `resume()` stops after one iteration.
 
 ### Other things to override
 
@@ -349,7 +349,7 @@ Complete with the number of passes as `count`, and the app adds `results` and `l
 | `timeout()` | 300 seconds | Allow a longer attempt before the app treats the worker as dead. Call `$context->heartbeat()` during long work. |
 | `paletteGroup()` | The node's category | Nest the node in the palette, such as `['Triggers', 'Other apps', 'Acme']` |
 | `joinsBranches()` | `false` | Wait for every incoming branch before running, as Merge does |
-| `labelFor(array $config)` | `label()` | Change the node's label with its settings, as a While loop that checks after each pass reads "Do while loop". A node still called by its label is renamed with it. |
+| `labelFor(array $config)` | `label()` | Change the node's label with its settings, as a While loop that checks after each iteration reads "Do while loop". A node still called by its label is renamed with it. |
 | `fieldHelp(Field $field, array $config)` | The field's description | Change the help text under a field with the node's other settings |
 
 ## A trigger

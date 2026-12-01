@@ -172,13 +172,13 @@ new class extends Component {
     }
 
     /**
-     * Ids of the steps of loops that count passes, such as a While loop,
-     * whose steps read "Pass 3" where a For loop's read "Iteration 3".
+     * Ids of the steps of loops that repeat until a condition stops them,
+     * such as a While loop, and so have no total number of iterations.
      *
      * @return list<int>
      */
     #[Computed]
-    public function passLoops(): array
+    public function repeatingLoops(): array
     {
         return $this->steps->filter(fn (ExecutionStep $step) => (bool) ($step->state['repeat'] ?? false))->pluck('id')->values()->all();
     }
@@ -188,8 +188,8 @@ new class extends Component {
      * they started, each pointing at its latest attempt. Empty when the node
      * ran outside a loop.
      *
-     * A loop that counts passes has no total to show, so its entries are
-     * not counted ("Pass 3", not "Pass 3 of 5").
+     * A loop that repeats has no total to show, so its entries are not
+     * counted ("Iteration 3", not "Iteration 3 of 5").
      *
      * @return list<array{scope: string, label: string, counted: bool, step_id: int, status: \App\Enums\StepStatus}>
      */
@@ -205,8 +205,8 @@ new class extends Component {
             ->groupBy('scope_key')
             ->map(fn ($attempts, string $scope) => [
                 'scope' => $scope,
-                'label' => (string) RunCanvas::scopeLabel($scope, $this->passLoops),
-                'counted' => ! in_array(Scope::innermost($scope)['loop_step_id'] ?? null, $this->passLoops, true),
+                'label' => (string) RunCanvas::scopeLabel($scope),
+                'counted' => ! in_array(Scope::innermost($scope)['loop_step_id'] ?? null, $this->repeatingLoops, true),
                 'step_id' => $attempts->last()->id,
                 'status' => $attempts->last()->status,
                 'first_id' => $attempts->first()->id,
@@ -273,7 +273,7 @@ new class extends Component {
     public function refreshRun(): void
     {
         $this->execution->refresh();
-        unset($this->steps, $this->canvas, $this->step, $this->notRun, $this->canCancel, $this->loopResults, $this->passLoops);
+        unset($this->steps, $this->canvas, $this->step, $this->notRun, $this->canCancel, $this->loopResults, $this->repeatingLoops);
 
         $runCanvas = app(RunCanvas::class);
         $statuses = $runCanvas->statuses($this->steps);
@@ -430,7 +430,7 @@ new class extends Component {
                         <flux:heading class="truncate">{{ $this->nodeNames[$step->node_id] ?? $step->node_id }}</flux:heading>
                         <flux:text class="text-xs">
                             {{ $this->typeLabel($step) }} · {{ __('runs.show.attempt_n', ['n' => $step->attempt]) }}
-                            @if ($iteration = \App\Engine\Editor\RunCanvas::iterationLabel($step, $this->passLoops)) · {{ $iteration }} @endif
+                            @if ($iteration = \App\Engine\Editor\RunCanvas::iterationLabel($step)) · {{ $iteration }} @endif
                         </flux:text>
                     </div>
                     <flux:button size="sm" variant="ghost" icon="x-mark" wire:click="deselect" :aria-label="__('runs.show.back_to_all_steps')" />
@@ -554,7 +554,7 @@ new class extends Component {
                                 <span class="block truncate text-xs text-zinc-500">
                                     {{ $this->typeLabel($step) }}
                                     @if ($step->attempt > 1) · {{ __('runs.show.attempt_n_2', ['n' => $step->attempt]) }} @endif
-                                    @if ($iteration = \App\Engine\Editor\RunCanvas::iterationLabel($step, $this->passLoops)) · {{ $iteration }} @endif
+                                    @if ($iteration = \App\Engine\Editor\RunCanvas::iterationLabel($step)) · {{ $iteration }} @endif
                                 </span>
                             </span>
                             <flux:badge size="sm" :color="$step->status->color()">{{ $step->status->label() }}</flux:badge>

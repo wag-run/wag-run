@@ -17,18 +17,18 @@ use Illuminate\Database\Eloquent\Collection;
  * Builds the data a step can read: the trigger input, outputs of earlier
  * nodes it can see, workspace values, and the current loop item.
  *
- *     trigger            the execution's input
+ *     trigger            the run's input
  *     nodes.<id>.output  the latest output of that node visible from this step;
  *                        a finished loop's includes its results (LoopResults)
  *     vars.<name>        the run's workflow variables, read when used (see VariableData)
  *     store.<key>        the workspace's data store, read when used (see StoreData)
  *     secrets.<key>      workspace secrets (in memory only; masked in logs)
- *     execution          id, workflow, trigger type, started_at, and
+ *     run                id, workflow, trigger type, started_at, and
  *                        trigger: the id, node type, and settings of the
  *                        trigger node that started the run
  *     item, loop         inside a For loop: the current item, and loop.index
  *                        and loop.count. Inside a While loop: loop.index
- *                        and loop.previous (the pass before, each node as
+ *                        and loop.previous (the iteration before, each node as
  *                        in nodes.<id>)
  *     error              for steps reached through an error output
  *
@@ -42,11 +42,11 @@ class ContextBuilder
     public function __construct(protected DataStore $store, protected MaskedValues $masked) {}
 
     /**
-     * @param  string|null  $scope  read the run's data from this scope instead of the step's own, as a loop does when it looks at the pass it just finished
-     * @param  bool  $beforeFirstPass  for a loop that repeats, before it has run a pass: loop is its own, with no pass in it yet
+     * @param  string|null  $scope  read the run's data from this scope instead of the step's own, as a loop does when it looks at the iteration it just finished
+     * @param  bool  $beforeFirstIteration  for a loop that repeats, before it has run an iteration: loop is its own, with no iteration in it yet
      * @return array<string, mixed>
      */
-    public function build(ExecutionStep $step, ?string $scope = null, bool $beforeFirstPass = false): array
+    public function build(ExecutionStep $step, ?string $scope = null, bool $beforeFirstIteration = false): array
     {
         $execution = $step->execution;
         $scope ??= $step->scope_key;
@@ -65,12 +65,12 @@ class ContextBuilder
             'vars' => new VariableData($execution, unmasked: true),
             'store' => new StoreData($execution->workspace, $this->store),
             'secrets' => $execution->workspace->secrets()->get()->pluck('value', 'key')->all(),
-            'execution' => $this->aboutRun($execution),
+            'run' => $this->aboutRun($execution),
         ];
 
         $data = [...$data, ...$this->loopData($scope, $results, $kept)];
 
-        if ($beforeFirstPass) {
+        if ($beforeFirstIteration) {
             $data['loop'] = ['index' => null, 'previous' => null];
         }
 
@@ -116,7 +116,7 @@ class ContextBuilder
         return [
             'trigger' => $this->masked->of($execution)->restore($execution->input ?? [], MaskedSlot::Trigger),
             'store' => new StoreData($execution->workspace, $this->store),
-            'execution' => $this->aboutRun($execution),
+            'run' => $this->aboutRun($execution),
         ];
     }
 

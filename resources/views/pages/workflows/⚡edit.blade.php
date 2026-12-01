@@ -17,6 +17,8 @@ use App\Engine\Masking\MaskPath;
 use App\Engine\Masking\MaskRules;
 use App\Engine\Node;
 use App\Engine\NodeRegistry;
+use App\Engine\Nodes\Triggers\FormTrigger;
+use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Engine\Redactor;
 use App\Enums\ConcurrencyPolicy;
 use App\Enums\NodeKind;
@@ -24,6 +26,7 @@ use App\Enums\ValueType;
 use App\Models\ExecutionStep;
 use App\Models\Organization;
 use App\Models\Workflow;
+use App\Models\WorkflowTrigger;
 use App\Models\WorkflowVersion;
 use App\Models\Workspace;
 use App\Engine\RunVariables;
@@ -611,7 +614,7 @@ new class extends Component {
     /**
      * The inspector's tabs for the selected node, in order. A tab that would
      * be empty is left out: Settings when none of the node's fields shows,
-     * Behavior on a trigger, which takes no retries, error path, or
+     * Behavior on a trigger, which takes no retries, error output, or
      * waiting for branches (only actions do), and Masking on a node with
      * no outputs.
      *
@@ -728,6 +731,16 @@ new class extends Component {
         $this->authorize('edit-workflows', $this->workspace);
 
         $this->save($this->graph->withoutVariable($name));
+    }
+
+    /**
+     * The published trigger behind the selected node, which holds its URL or
+     * how its events are arriving. Null until the workflow is published with it.
+     */
+    #[Computed]
+    public function selectedTrigger(): ?WorkflowTrigger
+    {
+        return $this->selected ? $this->workflow->triggers()->where('node_id', $this->selected)->first() : null;
     }
 
     public function selectedNode(): ?GraphNode
@@ -1929,6 +1942,30 @@ new class extends Component {
                     @endif
                 </fieldset>
 
+                {{-- Where the published trigger listens, outside the fieldset so viewers can still copy its URL --}}
+                @php($publishedTrigger = $definition->kind() === NodeKind::Trigger ? $this->selectedTrigger : null)
+                @if ($definition instanceof WebhookTrigger || $definition instanceof FormTrigger)
+                    <div class="mt-4" data-test="trigger-url">
+                        @if ($publishedTrigger && in_array($publishedTrigger->type, [WorkflowTrigger::WEBHOOK, WorkflowTrigger::FORM], true))
+                            <flux:input size="sm" class="font-mono" :label="$publishedTrigger->type === WorkflowTrigger::FORM ? __('workflows.edit.form_url') : __('workflows.edit.webhook_url')" :value="$publishedTrigger->url()" readonly copyable />
+                        @else
+                            <flux:text class="text-xs">{{ __('workflows.edit.gets_its_url_when_published') }}</flux:text>
+                        @endif
+                    </div>
+                @elseif ($publishedTrigger && in_array($publishedTrigger->type, [WorkflowTrigger::POLL, WorkflowTrigger::SUBSCRIPTION], true))
+                    <div class="mt-4" data-test="event-trigger-status">
+                        @if (filled($publishedTrigger->state['error'] ?? null))
+                            <flux:text class="text-xs text-red-600 dark:text-red-400">{{ __('workflows.edit.event_trigger_error', ['message' => $publishedTrigger->state['error']]) }}</flux:text>
+                        @elseif ($publishedTrigger->type === WorkflowTrigger::SUBSCRIPTION)
+                            <flux:text class="text-xs">{{ isset($publishedTrigger->state['subscription']) ? __('workflows.edit.webhook_registered') : __('workflows.edit.webhook_not_registered_yet') }}</flux:text>
+                        @else
+                            <flux:text class="text-xs">{{ filled($publishedTrigger->state['checked_at'] ?? null)
+                                ? __('workflows.edit.last_checked', ['ago' => \Illuminate\Support\Carbon::parse($publishedTrigger->state['checked_at'])->diffForHumans()])
+                                : __('workflows.edit.first_check_soon') }}</flux:text>
+                        @endif
+                    </div>
+                @endif
+
                 @php($formValues = [...$form, ...$this->fieldFacts()])
                 @php($nodeProblems = $this->nodeProblems())
                 @if ($nodeProblems)
@@ -1991,7 +2028,7 @@ new class extends Component {
                                 @endif
 
                                 @if ($definition->hasErrorPort())
-                                    <flux:checkbox wire:model.live="errorPath" :label="__('workflows.edit.show_on_error_path')" :description="__('workflows.edit.show_on_error_path_help')" data-test="error-path-checkbox" />
+                                    <flux:checkbox wire:model.live="errorPath" :label="__('workflows.edit.add_an_on_error_output')" :description="__('workflows.edit.add_an_on_error_output_help')" data-test="error-path-checkbox" />
                                 @endif
 
                                 {{-- Any action can wait for its branches, except one that already does, as Merge does --}}
@@ -2089,7 +2126,7 @@ new class extends Component {
                         </flux:select>
                         <flux:switch wire:model.live="customRetention" :label="__('workflows.edit.override_log_retention')" />
                         @if ($customRetention)
-                            <flux:input type="number" min="1" wire:model="retentionDays" :label="__('workflows.edit.keep_execution_logs_for_days')" />
+                            <flux:input type="number" min="1" wire:model="retentionDays" :label="__('workflows.edit.keep_run_logs_for_days')" />
                         @endif
                         <flux:switch wire:model.live="customRunLimit" :label="__('workflows.edit.override_run_limit')" />
                         @if ($customRunLimit)
@@ -2151,31 +2188,6 @@ new class extends Component {
                     @endif
                 </div>
 
-                <flux:separator class="my-4" />
-                <flux:heading size="sm">{{ __('workflows.edit.trigger_urls') }}</flux:heading>
-                @forelse ($workflow->triggers()->whereIn('type', ['webhook', 'form'])->get() as $trigger)
-                    <div class="mt-2" wire:key="trigger-{{ $trigger->id }}">
-                        <flux:text class="text-xs">{{ $this->graph->has($trigger->node_id) ? $this->graph->node($trigger->node_id)->name : $trigger->node_id }} ({{ $trigger->type }})</flux:text>
-                        <flux:input size="sm" :value="$trigger->url()" readonly copyable />
-                    </div>
-                @empty
-                    <flux:text class="mt-1 text-xs">{{ __('workflows.edit.webhook_and_form_triggers_get') }}</flux:text>
-                @endforelse
-
-                @foreach ($workflow->triggers()->whereIn('type', [\App\Models\WorkflowTrigger::POLL, \App\Models\WorkflowTrigger::SUBSCRIPTION])->get() as $trigger)
-                    <div class="mt-3" wire:key="event-trigger-{{ $trigger->id }}" data-test="event-trigger-status">
-                        <flux:text class="text-xs font-medium">{{ $this->graph->has($trigger->node_id) ? $this->graph->node($trigger->node_id)->name : $trigger->node_id }}</flux:text>
-                        @if (filled($trigger->state['error'] ?? null))
-                            <flux:text class="text-xs text-red-600 dark:text-red-400">{{ __('workflows.edit.event_trigger_error', ['message' => $trigger->state['error']]) }}</flux:text>
-                        @elseif ($trigger->type === \App\Models\WorkflowTrigger::SUBSCRIPTION)
-                            <flux:text class="text-xs">{{ isset($trigger->state['subscription']) ? __('workflows.edit.webhook_registered') : __('workflows.edit.webhook_not_registered_yet') }}</flux:text>
-                        @else
-                            <flux:text class="text-xs">{{ filled($trigger->state['checked_at'] ?? null)
-                                ? __('workflows.edit.last_checked', ['ago' => \Illuminate\Support\Carbon::parse($trigger->state['checked_at'])->diffForHumans()])
-                                : __('workflows.edit.first_check_soon') }}</flux:text>
-                        @endif
-                    </div>
-                @endforeach
             @endif
         </aside>
     </div>

@@ -8,8 +8,8 @@ use App\Engine\NodeResult;
 use App\Enums\NodeKind;
 
 /**
- * Runs its "pass" branch with NodeResult::repeat() and leaves what happens
- * after a pass to the default resume().
+ * Runs its "iteration" branch with NodeResult::repeat() and leaves what happens
+ * after an iteration to the default resume().
  */
 class Again extends Node
 {
@@ -30,7 +30,7 @@ class Again extends Node
 
     public function ports(array $config = []): array
     {
-        return ['pass', 'done'];
+        return ['iteration', 'done'];
     }
 
     public function repeats(): bool

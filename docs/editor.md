@@ -31,14 +31,14 @@ To remove a connection, right-click it and choose **Delete connection**.
 
 ## Configuring a node
 
-Select a node to see its settings in the settings panel. Its **Name**, what the node is called on the canvas and on the run page, is at the top. **Reference its output as**, under the name, is how later nodes refer to this node's output in placeholders, such as `nodes.http_request.output`. The ID in it is set when you add the node and doesn't change when you change the **Name**. To change it, click the pencil beside it, type a new ID, and click **Save** (or press Enter; Esc cancels). An ID starts with a letter or underscore and uses only letters, numbers, and underscores, and no two nodes can share one. Saving moves the node's connections and updates every placeholder in the draft that read the old ID, such as `nodes.fetch.output` or `nodes['fetch']`. **Undo** puts the old ID back. Triggers keep the ID they were added with, because their webhook URL, form link, schedule, or subscription is tied to it; they show **Reference its data as** `trigger` instead.
+Select a node to see its settings in the settings panel. Its **Name**, what the node is called on the canvas and on the run page, is at the top. **Reference its output as**, under the name, is how later nodes refer to this node's output in placeholders, such as `nodes.http_request.output`. The ID in it is set when you add the node and doesn't change when you change the **Name**. To change it, click the pencil beside it, type a new ID, and click **Save** (or press Enter; Esc cancels). An ID starts with a letter or underscore and uses only letters, numbers, and underscores, and no two nodes can share one. Saving moves the node's connections and updates every placeholder in the draft that read the old ID, such as `nodes.fetch.output` or `nodes['fetch']`. **Undo** puts the old ID back. Triggers keep the ID they were added with, because their webhook URL, form link, schedule, or subscription is tied to it; they show **Reference its data as** `trigger` instead. Once the workflow is published, a webhook or form trigger shows its **Webhook URL** or **Form URL** under that, ready to copy, and a GitHub, Google Sheets, or Investbrain trigger shows when it last checked, or whether its webhook is registered, and what's wrong if it isn't working.
 
 Below them, the panel lists anything that would stop the workflow from publishing, such as a placeholder that reads a variable the workflow doesn't declare. The rest is split into tabs. The panel keeps the tab you chose as you click from node to node, and a tab a node doesn't need isn't shown.
 
 - **Settings**: the node's own fields. Fields marked as accepting placeholders have an **Insert data** button for picking values from earlier nodes. See [Data and placeholders](data-and-placeholders.md).
 - **Behavior**: what an action does when it fails or when several branches lead into it. Triggers don't have this tab.
   - **Retry on failure**, with **Retries** and **Backoff (s)**: how many times to try again if the node fails, and how long to wait before the first retry. Each retry waits twice as long as the one before.
-  - **Show "on error" path**: adds an **on error** output. If the node still fails after its retries, the nodes connected to that output run instead of the run failing.
+  - **Add an "on error" output**: if the node still fails after its retries, the nodes connected to that output run instead of the run failing.
   - **Wait for all incoming branches**: for a node with several incoming connections. It runs once, after every branch leading into it has finished, instead of once for each connection. A branch the run doesn't take, such as the unused side of a condition, isn't waited for.
 - **Outputs**: what the node produces, which later nodes can use.
 - **Masking**: what the node's output masks in run logs. Nodes without outputs don't have this tab. See [Masking](#masking).
@@ -112,7 +112,6 @@ Click an empty part of the canvas, or right-click it and choose **Workflow setti
   - **One at a time, new run cancels the previous**: the running one is cancelled and the new one starts.
 - **Override log retention**: keep this workflow's run logs for a different number of days than the workspace default.
 - **Override run limit**: let this workflow start a different number of runs a minute than the organization default (60). See [Runs per minute](runs.md#runs-per-minute).
-- **Trigger URLs**: the addresses of the workflow's webhook and form triggers. They appear once the workflow is published. GitHub and Investbrain triggers show here too, with when they last checked or whether their webhook is registered.
 
 Click **Save settings** to apply them. These settings take effect immediately and aren't part of the draft. **Variables**, in the same panel, are the exception.
 

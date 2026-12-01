@@ -21,7 +21,7 @@ use Closure;
  * nodes.<id>. A loop inside an iteration carries its own results.
  *
  * A loop's row holds how many times its body ran as "count": a For
- * loop's iterations, and the passes of a loop that repeats, such as a
+ * loop's iterations, and the iterations of a loop that repeats, such as a
  * While loop.
  *
  * The steps come from a list, from the whole run (for), or from the

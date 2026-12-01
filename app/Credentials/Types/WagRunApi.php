@@ -6,7 +6,7 @@ use App\Credentials\CredentialField;
 use App\Credentials\CredentialType;
 
 /**
- * A personal access token for the REST API of this install, or of another
+ * An API token for the REST API of this install, or of another
  * one when its address is given. The API nodes act as the person who made
  * the token, within the token's scopes.
  */

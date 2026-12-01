@@ -1,11 +1,11 @@
 # Self-hosting
 
-wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, and the scheduler. A second container runs PostgreSQL. Both are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
+wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, and the scheduler. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. All three are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
 
 ## Requirements
 
 - Docker with the Compose plugin. Rootless Docker and Podman work too.
-- About 1 GB of memory for each container. You can change the limits in the settings.
+- About 1 GB of memory each for the app and the database, and 256 MB for Valkey. You can change the limits in the settings.
 - A domain name and a reverse proxy for HTTPS if people will reach the install over the internet.
 
 ## Install
@@ -67,9 +67,15 @@ docker compose up -d
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Your Google OAuth client, so workspaces can connect Google accounts |
 | `APP_NAME` | `wag.run` | The name shown in the app and in emails |
 | `QUEUE_WORKERS` | `2` | How many workers run workflow steps at once |
+| `WEB_WORKERS` | `20` | How many PHP processes answer web requests at once. Each busy one holds a database connection and some memory: a few MB for a webhook waiting on its workflow, more for a large upload. |
+| `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests can be held at once waiting for their [workflow's response](triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
-| `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for each container |
+| `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for the app and database containers |
+| `VALKEY_MEMORY_LIMIT` | `256m` | Memory limit for the Valkey container |
+| `REDIS_HOST` | `valkey` | Where the queue, cache, and sessions are kept. Set it to empty to keep them in the database instead. See [Valkey](#valkey). |
+| `REDIS_PORT` | `6379` | The Valkey port |
+| `REDIS_PASSWORD` | empty | Optional. A password for Valkey. The bundled Valkey is reachable only from the app, so it doesn't need one, but if you set it, both containers use it. |
 
 The app also reads `SELF_HOSTED`, which isn't in the table because there's nothing to set. It's `true` on every self-hosted install, and only the hosted version of wag.run turns it off.
 
@@ -149,6 +155,8 @@ SESSION_SECURE_COOKIE=true
 
 Set `TRUSTED_PROXIES` to the address your proxy connects from. Without it, the app doesn't trust the proxy's forwarded headers and builds `http://` links.
 
+A webhook set to [wait for its workflow's response](triggers.md#waiting-for-the-workflows-response) can hold its request for up to 30 seconds. If your proxy times out reading from the app sooner, raise its timeout above 30 seconds, such as `proxy_read_timeout 60s;` in nginx, or callers will see the proxy's error instead of the answer.
+
 Requests to the app, such as webhook calls and form uploads, can be up to 55 MB, and each file in them up to 50 MB (see `WORKFLOW_FILES_MAX_MB`). If your proxy limits request size, as nginx does at 1 MB by default, raise its limit to match, such as `client_max_body_size 55m;`.
 
 ## The encryption key
@@ -172,6 +180,7 @@ Two Docker volumes hold everything:
 |---|---|
 | `wag_database` | The PostgreSQL database: workflows, runs, users, and settings |
 | `wag_storage` | The app's own files: the files runs receive or make, the generated `APP_KEY`, and the keys that sign API tokens (`oauth-private.key` and `oauth-public.key`) |
+| `wag_valkey` | The queue, the cache, and sign-in sessions. It doesn't need backing up: see [Valkey](#valkey). |
 
 ### Backing up
 
@@ -264,9 +273,33 @@ To run a one-off command inside the app, such as clearing the cache:
 docker compose run --rm app php artisan optimize:clear
 ```
 
+## Valkey
+
+[Valkey](https://valkey.io) is an open source, in-memory data store that works like Redis. The Compose file runs it next to the app and keeps three things in it:
+
+- **The queue**: each workflow step waiting for a worker. Workers wait inside Valkey and pick a step up as soon as it's queued. Kept in the database, workers check for new steps once a second instead, so each run starts up to a second later, and every step adds a row to the database and removes it again.
+- **The cache**, including the locks that stop two workers from refreshing the same OAuth token at once.
+- **Sign-in sessions.**
+
+On a test install, a workflow with a webhook trigger wired straight to one node finished a median of 23 ms after its webhook was accepted with Valkey, and 720 ms with the queue in PostgreSQL.
+
+Valkey writes every change to an append-only file in the `wag_valkey` volume, so a restart keeps queued steps and sessions. When it reaches `VALKEY_MEMORY_LIMIT`, it refuses new writes rather than dropping queued steps or sessions to make room.
+
+Nothing in Valkey needs backing up. Workflows, runs, and every step's state live in the database: if the queue is lost, the scheduler queues any step that's still waiting again within two minutes. Losing sessions only signs everyone out, and the cache fills up again by itself.
+
+### Running without Valkey
+
+To keep the queue, cache, and sessions in the database:
+1. set `REDIS_HOST` to empty in `.env`
+2. delete the `valkey` service, its entry under the app's `depends_on`, and the `valkey` volume from `docker-compose.yml`
+
+### Using your own Valkey or Redis
+
+To use a Valkey or Redis server you already run, point `REDIS_HOST`, `REDIS_PORT`, and `REDIS_PASSWORD` at it. The app keeps the queue and sessions in its database 0 and the cache in database 1. Don't let the server evict keys (keep its `maxmemory-policy` at `noeviction`), because an evicted key can be a queued step or a session.
+
 ## Running without PostgreSQL
 
-For a small or trial install, the image can store its data in SQLite inside the storage volume. It does this when no `DB_*` settings are given. Put only `APP_URL` in `.env`, and start the image on its own:
+For a small or trial install, the image can store its data in SQLite inside the storage volume. It does this when no `DB_*` settings are given. Without `REDIS_HOST`, the queue, cache, and sessions are kept in the same database. Put only `APP_URL` in `.env`, and start the image on its own:
 
 ```bash
 docker run -d --read-only --cap-drop ALL --security-opt no-new-privileges --tmpfs /tmp --env-file .env -v wag_storage:/var/www/html/storage -p 127.0.0.1:8080:8080 ghcr.io/wag-run/wag-run:latest
@@ -307,7 +340,7 @@ The build includes any node packages installed in the checkout. See [Custom node
 - Every process runs as an unprivileged user. Nothing starts as root, and the app refuses to start if you override it to run as root.
 - All Linux capabilities are dropped, and processes can't gain new privileges.
 - Root filesystems are read-only. The app writes only to its storage volume and to a `/tmp` that can't run programs. The application code is owned by root and the app can't change it.
-- The database has no published port. It sits on an internal network that only the app can reach and that has no route to the internet.
+- The database and Valkey have no published ports. They sit on an internal network that only the app can reach and that has no route to the internet.
 - The image contains only what runs the app: no build tools, development dependencies, tests, or `.env` files.
 - Each container has memory and process limits, and the app's port is published only on the local machine unless you change `APP_BIND`.
 
@@ -351,7 +384,7 @@ Besides the web server, which serves the `public` folder, it needs:
   php artisan queue:work --queue=workflows,default --tries=1 --timeout=0
   ```
 
-  Keep `--tries=1 --timeout=0`, as the Docker image does. wag.run retries steps and times them out itself, using each node's own settings. Without `--timeout=0`, the worker stops any step that takes longer than 60 seconds, such as a slow HTTP or LLM call, and then exits.
+  Keep `--tries=1 --timeout=0`, as the Docker image does. With the queue in Valkey or Redis (`REDIS_HOST` set), add `--sleep=0` too: the worker already waits for jobs inside Valkey, so it doesn't need to sleep between checks. wag.run retries steps and times them out itself, using each node's own settings. Without `--timeout=0`, the worker stops any step that takes longer than 60 seconds, such as a slow HTTP or LLM call, and then exits.
 
 - **The scheduler**, run every minute. It starts scheduled workflows, wakes up waiting steps, times out approvals and tasks, and removes run logs past their retention period.
 

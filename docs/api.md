@@ -29,9 +29,9 @@ The assistant gets these tools:
 | `get-run` | One run with its input, output, error, the current values of its workflow variables, and every step |
 | `cancel-run` | Cancel a run that's still going |
 
-An assistant that can't connect through OAuth can use a personal access token instead, sent as a bearer token. It's limited to the token's scopes.
+An assistant that can't connect through OAuth can use an [API token](#api-tokens) instead, sent as a bearer token. It's limited to the token's scopes.
 
-## Personal access tokens
+## API tokens
 
 Under **Preferences → API tokens**, give the token a name, choose what it may do, and choose **Create token**. Copy the token right away: it's shown only once. Tokens expire after a year, and you can revoke one at any time.
 
@@ -95,7 +95,7 @@ The request returns as soon as the run starts. To follow it, get the run until i
 
 A step that ran inside a [For loop](actions.md#for-loop) has an `iteration`, such as `L12.0`: the first iteration of the loop whose step `id` is 12. A step in a loop inside that one has `L12.0/L15.3`. A step outside every loop has `null`.
 
-The loop's own step has only `count` in its `output`: a For loop's iterations, or a [While loop](actions.md#while-loop)'s passes. What each iteration produced is in that iteration's steps, so the list holds every output once. To read a loop's results, group the steps by `iteration`.
+The loop's own step has only `count` in its `output`: how many iterations the [For loop](actions.md#for-loop) or [While loop](actions.md#while-loop) ran. What each iteration produced is in that iteration's steps, so the list holds every output once. To read a loop's results, group the steps by `iteration`.
 
 A run that ends with a loop still has the loop's `results` in the run's own `output`.
 

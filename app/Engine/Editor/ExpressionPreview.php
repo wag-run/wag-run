@@ -90,7 +90,7 @@ class ExpressionPreview
     }
 
     /**
-     * What {{ execution }} reads before the workflow has run.
+     * What {{ run }} reads before the workflow has run.
      *
      * @return array{id: null, workflow: string, trigger_type: null, trigger: null, started_at: null}
      */
@@ -118,7 +118,7 @@ class ExpressionPreview
         $data = $execution ? $this->contexts->atStart($execution) : [
             'trigger' => [],
             'store' => new StoreData($workflow->workspace, $this->store),
-            'execution' => $this->aboutNoRun($workflow),
+            'run' => $this->aboutNoRun($workflow),
         ];
 
         $this->files->scopeTo($workflow->workspace);
@@ -156,7 +156,7 @@ class ExpressionPreview
             'nodes' => $execution ? $this->outputsOf($execution) : [],
             'vars' => new VariableData($execution),
             'store' => new StoreData($workflow->workspace, $this->store),
-            'execution' => [
+            'run' => [
                 'id' => $execution?->id,
                 'workflow' => $workflow->name,
                 'trigger_type' => $execution?->trigger_type,

@@ -154,9 +154,9 @@ class Coordinator
         }
 
         [$reason, $payload] = $execution->status === ExecutionStatus::Complete
-            ? [ResumeReason::ChildCompleted, ['output' => $execution->output, 'execution_id' => $execution->id]]
+            ? [ResumeReason::ChildCompleted, ['output' => $execution->output, 'run_id' => $execution->id]]
             : [ResumeReason::ChildFailed, [
-                'execution_id' => $execution->id,
+                'run_id' => $execution->id,
                 'message' => match ($execution->status) {
                     ExecutionStatus::Skipped => __('engine.child_workflow_was_skipped_because'),
                     ExecutionStatus::Cancelled => $execution->error['message'] ?? __('engine.child_workflow_was_cancelled'),
@@ -389,8 +389,8 @@ class Coordinator
     }
 
     /**
-     * Start a pass of a loop that repeats: its first, or the one after the
-     * pass its node has just looked at.
+     * Start an iteration of a loop that repeats: its first, or the one after the
+     * iteration its node has just looked at.
      */
     protected function repeat(ExecutionStep $step, NodeResult $result, Redactor $redactor): void
     {
@@ -547,8 +547,8 @@ class Coordinator
      * Move every loop whose current iteration has no open steps left to its
      * next item, or complete it after the last one. A loop that repeats
      * (NodeResult::repeat) is handed back to its node on a worker instead,
-     * which decides whether another pass runs. Its resume_at marks that the
-     * finished pass is waiting to be looked at, so it is asked only once.
+     * which decides whether another iteration runs. Its resume_at marks that the
+     * finished iteration is waiting to be looked at, so it is asked only once.
      */
     protected function advanceLoops(Execution $execution): bool
     {
@@ -571,7 +571,7 @@ class Coordinator
 
             if ($state['repeat'] ?? false) {
                 $loop->forceFill(['resume_at' => now()])->save();
-                $this->dispatchResume($loop, ResumeReason::PassFinished);
+                $this->dispatchResume($loop, ResumeReason::IterationFinished);
 
                 continue;
             }

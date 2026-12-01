@@ -1,6 +1,6 @@
 # Runs
 
-A run is one execution of a workflow, from its trigger to the last step. wag.run records every run, with each step's input, output, and error, so you can see exactly what happened.
+A run is one time a workflow runs, from its trigger to the last step. wag.run records every run, with each step's input, output, and error, so you can see exactly what happened.
 
 ## Starting runs
 
@@ -51,7 +51,7 @@ Also on the page:
 
 ### Loops
 
-Nodes inside a [For loop](actions.md#for-loop) run once per item, and nodes inside a [While loop](actions.md#while-loop) once per pass. Select one, then use **Previous iteration** and **Next iteration** to step through them and see each one's input and output. A For loop's are labelled **Iteration 1 of 3**. A While loop's are labelled **Pass 1**, with no total, since the loop doesn't know how many passes it will run.
+Nodes inside a [For loop](actions.md#for-loop) run once per item, and nodes inside a [While loop](actions.md#while-loop) once per iteration. Select one, then use **Previous iteration** and **Next iteration** to step through them and see each one's input and output. A For loop's are labelled **Iteration 1 of 3**. A While loop's are labelled **Iteration 1**, with no total, since the loop doesn't know how many times it will run.
 
 ### Waiting runs
 
@@ -98,7 +98,7 @@ When a run fails, the owner of the workflow gets an item in their [Inbox](people
 
 To stop a run that is running or waiting, click **Cancel run** on its page. You need the **Editor** or **Admin** role. Steps still open are cancelled, any workflows it started are cancelled too, and open approvals and tasks are withdrawn.
 
-## Retries and error paths
+## Retries and error outputs
 
 Any step can fail: a service doesn't answer, an expression has a typo, an approval times out. Each action node has two ways to deal with failure, on the **Behavior** tab of its settings.
 
@@ -108,11 +108,11 @@ Any step can fail: a service doesn't answer, an expression has a typo, an approv
 
 Retries suit failures that might go away on their own, like a service that's briefly down. Some failures are never retried because trying again can't help, such as a setting that isn't valid.
 
-### The "on error" path
+### The "on error" output
 
-Turn on **Show "on error" path** to give the node an **on error** output. If the step still fails after its retries, the nodes connected to **on error** run instead, and the run carries on as if nothing went wrong.
+Tick **Add an "on error" output** to give the node an **on error** output to connect. If the step still fails after its retries, the nodes connected to **on error** run instead, and the run carries on as if nothing went wrong.
 
-Nodes on the error path can read what happened:
+Nodes connected to **on error** can read what happened:
 
 | Placeholder | What it holds |
 |---|---|

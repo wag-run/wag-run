@@ -3,13 +3,18 @@
 # ---------------------------------------------------------------------------
 # base: PHP-FPM, nginx and supervisor. Shared by the build and runtime stages
 # so Composer resolves against the same PHP and extensions that run the app.
+# phpredis connects to Valkey for the cache, queue, and sessions.
 # ---------------------------------------------------------------------------
 FROM php:8.4-fpm-alpine AS base
+
+ARG PHPREDIS_VERSION=6.2.0
 
 RUN apk upgrade --no-cache \
     && apk add --no-cache nginx supervisor libpq icu-libs \
     && apk add --no-cache --virtual .build-deps $PHPIZE_DEPS postgresql-dev icu-dev \
     && docker-php-ext-install -j"$(nproc)" pdo_pgsql pdo_mysql intl pcntl bcmath opcache \
+    && pecl install "redis-${PHPREDIS_VERSION}" \
+    && docker-php-ext-enable redis \
     && apk del .build-deps \
     && rm -rf /tmp/* /var/www/html/*
 
@@ -71,7 +76,8 @@ ENV VERSION=$VERSION \
     APP_CONFIG_CACHE=/tmp/cache/config.php \
     APP_ROUTES_CACHE=/tmp/cache/routes.php \
     APP_EVENTS_CACHE=/tmp/cache/events.php \
-    QUEUE_WORKERS=2
+    QUEUE_WORKERS=2 \
+    WEB_WORKERS=20
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf
