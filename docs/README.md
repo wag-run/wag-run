@@ -14,9 +14,9 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 | [Data and placeholders](data-and-placeholders.md) | Using earlier outputs, the data picker, `{{ }}` expressions, and helper functions |
 | [Chat webhooks](chat-webhooks.md) | Getting an incoming webhook from Slack, Mattermost, Microsoft Teams, Discord, and Google Chat for the Chat message action |
 | [Approvals, tasks, and the Inbox](people.md) | Bringing people into a run, and responding to requests |
-| [Runs](runs.md) | Test runs, the run page, statuses, retries, error paths, concurrency, and log retention |
+| [Runs](runs.md) | Test runs, the run page, statuses, retries, error outputs, concurrency, and log retention |
 | [Workspaces](workspaces.md) | Members and roles, the data store, secrets, credentials, workspace settings, and the audit log |
-| [API and MCP server](api.md) | Personal access tokens, the REST API, and connecting AI assistants such as Claude |
+| [API and MCP server](api.md) | API tokens, the REST API, and connecting AI assistants such as Claude |
 | [Organization administration](administration.md) | Users, workspaces, sign-in, sign-in providers (with guides for Authentik, Authelia, Keycloak, Microsoft Entra ID, and Google Workspace), email, and organization defaults |
 | [Self-hosting](self-hosting.md) | Running wag.run with Docker: settings, HTTPS, backups, and upgrades |
 | [Local development](development.md) | Setting up a checkout to work on the code, including the AI agent skills |
@@ -69,7 +69,7 @@ Changes you make in the editor save automatically to a **draft**. The draft does
 
 ### Run
 
-One execution of a workflow. A run has a status:
+One time a workflow runs, from its trigger to its last step. A run has a status:
 
 | Status | Meaning |
 |---|---|
@@ -99,7 +99,7 @@ What a placeholder can read:
 | `vars.<name>` | One of the workflow's variables, as it is in this run when the step runs |
 | `store.<key>` | An entry of the workspace's data store, as it is when the step runs |
 | `secrets.<key>` | A workspace secret. Its value is masked in run logs, but the step that uses it gets the real value. |
-| `execution` | The run's `id`, `workflow` name, `trigger_type`, and `started_at`, and `trigger`, the `id`, `type`, and `config` of the trigger that started it |
+| `run` | The run's `id`, `workflow` name, `trigger_type`, and `started_at`, and `trigger`, the `id`, `type`, and `config` of the trigger that started it |
 | `item`, `loop` | Inside a For loop: the current item, and its `index` and `count`. Inside a While loop: `loop.index` and `loop.previous`. |
 | `error` | On a node reached through an **on error** connection: what went wrong |
 

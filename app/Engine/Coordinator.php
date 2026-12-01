@@ -154,9 +154,9 @@ class Coordinator
         }
 
         [$reason, $payload] = $execution->status === ExecutionStatus::Complete
-            ? [ResumeReason::ChildCompleted, ['output' => $execution->output, 'execution_id' => $execution->id]]
+            ? [ResumeReason::ChildCompleted, ['output' => $execution->output, 'run_id' => $execution->id]]
             : [ResumeReason::ChildFailed, [
-                'execution_id' => $execution->id,
+                'run_id' => $execution->id,
                 'message' => match ($execution->status) {
                     ExecutionStatus::Skipped => __('engine.child_workflow_was_skipped_because'),
                     ExecutionStatus::Cancelled => $execution->error['message'] ?? __('engine.child_workflow_was_cancelled'),

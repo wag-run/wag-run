@@ -614,7 +614,7 @@ new class extends Component {
     /**
      * The inspector's tabs for the selected node, in order. A tab that would
      * be empty is left out: Settings when none of the node's fields shows,
-     * Behavior on a trigger, which takes no retries, error path, or
+     * Behavior on a trigger, which takes no retries, error output, or
      * waiting for branches (only actions do), and Masking on a node with
      * no outputs.
      *
@@ -2028,7 +2028,7 @@ new class extends Component {
                                 @endif
 
                                 @if ($definition->hasErrorPort())
-                                    <flux:checkbox wire:model.live="errorPath" :label="__('workflows.edit.show_on_error_path')" :description="__('workflows.edit.show_on_error_path_help')" data-test="error-path-checkbox" />
+                                    <flux:checkbox wire:model.live="errorPath" :label="__('workflows.edit.add_an_on_error_output')" :description="__('workflows.edit.add_an_on_error_output_help')" data-test="error-path-checkbox" />
                                 @endif
 
                                 {{-- Any action can wait for its branches, except one that already does, as Merge does --}}
@@ -2126,7 +2126,7 @@ new class extends Component {
                         </flux:select>
                         <flux:switch wire:model.live="customRetention" :label="__('workflows.edit.override_log_retention')" />
                         @if ($customRetention)
-                            <flux:input type="number" min="1" wire:model="retentionDays" :label="__('workflows.edit.keep_execution_logs_for_days')" />
+                            <flux:input type="number" min="1" wire:model="retentionDays" :label="__('workflows.edit.keep_run_logs_for_days')" />
                         @endif
                         <flux:switch wire:model.live="customRunLimit" :label="__('workflows.edit.override_run_limit')" />
                         @if ($customRunLimit)

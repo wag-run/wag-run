@@ -48,7 +48,7 @@ return [
         'guest' => 'Guest',
         'manages_members_secrets_credentials_and' => 'Manages members, secrets, credentials, and workspace settings.',
         'sees_only_the_approvals_and' => 'Sees only the approvals and tasks assigned to them.',
-        'sees_workflows_and_execution_logs' => 'Sees workflows and execution logs.',
+        'sees_workflows_and_run_logs' => 'Sees workflows and run logs.',
         'viewer' => 'Viewer',
     ],
 ];

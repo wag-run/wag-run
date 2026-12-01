@@ -640,8 +640,8 @@ return [
     ],
     'terminate' => [
         'end_as' => 'End as',
-        'ends_the_execution_here_with' => 'Ends the execution here with a chosen status.',
-        'optional_becomes_the_execution_s' => 'Optional. Becomes the execution\'s output.',
+        'ends_the_run_here_with' => 'Ends the run here with a chosen status.',
+        'optional_becomes_the_run_s' => 'Optional. Becomes the run\'s output.',
         'terminate' => 'Terminate',
     ],
     'wag_run' => [

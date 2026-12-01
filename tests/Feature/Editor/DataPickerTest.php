@@ -41,9 +41,9 @@ class DataPickerTest extends TestCase
         $this->assertSame(['trigger.values', 'trigger.values.order_id'], $paths['Trigger: start']);
         $this->assertSame(['nodes.fetch.output.status', 'nodes.fetch.output.ok', 'nodes.fetch.output.headers', 'nodes.fetch.output.body', 'nodes.fetch.output.file', 'nodes.fetch.output.file.name', 'nodes.fetch.output.file.mime', 'nodes.fetch.output.file.size'], $paths['Fetch order']);
         $this->assertArrayNotHasKey('other', $paths, 'parallel paths are not offered');
-        $this->assertContains('execution.id', $paths['Execution']);
-        $this->assertContains('execution.trigger.type', $paths['Execution']);
-        $this->assertContains('execution.trigger.config', $paths['Execution']);
+        $this->assertContains('run.id', $paths['Run']);
+        $this->assertContains('run.trigger.type', $paths['Run']);
+        $this->assertContains('run.trigger.config', $paths['Run']);
     }
 
     public function test_lists_the_closest_predecessor_first(): void
@@ -252,10 +252,10 @@ class DataPickerTest extends TestCase
         $groups = collect(app(DataPicker::class)->optionsForStartingValue($graph, $workspace))
             ->mapWithKeys(fn ($group) => [$group['label'] => array_column($group['items'], 'path')]);
 
-        $this->assertSame(['Trigger: start', 'Trigger: hook', 'Data store', 'Execution'], $groups->keys()->all());
+        $this->assertSame(['Trigger: start', 'Trigger: hook', 'Data store', 'Run'], $groups->keys()->all());
         $this->assertContains('trigger.values.order_id', $groups['Trigger: start']);
         $this->assertContains('trigger.body', $groups['Trigger: hook']);
         $this->assertSame(['store.cursor'], $groups['Data store']);
-        $this->assertContains('execution.id', $groups['Execution']);
+        $this->assertContains('run.id', $groups['Run']);
     }
 }

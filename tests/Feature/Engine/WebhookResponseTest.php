@@ -139,7 +139,7 @@ class WebhookResponseTest extends TestCase
 
         $this->postJson($url, ['order' => 'A-17'])
             ->assertAccepted()
-            ->assertJson(['execution_id' => $this->theRun()->id, 'status' => 'waiting']);
+            ->assertJson(['run_id' => $this->theRun()->id, 'status' => 'waiting']);
 
         // Every 100 ms for the first 2 seconds, then every 250 ms.
         Sleep::assertSlept(fn () => true, 20 + 112);
@@ -172,7 +172,7 @@ class WebhookResponseTest extends TestCase
 
         $response = $this->postJson($url)->assertOk();
 
-        $this->assertSame(['execution_id' => $this->theRun()->id, 'status' => 'complete'], $response->json());
+        $this->assertSame(['run_id' => $this->theRun()->id, 'status' => 'complete'], $response->json());
     }
 
     public function test_a_run_that_fails_before_responding_answers_500(): void
@@ -181,7 +181,7 @@ class WebhookResponseTest extends TestCase
 
         $this->postJson($url)
             ->assertStatus(500)
-            ->assertExactJson(['execution_id' => $this->theRun()->id, 'status' => 'failed']);
+            ->assertExactJson(['run_id' => $this->theRun()->id, 'status' => 'failed']);
     }
 
     public function test_a_run_waiting_on_a_person_gives_the_202_without_holding_the_request(): void

@@ -96,8 +96,8 @@ return [
         'updated' => 'Updated',
     ],
     'settings' => [
-        'execution_log_retention' => 'Execution log retention',
-        'how_long_execution_logs_are' => 'How long execution logs are kept, failed runs included. A workflow can override this.',
+        'run_log_retention' => 'Run log retention',
+        'how_long_run_logs_are' => 'How long run logs are kept, failed runs included. A workflow can override this.',
         'http_call_nodes_cannot_reach' => 'HTTP call nodes cannot reach private, loopback, or link-local addresses unless they are listed here. One entry per line: a hostname, a wildcard like *.corp.internal, an IP address, or a CIDR range like 10.0.0.0/8.',
         'internal_address_allowlist' => 'Internal-address allowlist',
         'not_a_valid_host_ip' => 'Not a valid host, IP address, or CIDR range: :entries',

@@ -93,8 +93,8 @@ new class extends Component {
             </div>
 
             <div class="space-y-3">
-                <flux:heading>{{ __('admin.settings.default_execution_log_retention') }}</flux:heading>
-                <flux:switch wire:model.live="keepForever" :label="__('admin.settings.keep_execution_logs_forever')" />
+                <flux:heading>{{ __('admin.settings.default_run_log_retention') }}</flux:heading>
+                <flux:switch wire:model.live="keepForever" :label="__('admin.settings.keep_run_logs_forever')" />
                 @unless ($keepForever)
                     <flux:input wire:model="defaultRetentionDays" type="number" min="1" max="3650" :label="__('common.keep_logs_for_days')" class="max-w-48" />
                 @endunless

@@ -66,7 +66,7 @@ class WorkflowVariablesTest extends TestCase
             'customer' => ['string', 'Customer {{ trigger.values.id }}'],
             'retries' => ['number', '3'],
             'tags' => ['array', '["new"]'],
-            'run' => ['string', '{{ execution.workflow }}'],
+            'run' => ['string', '{{ run.workflow }}'],
         ]);
 
         $execution = $this->runWorkflow($workflow, ['values' => ['id' => 42]]);

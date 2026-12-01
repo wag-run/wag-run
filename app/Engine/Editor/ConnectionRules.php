@@ -39,7 +39,7 @@ class ConnectionRules
         }
 
         if ($port === 'error' && ! $from->errorPath) {
-            return __('workflows.editor.turn_on_show_on_error_path', ['name' => $from->name]);
+            return __('workflows.editor.add_an_on_error_output_to', ['name' => $from->name]);
         }
 
         if ($this->registry->make($to->type)->kind() === NodeKind::Note) {

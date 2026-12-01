@@ -7,13 +7,13 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('workflows:purge-executions')]
-#[Description('Remove execution logs that have passed their retention period')]
-class PurgeExecutions extends Command
+#[Signature('workflows:purge-runs')]
+#[Description('Remove run logs that have passed their retention period')]
+class PurgeRuns extends Command
 {
     public function handle(ExecutionRetention $retention): int
     {
-        $this->components->info(sprintf('Removed %d executions past their retention period.', $retention->purge()));
+        $this->components->info(sprintf('Removed %d runs past their retention period.', $retention->purge()));
 
         return self::SUCCESS;
     }

@@ -36,7 +36,7 @@ return [
     'email' => 'Email',
     'email_address' => 'Email address',
     'error' => 'Error',
-    'execution_id' => 'Execution id',
+    'run_id' => 'Run ID',
     'expires' => 'Expires',
     'failed' => 'Failed',
     'flow' => 'Flow',

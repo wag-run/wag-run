@@ -191,7 +191,7 @@ class WagRunNodesTest extends TestCase
             'save' => ['core.s3_upload', [
                 'credential' => $this->settingId('storage'),
                 'bucket' => 'backups',
-                'key' => "{{ date(execution.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json",
+                'key' => "{{ date(run.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json",
                 'content' => '{{ item.definition }}',
                 'content_type' => 'application/json',
             ]],

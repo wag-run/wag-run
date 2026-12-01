@@ -207,7 +207,7 @@ class WorkflowEditorTest extends TestCase
             'cycle' => ['check', 'true', 'fetch', 'That would create a cycle. Use a For loop node to repeat steps.'],
             'duplicate' => ['start', 'main', 'fetch', 'These nodes are already connected.'],
             'into a trigger' => ['fetch', 'main', 'start', 'Triggers start a workflow, so nothing can connect into them.'],
-            'error path off' => ['fetch', 'error', 'check', 'Turn on the "on error" path for HTTP call in its settings to connect its errors.'],
+            'error output off' => ['fetch', 'error', 'check', 'Add an "on error" output to HTTP call in its settings to connect its errors.'],
             'unknown port' => ['fetch', 'sideways', 'check', 'HTTP call has no output named "sideways".'],
             'to itself' => ['fetch', 'main', 'fetch', 'A node cannot connect to itself.'],
         ];
@@ -377,7 +377,7 @@ class WorkflowEditorTest extends TestCase
         ));
         $editor = $this->editor($workspace, $workflow, $user);
 
-        $editor->call('selectNode', 'build')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ execution.id }}"');
+        $editor->call('selectNode', 'build')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ run.id }}"');
         $editor->call('selectNode', 'check')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ nodes.build.output.value }}"');
         $editor->assertSeeHtml('data-test="function-picker"')->assertSeeHtml('data-function="upper"')->assertSee('upper(text)');
     }

@@ -47,7 +47,7 @@ class RetentionTest extends TestCase
         $oldFailed = $this->runFinishedDaysAgo($workflow, 7, ExecutionStatus::Failed);
         $recent = $this->runFinishedDaysAgo($workflow, 6);
 
-        $this->artisan('workflows:purge-executions')->assertSuccessful();
+        $this->artisan('workflows:purge-runs')->assertSuccessful();
 
         $this->assertModelMissing($oldComplete);
         $this->assertModelMissing($oldFailed);
@@ -66,7 +66,7 @@ class RetentionTest extends TestCase
         $keptByDefault = $this->runFinishedDaysAgo($usesDefault, 10);
         $removedByOverride = $this->runFinishedDaysAgo($overridden, 3);
 
-        $this->artisan('workflows:purge-executions')->assertSuccessful();
+        $this->artisan('workflows:purge-runs')->assertSuccessful();
 
         $this->assertModelExists($keptByDefault);
         $this->assertModelMissing($removedByOverride);
@@ -81,7 +81,7 @@ class RetentionTest extends TestCase
         $inProgress = $this->runWorkflow($this->workflowIn(Workspace::factory()->create(['retention_days' => 1])));
         $inProgress->forceFill(['status' => ExecutionStatus::Waiting, 'finished_at' => null, 'started_at' => now()->subDays(5)])->save();
 
-        $this->artisan('workflows:purge-executions')->assertSuccessful();
+        $this->artisan('workflows:purge-runs')->assertSuccessful();
 
         $this->assertModelExists($kept);
         $this->assertModelExists($inProgress);

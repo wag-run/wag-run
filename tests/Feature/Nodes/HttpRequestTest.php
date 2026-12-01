@@ -65,7 +65,7 @@ class HttpRequestTest extends TestCase
             'url' => 'https://api.example.com/orders/{{ trigger.values.id }}',
             'credential' => $this->settingId('shop'),
             'query' => ['expand' => 'items'],
-            'headers' => ['X-Request' => 'run-{{ execution.id }}'],
+            'headers' => ['X-Request' => 'run-{{ run.id }}'],
             'body_type' => 'json',
             'body' => '{"note": "{{ trigger.values.note }}"}',
         ], $workspace);

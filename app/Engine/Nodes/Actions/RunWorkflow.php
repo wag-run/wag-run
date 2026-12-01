@@ -69,7 +69,7 @@ class RunWorkflow extends Node
     public function outputs(array $config = []): array
     {
         return ($config['mode'] ?? 'sync') === 'async'
-            ? [new Output('execution_id', __('common.execution_id'), 'string'), new Output('status', __('common.status'), 'string')]
+            ? [new Output('run_id', __('common.run_id'), 'string'), new Output('status', __('common.status'), 'string')]
             : [new Output('results', __('nodes.run_workflow.workflow_results'), 'object', __('nodes.run_workflow.last_node_on_each_path'))];
     }
 
@@ -105,7 +105,7 @@ class RunWorkflow extends Node
                 return NodeResult::fail((string) ($execution->error['message'] ?? __('engine.child_workflow_was_cancelled')), retryable: false);
             }
 
-            return NodeResult::complete(['execution_id' => $execution->id, 'status' => $execution->status->value]);
+            return NodeResult::complete(['run_id' => $execution->id, 'status' => $execution->status->value]);
         }
 
         return NodeResult::runChild($workflow, $input);
@@ -116,7 +116,7 @@ class RunWorkflow extends Node
         $result = parent::resume($context, $resumption);
 
         return $result->kind === ResultKind::Complete
-            ? NodeResult::complete(['results' => $result->output, 'execution_id' => $resumption->payload['execution_id'] ?? null])
+            ? NodeResult::complete(['results' => $result->output, 'run_id' => $resumption->payload['run_id'] ?? null])
             : $result;
     }
 }

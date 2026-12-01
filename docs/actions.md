@@ -4,7 +4,7 @@ Actions are the nodes that do the work after a trigger. They're grouped in the p
 
 Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](data-and-placeholders.md).
 
-Every action also has **Retries**, **Backoff (s)**, and **Show "on error" path** in its settings. See [Retries and error paths](runs.md#retries-and-error-paths).
+Every action also has **Retries**, **Backoff (s)**, and **Add an "on error" output** in its settings. See [Retries and error outputs](runs.md#retries-and-error-outputs).
 
 ## Flow
 
@@ -85,7 +85,7 @@ Connect the steps to repeat to the **each iteration** output. When the condition
 
 Turning **Check condition after each iteration** on or off never changes what the condition means, only when it is first checked. Publishing is refused if the condition isn't a single placeholder.
 
-If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** path](runs.md#retries-and-error-paths) if it has one, or fails the run. A loop never stops quietly at its limit.
+If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](runs.md#retries-and-error-outputs) if it has one, or fails the run. A loop never stops quietly at its limit.
 
 #### What the condition reads
 
@@ -173,7 +173,7 @@ Starts another workflow in the same workspace.
 Outputs:
 
 - **Wait for it to finish**: `results`, the last node on each path of the other workflow, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). For a workflow that ends in a node `reply`, `{{ nodes.call.output.results.reply.output.value }}` is that node's value. If the other run fails or is cancelled, this step fails.
-- **Start it and move on**: `execution_id` and `status` of the run it started.
+- **Start it and move on**: `run_id` and `status` of the run it started.
 
 See [What a run returns](runs.md#what-a-run-returns) for which nodes of the other workflow that includes, and how the other workflow can return a value it chooses.
 
@@ -516,13 +516,13 @@ Outputs: `symbol`, `name`, `market_value` (the price), `fifty_two_week_low`, `fi
 
 Exports the backup workbook that Investbrain's **Import / Export** page makes, with everything the token's person can see, as a file. Investbrain builds the workbook in the background, so the step starts the export, then checks on it every 5 seconds, up to 12 times. Once the workbook is ready, the step downloads it. To keep a copy somewhere else, pass `{{ nodes.<id>.output.file }}` to [Upload to S3](#upload-to-s3) or attach it to a [Send email](#send-email).
 
-If the workbook isn't ready after a minute, or Investbrain couldn't build it, the step fails. Give the step [retries](runs.md#retries-and-error-paths) for a large backup: a retry picks up the export that's still being built instead of starting another. Investbrain keeps only your latest export, allows 3 exports a minute, and deletes an export after 24 hours.
+If the workbook isn't ready after a minute, or Investbrain couldn't build it, the step fails. Give the step [retries](runs.md#retries-and-error-outputs) for a large backup: a retry picks up the export that's still being built instead of starting another. Investbrain keeps only your latest export, allows 3 exports a minute, and deletes an export after 24 hours.
 
 Outputs: `file`, the `.xlsx` workbook; `export_id`; `created_at`; and `expires_at`, when Investbrain deletes the export.
 
 ## wag.run
 
-These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a [personal access token](api.md#personal-access-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
+These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
 
 If the API refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
@@ -556,7 +556,7 @@ This saves every workflow to an S3 bucket each week, one file per workflow, in a
 6. On its **each item** output, [Upload to S3](#upload-to-s3) with **Content** `{{ item.definition }}` and this **Key**:
 
 ```text
-{{ date(execution.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json
+{{ date(run.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json
 ```
 
 The folder is named for the day the run started, so a run that crosses midnight still fills one folder.

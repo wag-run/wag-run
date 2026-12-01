@@ -17,13 +17,13 @@ use Illuminate\Database\Eloquent\Collection;
  * Builds the data a step can read: the trigger input, outputs of earlier
  * nodes it can see, workspace values, and the current loop item.
  *
- *     trigger            the execution's input
+ *     trigger            the run's input
  *     nodes.<id>.output  the latest output of that node visible from this step;
  *                        a finished loop's includes its results (LoopResults)
  *     vars.<name>        the run's workflow variables, read when used (see VariableData)
  *     store.<key>        the workspace's data store, read when used (see StoreData)
  *     secrets.<key>      workspace secrets (in memory only; masked in logs)
- *     execution          id, workflow, trigger type, started_at, and
+ *     run                id, workflow, trigger type, started_at, and
  *                        trigger: the id, node type, and settings of the
  *                        trigger node that started the run
  *     item, loop         inside a For loop: the current item, and loop.index
@@ -65,7 +65,7 @@ class ContextBuilder
             'vars' => new VariableData($execution, unmasked: true),
             'store' => new StoreData($execution->workspace, $this->store),
             'secrets' => $execution->workspace->secrets()->get()->pluck('value', 'key')->all(),
-            'execution' => $this->aboutRun($execution),
+            'run' => $this->aboutRun($execution),
         ];
 
         $data = [...$data, ...$this->loopData($scope, $results, $kept)];
@@ -116,7 +116,7 @@ class ContextBuilder
         return [
             'trigger' => $this->masked->of($execution)->restore($execution->input ?? [], MaskedSlot::Trigger),
             'store' => new StoreData($execution->workspace, $this->store),
-            'execution' => $this->aboutRun($execution),
+            'run' => $this->aboutRun($execution),
         ];
     }
 

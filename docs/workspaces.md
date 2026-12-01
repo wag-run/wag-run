@@ -131,7 +131,7 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 | **GitHub personal access token** | GitHub nodes | **Token**: a fine-grained token with read and write access to Contents, Issues, Actions, and Webhooks, or a classic token with the `repo` and `admin:repo_hook` scopes |
 | **GitHub App** | GitHub nodes | **App ID or client ID**, **Installation ID**, and **Private key** (see [Using a GitHub App](#using-a-github-app)) |
 | **Investbrain API token** | Investbrain nodes | **Address** (leave empty for Investbrain Cloud) and **Token**: an API token from **API Tokens** in Investbrain's user menu |
-| **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a [personal access token](api.md#personal-access-tokens) with the `workflows:read` scope |
+| **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope |
 | **Google** | Google Sheets nodes, HTTP call | None: you connect a Google account (see below) |
 | **OAuth 2.0** | HTTP call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
 
@@ -180,7 +180,7 @@ If you delete a credential, workflows that use it fail until it's replaced.
 
 Admins can change these under **Settings**:
 
-- **Execution log retention**: how long this workspace's run logs are kept. Turn on **Use a workspace-specific retention period** to set your own number of days. Otherwise, the organization default applies. A workflow can override this too. See [How long runs are kept](runs.md#how-long-runs-are-kept).
+- **Run log retention**: how long this workspace's run logs are kept. Turn on **Use a workspace-specific retention period** to set your own number of days. Otherwise, the organization default applies. A workflow can override this too. See [How long runs are kept](runs.md#how-long-runs-are-kept).
 - **Internal-address allowlist**: by default, HTTP call nodes can't reach private, loopback, or link-local addresses, so a workflow can't be used to probe your internal network. List the internal hosts this workspace's workflows may call, one per line: a hostname, a wildcard such as `*.corp.internal`, an IP address, or a CIDR range such as `10.0.0.0/8`.
 
 ## Audit log

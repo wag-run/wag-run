@@ -38,7 +38,7 @@ Below them, the panel lists anything that would stop the workflow from publishin
 - **Settings**: the node's own fields. Fields marked as accepting placeholders have an **Insert data** button for picking values from earlier nodes. See [Data and placeholders](data-and-placeholders.md).
 - **Behavior**: what an action does when it fails or when several branches lead into it. Triggers don't have this tab.
   - **Retry on failure**, with **Retries** and **Backoff (s)**: how many times to try again if the node fails, and how long to wait before the first retry. Each retry waits twice as long as the one before.
-  - **Show "on error" path**: adds an **on error** output. If the node still fails after its retries, the nodes connected to that output run instead of the run failing.
+  - **Add an "on error" output**: if the node still fails after its retries, the nodes connected to that output run instead of the run failing.
   - **Wait for all incoming branches**: for a node with several incoming connections. It runs once, after every branch leading into it has finished, instead of once for each connection. A branch the run doesn't take, such as the unused side of a condition, isn't waited for.
 - **Outputs**: what the node produces, which later nodes can use.
 - **Masking**: what the node's output masks in run logs. Nodes without outputs don't have this tab. See [Masking](#masking).
