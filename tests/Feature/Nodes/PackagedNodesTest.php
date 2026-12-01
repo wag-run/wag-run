@@ -3,6 +3,7 @@
 namespace Tests\Feature\Nodes;
 
 use App\Credentials\CredentialTypeRegistry;
+use App\Engine\NodeRegistry;
 use App\Enums\ExecutionStatus;
 use App\Enums\WorkspaceRole;
 use App\Models\Credential;
@@ -62,5 +63,16 @@ class PackagedNodesTest extends TestCase
 
         $this->assertSame(['acme.ping'], array_column($palette['Acme']['items'], 'type'));
         $this->assertTrue($this->app->make(CredentialTypeRegistry::class)->has('acme_account'));
+    }
+
+    public function test_the_app_knows_which_package_a_node_and_a_credential_type_came_from(): void
+    {
+        $nodes = $this->app->make(NodeRegistry::class);
+        $credentialTypes = $this->app->make(CredentialTypeRegistry::class);
+
+        $this->assertSame('acme/wag-nodes', $nodes->packageOf('acme.ping'));
+        $this->assertSame('acme/wag-nodes', $credentialTypes->packageOf('acme_account'));
+        $this->assertNull($nodes->packageOf('core.http_request'));
+        $this->assertNull($credentialTypes->packageOf('api_token'));
     }
 }

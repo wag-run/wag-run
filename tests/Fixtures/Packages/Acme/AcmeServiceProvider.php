@@ -2,19 +2,26 @@
 
 namespace Tests\Fixtures\Packages\Acme;
 
-use App\Credentials\CredentialTypeRegistry;
-use App\Engine\NodeRegistry;
-use Illuminate\Support\ServiceProvider;
+use App\Engine\NodePackage;
 
 /**
- * Stands in for the service provider of a custom node package installed
- * with Composer, which Laravel discovers and boots before the app's own.
+ * Stands in for the service provider of a node package installed with
+ * Composer, which Laravel discovers and boots before the app's own.
  */
-class AcmeServiceProvider extends ServiceProvider
+class AcmeServiceProvider extends NodePackage
 {
-    public function boot(): void
+    public function name(): string
     {
-        $this->app->make(NodeRegistry::class)->register(Ping::class);
-        $this->app->make(CredentialTypeRegistry::class)->register(new AcmeAccount);
+        return 'acme/wag-nodes';
+    }
+
+    public function nodes(): array
+    {
+        return [Ping::class];
+    }
+
+    public function credentialTypes(): array
+    {
+        return [new AcmeAccount];
     }
 }

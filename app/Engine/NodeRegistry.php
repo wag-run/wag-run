@@ -11,6 +11,9 @@ use InvalidArgumentException;
  * register the same way, from a service provider:
  *
  *     $this->app->make(NodeRegistry::class)->register(MyNode::class);
+ *
+ * A package of nodes extends {@see NodePackage}, which registers its nodes
+ * under the package's name.
  */
 class NodeRegistry
 {
@@ -19,18 +22,40 @@ class NodeRegistry
      */
     protected array $types = [];
 
+    /**
+     * The package each node type came from, for those that came from one.
+     *
+     * @var array<string, string>
+     */
+    protected array $packages = [];
+
     public function __construct(protected Container $container) {}
 
     /**
      * @param  class-string<Node>  $class
+     * @param  string|null  $package  the Composer name of the package the node belongs to
      */
-    public function register(string $class): void
+    public function register(string $class, ?string $package = null): void
     {
         if (! is_subclass_of($class, Node::class)) {
             throw new InvalidArgumentException("[{$class}] must extend ".Node::class.'.');
         }
 
         $this->types[$class::type()] = $class;
+
+        if ($package === null) {
+            unset($this->packages[$class::type()]);
+        } else {
+            $this->packages[$class::type()] = $package;
+        }
+    }
+
+    /**
+     * The package a node type came from, or null for a node of the app's own.
+     */
+    public function packageOf(string $type): ?string
+    {
+        return $this->packages[$type] ?? null;
     }
 
     public function has(string $type): bool
