@@ -101,37 +101,23 @@ class RunCanvas
 
     /**
      * "Iteration 3", or "Iteration 2 › 3" inside nested loops, for a step's
-     * whole scope. A loop that counts passes, such as a While loop, reads
-     * "Pass 3", so a While loop inside a For loop reads "Iteration 2 › Pass 3".
-     *
-     * @param  list<int>  $passLoops  ids of the steps of loops that count passes
+     * whole scope.
      */
-    public static function scopeLabel(string $scope, array $passLoops = []): ?string
+    public static function scopeLabel(string $scope): ?string
     {
         if ($scope === '') {
             return null;
         }
 
-        $parts = [];
-        $previous = null;
+        $numbers = array_map(fn (string $frame) => (int) substr((string) strrchr($frame, '.'), 1) + 1, explode('/', $scope));
 
-        foreach (explode('/', $scope) as $frame) {
-            [$loopStepId, $index] = array_pad(explode('.', substr($frame, 1), 2), 2, '0');
-            $key = in_array((int) $loopStepId, $passLoops, true) ? 'workflows.editor.pass_n' : 'workflows.editor.iteration_n';
-            $parts[] = $key === $previous ? (string) ((int) $index + 1) : __($key, ['n' => (int) $index + 1]);
-            $previous = $key;
-        }
-
-        return implode(' › ', $parts);
+        return __('workflows.editor.iteration_n', ['n' => implode(' › ', $numbers)]);
     }
 
     /**
-     * "Iteration 3" or "Pass 3": where a step is in the innermost loop
-     * around it.
-     *
-     * @param  list<int>  $passLoops  ids of the steps of loops that count passes
+     * "Iteration 3": where a step is in the innermost loop around it.
      */
-    public static function iterationLabel(ExecutionStep $step, array $passLoops = []): ?string
+    public static function iterationLabel(ExecutionStep $step): ?string
     {
         $frame = Scope::innermost($step->scope_key);
 
@@ -139,6 +125,6 @@ class RunCanvas
             return null;
         }
 
-        return __(in_array($frame['loop_step_id'], $passLoops, true) ? 'workflows.editor.pass_n' : 'workflows.editor.iteration_n', ['n' => $frame['index'] + 1]);
+        return __('workflows.editor.iteration_n', ['n' => $frame['index'] + 1]);
     }
 }

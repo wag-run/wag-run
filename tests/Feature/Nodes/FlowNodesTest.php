@@ -93,7 +93,7 @@ class FlowNodesTest extends TestCase
         $this->assertSame('Items must be an array.', $execution->error['message']);
     }
 
-    public function test_while_loop_repeats_its_body_while_the_condition_is_true_and_reads_the_previous_pass(): void
+    public function test_while_loop_repeats_its_body_while_the_condition_is_true_and_reads_the_previous_iteration(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger',
@@ -101,7 +101,7 @@ class FlowNodesTest extends TestCase
                 'fetch' => ['core.compose', ['template' => '{{ (loop.previous.fetch.output.value ?? 0) + 1 }}']],
                 'seen' => ['core.compose', ['template' => '{{ loop.index }}:{{ loop.previous.fetch.output.value ?? "none" }}']],
                 'after' => ['core.compose', ['template' => '{{ nodes.pages.output.count }} / {{ nodes.pages.output.last.fetch.output.value }} / {{ nodes.pages.output.results[0].fetch.output.value }} / {{ nodes.pages.output.results[1].seen.output.value }} / {{ nodes.pages.output.last.fetch.port }}']]],
-            ['start->pages', 'pages:pass->fetch', 'fetch->seen', 'pages:done->after'],
+            ['start->pages', 'pages:iteration->fetch', 'fetch->seen', 'pages:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow);
@@ -113,13 +113,13 @@ class FlowNodesTest extends TestCase
         $this->assertSame(['count' => 3], $this->stepFor($execution, 'pages')->output);
     }
 
-    public function test_while_loop_skips_its_body_when_the_condition_is_false_before_the_first_pass(): void
+    public function test_while_loop_skips_its_body_when_the_condition_is_false_before_the_first_iteration(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'pages' => ['core.while_loop', ['condition' => '{{ trigger.values.go }}']],
                 'body' => ['core.compose', ['template' => 'ran']],
                 'after' => ['core.compose', ['template' => '{{ nodes.pages.output.count }}|{{ nodes.pages.output.last == null }}|{{ length(nodes.pages.output.results) }}']]],
-            ['start->pages', 'pages:pass->body', 'pages:done->after'],
+            ['start->pages', 'pages:iteration->body', 'pages:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow, ['values' => ['go' => false]]);
@@ -128,12 +128,12 @@ class FlowNodesTest extends TestCase
         $this->assertSame('0|true|0', $this->stepFor($execution, 'after')->output['value']);
     }
 
-    public function test_while_loop_that_checks_after_each_pass_runs_at_least_once(): void
+    public function test_while_loop_that_checks_after_each_iteration_runs_at_least_once(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'pages' => ['core.while_loop', ['condition' => '{{ trigger.values.go }}', 'check_after' => true]],
                 'body' => ['core.compose', ['template' => 'ran']]],
-            ['start->pages', 'pages:pass->body'],
+            ['start->pages', 'pages:iteration->body'],
         ));
 
         $execution = $this->runWorkflow($workflow, ['values' => ['go' => false]]);
@@ -143,37 +143,37 @@ class FlowNodesTest extends TestCase
         $this->assertSame('ran', $execution->output['pages']['output']['last']['body']['output']['value']);
     }
 
-    public function test_while_loop_fails_when_its_condition_is_still_true_after_the_maximum_passes(): void
+    public function test_while_loop_fails_when_its_condition_is_still_true_after_the_maximum_iterations(): void
     {
         $graph = fn (array $edges) => $this->graph(
-            ['start' => 'core.manual_trigger', 'spin' => ['core.while_loop', ['condition' => '{{ true }}', 'max_passes' => 3]],
+            ['start' => 'core.manual_trigger', 'spin' => ['core.while_loop', ['condition' => '{{ true }}', 'max_iterations' => 3]],
                 'body' => ['core.compose', ['template' => '{{ loop.index }}']],
                 'caught' => ['core.compose', ['template' => '{{ error.message }}']], 'after' => ['core.compose', ['template' => 'done']]],
-            ['start->spin', 'spin:pass->body', 'spin:done->after', ...$edges],
+            ['start->spin', 'spin:iteration->body', 'spin:done->after', ...$edges],
         );
 
         $failed = $this->runWorkflow($this->publishedWorkflow($graph([])));
 
         $this->assertSame(ExecutionStatus::Failed, $failed->status);
-        $this->assertSame('The condition was still true after 3 passes, the most this loop may run.', $failed->error['message']);
+        $this->assertSame('The condition was still true after 3 iterations, the most this loop may run.', $failed->error['message']);
         $this->assertSame(3, $failed->steps()->where('node_id', 'body')->count());
         $this->assertSame(StepStatus::Failed, $this->stepFor($failed, 'spin')->status);
 
         $caught = $this->runWorkflow($this->publishedWorkflow($graph(['spin:error->caught'])));
 
         $this->assertSame(ExecutionStatus::Complete, $caught->status);
-        $this->assertSame('The condition was still true after 3 passes, the most this loop may run.', $this->stepFor($caught, 'caught')->output['value']);
+        $this->assertSame('The condition was still true after 3 iterations, the most this loop may run.', $this->stepFor($caught, 'caught')->output['value']);
         $this->assertSame(0, $caught->steps()->where('node_id', 'after')->count());
     }
 
-    public function test_while_loop_inside_a_for_loop_reads_the_item_and_its_own_passes(): void
+    public function test_while_loop_inside_a_for_loop_reads_the_item_and_its_own_iterations(): void
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'each' => ['core.for_loop', ['items' => '{{ [2, 1] }}']],
                 'poll' => ['core.while_loop', ['condition' => '{{ nodes.tick.output.value < item }}', 'check_after' => true]],
                 'tick' => ['core.compose', ['template' => '{{ loop.index + 1 }}']],
                 'after' => ['core.compose', ['template' => "{{ join(column(column(column(nodes.each.output.results, 'poll'), 'output'), 'count'), ',') }}"]]],
-            ['start->each', 'each:item->poll', 'poll:pass->tick', 'each:done->after'],
+            ['start->each', 'each:item->poll', 'poll:iteration->tick', 'each:done->after'],
         ));
 
         $execution = $this->runWorkflow($workflow);
@@ -187,14 +187,14 @@ class FlowNodesTest extends TestCase
     {
         $node = app(NodeRegistry::class)->make('core.while_loop');
 
-        $this->assertSame([], $node->configProblems(['condition' => '{{ vars.more }}', 'max_passes' => '250']));
+        $this->assertSame([], $node->configProblems(['condition' => '{{ vars.more }}', 'max_iterations' => '250']));
         $this->assertSame([], $node->configProblems(['condition' => '{{ vars.more }}']));
         $this->assertSame(['its condition must be one {{ }} placeholder, such as {{ nodes.fetch.output.body.next_cursor }}.'], $node->configProblems(['condition' => 'yes {{ vars.more }}']));
-        $this->assertSame(['its maximum passes must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_passes' => 10001]));
-        $this->assertSame(['its maximum passes must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_passes' => 0]));
+        $this->assertSame(['its maximum iterations must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_iterations' => 10001]));
+        $this->assertSame(['its maximum iterations must be a whole number from 1 to 10,000.'], $node->configProblems(['condition' => '{{ vars.more }}', 'max_iterations' => 0]));
     }
 
-    public function test_while_loop_is_called_do_while_loop_when_it_checks_after_each_pass(): void
+    public function test_while_loop_is_called_do_while_loop_when_it_checks_after_each_iteration(): void
     {
         $node = app(NodeRegistry::class)->make('core.while_loop');
         $condition = collect($node->inputs())->firstWhere('name', 'condition');
@@ -202,9 +202,9 @@ class FlowNodesTest extends TestCase
         $this->assertSame('While loop', $node->label());
         $this->assertSame('While loop', $node->labelFor([]));
         $this->assertSame('Do while loop', $node->labelFor(['check_after' => true]));
-        $this->assertStringContainsString('Checked before each pass, so the loop may not run at all if false.', $node->fieldHelp($condition, []));
-        $this->assertStringContainsString('Checked after each pass, so the loop runs at least once.', $node->fieldHelp($condition, ['check_after' => '1']));
-        $this->assertSame('each pass', $node->portLabel('pass'));
+        $this->assertStringContainsString('Checked before each iteration, so the loop may not run at all if false.', $node->fieldHelp($condition, []));
+        $this->assertStringContainsString('Checked after each iteration, so the loop runs at least once.', $node->fieldHelp($condition, ['check_after' => '1']));
+        $this->assertSame('each iteration', $node->portLabel('iteration'));
     }
 
     public function test_every_connection_from_one_output_runs_and_merge_collects_their_outputs(): void

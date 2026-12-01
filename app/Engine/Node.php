@@ -25,7 +25,7 @@ abstract class Node
 
     /**
      * The label for a node with these settings. Most nodes have one label;
-     * a While loop that checks after each pass reads "Do while loop".
+     * a While loop that checks after each iteration reads "Do while loop".
      *
      * @param  array<string, mixed>  $config
      */
@@ -178,10 +178,10 @@ abstract class Node
     }
 
     /**
-     * Whether this node runs part of the flow in passes (NodeResult::repeat).
-     * Its own step then always reads loop as its own: before the first pass
-     * loop.index and loop.previous are null, and after a pass they are what
-     * a step inside that pass reads.
+     * Whether this node runs part of the flow in iterations (NodeResult::repeat).
+     * Its own step then always reads loop as its own: before the first iteration
+     * loop.index and loop.previous are null, and after an iteration they are what
+     * a step inside that iteration reads.
      */
     public function repeats(): bool
     {
@@ -204,7 +204,7 @@ abstract class Node
     /**
      * Continue a waiting step. The default handles timers and child workflows;
      * nodes that wait for a response override this, and so do nodes that
-     * repeat part of the flow, which otherwise stop after one pass.
+     * repeat part of the flow, which otherwise stop after one iteration.
      */
     public function resume(NodeContext $context, Resumption $resumption): NodeResult
     {
@@ -213,7 +213,7 @@ abstract class Node
             ResumeReason::ChildCompleted => NodeResult::complete($resumption->payload['output'] ?? null),
             ResumeReason::ChildFailed => NodeResult::fail($resumption->payload['message'] ?? __('engine.child_workflow_failed')),
             ResumeReason::External => NodeResult::complete($resumption->payload),
-            ResumeReason::PassFinished => NodeResult::complete(['count' => ($context->state()['index'] ?? 0) + 1], $context->state()['done_port'] ?? 'done'),
+            ResumeReason::IterationFinished => NodeResult::complete(['count' => ($context->state()['index'] ?? 0) + 1], $context->state()['done_port'] ?? 'done'),
         };
     }
 
