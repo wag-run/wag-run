@@ -150,7 +150,7 @@ class WaitingAndSweepTest extends TestCase
         $this->stepFor($execution, 'start')->forceFill(['queued_at' => null])->save();
 
         $this->artisan('workflows:sweep')
-            ->expectsOutputToContain('Requeued 1, worker lost 0, resumed 0, resettled 0, undelivered webhook responses cleared 0.')
+            ->expectsOutputToContain('Requeued 1, worker lost 0, resumed 0, resettled 0, expired webhook responses cleared 0.')
             ->assertSuccessful();
     }
 }

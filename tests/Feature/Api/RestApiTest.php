@@ -147,17 +147,6 @@ class RestApiTest extends TestCase
         $this->postJson($this->url("runs/{$run->id}/cancel"))->assertOk()->assertJsonPath('data.variables.attempts', 3);
     }
 
-    public function test_a_run_never_shows_a_webhook_response_waiting_to_be_delivered(): void
-    {
-        $this->actingAsMember();
-        $run = $this->runWorkflow($this->workflow, ['values' => ['order' => 42]]);
-        $run->forceFill(['response_state' => 'responded', 'response' => ['status' => 200, 'headers' => [], 'body' => 'private answer']])->save();
-
-        $this->getJson($this->url("runs/{$run->id}"))->assertOk()->assertJsonMissingPath('data.response')->assertJsonMissingPath('data.response_state');
-        $this->getJson($this->url('runs'))->assertOk()->assertDontSee('private answer');
-        $this->assertArrayNotHasKey('response', $run->toArray());
-    }
-
     public function test_lists_runs_with_filters_and_cancels_one(): void
     {
         $this->actingAsMember();

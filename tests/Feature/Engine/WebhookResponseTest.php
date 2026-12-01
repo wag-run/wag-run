@@ -10,6 +10,8 @@ use App\Models\Workspace;
 use App\Services\WebhookResponses;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Sleep;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsWorkflows;
@@ -60,6 +62,16 @@ class WebhookResponseTest extends TestCase
         return Execution::query()->sole();
     }
 
+    /**
+     * What the run's cache key holds: its state, and an answer not yet sent.
+     *
+     * @return array{state: string, response?: string}|null
+     */
+    private function keyFor(Execution $execution): ?array
+    {
+        return Cache::get("webhook-response:{$execution->id}");
+    }
+
     private function pausedRun(): Execution
     {
         return $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'start', 'later' => ['pause', ['minutes' => 60]]], ['start->later'])));
@@ -85,8 +97,7 @@ class WebhookResponseTest extends TestCase
         $this->assertSame(ExecutionStatus::Complete, $run->status);
         $this->assertSame(['sent' => true, 'status' => 201], $this->stepFor($run, 'reply')->output);
         $this->assertContains('after', $this->nodesRun($run));
-        $this->assertSame(WebhookResponses::RESPONDED, $run->response_state);
-        $this->assertNull($run->response, 'A delivered response is cleared.');
+        $this->assertSame(['state' => WebhookResponses::RESPONDED], $this->keyFor($run), 'A delivered answer is cleared.');
     }
 
     /**
@@ -132,7 +143,7 @@ class WebhookResponseTest extends TestCase
 
         // Every 100 ms for the first 2 seconds, then every 250 ms.
         Sleep::assertSlept(fn () => true, 20 + 112);
-        $this->assertSame(WebhookResponses::CLOSED, $this->theRun()->response_state);
+        $this->assertSame(['state' => WebhookResponses::CLOSED], $this->keyFor($this->theRun()));
 
         $this->sweep();
 
@@ -256,7 +267,7 @@ class WebhookResponseTest extends TestCase
         $responses->respond($execution, ['status' => 201, 'headers' => [], 'body' => 'late']);
 
         $this->assertSame('late', $responses->wait($execution)['body']);
-        $this->assertNull($execution->refresh()->response);
+        $this->assertNull($responses->close($execution), 'An answer is handed over only once.');
     }
 
     public function test_a_run_cancelled_before_answering_closes_so_no_later_answer_lands(): void
@@ -278,19 +289,33 @@ class WebhookResponseTest extends TestCase
         $this->postJson($url)->assertAccepted()->assertJson(['status' => 'skipped']);
     }
 
-    public function test_the_sweep_clears_answers_left_undelivered(): void
+    public function test_an_answer_nobody_collected_expires_and_an_old_run_cannot_answer(): void
     {
         $responses = app(WebhookResponses::class);
-        $stale = $this->pausedRun();
-        $fresh = $this->pausedRun();
-        $responses->respond($stale, ['status' => 200, 'headers' => [], 'body' => 'old']);
+        $execution = $this->pausedRun();
+        $responses->respond($execution, ['status' => 200, 'headers' => [], 'body' => 'uncollected']);
+        $this->assertStringNotContainsString('uncollected', json_encode($this->keyFor($execution)), 'The answer is kept encrypted.');
 
-        $this->travel(WebhookResponses::UNDELIVERED_MINUTES + 1)->minutes();
-        $responses->respond($fresh, ['status' => 200, 'headers' => [], 'body' => 'new']);
+        $this->travel(WebhookResponses::KEEP_MINUTES + 1)->minutes();
+
+        $this->assertNull($this->keyFor($execution));
+        $this->assertSame(WebhookResponses::NOT_WAITING, $responses->respond($execution, ['status' => 200, 'headers' => [], 'body' => 'again']));
+        $this->assertNull($this->keyFor($execution), 'A run past the caller window adds nothing.');
+    }
+
+    public function test_the_sweep_deletes_expired_keys_from_a_database_cache(): void
+    {
+        config(['cache.default' => 'database']);
+        $responses = app(WebhookResponses::class);
+        $stale = $this->pausedRun();
+        $responses->close($stale);
+        $this->travel(WebhookResponses::KEEP_MINUTES + 1)->minutes();
+        $fresh = $this->pausedRun();
+        $responses->close($fresh);
+
         $this->sweep();
 
-        $this->assertNull($stale->refresh()->response);
-        $this->assertSame('new', $fresh->refresh()->response['body']);
+        $this->assertSame([Cache::getStore()->getPrefix()."webhook-response:{$fresh->id}"], DB::table('cache')->where('key', 'like', '%webhook-response:%')->pluck('key')->all());
     }
 
     public function test_requests_refused_before_a_run_starts_are_answered_as_before(): void

@@ -25,6 +25,7 @@ use App\Services\Workflows;
 use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Laravel\Passport\Passport;
 use Tests\Concerns\RunsWorkflows;
@@ -125,7 +126,7 @@ class MaskingTest extends TestCase
 
         $execution = Execution::query()->sole();
         $this->assertSame('{"key": "'.Redactor::MASK.'"}', $this->stepFor($execution, 'reply')->input['body']);
-        $this->assertNull($execution->response);
+        $this->assertStringNotContainsString('sk_live_supersecret', json_encode(Cache::get("webhook-response:{$execution->id}")));
         $this->assertStringNotContainsString('sk_live_supersecret', $this->rows($execution));
     }
 

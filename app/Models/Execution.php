@@ -6,7 +6,6 @@ use App\Enums\ExecutionStatus;
 use App\Enums\StepStatus;
 use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -32,8 +31,6 @@ use Illuminate\Support\Carbon;
  * @property int|null $parent_step_id
  * @property int $chain_depth 1 for a run nothing else started; one more than its parent's for a run another workflow started
  * @property bool $is_test a test run of the draft, started from the editor
- * @property string|null $response_state for a run whose Webhook trigger waits for its response: WebhookResponses::RESPONDED once a Respond to webhook node has answered, WebhookResponses::CLOSED once the caller stopped waiting
- * @property array{status: int, headers: array<string, string>, body: string}|null $response the answer a Respond to webhook node handed over, until it is delivered; never shown or returned by the API
  * @property Carbon|null $started_at
  * @property Carbon|null $finished_at
  * @property-read Workflow $workflow
@@ -42,7 +39,6 @@ use Illuminate\Support\Carbon;
  * @property-read ExecutionStep|null $parentStep
  */
 #[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'let_through', 'triggered_by', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at'])]
-#[Hidden(['response'])]
 class Execution extends Model
 {
     use HasUuids;
@@ -57,7 +53,6 @@ class Execution extends Model
             'let_through' => 'array',
             'chain_depth' => 'integer',
             'is_test' => 'boolean',
-            'response' => 'encrypted:array',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
         ];

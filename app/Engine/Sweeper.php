@@ -43,7 +43,7 @@ class Sweeper
             'worker_lost' => $this->failLostWorkers(),
             'resumed' => $this->resumeElapsedWaits() + $this->resumeFinishedPasses(),
             'resettled' => $this->resettleWaitingExecutions(),
-            'responses_cleared' => $this->responses->clearUndelivered(),
+            'responses_cleared' => $this->responses->pruneExpired(),
         ];
     }
 
