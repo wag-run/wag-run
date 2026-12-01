@@ -89,7 +89,7 @@ The steps run on the app's queue workers, which check for new work once a second
 
 If the run is waiting only on people (an [Approval](actions.md#approval) or a [Task](actions.md#task)), or on a [Wait](actions.md#wait) that ends after the 30 seconds, the caller gets the `202` at once instead of being held.
 
-Each held request keeps one of the app's web workers busy. Only 8 can be held at once by default; past that, callers get the `202` straight away. Self-hosters can change this with `WEBHOOK_MAX_WAITING` (see [Advanced settings](self-hosting.md#advanced-settings)).
+Each held request keeps one of the app's web workers busy. Only 8 can be held at once by default; past that, callers get the `202` straight away. Self-hosters can change this with `WEBHOOK_MAX_WAITING` (see [Settings](self-hosting.md#settings)).
 
 Every answer a workflow sets is sent with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, because hook addresses share the app's address. An HTML answer can still be shown, but it can't run scripts as the app.
 
