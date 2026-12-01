@@ -93,9 +93,9 @@ class MultipleOrganizationsTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_a_providers_slug_is_unique_across_organizations(): void
+    public function test_two_organizations_can_each_have_a_provider_with_the_same_name(): void
     {
-        OidcProvider::factory()->for($this->first)->create(['name' => 'Okta', 'slug' => 'okta']);
+        $first = OidcProvider::factory()->for($this->first)->create(['name' => 'Okta']);
         $admin = $this->memberOf($this->second, OrgRole::Admin);
 
         Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
@@ -107,10 +107,9 @@ class MultipleOrganizationsTest extends TestCase
             ->call('save')
             ->assertHasNoErrors();
 
-        $slug = $this->second->oidcProviders()->sole()->slug;
+        $second = $this->second->oidcProviders()->sole();
 
-        $this->assertNotSame('okta', $slug);
-        $this->assertStringStartsWith('okta-', $slug);
+        $this->assertNotSame(route('oidc.callback', $first), route('oidc.callback', $second));
     }
 
     public function test_an_organization_admin_sees_audit_entries_only_from_organizations_they_administer(): void

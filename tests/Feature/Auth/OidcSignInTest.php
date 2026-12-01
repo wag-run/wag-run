@@ -52,7 +52,7 @@ class OidcSignInTest extends TestCase
         parent::setUp();
 
         $organization = Organization::factory()->create();
-        $this->provider = OidcProvider::factory()->for($organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id', 'issuer' => self::ISSUER, 'client_id' => 'wag-run']);
+        $this->provider = OidcProvider::factory()->for($organization)->create(['name' => 'Acme ID', 'issuer' => self::ISSUER, 'client_id' => 'wag-run']);
 
         $this->app->instance(HostResolver::class, new class extends HostResolver
         {
@@ -359,6 +359,14 @@ class OidcSignInTest extends TestCase
 
         $this->get(route('login'))->assertDontSee('Sign in with Acme ID');
         $this->get(route('oidc.redirect', $this->provider))->assertNotFound();
+    }
+
+    public function test_providers_are_addressed_by_their_id(): void
+    {
+        $this->assertStringEndsWith('/auth/oidc/'.$this->provider->id.'/redirect', route('oidc.redirect', $this->provider));
+
+        $this->get('/auth/oidc/acme-id/redirect')->assertNotFound();
+        $this->get('/auth/oidc/'.(new OidcProvider)->newUniqueId().'/callback')->assertNotFound();
     }
 
     public function test_the_email_typed_on_the_sign_in_page_goes_to_the_provider_as_a_login_hint(): void
