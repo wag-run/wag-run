@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Invitations;
+use App\Support\HostResolver;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
@@ -44,6 +45,20 @@ class OidcSignInTest extends TestCase
 
         $organization = Organization::factory()->create();
         $this->provider = OidcProvider::factory()->for($organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id', 'issuer' => self::ISSUER, 'client_id' => 'wag-run']);
+
+        $this->app->instance(HostResolver::class, new class extends HostResolver
+        {
+            /** @var array<string, list<string>> */
+            public array $answers = [
+                'id.example.com' => ['93.184.215.14'],
+                'internal.example.com' => ['10.0.0.5'],
+            ];
+
+            public function resolve(string $host): array
+            {
+                return $this->answers[$host] ?? [];
+            }
+        });
 
         Http::fake([
             self::ISSUER.'/.well-known/openid-configuration' => Http::response([
@@ -493,5 +508,46 @@ class OidcSignInTest extends TestCase
         $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
 
         $this->assertSame(0, User::query()->managedBy($this->provider->organization_id)->count());
+    }
+
+    public function test_on_the_hosted_version_an_issuer_on_an_internal_address_is_never_called(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['issuer' => 'https://internal.example.com']);
+
+        $this->get(route('oidc.redirect', $this->provider))
+            ->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => "internal.example.com can't be used for sign-in: it doesn't resolve to a public internet address."]);
+
+        Http::assertNothingSent();
+    }
+
+    public function test_on_the_hosted_version_a_token_endpoint_on_an_internal_address_is_never_called(): void
+    {
+        config(['app.self_hosted' => false]);
+        Http::fake([
+            'https://id2.example.com/.well-known/openid-configuration' => Http::response([
+                'issuer' => 'https://id2.example.com',
+                'authorization_endpoint' => 'https://id2.example.com/authorize',
+                'token_endpoint' => 'https://internal.example.com/token',
+            ]),
+        ]);
+        $this->app->make(HostResolver::class)->answers['id2.example.com'] = ['93.184.215.15'];
+        $this->provider->update(['issuer' => 'https://id2.example.com']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors('email');
+
+        $this->assertGuest();
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'internal.example.com'));
+    }
+
+    public function test_a_self_hosted_install_may_run_its_provider_on_its_own_network(): void
+    {
+        $this->app->make(HostResolver::class)->answers['id.example.com'] = ['10.0.0.6'];
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        $user->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
     }
 }
