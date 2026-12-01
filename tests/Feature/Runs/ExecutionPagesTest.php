@@ -116,28 +116,26 @@ class ExecutionPagesTest extends TestCase
             ->assertSee('"count": 2');
     }
 
-    public function test_a_while_loops_steps_read_as_passes_without_a_count_and_its_type_follows_its_settings(): void
+    public function test_a_while_loops_iterations_are_not_counted_and_its_type_follows_its_settings(): void
     {
         $workspace = Workspace::factory()->create();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'each' => ['core.for_loop', ['items' => '{{ [1, 2] }}']],
                 'poll' => ['core.while_loop', ['condition' => '{{ loop.index < 1 }}', 'check_after' => true]], 'tick' => ['core.compose', ['template' => 'tick {{ loop.index }}']]],
-            ['start->each', 'each:item->poll', 'poll:pass->tick'],
+            ['start->each', 'each:item->poll', 'poll:iteration->tick'],
         ), $workspace));
-        $loops = $execution->steps()->where('node_id', 'poll')->orderBy('id')->pluck('id')->all();
         $last = $execution->steps()->where('node_id', 'tick')->orderBy('id')->get()->last();
 
-        $this->assertSame('Iteration 2 › Pass 2', RunCanvas::scopeLabel($last->scope_key, $loops));
-        $this->assertSame('Pass 2', RunCanvas::iterationLabel($last, $loops));
         $this->assertSame('Iteration 2 › 2', RunCanvas::scopeLabel($last->scope_key));
+        $this->assertSame('Iteration 2', RunCanvas::iterationLabel($last));
 
         Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
             ->assertSee('Do while loop')
             ->call('selectStep', $last->id)
             ->assertSeeHtml('data-test="iteration-switcher"')
-            ->assertSee('Iteration 2 › Pass 2 · Complete')
-            ->assertDontSee('Pass 2 of 4')
+            ->assertSee('Iteration 2 › 2 · Complete')
+            ->assertDontSee('Iteration 2 › 2 of')
             ->call('selectNode', 'poll')
             ->assertSee('"count": 2')
             ->assertSee('"last"')
@@ -150,7 +148,7 @@ class ExecutionPagesTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'poll' => ['core.while_loop', ['condition' => '{{ loop.index < 1 }}', 'check_after' => true]], 'tick' => ['core.compose', ['template' => 'plain text']]],
-            ['start->poll', 'poll:pass->tick'],
+            ['start->poll', 'poll:iteration->tick'],
         ), $workspace));
 
         $this->assertFalse($this->stepFor($execution, 'poll')->input['condition']);

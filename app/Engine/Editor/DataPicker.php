@@ -21,7 +21,7 @@ use App\Models\Workspace;
  * workflow's variables, and the workspace's data store entries and
  * secrets. Built from each node's declared outputs, so custom nodes appear
  * the same way. A loop and a Merge also offer the outputs of the nodes
- * they gathered: a loop's last iteration or pass, and each branch. Inside a While loop, and in its own condition, the pass before
+ * they gathered: a loop's last iteration, and each branch. Inside a While loop, and in its own condition, the iteration before
  * is offered through loop.previous.
  */
 class DataPicker
@@ -153,7 +153,7 @@ class DataPicker
             $ancestorGroups[] = ['distance' => $distances[$loopId] ?? PHP_INT_MAX, 'group' => $group];
         }
 
-        array_push($ancestorGroups, ...array_map(fn (array $group) => ['distance' => 0, 'group' => $group], $this->ownPassGroups($graph, $nodeId, $loopBodies)));
+        array_push($ancestorGroups, ...array_map(fn (array $group) => ['distance' => 0, 'group' => $group], $this->ownIterationGroups($graph, $nodeId, $loopBodies)));
 
         usort($ancestorGroups, fn (array $a, array $b) => $a['distance'] <=> $b['distance']);
         $groups = array_column($ancestorGroups, 'group');
@@ -272,7 +272,7 @@ class DataPicker
             }
 
             $groups[$loopId] = ['label' => __('workflows.editor.loop_name', ['name' => $loop->name]), 'items' => match (true) {
-                $isWhile => $this->passItems($graph, $loopId, $loopBodies),
+                $isWhile => $this->iterationItems($graph, $loopId, $loopBodies),
                 $loopId === $innermost => [
                     ['label' => __('workflows.editor.current_item'), 'path' => 'item', 'type' => 'any'],
                     ['label' => __('workflows.editor.item_index'), 'path' => 'loop.index', 'type' => 'number'],
@@ -291,13 +291,13 @@ class DataPicker
 
     /**
      * What a While loop's own condition reads when it is checked after a
-     * pass: the nodes of that pass, as a step inside it reads them, and the
-     * passes before it.
+     * iteration: the nodes of that iteration, as a step inside it reads them, and the
+     * iterations before it.
      *
      * @param  array<string, array<string, true>>  $loopBodies
      * @return list<array{label: mixed, items: list<array{label: mixed, path: string, type: string}>}>
      */
-    protected function ownPassGroups(WorkflowGraph $graph, string $nodeId, array $loopBodies): array
+    protected function ownIterationGroups(WorkflowGraph $graph, string $nodeId, array $loopBodies): array
     {
         if (! isset($loopBodies[$nodeId]) || $graph->node($nodeId)->type !== WhileLoop::type()) {
             return [];
@@ -309,28 +309,28 @@ class DataPicker
             $items = $this->outputsOf($graph->node($id), "nodes.{$id}.output");
 
             if ($items !== []) {
-                $groups[] = ['label' => __('workflows.editor.pass_just_finished_name', ['name' => $graph->node($id)->name]), 'items' => $items];
+                $groups[] = ['label' => __('workflows.editor.iteration_just_finished_name', ['name' => $graph->node($id)->name]), 'items' => $items];
             }
         }
 
-        $groups[] = ['label' => __('workflows.editor.loop_name', ['name' => $graph->node($nodeId)->name]), 'items' => $this->passItems($graph, $nodeId, $loopBodies)];
+        $groups[] = ['label' => __('workflows.editor.loop_name', ['name' => $graph->node($nodeId)->name]), 'items' => $this->iterationItems($graph, $nodeId, $loopBodies)];
 
         return $groups;
     }
 
     /**
-     * What a step inside a While loop's pass reads about the loop: the
-     * pass's index, and each node of the pass before.
+     * What a step inside a While loop's iteration reads about the loop: the
+     * iteration's index, and each node of the iteration before.
      *
      * @param  array<string, array<string, true>>  $loopBodies
      * @return list<array{label: mixed, path: string, type: string}>
      */
-    protected function passItems(WorkflowGraph $graph, string $loopId, array $loopBodies): array
+    protected function iterationItems(WorkflowGraph $graph, string $loopId, array $loopBodies): array
     {
-        $items = [['label' => __('workflows.editor.pass_index'), 'path' => 'loop.index', 'type' => 'number']];
+        $items = [['label' => __('workflows.editor.iteration_index'), 'path' => 'loop.index', 'type' => 'number']];
 
         foreach ($this->directBody($loopId, $loopBodies) as $id) {
-            array_push($items, ...$this->outputsOf($graph->node($id), "loop.previous.{$id}.output", __('workflows.editor.previous_pass_name', ['name' => $graph->node($id)->name])));
+            array_push($items, ...$this->outputsOf($graph->node($id), "loop.previous.{$id}.output", __('workflows.editor.previous_iteration_name', ['name' => $graph->node($id)->name])));
         }
 
         return $items;
@@ -338,7 +338,7 @@ class DataPicker
 
     /**
      * Paths into what a loop or a Merge gathered, each node in the same
-     * shape as nodes.<id>: every node of a loop's last iteration or pass,
+     * shape as nodes.<id>: every node of a loop's last iteration,
      * and the last node of each branch. The first is left out: results[0]
      * still reads it, but the last is the one a later node usually wants.
      *
@@ -350,11 +350,8 @@ class DataPicker
         $sources = [];
 
         if (isset($loopBodies[$node->id])) {
-            $isWhile = $node->type === WhileLoop::type();
-
             foreach ($this->directBody($node->id, $loopBodies) as $id) {
-                $name = $graph->node($id)->name;
-                $sources[] = [$id, "last.{$id}", __($isWhile ? 'workflows.editor.last_pass_name' : 'workflows.editor.last_iteration_name', ['name' => $name])];
+                $sources[] = [$id, "last.{$id}", __('workflows.editor.last_iteration_name', ['name' => $graph->node($id)->name])];
             }
         } elseif ($node->type === Merge::type()) {
             foreach ($graph->incoming($node->id) as $edge) {
@@ -422,7 +419,7 @@ class DataPicker
 
     /**
      * Nodes inside each loop's body, keyed by the loop's node id: what a
-     * For loop runs for each item, and a While loop on each pass.
+     * For loop runs for each item, and a While loop on each iteration.
      *
      * @return array<string, array<string, true>>
      */
@@ -433,7 +430,7 @@ class DataPicker
         foreach ($graph->nodes as $node) {
             $port = match ($node->type) {
                 ForLoop::type() => 'item',
-                WhileLoop::type() => 'pass',
+                WhileLoop::type() => 'iteration',
                 default => null,
             };
 

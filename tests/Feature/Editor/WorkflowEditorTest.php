@@ -282,17 +282,17 @@ class WorkflowEditorTest extends TestCase
             ->call('addNode', 'core.while_loop')
             ->assertSet('selected', 'while_loop')
             ->assertSet('nodeName', 'While loop')
-            ->assertSet('form.max_passes', 100)
-            ->assertSee('Checked before each pass, so the loop may not run at all if false.')
+            ->assertSet('form.max_iterations', 100)
+            ->assertSee('Checked before each iteration, so the loop may not run at all if false.')
             ->set('form.check_after', true)
             ->assertSet('nodeName', 'Do while loop')
             ->assertSeeHtml('data-test="inspector-heading"')
-            ->assertSee('Checked after each pass, so the loop runs at least once.');
+            ->assertSee('Checked after each iteration, so the loop runs at least once.');
 
         $node = $workflow->refresh()->draft()->node('while_loop');
         $this->assertSame('Do while loop', $node->name);
         $this->assertSame('Do while loop', app(CanvasMapper::class)->node($node)['data']['typeLabel']);
-        $this->assertSame(['each pass', 'done'], array_column(app(CanvasMapper::class)->node($node)['data']['ports'], 'label'));
+        $this->assertSame(['each iteration', 'done'], array_column(app(CanvasMapper::class)->node($node)['data']['ports'], 'label'));
 
         $editor->set('nodeName', 'Pages')->set('form.check_after', false)->assertSet('nodeName', 'Pages');
 

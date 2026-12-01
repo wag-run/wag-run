@@ -118,11 +118,11 @@ class DataPickerTest extends TestCase
         ], $this->paths($graph, 'after')['outer']);
     }
 
-    public function test_offers_the_previous_pass_inside_a_while_loop_and_only_its_last_pass_after_it(): void
+    public function test_offers_the_previous_iteration_inside_a_while_loop_and_only_its_last_iteration_after_it(): void
     {
         $graph = WorkflowGraph::fromArray($this->graph(
             ['start' => 'core.manual_trigger', 'pages' => ['core.while_loop', ['condition' => '{{ nodes.fetch.output.value }}']], 'fetch' => 'core.compose', 'keep' => 'core.compose', 'after' => 'core.compose'],
-            ['start->pages', 'pages:pass->fetch', 'fetch->keep', 'pages:done->after'],
+            ['start->pages', 'pages:iteration->fetch', 'fetch->keep', 'pages:done->after'],
         ));
 
         $inside = $this->paths($graph, 'keep');
@@ -138,16 +138,16 @@ class DataPickerTest extends TestCase
         $this->assertArrayNotHasKey('Loop: pages', $after);
     }
 
-    public function test_a_while_loops_own_condition_is_offered_the_nodes_of_the_pass_it_checks(): void
+    public function test_a_while_loops_own_condition_is_offered_the_nodes_of_the_iteration_it_checks(): void
     {
         $graph = WorkflowGraph::fromArray($this->graph(
             ['start' => 'core.manual_trigger', 'pages' => ['core.while_loop', ['condition' => '{{ nodes.fetch.output.value }}']], 'fetch' => 'core.compose'],
-            ['start->pages', 'pages:pass->fetch'],
+            ['start->pages', 'pages:iteration->fetch'],
         ));
 
         $own = $this->paths($graph, 'pages');
 
-        $this->assertSame(['nodes.fetch.output.value'], $own['Pass just finished › fetch']);
+        $this->assertSame(['nodes.fetch.output.value'], $own['Iteration just finished › fetch']);
         $this->assertSame(['loop.index', 'loop.previous.fetch.output.value'], $own['Loop: pages']);
     }
 
@@ -156,7 +156,7 @@ class DataPickerTest extends TestCase
         $graph = WorkflowGraph::fromArray($this->graph(
             ['start' => 'core.manual_trigger', 'each' => ['core.for_loop', ['items' => '{{ [1] }}']], 'poll' => ['core.while_loop', ['condition' => '{{ true }}']], 'check' => 'core.compose',
                 'outer' => ['core.for_loop', ['items' => '{{ [1] }}']], 'inner' => ['core.for_loop', ['items' => '{{ item }}']], 'deep' => 'core.compose'],
-            ['start->each', 'each:item->poll', 'poll:pass->check', 'start->outer', 'outer:item->inner', 'inner:item->deep'],
+            ['start->each', 'each:item->poll', 'poll:iteration->check', 'start->outer', 'outer:item->inner', 'inner:item->deep'],
         ));
 
         $inWhile = $this->paths($graph, 'check');
