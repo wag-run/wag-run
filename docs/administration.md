@@ -85,7 +85,7 @@ To add one:
 
 4. Click **Save**, then **Check discovery** to confirm wag.run can reach the provider.
 
-The list shows how many people have linked their account to each provider. Deleting a provider doesn't delete those accounts: people can still sign in with their password.
+The list shows how many people have linked their account to each provider. Changing a provider's **Issuer URL** unlinks everyone from it, because people's IDs differ from one provider to the next. Each person links again by email the next time they sign in with it, so their email at the new provider must match their account. Deleting a provider doesn't delete those accounts: people can still sign in with their password.
 
 #### Redirect URI
 

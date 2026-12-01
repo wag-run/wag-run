@@ -2,7 +2,9 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Models\AuditLog;
 use App\Models\OidcDomain;
+use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -32,6 +34,35 @@ class SignInProvidersTest extends TestCase
         $this->assertSame('shh-secret', $provider->client_secret);
         $this->assertDatabaseMissing('oidc_providers', ['client_secret' => 'shh-secret']);
         $this->assertDatabaseHas('audit_logs', ['action' => 'oidc_provider.created', 'subject_id' => $provider->id]);
+    }
+
+    public function test_changing_the_issuer_clears_the_providers_links_but_not_the_accounts(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create(['issuer' => 'https://old.example.com']);
+        $other = OidcProvider::factory()->for($this->organization())->create();
+        $user = User::factory()->orgMember()->create();
+        OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => $user->id, 'subject' => '1001']);
+        $otherLink = OidcIdentity::create(['oidc_provider_id' => $other->id, 'user_id' => $user->id, 'subject' => '1001']);
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->set('name', 'Renamed')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(1, $provider->identities()->count());
+
+        $component->call('edit', $provider->id)
+            ->set('issuer', 'https://new.example.com/')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame(0, $provider->identities()->count());
+        $this->assertModelExists($otherLink);
+        $this->assertModelExists($user);
+        $this->assertTrue($user->isActiveIn($this->organization()));
+        $this->assertContains(['changed' => ['issuer'], 'links_cleared' => 1], AuditLog::query()->where('action', 'oidc_provider.updated')->pluck('metadata')->all());
     }
 
     public function test_the_issuer_must_be_https(): void
