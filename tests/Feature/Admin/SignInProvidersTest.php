@@ -236,6 +236,47 @@ class SignInProvidersTest extends TestCase
         $this->assertModelMissing($provider);
     }
 
+    public function test_a_domain_that_would_leave_someone_with_no_way_in_isnt_added(): void
+    {
+        $this->organization()->update(['password_sign_in' => false]);
+        $admin = User::factory()->orgAdmin()->create(['name' => 'Ada', 'email' => 'ada@acme.com']);
+        User::factory()->orgMember()->create(['name' => 'Dana', 'email' => 'dana@consulting.example']);
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('manageDomains', $provider->id)
+            ->set('newDomain', 'acme.com')
+            ->call('addDomain')
+            ->assertHasErrors(['newDomain' => 'This would leave Dana with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.']);
+
+        $this->assertSame(0, OidcDomain::count());
+
+        $component->set('newDomain', 'consulting.example')->call('addDomain')->assertHasErrors('newDomain');
+        $this->assertSame(0, OidcDomain::count());
+
+        OidcProvider::factory()->for($this->organization())->create(['name' => 'Consultants']);
+
+        $component->set('newDomain', 'acme.com')->call('addDomain')->assertHasNoErrors();
+        $this->assertSame(['acme.com'], $provider->domains()->pluck('domain')->all());
+    }
+
+    public function test_only_people_a_new_domain_would_leave_out_stop_it(): void
+    {
+        $this->organization()->update(['password_sign_in' => false]);
+        $admin = User::factory()->orgAdmin()->create(['email' => 'ada@acme.com']);
+        User::factory()->orgMember()->create(['email' => 'dana@consulting.example']);
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('manageDomains', $provider->id)
+            ->set('newDomain', 'acme.io')
+            ->call('addDomain')
+            ->assertHasNoErrors();
+
+        $this->assertSame(['acme.com', 'acme.io'], $provider->domains()->orderBy('domain')->pluck('domain')->all());
+    }
+
     public function test_removing_a_providers_last_domain_stops_it_creating_accounts(): void
     {
         $admin = User::factory()->orgAdmin()->create();
