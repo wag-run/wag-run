@@ -121,7 +121,7 @@ return [
         'name_answered_with_a_valid' => ':name answered with a valid discovery document.',
         'need_an_invitation' => 'Need an invitation',
         'new_people' => 'New people',
-        'also_called_just_in_time_jit' => 'Also called just-in-time (JIT) provisioning. New people on the provider\'s email domains join as organization Members with no workspace access. Needs at least one email domain. When off, only people who already have an account can sign in this way.',
+        'also_called_just_in_time_jit' => 'Also called just-in-time (JIT) provisioning. People on the provider\'s email domains who aren\'t in the organization yet join as Members with no workspace access, with or without an account. Needs at least one email domain. When off, only people already in the organization, or invited to it, can sign in this way.',
         'no_sign_in_providers_yet' => 'No sign-in providers yet.',
         'off' => 'Off',
         'redirect_uri' => 'Redirect URI',
