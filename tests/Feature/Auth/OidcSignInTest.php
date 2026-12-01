@@ -18,6 +18,7 @@ use App\Support\HostResolver;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
@@ -39,12 +40,19 @@ class OidcSignInTest extends TestCase
      */
     private array $tokenClaims = [];
 
+    /**
+     * What the fake provider's userinfo endpoint answers.
+     *
+     * @var array<string, mixed>
+     */
+    private array $userInfo = ['sub' => 'user-1', 'name' => 'From Userinfo'];
+
     protected function setUp(): void
     {
         parent::setUp();
 
         $organization = Organization::factory()->create();
-        $this->provider = OidcProvider::factory()->for($organization)->create(['name' => 'Acme ID', 'slug' => 'acme-id', 'issuer' => self::ISSUER, 'client_id' => 'wag-run']);
+        $this->provider = OidcProvider::factory()->for($organization)->create(['name' => 'Acme ID', 'issuer' => self::ISSUER, 'client_id' => 'wag-run']);
 
         $this->app->instance(HostResolver::class, new class extends HostResolver
         {
@@ -68,7 +76,7 @@ class OidcSignInTest extends TestCase
                 'userinfo_endpoint' => self::ISSUER.'/userinfo',
             ]),
             self::ISSUER.'/token' => fn () => Http::response(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'token_type' => 'Bearer']),
-            self::ISSUER.'/userinfo' => Http::response(['sub' => 'user-1', 'name' => 'From Userinfo']),
+            self::ISSUER.'/userinfo' => fn () => Http::response($this->userInfo),
         ]);
     }
 
@@ -255,6 +263,49 @@ class OidcSignInTest extends TestCase
             ->assertSessionHasErrors(['email' => "Acme ID did not share an email address, which is needed to sign you in. Ask an admin to check the provider's scopes."]);
     }
 
+    public function test_userinfo_fills_in_what_the_id_token_leaves_out_but_never_overrides_it(): void
+    {
+        $this->userInfo = ['sub' => 'user-1', 'email' => 'other@example.com', 'email_verified' => true, 'name' => 'From Userinfo'];
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => null])->assertRedirect(route('dashboard'));
+
+        $user = User::sole();
+        $this->assertSame('From Userinfo', $user->name);
+        $this->assertSame('ada@example.com', $user->email);
+    }
+
+    public function test_userinfo_for_another_subject_is_ignored(): void
+    {
+        $this->userInfo = ['sub' => 'someone-else', 'name' => 'Not Ada'];
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['name' => null])->assertRedirect(route('dashboard'));
+
+        $this->assertSame('ada', User::sole()->name);
+    }
+
+    public function test_a_sign_in_reads_the_providers_domains_once(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $redirect = $this->get(route('oidc.redirect', $this->provider));
+        parse_str((string) parse_url((string) $redirect->headers->get('Location'), PHP_URL_QUERY), $authorization);
+        $this->tokenClaims = ['iss' => self::ISSUER, 'aud' => 'wag-run', 'sub' => 'user-1', 'exp' => time() + 300, 'nonce' => $authorization['nonce'], 'email' => 'ada@example.com', 'email_verified' => true, 'name' => 'Ada'];
+
+        $domainQueries = 0;
+        DB::listen(function ($query) use (&$domainQueries) {
+            $domainQueries += str_contains($query->sql, '"oidc_domains"') ? 1 : 0;
+        });
+
+        $this->get(route('oidc.callback', [$this->provider, 'code' => 'code-xyz', 'state' => $authorization['state']]))->assertRedirect(route('dashboard'));
+
+        $this->assertSame(1, $domainQueries);
+    }
+
     public function test_deactivated_users_cannot_sign_in(): void
     {
         User::factory()->deactivated()->create(['email' => 'ada@example.com']);
@@ -308,6 +359,14 @@ class OidcSignInTest extends TestCase
 
         $this->get(route('login'))->assertDontSee('Sign in with Acme ID');
         $this->get(route('oidc.redirect', $this->provider))->assertNotFound();
+    }
+
+    public function test_providers_are_addressed_by_their_id(): void
+    {
+        $this->assertStringEndsWith('/auth/oidc/'.$this->provider->id.'/redirect', route('oidc.redirect', $this->provider));
+
+        $this->get('/auth/oidc/acme-id/redirect')->assertNotFound();
+        $this->get('/auth/oidc/'.(new OidcProvider)->newUniqueId().'/callback')->assertNotFound();
     }
 
     public function test_the_email_typed_on_the_sign_in_page_goes_to_the_provider_as_a_login_hint(): void

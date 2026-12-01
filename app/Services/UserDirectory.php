@@ -77,7 +77,7 @@ class UserDirectory
         }
 
         return config('app.self_hosted')
-            || $this->organization()->oidcProviders()->where('enabled', true)->get()->contains(fn (OidcProvider $provider) => $provider->ownsEmail($user->email));
+            || $this->organization()->oidcProviders()->where('enabled', true)->with('domains')->get()->contains(fn (OidcProvider $provider) => $provider->ownsEmail($user->email));
     }
 
     /**
