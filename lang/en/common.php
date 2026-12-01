@@ -4,6 +4,8 @@ return [
     'accept_invitation' => 'Accept invitation',
     'actions' => 'Actions',
     'add' => 'Add',
+    'and' => ' and ',
+    'and_ending_a_list' => ', and ',
     'admin' => 'An admin',
     'ai_provider_key' => 'AI provider key',
     'all_workflows' => 'All workflows',

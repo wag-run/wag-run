@@ -3,6 +3,8 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\OrgRole;
+use App\Models\OidcDomain;
+use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
@@ -26,6 +28,13 @@ class PasswordSignInTest extends TestCase
         $this->provider = OidcProvider::factory()->for($this->organization)->create(['name' => 'Okta']);
     }
 
+    private function signedInThroughTheProvider(User $user): User
+    {
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'subject-'.$user->id]);
+
+        return $user;
+    }
+
     private function turnPasswordsOff(): void
     {
         $this->organization->update(['password_sign_in' => false]);
@@ -33,7 +42,7 @@ class PasswordSignInTest extends TestCase
 
     public function test_org_admins_turn_password_sign_in_off_once_a_provider_is_enabled(): void
     {
-        $admin = User::factory()->orgAdmin()->create();
+        $admin = $this->signedInThroughTheProvider(User::factory()->orgAdmin()->create());
 
         Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
             ->assertSet('passwordSignIn', true)
@@ -56,6 +65,62 @@ class PasswordSignInTest extends TestCase
             ->assertHasErrors('passwordSignIn');
 
         $this->assertTrue($this->organization->refresh()->password_sign_in);
+    }
+
+    public function test_password_sign_in_stays_on_until_the_admin_has_signed_in_with_an_enabled_provider(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->set('passwordSignIn', false)
+            ->call('saveSignInMethods')
+            ->assertHasErrors(['passwordSignIn' => 'Sign in with one of the enabled sign-in providers yourself first, to check it works for you, then turn password sign-in off.']);
+
+        $this->assertTrue($this->organization->refresh()->password_sign_in);
+
+        $this->signedInThroughTheProvider($admin);
+        $component->call('saveSignInMethods')->assertHasNoErrors();
+
+        $this->assertFalse($this->organization->refresh()->password_sign_in);
+    }
+
+    public function test_password_sign_in_stays_on_while_it_would_leave_someone_with_no_way_in(): void
+    {
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'acme.com']);
+        $admin = $this->signedInThroughTheProvider(User::factory()->orgAdmin()->create(['name' => 'Ada', 'email' => 'ada@acme.com']));
+        $consultant = User::factory()->orgMember()->create(['name' => 'Dana', 'email' => 'dana@consulting.example']);
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->set('passwordSignIn', false)
+            ->call('saveSignInMethods')
+            ->assertHasErrors(['passwordSignIn' => 'This would leave Dana with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.']);
+
+        $this->assertTrue($this->organization->refresh()->password_sign_in);
+
+        $consultant->organizations()->updateExistingPivot($this->organization->id, ['deactivated_at' => now()]);
+        $component->call('saveSignInMethods')->assertHasNoErrors();
+
+        $this->assertFalse($this->organization->refresh()->password_sign_in);
+    }
+
+    public function test_everyone_left_with_no_way_in_is_counted_and_the_first_named(): void
+    {
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'acme.com']);
+        $admin = $this->signedInThroughTheProvider(User::factory()->orgAdmin()->create(['email' => 'ada@acme.com']));
+
+        foreach (['Bo', 'Cy', 'Di', 'Ed', 'Flo'] as $name) {
+            User::factory()->orgMember()->create(['name' => $name, 'email' => strtolower($name).'@elsewhere.example']);
+        }
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->set('passwordSignIn', false)
+            ->call('saveSignInMethods');
+
+        // The message holds a colon, which assertHasErrors would read as a rule name.
+        $this->assertSame(
+            'This would leave 5 people with no way to sign in: Bo, Cy, Di, and 2 others. Add or turn on a sign-in provider that accepts their email addresses, or deactivate them, first.',
+            $component->errors()->first('passwordSignIn'),
+        );
     }
 
     public function test_saving_a_provider_leaves_the_password_switch_as_saved(): void

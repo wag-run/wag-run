@@ -358,6 +358,44 @@ class SignInProvidersTest extends TestCase
         $this->assertFalse($provider->refresh()->allow_registration);
     }
 
+    public function test_the_only_provider_a_managed_account_can_use_cant_be_turned_off_or_deleted(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
+        User::factory()->managedBy($this->organization())->create(['name' => 'Cy', 'email' => 'cy@contractor.example']);
+        $refusal = 'This would leave Cy with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.';
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->set('enabled', false)
+            ->call('save')
+            ->assertHasErrors(['enabled' => $refusal])
+            ->call('delete', $provider->id);
+
+        $this->assertTrue($provider->refresh()->enabled);
+
+        OidcProvider::factory()->for($this->organization())->create(['name' => 'Replacement']);
+
+        $component->call('delete', $provider->id);
+
+        $this->assertModelMissing($provider);
+    }
+
+    public function test_a_provider_nobody_depends_on_can_be_turned_off_and_deleted(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create();
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->call('edit', $provider->id)
+            ->set('enabled', false)
+            ->call('save')
+            ->assertHasNoErrors()
+            ->call('delete', $provider->id);
+
+        $this->assertModelMissing($provider);
+    }
+
     public function test_removing_a_providers_last_domain_stops_it_creating_accounts(): void
     {
         $admin = User::factory()->orgAdmin()->create();
