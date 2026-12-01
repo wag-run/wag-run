@@ -3,6 +3,8 @@
 namespace App\Engine\Graph;
 
 use App\Engine\NodeRegistry;
+use App\Engine\Nodes\Actions\RespondToWebhook;
+use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Enums\NodeKind;
 
 /**
@@ -73,6 +75,14 @@ class GraphValidator
 
         if ($triggers === 0) {
             $errors[] = __('workflows.editor.add_a_trigger_to_start');
+        }
+
+        $webhookWaits = array_any($graph->nodes, fn (GraphNode $node) => $node->type === WebhookTrigger::type() && WebhookTrigger::waitsForResponse($node->config));
+
+        foreach ($graph->nodes as $node) {
+            if ($node->type === RespondToWebhook::type() && ! $webhookWaits) {
+                $errors[] = __('workflows.editor.node_name_responds_but_no_webhook_waits', ['name' => $node->name]);
+            }
         }
 
         $ids = [];

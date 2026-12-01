@@ -67,6 +67,8 @@ docker compose up -d
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Your Google OAuth client, so workspaces can connect Google accounts |
 | `APP_NAME` | `wag.run` | The name shown in the app and in emails |
 | `QUEUE_WORKERS` | `2` | How many workers run workflow steps at once |
+| `WEB_WORKERS` | `20` | How many PHP processes answer web requests at once. Each busy one holds a database connection and some memory: a few MB for a webhook waiting on its workflow, more for a large upload. |
+| `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests can be held at once waiting for their [workflow's response](triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
 | `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for each container |
@@ -148,6 +150,8 @@ SESSION_SECURE_COOKIE=true
 ```
 
 Set `TRUSTED_PROXIES` to the address your proxy connects from. Without it, the app doesn't trust the proxy's forwarded headers and builds `http://` links.
+
+A webhook set to [wait for its workflow's response](triggers.md#waiting-for-the-workflows-response) can hold its request for up to 30 seconds. If your proxy times out reading from the app sooner, raise its timeout above 30 seconds, such as `proxy_read_timeout 60s;` in nginx, or callers will see the proxy's error instead of the answer.
 
 Requests to the app, such as webhook calls and form uploads, can be up to 55 MB, and each file in them up to 50 MB (see `WORKFLOW_FILES_MAX_MB`). If your proxy limits request size, as nginx does at 1 MB by default, raise its limit to match, such as `client_max_body_size 55m;`.
 

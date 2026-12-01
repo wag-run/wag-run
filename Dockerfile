@@ -69,7 +69,8 @@ ENV VERSION=$VERSION \
     APP_CONFIG_CACHE=/tmp/cache/config.php \
     APP_ROUTES_CACHE=/tmp/cache/routes.php \
     APP_EVENTS_CACHE=/tmp/cache/events.php \
-    QUEUE_WORKERS=2
+    QUEUE_WORKERS=2 \
+    WEB_WORKERS=20
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf

@@ -190,6 +190,37 @@ Ends the run here.
 
 Other branches still going are stopped too.
 
+### Respond to webhook
+
+Answers the request that started the run, when its [Webhook trigger](triggers.md#webhook) has **Respond** set to **Using a Respond to webhook node**. The run carries on after this node, so a workflow can answer quickly and then do the slow work.
+
+| Setting | What it does |
+|---|---|
+| **Status code** | From 200 to 599. Defaults to 200. |
+| **Headers** | Headers to send, with placeholders. A redirect is a `302` with a `Location` header. `Set-Cookie`, `Clear-Site-Data`, `Content-Security-Policy`, `Content-Length`, `Transfer-Encoding`, and `Connection` can't be set. |
+| **Body** | **None**, **JSON** (the default), **Text**, or **HTML**. Sets the `Content-Type` header, unless you set one yourself. |
+| **Body content** | The body, with placeholders. A JSON body must be valid JSON once the placeholders are filled in. Up to 1 MB. |
+
+Placeholders are filled in with real values, [secrets](workspaces.md#secrets) included, just as in an [HTTP call](#http-call). Whatever the body holds goes to whoever called the webhook, so check what you send, especially if the trigger verifies requests by **Nothing**. The step's input in the run still shows secrets masked.
+
+Only the first answer is sent. The node never fails because nothing was sent; its output says what happened:
+
+| Output | What it holds |
+|---|---|
+| `sent` | `true` if the answer reached the waiting caller in time |
+| `status` | The status code |
+| `reason` | When nothing was sent: `not_waiting` (the caller already got the `202`), `already_responded` (another Respond to webhook node answered first), or `no_caller` (the run wasn't started by a Webhook trigger set to wait, such as a test run, a manual run, or a run of another workflow) |
+
+A workflow can branch on `{{ nodes.reply.output.sent }}` if it needs to know. A workflow with this node can't be published unless one of its Webhook triggers is set to wait.
+
+For example, a chat slash command must be answered within a few seconds, but the work behind it takes longer. Connect the Webhook trigger to a Respond to webhook node with:
+
+```json
+{"text": "Working on it, {{ trigger.body.user_name }}…"}
+```
+
+then follow it with the slow steps, ending in a [Chat message](#chat-message) with the result. The caller gets the acknowledgement at once, and the message arrives when the work is done.
+
 ## Data
 
 ### Compose

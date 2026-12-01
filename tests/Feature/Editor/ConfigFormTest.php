@@ -33,7 +33,7 @@ class ConfigFormTest extends TestCase
         $form['verification'] = 'ip';
         $form['allowed_ips'] = '10.0.0.0/8';
 
-        $this->assertSame(['method' => 'POST', 'verification' => 'ip', 'allowed_ips' => '10.0.0.0/8'], ConfigForm::toConfig($webhook, $form));
+        $this->assertSame(['method' => 'POST', 'verification' => 'ip', 'allowed_ips' => '10.0.0.0/8', 'respond' => 'immediately'], ConfigForm::toConfig($webhook, $form));
 
         $form = ConfigForm::toForm($task, ['fields' => [['name' => 'size', 'label' => 'Size', 'type' => 'text', 'options' => ['s' => 'Small']]]]);
         $this->assertArrayNotHasKey('options', ConfigForm::toConfig($task, $form)['fields'][0], 'choices only apply to choice fields');

@@ -2,17 +2,22 @@
 
 namespace Tests\Feature\Nodes;
 
+use App\Engine\Engine;
 use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\NodeRegistry;
+use App\Engine\Nodes\Actions\RespondToWebhook;
 use App\Enums\ExecutionStatus;
 use App\Enums\NodeKind;
 use App\Enums\StepStatus;
 use App\Models\Execution;
 use App\Models\Organization;
 use App\Models\StoreEntry;
+use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Providers\WorkflowServiceProvider;
+use App\Services\WebhookResponses;
+use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsWorkflows;
@@ -27,7 +32,7 @@ class FlowNodesTest extends TestCase
         $registry = app(NodeRegistry::class);
         $types = array_map(fn (string $class) => $class::type(), WorkflowServiceProvider::BUILT_IN_NODES);
 
-        $this->assertCount(48, array_unique($types));
+        $this->assertCount(49, array_unique($types));
         $this->assertSame(9, count($registry->ofKind(NodeKind::Trigger)));
 
         foreach ($types as $type) {
@@ -534,5 +539,68 @@ class FlowNodesTest extends TestCase
 
         $this->assertContains('Node "keep": its array must be one {{ }} placeholder, such as {{ nodes.fetch.output.body.items }}.', $problems);
         $this->assertContains('Node "keep": its condition must be one {{ }} placeholder, such as {{ item.amount > 100 }}.', $problems);
+    }
+
+    /**
+     * A graph with a Manual trigger and a waiting Webhook trigger, both
+     * leading to a Respond to webhook node.
+     *
+     * @param  array<string, mixed>  $respond
+     * @return array<string, mixed>
+     */
+    private function respondingGraph(array $respond = []): array
+    {
+        return $this->graph(
+            ['start' => 'core.manual_trigger', 'hook' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none', 'respond' => 'wait']],
+                'reply' => ['core.respond_to_webhook', ['status' => 200, 'body_type' => 'json', 'body' => '{"ok": true}', ...$respond]]],
+            ['start->reply', 'hook->reply'],
+        );
+    }
+
+    public function test_respond_to_webhook_sends_nothing_when_no_webhook_started_the_run(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph()));
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
+        $this->assertSame(['sent' => false, 'status' => 200, 'reason' => WebhookResponses::NO_CALLER], $this->stepFor($execution, 'reply')->output);
+        $this->assertSame('{"ok": true}', $this->stepFor($execution, 'reply')->input['body'], 'Its input still shows what it would have sent.');
+    }
+
+    public function test_respond_to_webhook_sends_nothing_in_a_test_run(): void
+    {
+        $workflow = Workflow::factory()->create(['draft_graph' => $this->respondingGraph()]);
+        $snapshot = app(Workflows::class)->draftSnapshot($workflow);
+
+        $execution = app(Engine::class)->start($workflow, ['body' => []], triggerType: 'webhook', triggerNodeId: 'hook', version: $snapshot)->refresh();
+
+        $this->assertSame(WebhookResponses::NO_CALLER, $this->stepFor($execution, 'reply')->output['reason']);
+    }
+
+    public function test_respond_to_webhook_refuses_bad_status_codes_and_headers_it_cannot_set(): void
+    {
+        $node = app(NodeRegistry::class)->make(RespondToWebhook::type());
+
+        $this->assertSame([], $node->configProblems(['status' => 302, 'headers' => ['Location' => '/thanks']]));
+        $this->assertSame([
+            'its status code must be a whole number from 200 to 599.',
+            'the Set-Cookie header cannot be set.',
+            'the content-length header cannot be set.',
+        ], $node->configProblems(['status' => 101, 'headers' => ['Set-Cookie' => 'a=b', 'X-Ok' => '1', 'content-length' => '3']]));
+    }
+
+    public function test_respond_to_webhook_fails_on_a_body_that_is_not_json(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph(['body' => '{"ok": '])));
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringStartsWith('The JSON body is not valid', $this->stepFor($execution, 'reply')->error['message']);
+    }
+
+    public function test_respond_to_webhook_fails_on_a_header_it_cannot_send(): void
+    {
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->respondingGraph(['headers' => ['X-Note' => "{{ 'one' ~ \"\\n\" ~ 'two' }}"]])));
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringStartsWith('The X-Note header cannot be sent', $this->stepFor($execution, 'reply')->error['message']);
     }
 }
