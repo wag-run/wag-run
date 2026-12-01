@@ -80,7 +80,7 @@ To add one:
    | **Client ID** and **Client secret** | From the provider. When editing, leave the secret empty to keep the current one. |
    | **Scopes** | Defaults to `openid email profile` |
    | **Show on the sign-in page** | Whether the button appears |
-   | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone who signs in with the provider for the first time gets an account, as an organization Member with no workspace access. It needs at least one of the provider's [email domains](#email-domains), and only people on them get an account. Removing the provider's last domain turns it off. When off, only people who already have an account or a pending invitation can sign in this way. |
+   | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone on one of the provider's [email domains](#email-domains) who isn't in the organization yet joins it when they sign in with the provider, as an organization Member with no workspace access. They get an account if they don't have one. It needs at least one email domain, and removing the provider's last domain turns it off. When off, only people already in the organization, or with a pending invitation, can sign in this way. |
    | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. |
 
 4. Click **Save**, then **Check discovery** to confirm wag.run can reach the provider.
@@ -199,7 +199,7 @@ The issuer must use `https`. Plain `http` works only for `localhost`.
 | An error about the redirect URI on the provider's page | The redirect URI registered with the provider doesn't match the one shown in wag.run, often because of `http` and `https`, or a different `APP_URL`. |
 | **… did not accept the sign-in** | The client secret is wrong, or the provider expects a different client authentication method. |
 | **… has not verified this email address** | The provider doesn't mark the email as verified. Verify it in the provider, or turn on **Trust email addresses from this provider** if you control who can set email addresses there. |
-| **There is no account for this sign-in** | **Create accounts for new people** is off. Invite the person first, or turn it on. |
+| **There is no account for this sign-in** | The person isn't in the organization, and **Create accounts for new people** is off or their email isn't on one of the provider's domains. Invite them first, or turn it on. |
 | **… doesn't accept this email address** | The provider has [email domains](#email-domains), and the person's email isn't on one of them. Add the domain, or have them sign in another way. |
 
 ### Email domains

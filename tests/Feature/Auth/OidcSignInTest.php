@@ -188,6 +188,58 @@ class OidcSignInTest extends TestCase
         $this->assertSame(["From's workspace"], $user->accessibleWorkspaces()->pluck('name')->all());
     }
 
+    public function test_someone_who_already_uses_wag_run_joins_when_the_provider_creates_accounts(): void
+    {
+        config(['app.self_hosted' => false]);
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        $other = Organization::factory()->create();
+        $shared = User::factory()->create(['email' => 'ada@example.com']);
+        $shared->organizations()->attach($other, ['role' => 'admin']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertAuthenticatedAs($shared);
+        $this->assertSame(OrgRole::Member, $shared->membershipIn($this->provider->organization_id)?->role);
+        $this->assertSame(OrgRole::Admin, $shared->membershipIn($other)?->role);
+        $this->assertDatabaseHas('audit_logs', ['action' => 'auth.oidc_joined', 'subject_id' => $shared->id, 'organization_id' => $this->provider->organization_id]);
+    }
+
+    public function test_someone_who_already_uses_wag_run_is_told_to_get_an_invitation_when_the_provider_creates_no_accounts(): void
+    {
+        config(['app.self_hosted' => false]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com', 'verified_at' => now()]);
+        User::factory()->create(['email' => 'ada@example.com'])->organizations()->attach(Organization::factory()->create(), ['role' => 'member']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->assertGuest();
+        $this->assertSame(0, OidcIdentity::count());
+    }
+
+    public function test_someone_removed_from_the_organization_rejoins_only_while_the_provider_creates_accounts(): void
+    {
+        $user = User::factory()->create(['email' => 'ada@example.com']);
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+
+        $this->signInWith()->assertRedirect(route('login'))->assertSessionHasErrors(['email' => 'There is no account for this sign-in. Ask an admin to invite you.']);
+
+        $this->provider->update(['allow_registration' => true]);
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($user->isActiveIn($this->provider->organization_id));
+    }
+
+    public function test_a_provider_with_email_domains_that_shares_no_email_says_so(): void
+    {
+        OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'example.com']);
+
+        $this->signInWith(['email' => null])->assertRedirect(route('login'))
+            ->assertSessionHasErrors(['email' => "Acme ID did not share an email address, which is needed to sign you in. Ask an admin to check the provider's scopes."]);
+    }
+
     public function test_deactivated_users_cannot_sign_in(): void
     {
         User::factory()->deactivated()->create(['email' => 'ada@example.com']);
