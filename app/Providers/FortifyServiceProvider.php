@@ -53,7 +53,7 @@ class FortifyServiceProvider extends ServiceProvider
 
         Fortify::authenticateUsing(function (Request $request): ?User {
             // Managed accounts never sign in with a password.
-            $user = User::query()->shared()->where('email', Str::lower((string) $request->input(Fortify::username())))->first();
+            $user = User::query()->shared()->withEmail((string) $request->input(Fortify::username()))->first();
 
             // Check the password even when there's no account, against a throwaway hash, so a wrong
             // email takes as long as a wrong password and the timing doesn't reveal who has an account.

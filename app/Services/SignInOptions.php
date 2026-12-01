@@ -7,7 +7,6 @@ use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
-use Illuminate\Support\Str;
 
 /**
  * Works out which ways in the sign-in page offers for an email address, from
@@ -45,14 +44,14 @@ class SignInOptions
     public function organizationsOf(string $email): Collection
     {
         return Organization::query()
-            ->whereHas('users', fn ($query) => $query->where('email', Str::lower(trim($email)))->where('organization_user.deactivated_at', null))
+            ->whereHas('users', fn ($query) => $query->withEmail($email)->where('organization_user.deactivated_at', null))
             ->orderBy('name')
             ->get();
     }
 
     public function organizationFor(string $email): ?Organization
     {
-        $user = User::query()->shared()->where('email', Str::lower(trim($email)))->first();
+        $user = User::query()->shared()->withEmail($email)->first();
 
         if ($user) {
             $active = $user->organizations()->wherePivotNull('deactivated_at');
@@ -80,7 +79,7 @@ class SignInOptions
         }
 
         return $organization->password_sign_in
-            && ! User::query()->managedBy($organization)->where('email', Str::lower(trim($email)))->exists();
+            && ! User::query()->managedBy($organization)->withEmail($email)->exists();
     }
 
     /**
