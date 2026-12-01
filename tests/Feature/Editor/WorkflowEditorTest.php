@@ -9,6 +9,7 @@ use App\Engine\Graph\WorkflowGraph;
 use App\Enums\WorkspaceRole;
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\WorkflowTrigger;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Carbon\CarbonImmutable;
@@ -878,5 +879,48 @@ class WorkflowEditorTest extends TestCase
             ->assertForbidden();
 
         $this->assertTrue($workflow->refresh()->draft()->has('fetch'));
+    }
+
+    public function test_a_webhook_or_form_trigger_shows_its_url_once_published_and_workflow_settings_do_not(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph([
+            'hook' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']],
+            'signup' => ['core.form_trigger', ['title' => 'Signup', 'access' => 'public', 'fields' => [['name' => 'email', 'label' => 'Email', 'type' => 'email']]]],
+        ]));
+
+        $this->editor($workspace, $workflow, $user)->call('selectNode', 'hook')
+            ->assertSeeHtml('data-test="trigger-url"')
+            ->assertSee('Gets its URL when the workflow is published.');
+
+        app(Workflows::class)->publish($workflow, $user);
+        $hookUrl = $workflow->triggers()->where('node_id', 'hook')->sole()->url();
+        $formUrl = $workflow->triggers()->where('node_id', 'signup')->sole()->url();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+
+        $this->editor($workspace, $workflow, $viewer)
+            ->assertDontSee($hookUrl)
+            ->call('selectNode', 'hook')
+            ->assertSee('Webhook URL')
+            ->assertSee($hookUrl)
+            ->assertDontSee('Gets its URL when the workflow is published.')
+            ->call('selectNode', 'signup')
+            ->assertSee('Form URL')
+            ->assertSee($formUrl);
+    }
+
+    public function test_an_event_trigger_shows_how_its_events_are_arriving(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(['rows' => 'google.new_sheet_row']));
+        $trigger = WorkflowTrigger::query()->create(['workflow_id' => $workflow->id, 'workspace_id' => $workspace->id, 'node_id' => 'rows', 'type' => WorkflowTrigger::POLL, 'state' => ['checked_at' => now()->subMinutes(3)->toIso8601String()]]);
+        $editor = $this->editor($workspace, $workflow, $user);
+
+        $editor->assertDontSeeHtml('data-test="event-trigger-status"')
+            ->call('selectNode', 'rows')
+            ->assertSeeHtml('data-test="event-trigger-status"')
+            ->assertSee('Last checked 3 minutes ago.')
+            ->assertDontSeeHtml('data-test="trigger-url"');
+
+        $trigger->update(['state' => ['error' => 'The sheet is gone.']]);
+        $editor->call('selectNode', 'rows')->assertSee('Not working: The sheet is gone.');
     }
 }

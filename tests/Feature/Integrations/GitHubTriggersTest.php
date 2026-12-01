@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -194,8 +195,8 @@ class GitHubTriggersTest extends TestCase
         $this->assertSame('GitHub answered 404: Not Found', $workflow->triggers()->sole()->state['error']);
 
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
-        $this->actingAs($user)->get(route('workspaces.workflows.edit', [$this->workspace, $workflow]))
-            ->assertOk()
+        Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
+            ->call('selectNode', 'on')
             ->assertSee('Not working: GitHub answered 404: Not Found');
     }
 
