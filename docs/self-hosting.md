@@ -285,13 +285,9 @@ Nothing in Valkey needs backing up. Workflows, runs, and every step's state live
 
 ### Running without Valkey
 
-To keep the queue, cache, and sessions in the database, set `REDIS_HOST` to empty in `.env`, then apply it:
-
-```bash
-echo "REDIS_HOST=" >> .env && docker compose up -d
-```
-
-The Valkey container keeps running but goes unused. To leave it out altogether, also delete the `valkey` service, its entry under the app's `depends_on`, and the `valkey` volume from `docker-compose.yml`. Set `REDIS_HOST=valkey` again, or remove the line, to switch back.
+To keep the queue, cache, and sessions in the database:
+1. set `REDIS_HOST` to empty in `.env`
+2. delete the `valkey` service, its entry under the app's `depends_on`, and the `valkey` volume from `docker-compose.yml`
 
 Switching either way signs everyone out, and steps that were queued at that moment start within two minutes, when the scheduler queues them again.
 
