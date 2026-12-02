@@ -27,7 +27,7 @@ Built with Laravel 13, Livewire 4, Flux, and [WireFlow](https://github.com/getar
 
 ## Getting started
 
-You need Docker with the Compose plugin. The app runs from a published image in one container (web server, queue workers, and scheduler) next to a PostgreSQL container and a Valkey container.
+You need Docker with the Compose plugin. The app runs from a published image in one container (web server, queue workers, scheduler, and WebSocket server) next to a PostgreSQL container and a Valkey container.
 
 ```bash
 mkdir wag.run && cd wag.run

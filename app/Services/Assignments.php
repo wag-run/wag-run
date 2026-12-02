@@ -8,6 +8,7 @@ use App\Enums\AssignmentStatus;
 use App\Enums\AssignmentType;
 use App\Enums\NotificationKind;
 use App\Enums\WorkspaceRole;
+use App\Events\InboxChanged;
 use App\Models\Assignment;
 use App\Models\Execution;
 use App\Models\ExecutionStep;
@@ -342,6 +343,7 @@ class Assignments
             ->where('type', AssignmentNotification::class)
             ->where('data->assignment_id', $assignment->id)
             ->update(['read_at' => now()]);
+        InboxChanged::for($user);
 
         $assignment->refresh();
     }

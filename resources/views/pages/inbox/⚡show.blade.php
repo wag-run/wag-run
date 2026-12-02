@@ -1,5 +1,6 @@
 <?php
 
+use App\Events\InboxChanged;
 use App\Enums\AssignmentType;
 use App\Models\Assignment;
 use App\Models\Workspace;
@@ -34,6 +35,7 @@ new class extends Component {
             ->where('type', AssignmentNotification::class)
             ->where('data->assignment_id', $this->assignment->id)
             ->update(['read_at' => now()]);
+        InboxChanged::for(Auth::user());
 
         foreach ($this->fields as $field) {
             $this->values[$field['name']] = ($field['type'] ?? 'text') === 'checkbox' ? false : null;

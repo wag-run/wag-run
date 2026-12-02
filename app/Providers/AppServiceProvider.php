@@ -140,6 +140,7 @@ class AppServiceProvider extends ServiceProvider
     {
         DevCommands::artisan('queue:listen --queue=workflows,default --tries=1 --timeout=0', 'queue');
         DevCommands::artisan('schedule:work', 'scheduler');
+        DevCommands::artisan('reverb:start', 'reverb');
     }
 
     /**
