@@ -333,8 +333,6 @@ echo "WAG_VERSION=local" >> .env && docker compose up -d
 
 Skip `docker compose pull` while you run it, or set `WAG_VERSION` back to a release to return to the published images.
 
-The build includes any node packages installed in the checkout. See [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages).
-
 ## How the containers are locked down
 
 - Every process runs as an unprivileged user. Nothing starts as root, and the app refuses to start if you override it to run as root.
