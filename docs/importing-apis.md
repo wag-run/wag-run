@@ -55,6 +55,13 @@ Add the credential under each workspace's [Credentials](workspaces.md#credential
 On **Third-party nodes**, each imported API lists the operations it offers and the workflows that use them.
 
 - **Edit** changes the name, the base URL, and which operations are offered. A workflow that uses an operation you stop offering can't be published, and its step fails, until you offer it again.
+- **Update from a newer file**, in the Edit dialog, loads a newer version of the API's OpenAPI file. Review the changes, then save:
+    - An operation still in the file takes its new definition, such as a new path or fields, and stays offered or not as before.
+    - A new operation is marked **New** and isn't offered until you check it.
+    - An operation the file no longer has is marked **Not in the file**. It's kept, so workflows that use it keep their settings, but the API may no longer answer it.
+    - The name and base URL stay as you set them.
+
+  Operations are matched by their `operationId`, or by method and path when the file gives none, so keep those the same between versions. A field whose parameter was renamed loses the value saved in workflows.
 - **Delete** removes the API and its nodes. Workflows that use them stop working. You're asked to confirm first, with how many workflows use them.
 
 Each import, edit, and deletion is recorded in the audit log.

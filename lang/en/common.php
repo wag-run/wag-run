@@ -16,6 +16,7 @@ return [
     'credentials' => 'Credentials',
     'body' => 'Body',
     'are_you_sure' => 'Are you sure?',
+    'back' => 'Back',
     'cancel' => 'Cancel',
     'cancelled' => 'Cancelled',
     'choose' => 'Choose…',

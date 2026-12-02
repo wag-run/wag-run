@@ -199,7 +199,7 @@ new class extends Component {
     /**
      * What the file holds, to choose from before importing.
      *
-     * @var array{name?: string, auth?: string|null, warnings?: list<string>, operations?: list<array{key: string, method: string, path: string, label: string}>}
+     * @var array{name?: string, auth?: string|null, warnings?: list<string>, operations?: list<array{key: string, method: string, path: string, label: string, status?: string}>}
      */
     public array $importPreview = [];
 
@@ -218,6 +218,12 @@ new class extends Component {
      * The import being edited, or null when one is being added.
      */
     public ?int $editingImport = null;
+
+    /**
+     * Whether the import being edited is being updated from a newer file,
+     * and the file is still to be chosen.
+     */
+    public bool $choosingNewerFile = false;
 
     /**
      * The organization's imported APIs, with how many workflows use each.
@@ -269,6 +275,12 @@ new class extends Component {
         $this->importKey = (string) Str::uuid();
         Cache::put("api-import:{$this->importKey}", $document, now()->addMinutes(30));
 
+        if ($this->editingImport !== null) {
+            $this->previewNewerFile($api);
+
+            return;
+        }
+
         $this->importPreview = [
             'name' => $api['name'],
             'auth' => $this->authLabel($api['auth']['credential_type'] ?? null),
@@ -302,6 +314,52 @@ new class extends Component {
         unset($this->imports);
     }
 
+    /**
+     * Show what a newer file changes: operations still in it take their new
+     * definition and keep whether they are offered, new ones are added
+     * unchecked, and ones it no longer has are kept and marked.
+     *
+     * @param  array{auth: array<string, mixed>|null, warnings: list<string>, operations: list<array{key: string, method: string, path: string, label: string}>}  $api
+     */
+    protected function previewNewerFile(array $api): void
+    {
+        $import = Organization::current()->apiImports()->with(['operations' => fn ($query) => $query->orderBy('id')])->findOrFail($this->editingImport);
+        $existing = $import->operations->keyBy('key');
+        $inFile = array_column($api['operations'], 'key');
+        $operations = [];
+
+        foreach ($api['operations'] as $operation) {
+            $operations[] = [
+                ...array_intersect_key($operation, array_flip(['key', 'method', 'path', 'label'])),
+                'status' => $existing->has($operation['key']) ? '' : 'new',
+            ];
+        }
+
+        // Eloquent's except() goes by model ID, so filter by operation key here.
+        foreach ($import->operations->reject(fn ($operation) => in_array($operation->key, $inFile, true)) as $operation) {
+            $operations[] = [...$operation->only(['key', 'method', 'path', 'label']), 'status' => 'removed'];
+        }
+
+        $this->choosingNewerFile = false;
+        $this->importPreview = [
+            'name' => $import->name,
+            'auth' => $this->authLabel($api['auth']['credential_type'] ?? null),
+            'warnings' => $api['warnings'],
+            'operations' => $operations,
+        ];
+        $this->apiOperations = $import->operations->sortBy('id')->where('enabled', true)->pluck('key')->values()->all();
+    }
+
+    /**
+     * Switch the edit dialog to choosing a newer version of the API's file.
+     */
+    public function chooseNewerFile(): void
+    {
+        $this->authorize('org-admin');
+        $this->choosingNewerFile = true;
+        $this->resetValidation();
+    }
+
     public function editImport(int $id): void
     {
         $this->authorize('org-admin');
@@ -317,22 +375,40 @@ new class extends Component {
             'name' => $import->name,
             'auth' => $this->authLabel($import->auth['credential_type'] ?? null),
             'warnings' => [],
-            'operations' => $import->operations->map(fn ($operation) => $operation->only(['key', 'method', 'path', 'label']))->all(),
+            'operations' => $import->operations->map(fn ($operation) => [...$operation->only(['key', 'method', 'path', 'label']), 'status' => $operation->removed_upstream ? 'removed' : ''])->all(),
         ];
 
         Flux::modal('import-api')->show();
     }
 
-    public function saveEdit(): void
+    public function saveEdit(ImportedApis $apis): void
     {
         $this->authorize('org-admin');
         $this->validateApi();
 
         $import = Organization::current()->apiImports()->findOrFail($this->editingImport);
+        $changes = null;
+
+        if ($this->importKey !== null) {
+            $document = Cache::get("api-import:{$this->importKey}");
+
+            if (! is_string($document)) {
+                $this->importKey = null;
+                $this->choosingNewerFile = true;
+                throw ValidationException::withMessages(['importFile' => __('admin.third_party_nodes.read_the_file_again')]);
+            }
+
+            $changes = $apis->reimport($import, $document);
+            Cache::forget("api-import:{$this->importKey}");
+        }
+
         $import->update(['name' => $this->apiName, 'base_url' => rtrim($this->apiBaseUrl, '/')]);
         $import->operations()->update(['enabled' => false]);
         $import->operations()->whereIn('key', $this->apiOperations)->update(['enabled' => true]);
-        Audit::record('api_import.updated', $import, metadata: ['operations' => count($this->apiOperations)], label: $import->name);
+        Audit::record('api_import.updated', $import, metadata: [
+            'operations' => count($this->apiOperations),
+            ...($changes ? ['from_newer_file' => true, 'added' => $changes['added'], 'removed' => $changes['removed']] : []),
+        ], label: $import->name);
 
         Flux::modal('import-api')->close();
         Flux::toast(variant: 'success', text: __('admin.third_party_nodes.api_updated', ['name' => $import->name]));
@@ -374,7 +450,7 @@ new class extends Component {
 
     protected function resetImport(): void
     {
-        $this->reset(['importSource', 'importFile', 'importUrl', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'editingImport']);
+        $this->reset(['importSource', 'importFile', 'importUrl', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'editingImport', 'choosingNewerFile']);
         $this->resetValidation();
     }
 
@@ -576,11 +652,11 @@ new class extends Component {
         </div>
 
         <flux:modal name="import-api" class="md:w-xl" data-test="import-api-modal">
-            @if ($importPreview === [])
+            @if ($importPreview === [] || $choosingNewerFile)
                 <form wire:submit="readImport" class="space-y-6">
                     <div>
-                        <flux:heading size="lg">{{ __('admin.third_party_nodes.import_an_api') }}</flux:heading>
-                        <flux:text class="mt-1">{{ __('admin.third_party_nodes.import_help') }}</flux:text>
+                        <flux:heading size="lg">{{ $choosingNewerFile ? __('admin.third_party_nodes.update_from_newer_file') : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+                        <flux:text class="mt-1">{{ $choosingNewerFile ? __('admin.third_party_nodes.update_help') : __('admin.third_party_nodes.import_help') }}</flux:text>
                     </div>
                     <flux:radio.group wire:model.live="importSource" variant="segmented" size="sm">
                         <flux:radio value="file" :label="__('admin.third_party_nodes.upload_a_file')" />
@@ -592,13 +668,27 @@ new class extends Component {
                         <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
                     @endif
                     <div class="flex justify-end gap-2">
-                        <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
+                        @if ($choosingNewerFile)
+                            <flux:button variant="ghost" wire:click="$set('choosingNewerFile', false)">{{ __('common.back') }}</flux:button>
+                        @else
+                            <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
+                        @endif
                         <flux:button type="submit" variant="primary" data-test="read-import">{{ __('admin.third_party_nodes.read_file') }}</flux:button>
                     </div>
                 </form>
             @else
                 <form wire:submit="{{ $editingImport ? 'saveEdit' : 'saveImport' }}" class="space-y-6">
-                    <flux:heading size="lg">{{ $editingImport ? __('admin.third_party_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+                    <div class="flex flex-wrap items-start justify-between gap-2 pe-8">
+                        <flux:heading size="lg">{{ $editingImport ? __('admin.third_party_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+                        @if ($editingImport && $importKey === null)
+                            <flux:button size="sm" variant="subtle" icon="arrow-path" wire:click="chooseNewerFile" data-test="choose-newer-file">{{ __('admin.third_party_nodes.update_from_newer_file') }}</flux:button>
+                        @endif
+                    </div>
+                    @if ($editingImport && $importKey !== null)
+                        <flux:callout icon="information-circle" data-test="newer-file-read">
+                            <flux:callout.text>{{ __('admin.third_party_nodes.newer_file_read') }}</flux:callout.text>
+                        </flux:callout>
+                    @endif
 
                     @if (($importPreview['warnings'] ?? []) !== [])
                         <flux:callout variant="warning" icon="exclamation-triangle" data-test="import-warnings">
@@ -635,7 +725,16 @@ new class extends Component {
                                 <label wire:key="operation-{{ $operation['key'] }}" class="flex cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                                     <flux:checkbox wire:model="apiOperations" :value="$operation['key']" class="mt-0.5" />
                                     <span class="min-w-0">
-                                        <span class="block text-sm text-zinc-800 dark:text-white">{{ $operation['label'] }}</span>
+                                        <span class="flex flex-wrap items-center gap-1.5 text-sm text-zinc-800 dark:text-white">
+                                            {{ $operation['label'] }}
+                                            @if (($operation['status'] ?? '') === 'new')
+                                                <flux:badge size="sm" data-test="operation-new">{{ __('admin.third_party_nodes.operation_new') }}</flux:badge>
+                                            @elseif (($operation['status'] ?? '') === 'removed')
+                                                <flux:tooltip :content="__('admin.third_party_nodes.operation_removed_help')">
+                                                    <flux:badge size="sm" color="amber" data-test="operation-removed">{{ __('admin.third_party_nodes.operation_removed') }}</flux:badge>
+                                                </flux:tooltip>
+                                            @endif
+                                        </span>
                                         <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
                                     </span>
                                 </label>
