@@ -17,6 +17,7 @@
         "laravel/framework": "^13.17",
         "laravel/mcp": "^1.2",
         "laravel/passport": "^13.12",
+        "laravel/reverb": "^1.14",
         "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.0",
         "livewire/blaze": "^1.0",

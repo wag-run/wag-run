@@ -69,6 +69,7 @@ ENV VERSION=$VERSION \
     APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
+    BROADCAST_CONNECTION=reverb \
     DB_CONNECTION=sqlite \
     DB_DATABASE=/var/www/html/storage/database/database.sqlite \
     APP_CONFIG_CACHE=/tmp/cache/config.php \

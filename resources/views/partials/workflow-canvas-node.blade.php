@@ -22,6 +22,13 @@
     <template x-if="! node.data.isTrigger">
         <div x-flow-handle:target.left="'in'"></div>
     </template>
+    <div class="absolute -end-2 -top-2.5 flex -space-x-1.5" data-test="node-editors">
+        <template x-for="person in $store.presence.on(node.id)" :key="person.id">
+            <flux:avatar size="xs" circle class="ring-2 ring-white dark:ring-zinc-900" x-bind:title="{{ \Illuminate\Support\Js::from(__('workflows.edit.name_is_editing')) }}.replace(':name', person.name)">
+                <span x-text="person.initials"></span>
+            </flux:avatar>
+        </template>
+    </div>
     <div class="wag-node-header">
         <span class="wag-node-icon" x-html="node.data.iconHtml"></span>
         <div class="min-w-0">

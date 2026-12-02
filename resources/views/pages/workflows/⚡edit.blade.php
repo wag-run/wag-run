@@ -24,8 +24,11 @@ use App\Engine\Redactor;
 use App\Enums\ConcurrencyPolicy;
 use App\Enums\NodeKind;
 use App\Enums\ValueType;
+use App\Events\EditorFocusChanged;
+use App\Exceptions\DraftChanged;
 use App\Models\ExecutionStep;
 use App\Models\Organization;
+use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowTrigger;
 use App\Models\WorkflowVersion;
@@ -41,6 +44,7 @@ use ArtisanFlow\WireFlow\View\Components\WireFlow;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Blade;
+use Illuminate\Support\Js;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Livewire\Attributes\Computed;
@@ -58,6 +62,32 @@ new class extends Component {
     public Workflow $workflow;
 
     public ?string $selected = null;
+
+    /**
+     * The draft revision the canvas shows. Behind the saved one, someone
+     * else has changed the draft since.
+     */
+    #[Locked]
+    public int $seenRevision = 0;
+
+    /**
+     * Who changed the draft behind this editor, kept once this editor saves
+     * on top of their change: a user ID, or an empty string when unknown.
+     */
+    #[Locked]
+    public ?string $changedById = null;
+
+    /**
+     * The selected node as it was when its settings were loaded.
+     */
+    #[Locked]
+    public ?string $selectedFingerprint = null;
+
+    /**
+     * The workflow settings as they were when the form was loaded.
+     */
+    #[Locked]
+    public string $settingsFingerprint = '';
 
     /**
      * The result of connecting an account from a node, shown once after the provider sends the person back.
@@ -185,14 +215,8 @@ new class extends Component {
     {
         session()->forget([$this->historyKey('undo'), $this->historyKey('redo')]);
         $this->hasClipboard = session()->has(self::CLIPBOARD_KEY);
-        $this->name = $this->workflow->name;
-        $this->description = (string) $this->workflow->description;
-        $this->concurrency = $this->workflow->concurrency->value;
-        $this->enabled = $this->workflow->is_enabled;
-        $this->customRetention = $this->workflow->retention_days !== null;
-        $this->retentionDays = $this->workflow->retention_days ?? $this->workspace->effectiveRetentionDays();
-        $this->customRunLimit = $this->workflow->max_runs_per_minute !== null;
-        $this->maxRunsPerMinute = $this->workflow->max_runs_per_minute ?? $this->workflow->workspace->organization->max_runs_per_minute ?? \App\Engine\Engine::DEFAULT_MAX_RUNS_PER_MINUTE;
+        $this->seenRevision = $this->workflow->draft_revision;
+        $this->reloadSettings();
 
         if (session()->has('oauth_status') || session()->has('oauth_error')) {
             $this->connectionResult = session()->has('oauth_error')
@@ -203,6 +227,151 @@ new class extends Component {
         if (is_string($node = session('editor_select_node'))) {
             $this->selectNode($node);
         }
+    }
+
+    /**
+     * Fill the workflow settings form from the saved workflow.
+     */
+    public function reloadSettings(): void
+    {
+        $this->name = $this->workflow->name;
+        $this->description = (string) $this->workflow->description;
+        $this->concurrency = $this->workflow->concurrency->value;
+        $this->enabled = $this->workflow->is_enabled;
+        $this->customRetention = $this->workflow->retention_days !== null;
+        $this->retentionDays = $this->workflow->retention_days ?? $this->workspace->effectiveRetentionDays();
+        $this->customRunLimit = $this->workflow->max_runs_per_minute !== null;
+        $this->maxRunsPerMinute = $this->workflow->max_runs_per_minute ?? $this->workflow->workspace->organization->max_runs_per_minute ?? \App\Engine\Engine::DEFAULT_MAX_RUNS_PER_MINUTE;
+        $this->settingsFingerprint = $this->fingerprintSettings();
+        $this->resetValidation();
+    }
+
+    protected function fingerprintSettings(): string
+    {
+        return md5(json_encode($this->workflow->only(['name', 'description', 'concurrency', 'is_enabled', 'retention_days', 'max_runs_per_minute'])));
+    }
+
+    /**
+     * Whether someone else has changed the draft since the canvas loaded it.
+     */
+    public function draftIsBehind(): bool
+    {
+        return $this->workflow->draft_revision !== $this->seenRevision;
+    }
+
+    /**
+     * The person whose change to the draft this editor has not shown yet.
+     */
+    protected function changedBy(): ?User
+    {
+        return $this->changedById === null ? $this->workflow->draftUpdatedBy : User::find($this->changedById);
+    }
+
+    /**
+     * The toolbar's notice that the draft has changed, naming who changed it.
+     */
+    public function draftChangedLabel(): string
+    {
+        $editor = $this->changedBy();
+
+        return match (true) {
+            $editor === null => __('workflows.edit.changed_by_someone_else_reload'),
+            $editor->is(Auth::user()) => __('workflows.edit.changed_in_another_tab_reload'),
+            default => __('workflows.edit.changed_by_name_reload', ['name' => $editor->name]),
+        };
+    }
+
+    /**
+     * Show the saved draft: the canvas, and the selected node's settings
+     * unless nobody else touched that node, so what was typed there stays.
+     */
+    public function reloadDraft(): void
+    {
+        $this->seenRevision = $this->workflow->draft_revision;
+        $this->changedById = null;
+        session()->forget([$this->historyKey('undo'), $this->historyKey('redo')]);
+        $this->refreshHistoryState();
+        $this->reloadCanvas();
+        $this->publishErrors = [];
+
+        if ($this->selected === null) {
+            return;
+        }
+
+        if (! $this->graph->has($this->selected)) {
+            $this->deselect();
+        } elseif (! $this->selectedNodeIsCurrent()) {
+            $this->selectNode($this->selected);
+        }
+    }
+
+    /**
+     * Catch up with a draft that someone else changed, when the editor
+     * hears of it over the socket.
+     */
+    public function syncDraft(): void
+    {
+        if (! $this->draftIsBehind()) {
+            $this->skipRender();
+
+            return;
+        }
+
+        $this->reloadDraft();
+    }
+
+    /**
+     * Tell the others on this workflow which node's settings this person
+     * has open. People who can only view it are not announced.
+     */
+    #[Renderless]
+    public function announceFocus(): void
+    {
+        if ($this->canEdit) {
+            EditorFocusChanged::dispatch($this->workflow->id, Auth::id(), $this->selected);
+        }
+    }
+
+    /**
+     * Tell the person that what they did was not done, because the draft or
+     * the node has changed, and offer to reload.
+     */
+    protected function refuseAsChanged(string $message): void
+    {
+        $editor = $this->changedBy();
+
+        $this->dispatch('wag-draft-changed',
+            title: $editor && ! $editor->is(Auth::user()) ? __('workflows.edit.name_changed_this_draft', ['name' => $editor->name]) : __('workflows.edit.this_draft_has_changed'),
+            message: $message,
+        );
+    }
+
+    /**
+     * Refuse an action that would undo or publish changes the person has
+     * not seen. True when it was refused.
+     */
+    protected function refusedWhileBehind(): bool
+    {
+        if (! $this->draftIsBehind()) {
+            return false;
+        }
+
+        $this->refuseAsChanged(__('workflows.edit.draft_changed_so_not_done'));
+
+        return true;
+    }
+
+    protected function fingerprintNode(?GraphNode $node): ?string
+    {
+        return $node ? md5(json_encode([$node->type, $node->name, $node->config, $node->retry, $node->errorPath, $node->waitForAll, $node->masking])) : null;
+    }
+
+    /**
+     * Whether the selected node is still as it was when its settings loaded.
+     */
+    protected function selectedNodeIsCurrent(): bool
+    {
+        return $this->selected !== null && $this->selectedFingerprint === $this->fingerprintNode($this->selectedNode());
     }
 
     /**
@@ -758,7 +927,14 @@ new class extends Component {
         }
 
         $node = $this->graph->node($nodeId);
+        $focusMoved = $this->selected !== $nodeId;
         $this->selected = $nodeId;
+        $this->selectedFingerprint = $this->fingerprintNode($node);
+
+        if ($focusMoved) {
+            $this->announceFocus();
+        }
+
         $this->nodeName = $node->name;
         $this->retry = [
             'max_retries' => $node->retry['max_retries'] ?? 0,
@@ -966,8 +1142,14 @@ new class extends Component {
 
     public function deselect(): void
     {
+        $focusMoved = $this->selected !== null;
         $this->selected = null;
         $this->form = [];
+
+        if ($focusMoved) {
+            $this->announceFocus();
+        }
+
         $this->dispatch('wag-node-deselected');
     }
 
@@ -1309,6 +1491,12 @@ new class extends Component {
     {
         $this->authorize('edit-workflows', $this->workspace);
 
+        if ($this->settingsFingerprint !== $this->fingerprintSettings()) {
+            $this->dispatch('wag-settings-changed');
+
+            return;
+        }
+
         if ($this->enabled !== $this->workflow->is_enabled) {
             $this->authorize('publish-workflows', $this->workspace);
         }
@@ -1345,12 +1533,17 @@ new class extends Component {
             }
         }
 
+        $this->settingsFingerprint = $this->fingerprintSettings();
         Flux::toast(variant: 'success', text: __('workflows.edit.workflow_settings_saved'));
     }
 
     public function publish(Workflows $workflows): void
     {
         $this->authorize('publish-workflows', $this->workspace);
+
+        if ($this->refusedWhileBehind()) {
+            return;
+        }
 
         try {
             $version = $workflows->publish($this->workflow, Auth::user());
@@ -1374,7 +1567,7 @@ new class extends Component {
     {
         $this->authorize('edit-workflows', $this->workspace);
 
-        if (! $this->workflow->publishedVersion || ! $this->workflow->hasUnpublishedChanges()) {
+        if (! $this->workflow->publishedVersion || ! $this->workflow->hasUnpublishedChanges() || $this->refusedWhileBehind()) {
             return;
         }
 
@@ -1383,6 +1576,7 @@ new class extends Component {
 
         $workflows->discardDraft($this->workflow);
         $this->workflow->refresh();
+        $this->seenRevision = $this->workflow->draft_revision;
         unset($this->graph, $this->canvas);
         $this->refreshHistoryState();
         $this->reloadCanvas();
@@ -1401,10 +1595,17 @@ new class extends Component {
     {
         $this->authorize('publish-workflows', $this->workspace);
 
+        if ($this->refusedWhileBehind()) {
+            Flux::modal('versions')->close();
+
+            return;
+        }
+
         $target = $this->workflow->versions()->findOrFail($versionId);
         $version = $workflows->rollback($this->workflow, $target, Auth::user());
 
         $this->workflow->refresh();
+        $this->seenRevision = $this->workflow->draft_revision;
         unset($this->graph, $this->versions, $this->canvas);
         $this->deselect();
         $this->reloadCanvas();
@@ -1417,6 +1618,12 @@ new class extends Component {
         $this->authorize('edit-workflows', $this->workspace);
 
         $node = $this->selectedNode();
+
+        if ($this->selected !== null && ! $this->selectedNodeIsCurrent()) {
+            $this->refuseAsChanged($node ? __('workflows.edit.node_changed_so_not_saved') : __('workflows.edit.node_deleted_so_not_saved'));
+
+            return;
+        }
 
         if (! $node || ! $this->definition) {
             return;
@@ -1501,8 +1708,33 @@ new class extends Component {
             session()->forget($this->historyKey('redo'));
         }
 
-        app(Workflows::class)->saveDraft($this->workflow, $graph);
+        $wasBehind = $this->draftIsBehind();
+        $nodeWasCurrent = $this->selectedNodeIsCurrent();
+
+        if ($wasBehind) {
+            $this->changedById ??= (string) $this->workflow->draft_updated_by;
+        }
+
+        try {
+            app(Workflows::class)->saveDraft($this->workflow, $graph, Auth::user());
+        } catch (DraftChanged) {
+            $this->workflow->refresh();
+            unset($this->graph, $this->canvas, $this->picker, $this->startingValuePicker);
+            $this->refuseAsChanged(__('workflows.edit.draft_changed_so_not_done'));
+
+            return;
+        }
+
         unset($this->graph, $this->canvas, $this->picker, $this->startingValuePicker);
+
+        if (! $wasBehind) {
+            $this->seenRevision = $this->workflow->draft_revision;
+        }
+
+        if ($nodeWasCurrent) {
+            $this->selectedFingerprint = $this->fingerprintNode($this->selectedNode());
+        }
+
         $this->refreshHistoryState();
     }
 
@@ -1537,7 +1769,7 @@ new class extends Component {
 
         $entries = session($this->historyKey($from), []);
 
-        if ($entries === []) {
+        if ($entries === [] || $this->refusedWhileBehind()) {
             return;
         }
 
@@ -1596,7 +1828,10 @@ new class extends Component {
 }; ?>
 
 <div class="-m-6 flex h-screen flex-col lg:-m-8" x-data="wagEditorShortcuts(@js($this->canEdit), @js(['one' => __('workflows.edit.delete_node_question'), 'many' => __('workflows.edit.delete_count_nodes_question'), 'message' => __('workflows.edit.delete_nodes_message'), 'confirm' => __('workflows.edit.delete')]))" data-editor-root
-    x-on:wag-open-node="$wire.selectNode($event.detail.id); $store.editorLayout.showSettingsForNode()" x-on:wag-node-deselected.window="$store.editorLayout.nodeDeselected()" x-on:keydown.window="onKeydown($event)">
+    x-on:wag-open-node="$wire.selectNode($event.detail.id); $store.editorLayout.showSettingsForNode()" x-on:wag-node-deselected.window="$store.editorLayout.nodeDeselected()"
+    x-on:wag-draft-changed.window="$confirm({ title: $event.detail.title, message: $event.detail.message, confirm: @js(__('workflows.edit.reload_draft')), danger: false }).then((ok) => ok && $wire.reloadDraft())"
+    x-on:wag-settings-changed.window="$confirm({ title: @js(__('workflows.edit.these_settings_have_changed')), message: @js(__('workflows.edit.settings_changed_so_not_saved')), confirm: @js(__('workflows.edit.reload_settings')), danger: false }).then((ok) => ok && $wire.reloadSettings())"
+    x-on:keydown.window="onKeydown($event)">
     {{-- Top bar --}}
     <div class="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:button size="sm" variant="ghost" icon="arrow-left" :href="route('workspaces.workflows', $workspace)" wire:navigate :aria-label="__('workflows.edit.back_to_workflows')" />
@@ -1613,13 +1848,35 @@ new class extends Component {
                     data-test="discard-draft">{{ __('workflows.edit.discard_draft') }}</flux:button>
             @endif
         @endif
+        @if ($this->draftIsBehind())
+            <flux:badge as="button" size="sm" color="amber" icon="arrow-path" wire:click="reloadDraft" data-test="draft-changed-badge">{{ $this->draftChangedLabel() }}</flux:badge>
+        @endif
         <flux:text class="text-xs" wire:loading.remove wire:target="moveNode,onConnect,nodesChanged,edgesChanged,form,nodeName,saveNodeId,retry,retryEnabled,errorPath,waitForAll,addNode,undo,redo,cutNodes,pasteNodes,discardDraft">
-            {{ $workflow->draft_updated_at ? __('workflows.edit.draft_saved_time', ['time' => $workflow->draft_updated_at->diffForHumans()]) : '' }}
+            @if ($workflow->draft_updated_at && $workflow->draftUpdatedBy && ! $workflow->draftUpdatedBy->is(auth()->user()))
+                {{ __('workflows.edit.draft_saved_time_by_name', ['time' => $workflow->draft_updated_at->diffForHumans(), 'name' => $workflow->draftUpdatedBy->name]) }}
+            @else
+                {{ $workflow->draft_updated_at ? __('workflows.edit.draft_saved_time', ['time' => $workflow->draft_updated_at->diffForHumans()]) : '' }}
+            @endif
         </flux:text>
         <flux:text class="text-xs" wire:loading wire:target="moveNode,onConnect,nodesChanged,edgesChanged,form,nodeName,saveNodeId,retry,retryEnabled,errorPath,waitForAll,addNode,undo,redo,cutNodes,pasteNodes,discardDraft">{{ __('workflows.edit.saving') }}</flux:text>
 
         <flux:spacer />
 
+        <div class="flex items-center -space-x-1.5" x-data="wagPresence({{ Js::from($workflow->id) }}, {{ Js::from(auth()->id()) }})" x-show="$store.presence.people.length" x-cloak data-test="presence">
+            <template x-for="person in $store.presence.people.slice(0, 4)" :key="person.id">
+                <flux:avatar size="xs" circle class="ring-2 ring-white dark:ring-zinc-900" x-bind:title="person.view_only ? {{ Js::from(__('workflows.edit.name_view_only')) }}.replace(':name', person.name) : person.name" x-bind:data-view-only="person.view_only">
+                    <span x-text="person.initials"></span>
+                    <x-slot:badge circle color="zinc" position="bottom right" variant="outline" class="flex items-center justify-center" x-show="person.view_only">
+                        <flux:icon.eye variant="micro" class="size-2.5 text-white" />
+                    </x-slot:badge>
+                </flux:avatar>
+            </template>
+            <template x-if="$store.presence.people.length > 4">
+                <flux:avatar size="xs" circle class="ring-2 ring-white dark:ring-zinc-900" x-bind:title="$store.presence.people.slice(4).map((person) => person.name).join(', ')">
+                    <span x-text="'+' + ($store.presence.people.length - 4)"></span>
+                </flux:avatar>
+            </template>
+        </div>
         @if ($this->canEdit)
             <flux:button.group>
                 <flux:button size="sm" icon="arrow-uturn-left" wire:click="undo" :disabled="! $canUndo" :tooltip="__('workflows.edit.undo_shortcut')" :aria-label="__('workflows.edit.undo')" data-test="undo-button" />
