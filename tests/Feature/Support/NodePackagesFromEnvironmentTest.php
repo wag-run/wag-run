@@ -40,13 +40,14 @@ class NodePackagesFromEnvironmentTest extends TestCase
 
     /**
      * Stand in for Composer: asked what a repository holds, it names
-     * $inRepository; an update that succeeds leaves an autoloader behind.
+     * $inRepository; an update that succeeds leaves behind an autoloader
+     * and a record of every package asked for, of the given type.
      *
      * @param  list<string>  $inRepository
      */
-    private function fakeComposer(bool $succeeds = true, array $inRepository = ['acme/wag-nodes']): void
+    private function fakeComposer(bool $succeeds = true, array $inRepository = ['acme/wag-nodes'], string $type = NodePackageInstaller::PACKAGE_TYPE): void
     {
-        Process::fake(function (PendingProcess $process) use ($succeeds, $inRepository) {
+        Process::fake(function (PendingProcess $process) use ($succeeds, $inRepository, $type) {
             if (! $succeeds) {
                 return Process::result(errorOutput: 'Could not find package.', exitCode: 2);
             }
@@ -55,8 +56,13 @@ class NodePackagesFromEnvironmentTest extends TestCase
                 return Process::result((string) json_encode(['available' => array_map(fn (string $name) => ['name' => $name], $inRepository)]));
             }
 
-            File::ensureDirectoryExists("{$process->path}/vendor");
+            $asked = array_keys(json_decode(File::get("{$process->path}/composer.json"), true)['require']);
+
+            File::ensureDirectoryExists("{$process->path}/vendor/composer");
             File::put("{$process->path}/vendor/autoload.php", '<?php');
+            File::put("{$process->path}/vendor/composer/installed.json", (string) json_encode([
+                'packages' => array_map(fn (string $name) => ['name' => $name, 'type' => $type], $asked),
+            ]));
 
             return Process::result();
         });
@@ -165,6 +171,21 @@ class NodePackagesFromEnvironmentTest extends TestCase
         $this->artisan('node-packages:install')->assertFailed()->expectsOutputToContain('holds one Composer package');
 
         $this->assertDirectoryDoesNotExist($this->path);
+        $this->assertDirectoryDoesNotExist("{$this->path}-next");
+    }
+
+    public function test_a_package_that_is_not_a_node_package_is_refused(): void
+    {
+        $this->fakeComposer();
+        config(['workflows.node_packages.install' => 'acme/wag-nodes']);
+        app(NodePackageInstaller::class)->install();
+
+        $this->fakeComposer(type: 'library');
+        config(['workflows.node_packages.install' => 'acme/wag-nodes laravel/telescope']);
+
+        $this->artisan('node-packages:install')->assertFailed()->expectsOutputToContain('is not a node package');
+
+        $this->assertSame(['acme/wag-nodes' => '*'], json_decode(File::get("{$this->path}/composer.json"), true)['require']);
         $this->assertDirectoryDoesNotExist("{$this->path}-next");
     }
 

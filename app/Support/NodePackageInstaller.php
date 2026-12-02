@@ -21,6 +21,12 @@ class NodePackageInstaller
 
     public const CONSTRAINT_PATTERN = '/^[A-Za-z0-9.^~*<>=|,@ -]+$/';
 
+    /**
+     * The Composer package type a node package declares. Anything else
+     * listed in WAG_CUSTOM_NODES is refused.
+     */
+    public const PACKAGE_TYPE = 'wag-node-package';
+
     public const REPOSITORY_PATTERN = '/^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[A-Za-z0-9._~\/-]+$/';
 
     /**
@@ -185,6 +191,7 @@ class NodePackageInstaller
             $this->files->put("{$next}/composer.json", (string) json_encode($this->manifest($require, $repositories, $shipped), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
             $this->composer($next, ['update', '--no-dev', '--no-scripts', '--no-progress', '--optimize-autoloader']);
+            $this->refuseOtherPackages(array_keys($require), $next);
         } catch (RuntimeException $e) {
             $this->files->deleteDirectory($next);
 
@@ -197,6 +204,26 @@ class NodePackageInstaller
         $this->installed = array_keys($require);
 
         return 'installed';
+    }
+
+    /**
+     * Only node packages may be installed this way. The packages they
+     * depend on are not checked.
+     *
+     * @param  list<string>  $names  the packages that were asked for
+     *
+     * @throws RuntimeException naming the first one that isn't a node package
+     */
+    protected function refuseOtherPackages(array $names, string $workingPath): void
+    {
+        $installed = json_decode((string) $this->files->get("{$workingPath}/vendor/composer/installed.json"), true)['packages'] ?? [];
+        $types = array_column($installed, 'type', 'name');
+
+        foreach ($names as $name) {
+            if (($types[$name] ?? null) !== self::PACKAGE_TYPE) {
+                throw new RuntimeException("[{$name}] is not a node package: its composer.json must say \"type\": \"".self::PACKAGE_TYPE.'".');
+            }
+        }
     }
 
     /**

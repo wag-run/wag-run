@@ -358,6 +358,7 @@ Each entry is one of two things:
 Leave the version out to take the newest release. A repository with no tagged release needs its branch, such as `#dev-main`. When the app starts, it downloads the packages into the storage volume and loads them. They appear under [Third-party nodes](administration.md#third-party-nodes) in Org settings, marked **Manually installed**, and are always enabled.
 
 - **Only install packages you trust.** A node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
+- **Only node packages can be installed.** Each package you list must declare the type `wag-node-package` in its `composer.json`. Anything else is refused, and the packages you had stay as they were. The check is on what you list, not on what those packages depend on.
 - **A Git address must be https** and its repository must hold one Composer package. For a private repository, set Composer's own [`COMPOSER_AUTH`](https://getcomposer.org/doc/03-cli.md#composer-auth) variable.
 - **An unchanged list installs nothing.** The app downloads only when the list changes or wag.run is upgraded, so an ordinary restart doesn't need the internet.
 - **A failed install doesn't stop the app.** It logs the reason and starts with the packages it already had. Workflows that use a package that isn't there fail at that step. Check the log after changing the list: `docker compose logs app`.

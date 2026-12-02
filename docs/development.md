@@ -147,13 +147,13 @@ Create the package in `packages/`, as in [Developing a package locally](#develop
 mkdir -p packages/acme-nodes/src
 ```
 
-Give it a `packages/acme-nodes/composer.json` that names its service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
+Give it a `packages/acme-nodes/composer.json` with the type `wag-node-package`, which a self-hosted install checks for before it installs a package. It also names the package's service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
 
 ```json
 {
     "name": "acme/wag-nodes",
     "description": "Acme helpdesk nodes for wag.run.",
-    "type": "library",
+    "type": "wag-node-package",
     "require": {
         "php": "^8.4"
     },
