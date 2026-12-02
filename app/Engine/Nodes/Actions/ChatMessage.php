@@ -10,8 +10,6 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
-use App\Support\AddressAllowlist;
-use App\Support\NetworkGuard;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
@@ -24,8 +22,6 @@ use RuntimeException;
  */
 class ChatMessage extends Node
 {
-    public function __construct(protected NetworkGuard $guard) {}
-
     public static function type(): string
     {
         return 'core.chat_message';
@@ -93,14 +89,9 @@ class ChatMessage extends Node
         }
 
         try {
-            $target = $this->guard->check($url, new AddressAllowlist($context->workspace()->internal_allowlist ?? []));
-            $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-
-            $response = Http::timeout(30)
-                ->withOptions([
-                    'allow_redirects' => false,
-                    'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]],
-                ])
+            $response = Http::guarded($context->workspace())
+                ->timeout(30)
+                ->withOptions(['allow_redirects' => false])
                 ->post($url, $this->payload($service, $message));
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('nodes.chat_message.could_not_reach', ['message' => $e->getMessage()]));

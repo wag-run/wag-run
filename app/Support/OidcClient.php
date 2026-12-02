@@ -29,8 +29,6 @@ class OidcClient
 {
     protected const CLOCK_SKEW_SECONDS = 120;
 
-    public function __construct(protected NetworkGuard $guard) {}
-
     /**
      * The provider's discovery document, cached for an hour.
      *
@@ -43,11 +41,14 @@ class OidcClient
         static::assertSecureIssuer($provider->normalizedIssuer());
 
         return Cache::remember('oidc:discovery:'.sha1($provider->normalizedIssuer()), now()->addHour(), function () use ($provider) {
+            $url = $provider->normalizedIssuer().'/.well-known/openid-configuration';
+
             try {
-                $url = $provider->normalizedIssuer().'/.well-known/openid-configuration';
                 $response = $this->request($url)->get($url);
             } catch (ConnectionException) {
                 throw new RuntimeException(__('oidc.could_not_reach_name', ['name' => $provider->name]));
+            } catch (RuntimeException) {
+                throw static::notOnTheInternet($url);
             }
 
             $document = $response->successful() ? $response->json() : null;
@@ -113,8 +114,9 @@ class OidcClient
     {
         $document = $this->discover($provider);
 
+        $tokenEndpoint = (string) $document['token_endpoint'];
+
         try {
-            $tokenEndpoint = (string) $document['token_endpoint'];
             $response = $this->request($tokenEndpoint)->asForm()
                 ->withBasicAuth(rawurlencode($provider->client_id), rawurlencode($provider->client_secret))
                 ->post($tokenEndpoint, [
@@ -125,6 +127,8 @@ class OidcClient
                 ]);
         } catch (ConnectionException) {
             throw new RuntimeException(__('oidc.could_not_reach_name', ['name' => $provider->name]));
+        } catch (RuntimeException) {
+            throw static::notOnTheInternet($tokenEndpoint);
         }
 
         $tokens = $response->json();
@@ -217,25 +221,19 @@ class OidcClient
      * nor a redirect can send it somewhere else. A self-hosted install often
      * runs its provider on its own network, so it isn't checked.
      *
-     * @throws RuntimeException when the URL doesn't reach a public address
+     * Sending a checked request throws a RuntimeException when the URL
+     * doesn't reach a public address.
      */
     protected function request(string $url): PendingRequest
     {
         $request = Http::timeout(10)->acceptJson();
 
-        if (config('app.self_hosted')) {
-            return $request;
-        }
+        return config('app.self_hosted') ? $request : $request->guarded()->withOptions(['allow_redirects' => false]);
+    }
 
-        try {
-            $target = $this->guard->check($url, new AddressAllowlist([]));
-        } catch (RuntimeException) {
-            throw new RuntimeException(__('oidc.host_is_not_on_the_internet', ['host' => (string) parse_url($url, PHP_URL_HOST)]));
-        }
-
-        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-
-        return $request->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]]);
+    protected static function notOnTheInternet(string $url): RuntimeException
+    {
+        return new RuntimeException(__('oidc.host_is_not_on_the_internet', ['host' => (string) parse_url($url, PHP_URL_HOST)]));
     }
 
     protected function scopes(OidcProvider $provider): string

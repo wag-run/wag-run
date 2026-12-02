@@ -13,8 +13,6 @@ use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowFiles;
-use App\Support\AddressAllowlist;
-use App\Support\NetworkGuard;
 use App\Support\RunChain;
 use GuzzleHttp\Exception\RequestException;
 use GuzzleHttp\Psr7\Uri;
@@ -42,8 +40,6 @@ class HttpRequest extends Node
     public const MAX_REDIRECTS = 5;
 
     public const MAX_BODY_BYTES = 1_048_576;
-
-    public function __construct(protected NetworkGuard $guard) {}
 
     public static function type(): string
     {
@@ -120,7 +116,6 @@ class HttpRequest extends Node
     {
         $method = strtoupper((string) $context->input('method', 'GET'));
         $url = trim((string) $context->input('url'));
-        $allowlist = new AddressAllowlist($context->workspace()->internal_allowlist ?? []);
         $options = $this->bodyOptions($context);
 
         if ($options instanceof NodeResult) {
@@ -146,7 +141,7 @@ class HttpRequest extends Node
         }
 
         try {
-            return $this->send($context, $method, $url, $allowlist, $options, $download);
+            return $this->send($context, $method, $url, $options, $download);
         } finally {
             if ($download !== null && is_file($download)) {
                 @unlink($download);
@@ -157,16 +152,16 @@ class HttpRequest extends Node
     /**
      * @param  array<string, mixed>  $options
      */
-    protected function send(NodeContext $context, string $method, string $url, AddressAllowlist $allowlist, array $options, ?string $download): NodeResult
+    protected function send(NodeContext $context, string $method, string $url, array $options, ?string $download): NodeResult
     {
         $originHost = strtolower((string) parse_url($url, PHP_URL_HOST));
         $originIsSecure = strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
 
         try {
             for ($hop = 0; ; $hop++) {
-                $target = $this->guard->check($url, $allowlist);
-                $trusted = $target['host'] === $originHost && (! $originIsSecure || strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https');
-                $response = $this->request($context, $target, $trusted, $hop === 0)->send($method, $url, $options);
+                $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+                $trusted = $host === $originHost && (! $originIsSecure || strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https');
+                $response = $this->request($context, $host, $trusted, $hop === 0)->send($method, $url, $options);
 
                 if (! $context->input('follow_redirects', true) || ! $response->redirect() || ! $response->header('Location')) {
                     break;
@@ -209,23 +204,20 @@ class HttpRequest extends Node
     }
 
     /**
-     * @param  array{host: string, port: int, ip: string}  $target
      * @param  bool  $trusted  whether this hop may get the authentication and the node's headers
      * @param  bool  $firstHop  whether this is the request to the URL itself, not a redirect
      */
-    protected function request(NodeContext $context, array $target, bool $trusted = true, bool $firstHop = true): PendingRequest
+    protected function request(NodeContext $context, string $host, bool $trusted = true, bool $firstHop = true): PendingRequest
     {
-        $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-
-        $request = Http::timeout(max(1, min(300, (int) $context->input('timeout', 30))))
+        $request = Http::guarded($context->workspace())
+            ->timeout(max(1, min(300, (int) $context->input('timeout', 30))))
             ->withOptions([
                 'allow_redirects' => false,
                 'verify' => ! $context->input('allow_insecure', false),
-                'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]],
             ])
             ->withHeaders($trusted ? array_filter((array) $context->input('headers', []), fn ($value, $key) => $key !== '', ARRAY_FILTER_USE_BOTH) : []);
 
-        if (RunChain::isOwnHost($target['host'])) {
+        if (RunChain::isOwnHost($host)) {
             $request->withHeaders([RunChain::HEADER => RunChain::headerFor($context->execution)]);
         }
 

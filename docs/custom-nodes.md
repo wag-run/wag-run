@@ -251,12 +251,18 @@ Outputs are a description for the editor. Nothing checks that `execute()` return
 Node classes are built by Laravel's container, so a constructor can ask for services:
 
 ```php
-public function __construct(protected NetworkGuard $guard) {}
+public function __construct(protected OAuthConnections $connections) {}
 ```
 
 ### Calling addresses people type in
 
-If the address your node calls comes from a setting, check it with `App\Support\NetworkGuard` first, as the HTTP call and Chat message nodes do. It blocks private, loopback, and link-local addresses unless the workspace's allowlist permits them. See `ChatMessage::execute()` for the pattern. A fixed public address, as in the example above, doesn't need it.
+If the address your node calls comes from a setting, send the request with `Http::guarded()`, as the HTTP call and Chat message nodes do:
+
+```php
+$response = Http::guarded($context->workspace())->post($url, $payload);
+```
+
+It blocks private, loopback, and link-local addresses unless the workspace's allowlist permits them, and connects to the address it checked, so DNS can't send the request somewhere else. A blocked address throws a `RuntimeException` when the request is sent. A fixed public address, as in the example above, doesn't need it.
 
 ## What `execute()` can return
 

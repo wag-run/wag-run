@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Concerns\HasSettings;
 use App\Enums\WorkspaceRole;
+use App\Support\AddressAllowlist;
 use Database\Factories\WorkspaceFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\RouteKey;
@@ -76,6 +77,14 @@ class Workspace extends Model
     public function effectiveRetentionDays(): ?int
     {
         return $this->retention_days ?? $this->organization->default_retention_days;
+    }
+
+    /**
+     * The internal addresses this workspace's workflows may call.
+     */
+    public function addressAllowlist(): AddressAllowlist
+    {
+        return new AddressAllowlist($this->internal_allowlist ?? []);
     }
 
     /**
