@@ -200,7 +200,7 @@ class ImportedApisScreenTest extends TestCase
         $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
         $palette = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])->instance()->palette();
 
-        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($palette['Triggers › Other apps › Acme Helpdesk']['items'], 'type'));
+        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($palette['Triggers › Acme Helpdesk']['items'], 'type'));
         $this->assertArrayNotHasKey('Acme Helpdesk', $palette, 'no operation is offered as an action');
     }
 }

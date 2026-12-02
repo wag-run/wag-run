@@ -67,7 +67,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function paletteGroup(): array
     {
-        return [__('common.triggers'), __('common.other_apps'), $this->operation->import->name];
+        return [__('common.triggers'), $this->operation->import->name];
     }
 
     public function icon(): string

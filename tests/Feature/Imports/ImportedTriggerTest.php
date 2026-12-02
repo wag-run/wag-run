@@ -97,7 +97,7 @@ class ImportedTriggerTest extends TestCase
         $node = app(NodeRegistry::class)->make($this->triggerType($this->helpdesk, 'list_tickets'));
 
         $this->assertSame('New item in List tickets', $node->label());
-        $this->assertSame(['Triggers', 'Other apps', 'Acme Helpdesk'], $node->paletteGroup());
+        $this->assertSame(['Triggers', 'Acme Helpdesk'], $node->paletteGroup());
         $this->assertSame(['credential', 'status', 'x_request_id', 'newest_first', 'poll_minutes'], array_map(fn ($field) => $field->name, $node->inputs()));
         $this->assertSame(['id', 'subject', 'requester'], array_map(fn ($output) => $output->name, $node->outputs()[1]->children));
         $this->assertSame($this->triggerType($this->helpdesk, 'list_tickets'), $node->describe()['type']);

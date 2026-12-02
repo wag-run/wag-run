@@ -58,7 +58,7 @@ x-wag-trigger:
   id: id
 ```
 
-In the editor the trigger is under **Triggers › Other apps**, in the API's group. Its fields are the operation's parameters, plus:
+In the editor the trigger is under **Triggers**, in a group named for the API, such as **Triggers › Acme Helpdesk**. Its fields are the operation's parameters, plus:
 
 | Setting | What it does |
 |---|---|
