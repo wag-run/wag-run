@@ -113,10 +113,16 @@ class ThirdPartyNodesTest extends TestCase
         $using = Workflow::factory()->for($this->workspace)->create(['name' => 'Close stale tickets', 'draft_graph' => $this->pingGraph()]);
         Workflow::factory()->for($this->workspace)->create(['name' => 'Unrelated', 'draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
 
-        $this->actingAs(User::factory()->orgAdmin()->create())->get(route('admin.third-party-nodes'))
+        $admin = User::factory()->orgAdmin()->create();
+
+        $this->actingAs($admin)->get(route('admin.third-party-nodes'))
             ->assertOk()
             ->assertSeeInOrder(['data-test="package-usage"', '1 workflow', route('workspaces.workflows.edit', [$this->workspace, $using]), 'Close stale tickets'], false)
             ->assertDontSee('Unrelated');
+
+        // An org admin can follow the link without being a member of the workspace.
+        $this->assertFalse($admin->workspaces()->whereKey($this->workspace)->exists());
+        $this->actingAs($admin)->get(route('workspaces.workflows.edit', [$this->workspace, $using]))->assertOk();
     }
 
     /**
