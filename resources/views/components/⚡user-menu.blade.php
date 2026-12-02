@@ -28,7 +28,7 @@ new class extends Component {
     }
 }; ?>
 
-<div @class(['hidden lg:block' => ! $mobile])>
+<div @class(['hidden lg:flex lg:flex-col' => ! $mobile])>
     @if ($mobile)
         <x-mobile-user-menu :unread="$this->unread" />
     @else
