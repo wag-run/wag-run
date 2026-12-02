@@ -264,3 +264,7 @@ For one that is only in a Git repository, add the repository too:
 ```
 
 Either way, install it with `composer update acme/wag-nodes`. Only install packages you trust: a node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
+
+### Running a package on a self-hosted install
+
+Publish the package to Packagist or a Git repository and tag a release. A self-hosted install then lists it in `WAG_NODE_PACKAGES` and restarts: see [Installing node packages](self-hosting.md#installing-node-packages). Its `composer.json` should require only what it needs beyond wag.run itself, at versions that fit the ones wag.run ships.

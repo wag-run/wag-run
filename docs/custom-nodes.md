@@ -2,7 +2,7 @@
 
 Every trigger and action in wag.run is a PHP class that extends `App\Engine\Node`. The nodes that ship with the app are written against the same class, so anything they can do, yours can do too. This page shows how to write an action, a trigger, and a credential type to go with them.
 
-Custom nodes are for self-hosted installs. They are PHP code that runs in the app, so adding one means running your own build: see [Local development](development.md) to set up a checkout and [Building the image yourself](self-hosting.md#building-the-image-yourself) to deploy it.
+Custom nodes are for self-hosted installs. They are PHP code that runs in the app. Write them as a package in a [development checkout](development.md#custom-nodes-as-composer-packages), then [install the package](self-hosting.md#installing-node-packages) on your install by listing it in `.env`.
 
 ## How a node fits in
 
