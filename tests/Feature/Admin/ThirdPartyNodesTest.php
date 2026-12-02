@@ -43,12 +43,13 @@ class ThirdPartyNodesTest extends TestCase
      * Install the fixture package, as one the app approves or as one the
      * install's operator added.
      */
-    private function installPackage(bool $approved): void
+    private function installPackage(bool $approved, bool $inDevelopment = false): void
     {
         $this->app->singleton(NodePackages::class, fn ($app) => new NodePackages(
             $app->make(NodeRegistry::class),
             $app->make(CredentialTypeRegistry::class),
             $approved ? [self::PACKAGE] : [],
+            $inDevelopment ? [self::PACKAGE] : [],
         ));
 
         $this->app->register(AcmeServiceProvider::class, force: true);
@@ -138,6 +139,7 @@ class ThirdPartyNodesTest extends TestCase
             $app->make(NodeRegistry::class),
             $app->make(CredentialTypeRegistry::class),
             $approved,
+            [],
         ));
 
         foreach ($labels as $name => $label) {
@@ -287,5 +289,27 @@ class ThirdPartyNodesTest extends TestCase
 
         $this->assertTrue($this->app->make(NodePackages::class)->offersNode('acme.ping', $this->organization()));
         Livewire::actingAs($admin)->test('pages::admin.third-party-nodes')->call('turnOff', self::PACKAGE)->assertNotFound();
+    }
+
+    public function test_a_package_installed_from_a_local_folder_is_badged_as_in_development(): void
+    {
+        $this->installPackage(approved: false, inDevelopment: true);
+        $admin = User::factory()->orgAdmin()->create();
+
+        $this->actingAs($admin)->get(route('admin.third-party-nodes'))
+            ->assertOk()
+            ->assertSeeInOrder(['Acme helpdesk', 'data-test="in-development"', 'disabled'], false)
+            ->assertDontSee('data-test="manually-installed"', false);
+
+        $page = Livewire::actingAs($admin)->test('pages::admin.third-party-nodes');
+        $this->assertCount(1, $page->set('source', 'development')->instance()->packages()->items());
+        $this->assertCount(0, $page->set('source', 'manual')->instance()->packages()->items());
+    }
+
+    public function test_composer_says_which_packages_were_installed_from_a_local_folder(): void
+    {
+        $packages = new NodePackages($this->app->make(NodeRegistry::class), $this->app->make(CredentialTypeRegistry::class));
+
+        $this->assertFalse($packages->isInDevelopment('laravel/framework'));
     }
 }

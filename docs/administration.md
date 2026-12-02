@@ -248,8 +248,9 @@ Nothing here can be turned off for a whole workflow. To let one value through, a
 
 - **Approved packages** ship with wag.run. Each one is disabled until you enable it.
 - **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
+- **In development** packages, marked with their own badge, are installed from a folder on the machine, which is how a package is worked on (see [Developing a package locally](development.md#developing-a-package-locally)). One that isn't approved is always enabled.
 
-Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved or manually installed, and click a column heading to sort.
+Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved, manually installed, or in development, and click a column heading to sort.
 
 While a package is disabled:
 

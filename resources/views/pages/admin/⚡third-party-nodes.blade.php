@@ -29,7 +29,7 @@ new class extends Component {
     public string $status = '';
 
     /**
-     * '' for both, 'approved', or 'manual'.
+     * '' for any, 'approved', 'manual', or 'development'.
      */
     #[Url]
     public string $source = '';
@@ -69,7 +69,7 @@ new class extends Component {
      * Every package, with what it adds and how many of the organization's
      * workflows use it.
      *
-     * @return list<array{name: string, label: string, description: string, version: string|null, adds: list<string>, workflows: int, manual: bool, enabled: bool}>
+     * @return list<array{name: string, label: string, description: string, version: string|null, adds: list<string>, workflows: int, manual: bool, development: bool, enabled: bool}>
      */
     #[Computed]
     public function all(): array
@@ -90,6 +90,7 @@ new class extends Component {
             ],
             'workflows' => count($workflows[$package->name()] ?? []),
             'manual' => ! $packages->isApproved($package->name()),
+            'development' => $packages->isInDevelopment($package->name()),
             'enabled' => $packages->isEnabledFor($package->name(), $organization),
         ], $packages->all()));
     }
@@ -109,7 +110,12 @@ new class extends Component {
 
         $rows = array_filter($this->all, fn (array $package) => ($search === '' || str_contains(mb_strtolower($package['label'].' '.$package['name']), $search))
             && ($this->status === '' || $package['enabled'] === ($this->status === 'enabled'))
-            && ($this->source === '' || $package['manual'] === ($this->source === 'manual')));
+            && match ($this->source) {
+                'approved' => ! $package['manual'],
+                'manual' => $package['manual'] && ! $package['development'],
+                'development' => $package['development'],
+                default => true,
+            });
 
         usort($rows, fn (array $a, array $b) => $b['enabled'] <=> $a['enabled']
             ?: $direction * ($column === 'workflows'
@@ -176,6 +182,7 @@ new class extends Component {
                 <flux:select.option value="">{{ __('admin.third_party_nodes.any_source') }}</flux:select.option>
                 <flux:select.option value="approved">{{ __('admin.third_party_nodes.approved') }}</flux:select.option>
                 <flux:select.option value="manual">{{ __('admin.third_party_nodes.manually_installed') }}</flux:select.option>
+                <flux:select.option value="development">{{ __('admin.third_party_nodes.in_development') }}</flux:select.option>
             </flux:select>
         </div>
 
@@ -193,7 +200,11 @@ new class extends Component {
                         <flux:table.cell>
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-medium text-zinc-800 dark:text-white">{{ $package['label'] }}</span>
-                                @if ($package['manual'])
+                                @if ($package['development'])
+                                    <flux:tooltip :content="__($package['manual'] ? 'admin.third_party_nodes.in_development_help' : 'admin.third_party_nodes.in_development_approved_help')">
+                                        <flux:badge size="sm" data-test="in-development">{{ __('admin.third_party_nodes.in_development') }}</flux:badge>
+                                    </flux:tooltip>
+                                @elseif ($package['manual'])
                                     <flux:tooltip :content="__('admin.third_party_nodes.manually_installed_help')">
                                         <flux:badge size="sm" data-test="manually-installed">{{ __('admin.third_party_nodes.manually_installed') }}</flux:badge>
                                     </flux:tooltip>

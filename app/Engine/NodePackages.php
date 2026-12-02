@@ -24,11 +24,13 @@ class NodePackages
 
     /**
      * @param  list<string>|null  $approved  the approved packages' names, or null to read them from composer.json
+     * @param  list<string>|null  $inDevelopment  the packages installed from a local folder, or null to ask Composer
      */
     public function __construct(
         protected NodeRegistry $nodes,
         protected CredentialTypeRegistry $credentialTypes,
         protected ?array $approved = null,
+        protected ?array $inDevelopment = null,
     ) {}
 
     public function add(NodePackage $package): void
@@ -65,6 +67,25 @@ class NodePackages
         $this->approved ??= array_map(strval(...), array_keys(json_decode((string) @file_get_contents(base_path('composer.json')), true)['require'] ?? []));
 
         return in_array($name, $this->approved, true);
+    }
+
+    /**
+     * Whether Composer installed the package from a folder on this machine
+     * (a path repository, as in docs/development.md), which is how a package
+     * is worked on.
+     */
+    public function isInDevelopment(string $name): bool
+    {
+        if ($this->inDevelopment === null) {
+            $installed = json_decode((string) @file_get_contents(base_path('vendor/composer/installed.json')), true)['packages'] ?? [];
+
+            $this->inDevelopment = array_values(array_map(
+                fn (array $package): string => (string) ($package['name'] ?? ''),
+                array_filter($installed, fn (array $package): bool => ($package['dist']['type'] ?? null) === 'path'),
+            ));
+        }
+
+        return in_array($name, $this->inDevelopment, true);
     }
 
     public function isEnabledFor(string $name, Organization $organization): bool
