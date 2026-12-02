@@ -378,7 +378,7 @@ Going back to an older [version](#version) from the editor's **Versions** list. 
 
 ### Run
 
-One time a workflow runs, from its trigger to its last step. wag.run records each run with every [step](#step)'s input, output, and error. Every run has a [status](#status).
+One time a workflow runs, from its trigger to its last step. wag.run records each run with every [step](#step)'s input, output, and error. Every run has a [status](#status). Where developers see it, such as in placeholders and webhook answers, a run is called an [execution](#execution).
 
 **Used in:** [Runs](runs.md) · [Overview › Run](README.md#run) · [Getting started › Follow your runs](getting-started.md#9-follow-your-runs)
 
@@ -558,3 +558,4 @@ Where a team's work happens. Each has its own workflows, runs, [data store](#dat
 | [API token](#api-token) and the **API token** credential | An API token lets others call wag.run's API as you. An **API token** credential holds another service's token, for HTTP calls. To call wag.run from a workflow, store an API token in a **wag.run API token** credential. |
 | [Merge](#merge) and [Wait for all incoming branches](#wait-for-all-incoming-branches) | Both wait for every branch. Merge also gathers the branches' outputs in one place. |
 | [Admin](#admin) and [organization admin](#organization-admin) | An Admin manages one workspace. An organization admin manages the whole install, and acts as Admin in every workspace. |
+| [Run](#run) and [execution](#execution) | The same thing. Run is the word in the app and these docs. Execution is the technical name, in placeholders such as `{{ execution.id }}`, webhook answers, and node outputs such as `execution_id`. |
