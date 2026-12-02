@@ -11,7 +11,6 @@ use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Services\ObjectStorage;
 use App\Services\WorkflowFiles;
-use App\Support\AddressAllowlist;
 use Aws\Exception\AwsException;
 use League\Flysystem\FilesystemException;
 use RuntimeException;
@@ -131,7 +130,7 @@ class UploadToS3 extends Node
             return NodeResult::fail(__('nodes.s3_upload.unknown_storage_class', ['class' => $storageClass]), retryable: false);
         }
 
-        $allowlist = new AddressAllowlist($context->workspace()->internal_allowlist ?? []);
+        $allowlist = $context->workspace()->addressAllowlist();
 
         try {
             if (WorkflowFiles::isReference($content)) {

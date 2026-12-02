@@ -132,3 +132,135 @@ The last command also installs whatever the pull changed. Running `composer inst
 ### Removing a local package
 
 Delete `composer.local.json` and run the same `composer update` command again.
+
+## Custom nodes as Composer packages
+
+Your own nodes don't have to live in `app/`. Put them in a Composer package and the checkout stays as it is in Git, so you can keep pulling new versions of wag.run. [Creating nodes](custom-nodes.md) covers how to write the node classes themselves; this section covers packaging and installing them.
+
+A node package is written against the app's own classes, such as `App\Engine\Node`, so it is installed into a wag.run checkout and can't run on its own.
+
+### Writing a package
+
+Create the package in `packages/`, as in [Developing a package locally](#developing-a-package-locally):
+
+```bash
+mkdir -p packages/acme-nodes/src
+```
+
+Give it a `packages/acme-nodes/composer.json` that names its service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
+
+```json
+{
+    "name": "acme/wag-nodes",
+    "description": "Acme helpdesk nodes for wag.run.",
+    "type": "library",
+    "require": {
+        "php": "^8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Acme\\WagNodes\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Acme\\WagNodes\\AcmeServiceProvider"
+            ]
+        }
+    }
+}
+```
+
+The provider, `packages/acme-nodes/src/AcmeServiceProvider.php`, extends `App\Engine\NodePackage` and lists what the package adds. The app registers each under the package's name:
+
+```php
+<?php
+
+namespace Acme\WagNodes;
+
+use App\Engine\NodePackage;
+
+class AcmeServiceProvider extends NodePackage
+{
+    public function name(): string
+    {
+        return 'acme/wag-nodes';
+    }
+
+    public function nodes(): array
+    {
+        return [CreateTicket::class, NewTicket::class];
+    }
+
+    public function credentialTypes(): array
+    {
+        return [new AcmeAccount];
+    }
+}
+```
+
+`name()` is the package's Composer name. Override `label()` and `description()` to say what the package is on the [Third-party nodes](administration.md#third-party-nodes) screen, where a package you install this way is marked **In development** and is always enabled. A provider that has its own `boot()` method must call `parent::boot()` in it.
+
+The node and credential classes go beside the provider in `src/`, in the package's namespace. They are otherwise the classes shown in [Creating nodes](custom-nodes.md).
+
+Then list the package in `composer.local.json` and install it:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": { "symlink": true }
+        }
+    ],
+    "require": {
+        "acme/wag-nodes": "@dev"
+    }
+}
+```
+
+```bash
+composer update acme/wag-nodes
+```
+
+Reload the editor and the package's nodes are in the palette.
+
+### Testing a package
+
+Keep the package's tests in `packages/acme-nodes/tests`. They can extend `Tests\TestCase` and use `Tests\Concerns\RunsWorkflows`, as in [Testing a node](custom-nodes.md#testing-a-node). Run them from the project root by path:
+
+```bash
+php artisan test --compact packages/acme-nodes/tests
+```
+
+### Installing a package someone else wrote
+
+A package on [Packagist](https://packagist.org) only needs the `require` entry in `composer.local.json`:
+
+```json
+{
+    "require": {
+        "acme/wag-nodes": "^1.0"
+    }
+}
+```
+
+For one that is only in a Git repository, add the repository too:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/acme/wag-nodes"
+        }
+    ],
+    "require": {
+        "acme/wag-nodes": "^1.0"
+    }
+}
+```
+
+Either way, install it with `composer update acme/wag-nodes`. Only install packages you trust: a node package is PHP code that runs with the app's full access to its database, credentials, and secrets.

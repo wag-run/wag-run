@@ -588,6 +588,8 @@ Structured data is the way to use an LLM's answer in logic: ask for a `category`
 
 Supported providers are Anthropic, OpenAI, Google Gemini, Mistral, Groq, xAI, DeepSeek, OpenRouter, Cohere, Ollama, and any OpenAI-compatible endpoint.
 
+A **Base URL** on a private, loopback, or link-local address, such as a self-hosted Ollama server, needs the workspace's [internal-address allowlist](workspaces.md#workspace-settings). So does Ollama with no base URL, which calls `localhost:11434`.
+
 ## Messaging
 
 ### Send email

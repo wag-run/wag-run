@@ -256,20 +256,12 @@ class InvestbrainActionsTest extends TestCase
         $this->assertSame(StepStatus::Complete, $this->runAction('investbrain.get_quote', ['credential' => $this->settingId('allowed'), 'symbol' => 'VTI'], workspace: $allowed)->status);
     }
 
-    public function test_explains_a_missing_setting_a_redirect_an_answer_that_isnt_json_and_a_bad_portfolio(): void
+    public function test_explains_a_missing_setting_an_answer_that_isnt_json_and_a_bad_portfolio(): void
     {
         Credential::factory()->for($this->workspace)->create(['id' => $this->settingId('other'), 'description' => 'other']);
-        $this->token('plain', 'http://investbrain.example.com');
-        Http::fake([
-            'http://investbrain.example.com/*' => Http::response('', 301, ['Location' => 'https://investbrain.example.com/api/market-data/VTI']),
-            'investbra.in/api/market-data/*' => Http::response('<html>Sign in</html>'),
-        ]);
+        Http::fake(['investbra.in/api/market-data/*' => Http::response('<html>Sign in</html>')]);
 
         $this->assertSame('The Investbrain API token setting was not found in this workspace.', $this->runAction('investbrain.get_quote', ['credential' => $this->settingId('other'), 'symbol' => 'VTI'])->error['message']);
-        $this->assertSame(
-            'Investbrain answered 301, pointing to https://investbrain.example.com/api/market-data/VTI. Check the address in the Investbrain API token setting.',
-            $this->runAction('investbrain.get_quote', ['credential' => $this->settingId('plain'), 'symbol' => 'VTI'])->error['message'],
-        );
         $this->assertSame('Investbrain did not answer with JSON. Check the address in the Investbrain API token setting.', $this->runAction('investbrain.get_quote', ['symbol' => 'VTI'])->error['message']);
         $this->assertSame('"Retirement" is not a portfolio ID or a portfolio\'s address.', $this->runAction('investbrain.get_holding', ['portfolio' => 'Retirement', 'symbol' => 'VTI'])->error['message']);
     }

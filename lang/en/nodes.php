@@ -404,7 +404,6 @@ return [
         'price_per_share' => 'Price per share',
         'price_per_share_help' => 'What each share cost for a buy, or fetched for a sale.',
         'realized_gain' => 'Realized gain',
-        'redirected' => 'Investbrain answered :status, pointing to :location. Check the address in the Investbrain API token setting.',
         'reinvests_dividends' => 'Whether dividends are reinvested',
         'sale' => 'Sale',
         'sale_price' => 'Sale price per share',

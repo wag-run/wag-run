@@ -16,6 +16,7 @@ use App\Engine\Graph\WorkflowGraph;
 use App\Engine\Masking\MaskPath;
 use App\Engine\Masking\MaskRules;
 use App\Engine\Node;
+use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Engine\Nodes\Triggers\FormTrigger;
 use App\Engine\Nodes\Triggers\WebhookTrigger;
@@ -630,8 +631,10 @@ new class extends Component {
     {
         $entries = ['triggers' => [], 'actions' => []];
 
+        $packages = app(NodePackages::class);
+
         foreach (app(NodeRegistry::class)->all() as $type => $node) {
-            if ($node->kind() === NodeKind::Note) {
+            if ($node->kind() === NodeKind::Note || ! $packages->offersNode($type, $this->workspace->organization)) {
                 continue;
             }
 
@@ -1250,7 +1253,7 @@ new class extends Component {
         $this->authorize('edit-workflows', $this->workspace);
 
         $registry = app(NodeRegistry::class);
-        abort_unless($registry->has($type), 404);
+        abort_unless($registry->has($type) && app(NodePackages::class)->offersNode($type, $this->workspace->organization), 404);
 
         $definition = $registry->make($type);
         $graph = $this->graph;

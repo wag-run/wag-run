@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Engine\Engine;
 use App\Engine\EventTrigger;
+use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Models\WorkflowTrigger;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -27,7 +28,7 @@ class PollTrigger implements ShouldQueue
 
     public function __construct(public int $triggerId) {}
 
-    public function handle(NodeRegistry $registry, Engine $engine): void
+    public function handle(NodeRegistry $registry, Engine $engine, NodePackages $packages): void
     {
         $trigger = WorkflowTrigger::query()->with('workflow.publishedVersion', 'workflow.workspace')->find($this->triggerId);
 
@@ -40,7 +41,7 @@ class PollTrigger implements ShouldQueue
             ? $registry->make($graph->node($trigger->node_id)->type)
             : null;
 
-        if (! $node instanceof EventTrigger) {
+        if (! $node instanceof EventTrigger || ! $packages->offersNode($node::type(), $trigger->workflow->workspace->organization)) {
             return;
         }
 

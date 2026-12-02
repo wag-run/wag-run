@@ -9,9 +9,7 @@ use App\Models\Credential;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
-use App\Support\AddressAllowlist;
 use App\Support\Audit;
-use App\Support\NetworkGuard;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
@@ -43,10 +41,7 @@ class OAuthConnections
      */
     protected const EXPIRY_MARGIN = 60;
 
-    public function __construct(
-        protected NetworkGuard $guard,
-        protected Workflows $workflows,
-    ) {}
+    public function __construct(protected Workflows $workflows) {}
 
     /**
      * Start connecting a saved setting: remember the attempt and return the
@@ -310,9 +305,7 @@ class OAuthConnections
         $request = Http::asForm()->acceptJson()->timeout(30);
 
         if ($type->hasUserUrls()) {
-            $target = $this->guard->check($url, new AddressAllowlist($credential->workspace->internal_allowlist ?? []));
-            $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-            $request->withOptions(['allow_redirects' => false, 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]]);
+            $request->guarded($credential->workspace)->withoutRedirecting();
         }
 
         try {

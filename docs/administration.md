@@ -242,6 +242,28 @@ When **Send through my SMTP server** is off, email uses the server's own mail co
 
 Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike, and the value then stays unmasked for the rest of that run. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
 
+## Third-party nodes
+
+**Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, which workflows use it, and an **Enabled** switch. Hover the workflow count to see them and open one.
+
+- **Approved packages** ship with wag.run. Each one is disabled until you enable it.
+- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
+- **In development** packages, marked with their own badge, are installed from a folder on the machine, which is how a package is worked on (see [Developing a package locally](development.md#developing-a-package-locally)). One that isn't approved is always enabled.
+
+Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved, manually installed, or in development, and click a column heading to sort.
+
+While a package is disabled:
+
+| Where | What happens |
+|---|---|
+| The editor's palette and the credential form | Its nodes and credential types aren't offered |
+| A draft that uses one of its nodes | Publishing and test runs are refused, with a message that names the package |
+| A published workflow that uses one of its nodes | That step fails without a retry. Steps before it still run |
+| Its triggers | They start no runs until the package is enabled again |
+| Credentials of its types | They are kept |
+
+Disabling a package asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
+
 ## General settings
 
 **Org settings → General** holds organization-wide settings. Workspaces and workflows can override the defaults.

@@ -7,6 +7,7 @@ use App\Enums\ExecutionStatus;
 use App\Models\Credential;
 use App\Models\Workflow;
 use App\Models\Workspace;
+use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Illuminate\JsonSchema\Types\Type;
@@ -84,6 +85,38 @@ class LlmCallTest extends TestCase
         $this->runWorkflow($workflow);
 
         AnonymousAgent::assertPrompted(fn (AgentPrompt $prompt) => $prompt->model === 'claude-haiku-5-5');
+    }
+
+    public function test_refuses_a_base_url_on_an_internal_address(): void
+    {
+        AnonymousAgent::fake(['ok']);
+        $workflow = $this->llmWorkflow(['prompt' => 'hi']);
+        Credential::sole()->update(['config' => ['provider' => 'openai-compatible', 'api_key' => 'sk-test', 'base_url' => 'http://10.0.0.5/v1']]);
+
+        $execution = $this->runWorkflow($workflow);
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringContainsString('internal address 10.0.0.5', $execution->error['message']);
+        AnonymousAgent::assertNeverPrompted();
+    }
+
+    public function test_calls_a_local_ollama_server_on_the_workspace_allowlist(): void
+    {
+        $this->app->instance(HostResolver::class, new class extends HostResolver
+        {
+            public function resolve(string $host): array
+            {
+                return $host === 'localhost' ? ['127.0.0.1'] : parent::resolve($host);
+            }
+        });
+        AnonymousAgent::fake(['ok']);
+        $workflow = $this->llmWorkflow(['prompt' => 'hi'], Workspace::factory()->create(['internal_allowlist' => ['localhost']]));
+        Credential::sole()->update(['config' => ['provider' => 'ollama']]);
+
+        $execution = $this->runWorkflow($workflow);
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
+        AnonymousAgent::assertPrompted(fn (AgentPrompt $prompt) => $prompt->provider->additionalConfiguration()['url'] === LlmCall::OLLAMA_URL);
     }
 
     public function test_requires_an_ai_provider_key_from_the_workspace(): void
