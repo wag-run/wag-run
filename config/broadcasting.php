@@ -38,6 +38,9 @@ return [
             'options' => [
                 'host' => env('REVERB_HOST', '127.0.0.1'),
                 'port' => env('REVERB_PORT', 8081),
+                // Ends in a slash: the address events are sent to is
+                // resolved against it, which would drop a last segment.
+                'path' => rtrim(env('REVERB_SERVER_PATH', '/ws'), '/').'/',
                 'scheme' => env('REVERB_SCHEME', 'http'),
                 'useTLS' => env('REVERB_SCHEME', 'http') === 'https',
             ],

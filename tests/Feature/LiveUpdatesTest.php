@@ -108,6 +108,7 @@ class LiveUpdatesTest extends TestCase
             ->assertOk()
             ->assertSee('name="wag-reverb"', false)
             ->assertSee(config('broadcasting.connections.reverb.key'))
+            ->assertSee('&quot;path&quot;:&quot;\/ws&quot;', false)
             ->assertDontSee(config('broadcasting.connections.reverb.secret'));
     }
 

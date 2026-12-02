@@ -6,7 +6,7 @@
 </title>
 
 @if (config('broadcasting.default') === 'reverb' && auth()->check())
-    <meta name="wag-reverb" content="{{ json_encode(['key' => config('broadcasting.connections.reverb.key'), 'port' => config('broadcasting.connections.reverb.browser_port') ? (int) config('broadcasting.connections.reverb.browser_port') : null]) }}" />
+    <meta name="wag-reverb" content="{{ json_encode(['key' => config('broadcasting.connections.reverb.key'), 'path' => rtrim(config('broadcasting.connections.reverb.options.path'), '/'), 'port' => config('broadcasting.connections.reverb.browser_port') ? (int) config('broadcasting.connections.reverb.browser_port') : null]) }}" />
 @endif
 
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">

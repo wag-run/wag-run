@@ -1,7 +1,7 @@
 <?php
 
 /*
-| The WebSocket server runs beside the app and nginx forwards /app to it, so
+| The WebSocket server runs beside the app and nginx forwards /ws to it, so
 | browsers reach it on the address they already use. Without REVERB_APP_KEY
 | and REVERB_APP_SECRET, both are derived from APP_KEY, so an install has
 | nothing extra to generate or keep.
@@ -39,7 +39,7 @@ return [
         'reverb' => [
             'host' => env('REVERB_SERVER_HOST', '127.0.0.1'),
             'port' => env('REVERB_SERVER_PORT', 8081),
-            'path' => env('REVERB_SERVER_PATH', ''),
+            'path' => env('REVERB_SERVER_PATH', '/ws'),
             'hostname' => env('REVERB_HOST'),
             'options' => [
                 'tls' => [],
