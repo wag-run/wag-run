@@ -27,6 +27,7 @@ return new class extends Migration
             $table->string('label');
             $table->text('description')->nullable();
             $table->boolean('enabled')->default(true);
+            $table->boolean('removed_upstream')->default(false);
             $table->json('inputs');
             $table->json('outputs');
             $table->json('body')->nullable();

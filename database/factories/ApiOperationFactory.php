@@ -24,6 +24,7 @@ class ApiOperationFactory extends Factory
             'label' => 'List things',
             'description' => null,
             'enabled' => true,
+            'removed_upstream' => false,
             'inputs' => [],
             'outputs' => [],
             'body' => null,
