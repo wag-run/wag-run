@@ -461,7 +461,7 @@ Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and ret
 | Setting | What it does |
 |---|---|
 | **Server URL** | The server's streamable HTTP endpoint, such as `https://mcp.example.com/mcp`. Placeholders can be used. |
-| **Authentication** | Optional. An **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](workspaces.md#credentials), sent with every request to the server |
+| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](workspaces.md#credentials), sent with every request to the server. Most hosted MCP servers sign in with an [MCP server (OAuth)](workspaces.md#mcp-servers) setting, which needs only the server's URL. |
 | **Tool** | The tool's name, such as `search_issues` |
 | **Arguments** | A JSON object of the tool's arguments, with placeholders for data, such as `{"query": "{{ trigger.values.query }}", "limit": 10}` |
 | **Fail when the tool reports an error** | On by default. Turn it off to carry on with the tool's error message as its output, with `is_error` true. |

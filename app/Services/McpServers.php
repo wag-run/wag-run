@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Credentials\HttpAuthenticator;
 use App\Credentials\OAuthCredentialType;
+use App\Credentials\Types\McpOAuth;
 use App\Models\Credential;
 use App\Models\Execution;
 use App\Models\Workspace;
@@ -28,8 +29,9 @@ use Throwable;
  * node and for listing a server's tools in the editor.
  *
  * Every request passes the network guard with the workspace's allowlist, and
- * carries the authentication of a workspace setting: an API token, HTTP basic
- * or an OAuth connection, whose access token is refreshed first if needed.
+ * carries the authentication of a workspace setting: an API token, HTTP basic,
+ * or an OAuth connection, whose access token is refreshed first if needed. An
+ * MCP server (OAuth) setting's token only goes to the host of its own server.
  */
 class McpServers
 {
@@ -54,6 +56,14 @@ class McpServers
 
         if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
             throw new RuntimeException(__('network.only_http_and_https_urls'));
+        }
+
+        if ($credential?->credentialType() instanceof McpOAuth) {
+            $expected = strtolower((string) parse_url(McpOAuth::serverUrl($credential->config), PHP_URL_HOST));
+
+            if ($expected !== $host) {
+                throw new RuntimeException(__('credentials.mcp_oauth.wrong_server', ['name' => $credential->description, 'expected' => $expected, 'host' => $host]));
+            }
         }
 
         $authenticate = $this->authenticator($credential);

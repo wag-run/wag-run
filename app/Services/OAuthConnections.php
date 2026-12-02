@@ -49,7 +49,10 @@ class OAuthConnections
      */
     public function begin(Credential $credential, User $user): string
     {
-        return $this->start($this->typeOf($credential), $credential->workspace, $user, $credential->config, ['credential_id' => $credential->id]);
+        $type = $this->typeOf($credential);
+        $type->prepareConnection($credential);
+
+        return $this->start($type, $credential->workspace, $user, $credential->config, ['credential_id' => $credential->id]);
     }
 
     /**
@@ -192,6 +195,7 @@ class OAuthConnections
             'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='),
             'code_challenge_method' => 'S256',
             ...$type->authorizeParameters(),
+            ...$type->requestParameters($config),
         ]);
         $url = $type->authorizeUrl($config);
 
@@ -291,7 +295,8 @@ class OAuthConnections
     }
 
     /**
-     * Ask the provider's token endpoint for tokens.
+     * Ask the provider's token endpoint for tokens. A public client, with
+     * no client secret, sends none.
      *
      * @param  array<string, string>  $parameters
      * @return array<string, mixed>
@@ -309,11 +314,12 @@ class OAuthConnections
         }
 
         try {
-            $response = $request->post($url, [
+            $response = $request->post($url, array_filter([
                 ...$parameters,
+                ...$type->requestParameters($credential->config),
                 'client_id' => (string) $type->clientId($credential->config),
                 'client_secret' => (string) $type->clientSecret($credential->config),
-            ]);
+            ], fn (string $value, string $key) => $key !== 'client_secret' || $value !== '', ARRAY_FILTER_USE_BOTH));
         } catch (ConnectionException $e) {
             throw new RuntimeException(__('oauth.token_request_failed', ['message' => $e->getMessage()]));
         }
