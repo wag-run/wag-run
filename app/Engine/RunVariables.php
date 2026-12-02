@@ -32,7 +32,7 @@ class RunVariables
      * items, and other variables don't exist yet when a run starts, and a
      * secret would be saved masked.
      */
-    public const STARTING_VALUE_ROOTS = ['trigger', 'store', 'run'];
+    public const STARTING_VALUE_ROOTS = ['trigger', 'store', 'execution'];
 
     public const STARTING_VALUE_MAX_LENGTH = 10000;
 

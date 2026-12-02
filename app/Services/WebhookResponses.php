@@ -259,7 +259,7 @@ class WebhookResponses
         return [
             'status' => $execution->status === ExecutionStatus::Complete ? 200 : 500,
             'headers' => ['Content-Type' => 'application/json'],
-            'body' => (string) json_encode(['run_id' => $execution->id, 'status' => $execution->status->value]),
+            'body' => (string) json_encode(['execution_id' => $execution->id, 'status' => $execution->status->value]),
         ];
     }
 

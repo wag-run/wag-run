@@ -88,7 +88,7 @@ class ExpressionPreviewTest extends TestCase
         )]);
         $editor = $this->editorFor($workflow, 'added');
 
-        $preview = $this->preview($editor, '{{ trigger.name }} {{ nodes.second.output.value }} {{ run.trigger.type }}');
+        $preview = $this->preview($editor, '{{ trigger.name }} {{ nodes.second.output.value }} {{ execution.trigger.type }}');
 
         $this->assertSame('Ada x test.start', $preview['value']);
     }
