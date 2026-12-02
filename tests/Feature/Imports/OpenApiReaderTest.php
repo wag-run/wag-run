@@ -41,7 +41,7 @@ class OpenApiReaderTest extends TestCase
 
         $list = $this->operation($operations, 'list_tickets');
         $this->assertSame([
-            ['name' => 'status', 'label' => 'status', 'in' => 'query', 'param' => 'status', 'type' => 'select', 'required' => false, 'options' => ['open' => 'open', 'closed' => 'closed']],
+            ['name' => 'status', 'label' => 'Status', 'in' => 'query', 'param' => 'status', 'type' => 'select', 'required' => false, 'options' => ['open' => 'open', 'closed' => 'closed']],
             ['name' => 'x_request_id', 'label' => 'X-Request-Id', 'in' => 'header', 'param' => 'X-Request-Id', 'type' => 'text', 'required' => false],
         ], $list['inputs']);
         $this->assertNull($list['body']);

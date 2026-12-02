@@ -1,0 +1,100 @@
+openapi: 3.0.3
+info:
+  title: Acme Helpdesk
+  version: 1.0.0
+servers:
+  - url: https://{region}.helpdesk.example.com/api/
+    variables:
+      region:
+        default: eu
+security:
+  - bearerAuth: []
+paths:
+  /v2/tickets:
+    get:
+      operationId: listTickets
+      summary: List tickets
+      parameters:
+        - name: status
+          in: query
+          schema:
+            type: string
+            enum: [open, closed]
+        - name: X-Request-Id
+          in: header
+          schema:
+            type: string
+        - name: session
+          in: cookie
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Tickets
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Ticket'
+    post:
+      operationId: createTicket
+      summary: Create a ticket
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [subject]
+              properties:
+                subject:
+                  type: string
+                  description: What the ticket is about
+                priority:
+                  type: integer
+                urgent:
+                  type: boolean
+                category:
+                  type: string
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Ticket'
+  /tickets/{id}/close:
+    post:
+      operationId: closeTicket
+      summary: Close a ticket
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Closed
+components:
+  securitySchemes:
+    basicAuth:
+      type: http
+      scheme: basic
+    bearerAuth:
+      type: http
+      scheme: bearer
+  schemas:
+    Ticket:
+      type: object
+      properties:
+        id:
+          type: integer
+        subject:
+          type: string
+        requester:
+          type: object
+          properties:
+            email:
+              type: string

@@ -264,6 +264,8 @@ While a package is disabled:
 
 Disabling a package asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
 
+**Imported APIs**, below the packages, are APIs imported from an OpenAPI file. See [Importing APIs](importing-apis.md).
+
 ## General settings
 
 **Org settings → General** holds organization-wide settings. Workspaces and workflows can override the defaults.

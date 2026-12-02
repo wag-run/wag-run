@@ -56,6 +56,11 @@ return [
             'domain_verified' => 'Email domain verified',
             'domain_unverified' => 'Email domain verification removed',
         ],
+        'api_import' => [
+            'imported' => 'API imported',
+            'updated' => 'Imported API updated',
+            'deleted' => 'Imported API deleted',
+        ],
         'organization' => [
             'settings_updated' => 'Organization settings updated',
             'mail_updated' => 'Email settings updated',

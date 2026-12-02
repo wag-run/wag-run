@@ -21,6 +21,7 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 | [Self-hosting](self-hosting.md) | Running wag.run with Docker: settings, HTTPS, backups, and upgrades |
 | [Local development](development.md) | Setting up a checkout to work on the code, including the AI agent skills and installing custom nodes as Composer packages |
 | [Creating nodes](custom-nodes.md) | Writing your own actions, triggers, and credential types as PHP classes |
+| [Importing APIs](importing-apis.md) | Turning an API's OpenAPI file into action nodes |
 | [Node packages](node-packages.md) | Publishing nodes as a package, and how a package gets approved |
 | [Glossary](glossary.md) | The key terms used across wag.run and these docs, with links to where each is covered |
 

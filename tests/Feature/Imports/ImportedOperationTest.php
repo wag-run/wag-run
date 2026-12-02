@@ -132,7 +132,7 @@ class ImportedOperationTest extends TestCase
         } catch (ValidationException $e) {
             $problems = implode(' ', $e->errors()['graph']);
             $this->assertStringContainsString('Credential', $problems);
-            $this->assertStringContainsString('subject', $problems);
+            $this->assertStringContainsString('Subject', $problems);
         }
     }
 

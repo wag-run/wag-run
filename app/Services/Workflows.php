@@ -201,8 +201,12 @@ class Workflows
         $turnedOff = [];
 
         foreach ($graph->nodes as $node) {
-            if (! $this->importedApis->availableTo($node->type, $organization)) {
+            $unavailable = $this->importedApis->unavailableBecause($node->type, $organization);
+
+            if ($unavailable === 'unknown') {
                 $turnedOff[] = __('workflows.editor.node_name_has_an_unknown', ['name' => $node->name, 'type' => $node->type]);
+            } elseif ($unavailable === 'disabled') {
+                $turnedOff[] = __('workflows.editor.node_name_operation_disabled', ['name' => $node->name]);
             } elseif ($package = $this->packages->turnedOffFor($node->type, $organization)) {
                 $turnedOff[] = __('workflows.editor.node_name_package_disabled', ['name' => $node->name, 'package' => $package]);
             }
