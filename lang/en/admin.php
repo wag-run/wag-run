@@ -58,6 +58,7 @@ return [
         'version' => 'Version',
         'adds' => 'Adds',
         'used_by' => 'Used by',
+        'and_more' => 'and :count more…',
         'package_is_enabled' => ':package is enabled',
         'unused' => 'Unused',
         'workflow_count' => ':count workflow|:count workflows',
