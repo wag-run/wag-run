@@ -141,11 +141,5 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "repositories": [{
-        "name": "managed-nodes",
-        "type": "vcs",
-        "url": "https://github.com/wag-run/managed-nodes",
-        "no-api": true
-    }]
+    "prefer-stable": true
 }
