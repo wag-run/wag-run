@@ -44,6 +44,9 @@ class DataPickerTest extends TestCase
         $this->assertContains('execution.id', $paths['Run']);
         $this->assertContains('execution.trigger.type', $paths['Run']);
         $this->assertContains('execution.trigger.config', $paths['Run']);
+
+        $groups = app(DataPicker::class)->optionsFor($graph, 'later', Workspace::factory()->create());
+        $this->assertContains('Run ID', array_column(collect($groups)->firstWhere('label', 'Run')['items'], 'label'));
     }
 
     public function test_lists_the_closest_predecessor_first(): void
