@@ -19,7 +19,7 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 | [API and MCP server](api.md) | API tokens, the REST API, and connecting AI assistants such as Claude |
 | [Organization administration](administration.md) | Users, workspaces, sign-in, sign-in providers (with guides for Authentik, Authelia, Keycloak, Microsoft Entra ID, and Google Workspace), email, and organization defaults |
 | [Self-hosting](self-hosting.md) | Running wag.run with Docker: settings, HTTPS, backups, and upgrades |
-| [Local development](development.md) | Setting up a checkout to work on the code, including the AI agent skills |
+| [Local development](development.md) | Setting up a checkout to work on the code, including the AI agent skills and installing custom nodes as Composer packages |
 | [Creating nodes](custom-nodes.md) | Writing your own actions, triggers, and credential types as PHP classes |
 | [Glossary](glossary.md) | The key terms used across wag.run and these docs, with links to where each is covered |
 
