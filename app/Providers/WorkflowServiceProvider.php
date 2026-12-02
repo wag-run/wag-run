@@ -9,7 +9,6 @@ use App\Engine\NodeRegistry;
 use App\Engine\Nodes\Actions;
 use App\Engine\Nodes\GitHub;
 use App\Engine\Nodes\Google;
-use App\Engine\Nodes\Investbrain;
 use App\Engine\Nodes\Note;
 use App\Engine\Nodes\Store;
 use App\Engine\Nodes\Triggers;
@@ -71,14 +70,6 @@ class WorkflowServiceProvider extends ServiceProvider
         Google\ReadSheetRows::class,
         Google\AppendSheetRow::class,
         Google\UpdateSheetRow::class,
-        Investbrain\NewTransaction::class,
-        Investbrain\ListPortfolios::class,
-        Investbrain\ListHoldings::class,
-        Investbrain\GetHolding::class,
-        Investbrain\ListTransactions::class,
-        Investbrain\AddTransaction::class,
-        Investbrain\GetQuote::class,
-        Investbrain\ExportBackup::class,
         WagRun\ListWorkspaces::class,
         WagRun\ListWorkflows::class,
         WagRun\GetWorkflow::class,
