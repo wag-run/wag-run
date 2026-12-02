@@ -163,9 +163,9 @@ One named, typed value in the [data store](#data-store), such as `api_base_url`.
 
 ### Execution
 
-An older name for a [run](#run). The `execution` placeholder is now `run`, webhook answers say `run_id`, and the retention settings read **Run log retention**.
+The technical name for a [run](#run), used where developers see it: the `execution` placeholder (the run's ID, workflow, trigger, and start time), `execution_id` in webhook answers and in what [Trigger other workflow](actions.md#trigger-other-workflow) returns, `execution_ids` in app event webhook answers, and the `workflows:purge-executions` command. Everything else, such as **Run log retention**, says run.
 
-**Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Triggers › Webhook](triggers.md#webhook) · [Workspaces › Workspace settings](workspaces.md#workspace-settings)
+**Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Triggers › Webhook](triggers.md#webhook) · [Actions › Trigger other workflow](actions.md#trigger-other-workflow)
 
 ### Expression
 
@@ -378,7 +378,7 @@ Going back to an older [version](#version) from the editor's **Versions** list. 
 
 ### Run
 
-One execution of a workflow, from its trigger to its last step. wag.run records each run with every [step](#step)'s input, output, and error. Every run has a [status](#status).
+One time a workflow runs, from its trigger to its last step. wag.run records each run with every [step](#step)'s input, output, and error. Every run has a [status](#status).
 
 **Used in:** [Runs](runs.md) · [Overview › Run](README.md#run) · [Getting started › Follow your runs](getting-started.md#9-follow-your-runs)
 
