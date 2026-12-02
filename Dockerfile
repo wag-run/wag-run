@@ -76,10 +76,16 @@ ENV VERSION=$VERSION \
     APP_ROUTES_CACHE=/tmp/cache/routes.php \
     APP_EVENTS_CACHE=/tmp/cache/events.php \
     QUEUE_WORKERS=2 \
-    WEB_WORKERS=20
+    WEB_WORKERS=20 \
+    COMPOSER_HOME=/tmp/composer
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf
+
+# Composer, with Git and unzip, installs the node packages listed in
+# WAG_CUSTOM_NODES into the storage volume when the container starts.
+COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
+RUN apk add --no-cache git unzip
 
 COPY docker/php.ini $PHP_INI_DIR/conf.d/zz-app.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-app.conf

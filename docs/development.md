@@ -147,13 +147,13 @@ Create the package in `packages/`, as in [Developing a package locally](#develop
 mkdir -p packages/acme-nodes/src
 ```
 
-Give it a `packages/acme-nodes/composer.json` that names its service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
+Give it a `packages/acme-nodes/composer.json` with the type `wag-node-package`, which a self-hosted install checks for before it installs a package. It also names the package's service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
 
 ```json
 {
     "name": "acme/wag-nodes",
     "description": "Acme helpdesk nodes for wag.run.",
-    "type": "library",
+    "type": "wag-node-package",
     "require": {
         "php": "^8.4"
     },
@@ -264,3 +264,7 @@ For one that is only in a Git repository, add the repository too:
 ```
 
 Either way, install it with `composer update acme/wag-nodes`. Only install packages you trust: a node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
+
+### Running a package on a self-hosted install
+
+Publish the package to Packagist or a Git repository and tag a release. A self-hosted install then lists its name or its repository's address in `WAG_CUSTOM_NODES` and restarts: see [Installing node packages](self-hosting.md#installing-node-packages). Its `composer.json` should require only what it needs beyond wag.run itself, at versions that fit the ones wag.run ships.
