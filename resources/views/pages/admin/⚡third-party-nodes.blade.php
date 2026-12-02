@@ -19,6 +19,12 @@ new class extends Component {
 
     public const PER_PAGE = 15;
 
+    /**
+     * How many of a package's nodes and credential types the Adds column
+     * names before the rest go behind "and N more".
+     */
+    public const ADDS_SHOWN = 5;
+
     #[Url]
     public string $search = '';
 
@@ -218,10 +224,23 @@ new class extends Component {
                         </flux:table.cell>
                         <flux:table.cell class="font-mono text-xs">{{ $package['version'] ?? '—' }}</flux:table.cell>
                         <flux:table.cell>
-                            <div class="flex max-w-sm flex-wrap gap-1.5">
-                                @foreach ($package['adds'] as $added)
+                            @php($more = array_slice($package['adds'], self::ADDS_SHOWN))
+                            <div class="flex max-w-sm flex-wrap items-center gap-1.5" data-test="package-adds">
+                                @foreach (array_slice($package['adds'], 0, self::ADDS_SHOWN) as $added)
                                     <flux:badge size="sm">{{ $added }}</flux:badge>
                                 @endforeach
+                                @if ($more !== [])
+                                    <flux:tooltip interactive>
+                                        <button type="button" class="cursor-default text-xs text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400" data-test="package-adds-more">{{ __('admin.third_party_nodes.and_more', ['count' => count($more)]) }}</button>
+                                        <flux:tooltip.content class="max-w-xs">
+                                            <ul class="space-y-0.5">
+                                                @foreach ($more as $added)
+                                                    <li>{{ $added }}</li>
+                                                @endforeach
+                                            </ul>
+                                        </flux:tooltip.content>
+                                    </flux:tooltip>
+                                @endif
                             </div>
                         </flux:table.cell>
                         <flux:table.cell data-test="package-usage">

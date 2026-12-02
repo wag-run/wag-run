@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Credentials\CredentialType;
 use App\Credentials\CredentialTypeRegistry;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
@@ -337,5 +338,54 @@ class ThirdPartyNodesTest extends TestCase
         $this->assertFalse($rows['Billing']['enabled']);
         $this->assertSame('acme/suite', $rows['Billing']['composer']);
         $page->assertSee('acme/suite');
+    }
+
+    public function test_the_adds_column_names_five_and_counts_the_rest(): void
+    {
+        $this->installNamedPackages(['a/alpha' => 'Alpha'], approved: ['a/alpha']);
+        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes');
+
+        // The fixture Acme package adds three things: Ping, Tick, and the Acme account.
+        $page->assertDontSeeHtml('data-test="package-adds-more"');
+
+        $this->app->make(NodePackages::class)->add(new class($this->app) extends NamedPackage
+        {
+            public function __construct($app)
+            {
+                parent::__construct($app, 'b/bravo', 'Bravo');
+            }
+
+            public function credentialTypes(): array
+            {
+                return array_map(fn (string $key) => new class($key) extends CredentialType
+                {
+                    public function __construct(private string $name) {}
+
+                    public function key(): string
+                    {
+                        return "bravo_{$this->name}";
+                    }
+
+                    public function label(): string
+                    {
+                        return "Bravo {$this->name}";
+                    }
+
+                    public function description(): string
+                    {
+                        return '';
+                    }
+
+                    public function fields(): array
+                    {
+                        return [];
+                    }
+                }, ['one', 'two', 'three', 'four', 'five', 'six', 'seven']);
+            }
+        });
+
+        Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes')
+            ->assertSeeInOrder(['Bravo one', 'Bravo five', 'and 2 more…', 'Bravo six', 'Bravo seven'])
+            ->assertSeeHtml('data-test="package-adds-more"');
     }
 }
