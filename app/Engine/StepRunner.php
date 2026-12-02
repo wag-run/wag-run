@@ -26,6 +26,7 @@ class StepRunner
         protected TemplateEngine $templates,
         protected MaskedValues $masked,
         protected NodePackages $packages,
+        protected ImportedApis $importedApis,
     ) {}
 
     public function run(int $stepId): void
@@ -103,6 +104,12 @@ class StepRunner
         $execution = $step->execution;
 
         if (! $this->registry->has($step->node_type)) {
+            $this->coordinator->apply($step, $token, NodeResult::fail(__('engine.node_type_type_is_not', ['type' => $step->node_type]), retryable: false));
+
+            return;
+        }
+
+        if (! $this->importedApis->availableTo($step->node_type, $execution->workspace->organization)) {
             $this->coordinator->apply($step, $token, NodeResult::fail(__('engine.node_type_type_is_not', ['type' => $step->node_type]), retryable: false));
 
             return;

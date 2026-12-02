@@ -121,6 +121,16 @@ class Organization extends Model
     }
 
     /**
+     * The APIs imported from OpenAPI files, whose operations are nodes here.
+     *
+     * @return HasMany<ApiImport, $this>
+     */
+    public function apiImports(): HasMany
+    {
+        return $this->hasMany(ApiImport::class);
+    }
+
+    /**
      * @return HasMany<Workspace, $this>
      */
     public function workspaces(): HasMany

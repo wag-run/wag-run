@@ -3,6 +3,7 @@
 namespace App\Providers;
 
 use App\Engine\Events\ExecutionFinished;
+use App\Engine\ImportedApis;
 use App\Engine\Node;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
@@ -14,6 +15,7 @@ use App\Engine\Nodes\Variables;
 use App\Engine\Nodes\WagRun;
 use App\Engine\Templates\ExpressionTemplateEngine;
 use App\Engine\Templates\TemplateEngine;
+use App\Models\ApiOperation;
 use App\Services\Assignments;
 use App\Services\RunNotifications;
 use App\Support\InstalledNodePackages;
@@ -71,6 +73,8 @@ class WorkflowServiceProvider extends ServiceProvider
             foreach (self::BUILT_IN_NODES as $node) {
                 $registry->register($node);
             }
+
+            $registry->resolveWith(ApiOperation::TYPE_PREFIX, fn (string $type) => $app->make(ImportedApis::class)->node($type));
 
             return $registry;
         });
