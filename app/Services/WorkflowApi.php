@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Engine\Editor\WorkflowExport;
 use App\Engine\Engine;
 use App\Engine\Graph\WorkflowGraph;
+use App\Engine\ImportedApis;
 use App\Engine\Node;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
@@ -60,6 +61,7 @@ class WorkflowApi
         protected Workflows $workflowDrafts,
         protected NodeRegistry $nodes,
         protected NodePackages $packages,
+        protected ImportedApis $importedApis,
     ) {}
 
     /**
@@ -128,7 +130,8 @@ class WorkflowApi
     }
 
     /**
-     * The node types a workflow in the workspace can use. Without $types,
+     * The node types a workflow in the workspace can use, the operations of
+     * the APIs its organization imported among them. Without $types,
      * a short entry for each; with them, everything about those types:
      * their settings, outputs and ports.
      *
@@ -142,26 +145,31 @@ class WorkflowApi
         $this->authorize($user, self::SCOPE_WORKFLOWS_READ, WorkspacePermission::ViewWorkflows, $workspace);
 
         $offered = array_filter(
-            $this->nodes->all(),
+            [...$this->nodes->all(), ...$this->importedApis->nodesFor($workspace->organization)],
             fn (Node $node, string $type) => $this->packages->offersNode($type, $workspace->organization),
             ARRAY_FILTER_USE_BOTH,
         );
 
         if ($types === []) {
-            return array_values(array_map(fn (Node $node) => [
-                'type' => $node::type(),
+            $listed = array_filter($offered, fn (Node $node) => $node->kind() !== NodeKind::Note);
+
+            return array_map(fn (Node $node, string $type) => [
+                'type' => $type,
                 'label' => $node->label(),
                 'description' => $node->description(),
                 'kind' => $node->kind()->value,
                 'group' => implode(' › ', $node->paletteGroup()),
-            ], array_filter($offered, fn (Node $node) => $node->kind() !== NodeKind::Note)));
+            ], $listed, array_keys($listed));
         }
 
         if ($unknown = array_values(array_diff($types, array_keys($offered)))) {
             throw ValidationException::withMessages(['types' => __('api.unknown_node_types', ['types' => implode(', ', $unknown)])]);
         }
 
-        return array_map(fn (string $type) => Arr::except($offered[$type]->describe(), ['icon']), array_values(array_unique($types)));
+        return array_map(
+            fn (string $type) => [...Arr::except($offered[$type]->describe(), ['icon']), 'type' => $type],
+            array_values(array_unique($types)),
+        );
     }
 
     /**

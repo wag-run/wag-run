@@ -16,6 +16,8 @@ use App\Mcp\Tools\ListWorkspaces;
 use App\Mcp\Tools\StartRun;
 use App\Mcp\Tools\TestDraft;
 use App\Mcp\Tools\UpdateDraft;
+use App\Models\ApiImport;
+use App\Models\ApiOperation;
 use App\Models\AuditLog;
 use App\Models\Credential;
 use App\Models\Execution;
@@ -155,6 +157,22 @@ class McpServerTest extends TestCase
             ->assertOk()->assertSee(['"inputs":[', '"name":"approvers"', '"ports":["approved","rejected"'])->assertDontSee('core.manual_trigger');
         $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['core.nope']])
             ->assertHasErrors(['This workspace has no node type named: core.nope.']);
+    }
+
+    public function test_the_catalog_includes_the_operations_of_apis_the_organization_imported(): void
+    {
+        $import = ApiImport::factory()->for($this->workspace->organization)->create(['slug' => 'helpdesk']);
+        ApiOperation::factory()->for($import, 'import')->create(['key' => 'create_ticket', 'label' => 'Create ticket', 'method' => 'POST', 'path' => '/tickets']);
+        ApiOperation::factory()->for($import, 'import')->create(['key' => 'close_ticket', 'label' => 'Close ticket', 'enabled' => false]);
+        ApiOperation::factory()->for(ApiImport::factory()->create(['slug' => 'elsewhere']), 'import')->create(['key' => 'theirs']);
+        $server = WorkflowServer::actingAs($this->member(WorkspaceRole::Viewer));
+
+        $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug])
+            ->assertOk()->assertSee(['"type":"api.helpdesk.create_ticket"', '"label":"Create ticket"'])->assertDontSee(['close_ticket', 'api.elsewhere.theirs', '"type":"api.operation"']);
+        $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['api.helpdesk.create_ticket']])
+            ->assertOk()->assertSee(['"type":"api.helpdesk.create_ticket"', '"inputs":['])->assertDontSee('"type":"api.operation"');
+        $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['api.helpdesk.close_ticket', 'api.elsewhere.theirs']])
+            ->assertHasErrors(['This workspace has no node type named: api.helpdesk.close_ticket, api.elsewhere.theirs.']);
     }
 
     public function test_workspace_options_name_people_authentication_settings_and_secret_keys_without_values(): void
