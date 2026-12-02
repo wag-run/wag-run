@@ -2,12 +2,17 @@
 
 namespace App\Support;
 
+use Closure;
+use Psr\Http\Message\RequestInterface;
 use RuntimeException;
 
 /**
  * Decides whether a workflow may call a URL. Private, loopback, link-local
  * and other internal addresses are blocked unless the host or address is on
  * the workspace's internal-address allowlist.
+ *
+ * Laravel HTTP requests use it through the `guarded()` macro, as in
+ * `Http::guarded($allowlist)->get($url)`, which adds {@see middleware()}.
  */
 class NetworkGuard
 {
@@ -54,6 +59,24 @@ class NetworkGuard
         }
 
         return ['host' => $host, 'port' => $port, 'ip' => $addresses[0]];
+    }
+
+    /**
+     * Guzzle middleware that checks every request it sends, redirect hops
+     * included, and pins the connection to the address that was checked, so
+     * DNS can't answer differently by the time curl connects.
+     *
+     * @return Closure(callable): Closure
+     */
+    public function middleware(AddressAllowlist $allowlist): Closure
+    {
+        return fn (callable $handler) => function (RequestInterface $request, array $options) use ($handler, $allowlist) {
+            $target = $this->check((string) $request->getUri(), $allowlist);
+            $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
+            $options['curl'][CURLOPT_RESOLVE] = ["{$target['host']}:{$target['port']}:{$ip}"];
+
+            return $handler($request, $options);
+        };
     }
 
     public static function isInternal(string $ip): bool

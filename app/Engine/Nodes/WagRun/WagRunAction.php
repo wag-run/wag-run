@@ -8,8 +8,6 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
-use App\Support\AddressAllowlist;
-use App\Support\NetworkGuard;
 use App\Support\RunChain;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
@@ -110,18 +108,14 @@ abstract class WagRunAction extends Node
 
         $request = Http::withToken(trim((string) ($credential->config['token'] ?? '')))
             ->acceptJson()
-            ->timeout(30)
-            ->withOptions(['allow_redirects' => false]);
+            ->timeout(30);
 
         $url = rtrim(trim((string) ($credential->config['url'] ?? '')), '/');
 
         if ($url === '') {
             $url = rtrim((string) config('app.url'), '/');
         } elseif (! RunChain::isOwnHost((string) parse_url($url, PHP_URL_HOST))) {
-            $target = app(NetworkGuard::class)->check($url, new AddressAllowlist($context->workspace()->internal_allowlist ?? []));
-            $ip = str_contains($target['ip'], ':') ? "[{$target['ip']}]" : $target['ip'];
-
-            $request->withOptions(['curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]]]);
+            $request->guarded($context->workspace());
         }
 
         return $request->baseUrl($url.'/api/v1');

@@ -10,6 +10,7 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Enums\NodeKind;
 use App\Models\WorkflowFile;
+use App\Support\NetworkGuard;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Laravel\Ai\Ai;
 use Laravel\Ai\Files\Document;
@@ -27,6 +28,13 @@ use function Laravel\Ai\agent;
  */
 class LlmCall extends Node
 {
+    /**
+     * Where Ollama is called when its setting has no base URL.
+     */
+    public const OLLAMA_URL = 'http://localhost:11434';
+
+    public function __construct(protected NetworkGuard $guard) {}
+
     /**
      * The value types a structured output field can have.
      *
@@ -136,10 +144,20 @@ class LlmCall extends Node
             return NodeResult::fail(__('nodes.llm_call.unsupported_ai_provider_provider', ['provider' => $driver]), retryable: false);
         }
 
+        $baseUrl = trim((string) ($credential->config['base_url'] ?? '')) ?: ($driver === 'ollama' ? self::OLLAMA_URL : '');
+
+        if ($baseUrl !== '') {
+            try {
+                $this->guard->check($baseUrl, $context->workspace()->addressAllowlist());
+            } catch (RuntimeException $e) {
+                return NodeResult::fail($e->getMessage(), retryable: false);
+            }
+        }
+
         $provider = Ai::build(array_filter([
             'driver' => $driver,
             'key' => $credential->config['api_key'] ?? null,
-            'url' => $credential->config['base_url'] ?? null,
+            'url' => $baseUrl ?: null,
         ]));
 
         $fields = $context->input('output') === 'structured' ? $this->schemaFields($context->input('schema', [])) : [];

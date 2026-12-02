@@ -21,11 +21,14 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\WorkflowApi;
 use App\Services\WorkflowFiles;
+use App\Support\AddressAllowlist;
 use App\Support\CurrentOrganization;
+use App\Support\NetworkGuard;
 use App\Support\SharedAccountUserProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Foundation\DevCommands;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
@@ -77,6 +80,20 @@ class AppServiceProvider extends ServiceProvider
         $this->configurePassport();
         $this->configureUploads();
         $this->configureUserProvider();
+        $this->configureNetworkGuard();
+    }
+
+    /**
+     * `Http::guarded($workspace)`: refuse internal addresses the workspace's
+     * allowlist doesn't permit, and pin each connection to the address
+     * checked. Without a workspace, every internal address is refused.
+     */
+    protected function configureNetworkGuard(): void
+    {
+        PendingRequest::macro('guarded', function (?Workspace $workspace = null): PendingRequest {
+            /** @var PendingRequest $this */
+            return $this->withMiddleware(app(NetworkGuard::class)->middleware($workspace?->addressAllowlist() ?? new AddressAllowlist([])));
+        });
     }
 
     /**

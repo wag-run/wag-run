@@ -34,6 +34,7 @@ class HttpRequestTest extends TestCase
                 'redirector.example.com' => ['93.184.215.15'],
                 'gitlab.corp.internal' => ['10.20.0.5'],
                 'rebind.example.com' => ['93.184.215.16', '127.0.0.1'],
+                'v6.example.com' => ['2606:2800:220:1::14'],
             ];
 
             public function resolve(string $host): array
@@ -183,6 +184,25 @@ class HttpRequestTest extends TestCase
         $execution = $this->runWorkflow($this->httpWorkflow(['url' => 'http://gitlab.corp.internal/api'], $workspace));
 
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
+    }
+
+    public function test_connects_to_the_address_it_checked(): void
+    {
+        $pins = [];
+
+        Http::fake(function (Request $request, array $options) use (&$pins) {
+            $pins[] = $options['curl'][CURLOPT_RESOLVE];
+
+            return Http::response('ok');
+        });
+
+        $this->runWorkflow($this->httpWorkflow(['url' => 'https://api.example.com/items']));
+        $this->runWorkflow($this->httpWorkflow(['url' => 'http://v6.example.com:8080/items']));
+
+        $this->assertSame([
+            ['api.example.com:443:93.184.215.14'],
+            ['v6.example.com:8080:[2606:2800:220:1::14]'],
+        ], $pins);
     }
 
     public function test_checks_every_redirect_hop(): void
