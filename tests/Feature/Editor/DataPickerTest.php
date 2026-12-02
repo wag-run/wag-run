@@ -49,6 +49,18 @@ class DataPickerTest extends TestCase
         $this->assertContains('Run ID', array_column(collect($groups)->firstWhere('label', 'Run')['items'], 'label'));
     }
 
+    public function test_offers_the_other_runs_id_after_trigger_other_workflow_in_either_mode(): void
+    {
+        foreach (['sync', 'async'] as $mode) {
+            $graph = WorkflowGraph::fromArray($this->graph(
+                ['start' => 'core.manual_trigger', 'call' => ['core.run_workflow', ['mode' => $mode]], 'after' => 'core.compose'],
+                ['start->call', 'call->after'],
+            ));
+
+            $this->assertContains('nodes.call.output.execution_id', $this->paths($graph, 'after')['call'], $mode);
+        }
+    }
+
     public function test_lists_the_closest_predecessor_first(): void
     {
         $graph = WorkflowGraph::fromArray($this->graph(

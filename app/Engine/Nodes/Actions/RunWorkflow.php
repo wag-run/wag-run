@@ -70,7 +70,10 @@ class RunWorkflow extends Node
     {
         return ($config['mode'] ?? 'sync') === 'async'
             ? [new Output('execution_id', __('common.run_id'), 'string'), new Output('status', __('common.status'), 'string')]
-            : [new Output('results', __('nodes.run_workflow.workflow_results'), 'object', __('nodes.run_workflow.last_node_on_each_path'))];
+            : [
+                new Output('results', __('nodes.run_workflow.workflow_results'), 'object', __('nodes.run_workflow.last_node_on_each_path')),
+                new Output('execution_id', __('common.run_id'), 'string'),
+            ];
     }
 
     public function execute(NodeContext $context): NodeResult
