@@ -70,6 +70,19 @@ class OpenApiReaderTest extends TestCase
         $this->assertSame(['id', 'subject', 'requester'], array_column($list['children'], 'name'));
     }
 
+    public function test_a_get_operation_that_lists_items_says_where_its_list_and_item_ids_are(): void
+    {
+        $operations = $this->read('shop.yaml')['operations'];
+        $triggers = array_column($operations, 'trigger', 'key');
+
+        $this->assertSame(['list_path' => 'data', 'id_path' => 'id'], $triggers['list_orders'], 'a list wrapped in an object');
+        $this->assertSame(['list_path' => 'results.page', 'id_path' => 'attributes.number'], $triggers['list_customers'], 'the file says, with x-wag-trigger');
+        $this->assertSame(['list_path' => '', 'id_path' => ''], $triggers['list_refunds'], 'a list whose items have no ID-like field');
+        $this->assertNull($triggers['get_order'], 'a single item, though it holds a list of lines');
+        $this->assertNull($triggers['create_refund'], 'not a GET');
+        $this->assertSame(['list_path' => '', 'id_path' => 'id'], $this->operation($this->read('helpdesk.yaml')['operations'], 'list_tickets')['trigger'], 'the answer is the list');
+    }
+
     public function test_it_reads_an_openapi_3_1_json_file(): void
     {
         $api = $this->read('inventory-3.1.json');

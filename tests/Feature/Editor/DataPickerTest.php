@@ -274,4 +274,17 @@ class DataPickerTest extends TestCase
         $this->assertSame(['store.cursor'], $groups['Data store']);
         $this->assertContains('execution.id', $groups['Run']);
     }
+
+    public function test_a_triggers_own_fields_are_offered_the_data_store_and_secrets_only(): void
+    {
+        $workspace = Workspace::factory()->create();
+        StoreEntry::factory()->for($workspace)->create(['key' => 'cursor']);
+        Secret::factory()->for($workspace)->create(['key' => 'api_key']);
+        $graph = WorkflowGraph::fromArray([
+            ...$this->graph(['hook' => 'core.webhook_trigger', 'fetch' => 'core.http_request'], ['hook->fetch']),
+            'variables' => [['name' => 'attempts', 'type' => 'number', 'value' => '0']],
+        ]);
+
+        $this->assertSame(['Data store' => ['store.cursor'], 'Secrets' => ['secrets.api_key']], $this->paths($graph, 'hook', $workspace));
+    }
 }

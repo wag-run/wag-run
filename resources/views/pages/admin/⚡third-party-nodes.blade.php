@@ -215,6 +215,15 @@ new class extends Component {
     public array $apiOperations = [];
 
     /**
+     * The GET operations that can be offered as triggers, by key: whether
+     * each one is, where its list is in the answer, and which field
+     * identifies an item.
+     *
+     * @var array<string, array{offered: bool, list_path: string, id_path: string}>
+     */
+    public array $apiTriggers = [];
+
+    /**
      * The import being edited, or null when one is being added.
      */
     public ?int $editingImport = null;
@@ -228,7 +237,7 @@ new class extends Component {
     /**
      * The organization's imported APIs, with how many workflows use each.
      *
-     * @return list<array{id: int, name: string, base_url: string, offered: list<string>, operations: int, workflows: list<Workflow>}>
+     * @return list<array{id: int, name: string, base_url: string, offered: list<string>, operations: int, actions: int, triggers: int, workflows: list<Workflow>}>
      */
     #[Computed]
     public function imports(): array
@@ -241,8 +250,13 @@ new class extends Component {
                 'id' => $import->id,
                 'name' => $import->name,
                 'base_url' => $import->base_url,
-                'offered' => $import->operations->where('enabled', true)->pluck('label')->values()->all(),
+                'offered' => [
+                    ...$import->operations->filter(fn ($operation) => $operation->trigger_enabled && $operation->canBeTrigger())->map(fn ($operation) => __('imports.trigger.label', ['operation' => $operation->label]))->values()->all(),
+                    ...$import->operations->where('enabled', true)->pluck('label')->values()->all(),
+                ],
                 'operations' => $import->operations->count(),
+                'actions' => $import->operations->where('enabled', true)->count(),
+                'triggers' => $import->operations->filter(fn ($operation) => $operation->trigger_enabled && $operation->canBeTrigger())->count(),
                 'workflows' => $usage[$import->id] ?? [],
             ])->all();
     }
@@ -290,6 +304,37 @@ new class extends Component {
         $this->apiName = $api['name'];
         $this->apiBaseUrl = $api['base_url'];
         $this->apiOperations = array_column($api['operations'], 'key');
+        $this->apiTriggers = [];
+
+        foreach ($api['operations'] as $operation) {
+            if ($operation['method'] === 'GET') {
+                $this->apiTriggers[$operation['key']] = $this->triggerChoice($operation['trigger'], offered: trim($operation['trigger']['id_path'] ?? '') !== '');
+            }
+        }
+    }
+
+    /**
+     * How a GET operation's trigger starts out in the dialog.
+     *
+     * @param  array{list_path?: string, id_path?: string}|null  $settings
+     * @return array{offered: bool, list_path: string, id_path: string}
+     */
+    protected function triggerChoice(?array $settings, bool $offered): array
+    {
+        return ['offered' => $offered, 'list_path' => (string) ($settings['list_path'] ?? ''), 'id_path' => (string) ($settings['id_path'] ?? '')];
+    }
+
+    /**
+     * The triggers checked in the dialog, by operation key, with their settings.
+     *
+     * @return array<string, array{list_path: string, id_path: string}>
+     */
+    protected function offeredTriggers(): array
+    {
+        return collect($this->apiTriggers)
+            ->filter(fn (array $trigger) => (bool) $trigger['offered'])
+            ->map(fn (array $trigger) => ['list_path' => trim((string) $trigger['list_path']), 'id_path' => trim((string) $trigger['id_path'])])
+            ->all();
     }
 
     public function saveImport(ImportedApis $apis): void
@@ -304,9 +349,9 @@ new class extends Component {
             throw ValidationException::withMessages(['importFile' => __('admin.third_party_nodes.read_the_file_again')]);
         }
 
-        $import = $apis->import(Organization::current(), $document, $this->apiName, $this->apiBaseUrl, $this->apiOperations)['import'];
+        $import = $apis->import(Organization::current(), $document, $this->apiName, $this->apiBaseUrl, $this->apiOperations, $this->offeredTriggers())['import'];
         Cache::forget("api-import:{$this->importKey}");
-        Audit::record('api_import.imported', $import, metadata: ['operations' => count($this->apiOperations)], label: $import->name);
+        Audit::record('api_import.imported', $import, metadata: ['operations' => count($this->apiOperations), 'triggers' => count($this->offeredTriggers())], label: $import->name);
 
         Flux::modal('import-api')->close();
         Flux::toast(variant: 'success', text: __('admin.third_party_nodes.api_imported', ['name' => $import->name]));
@@ -328,16 +373,27 @@ new class extends Component {
         $inFile = array_column($api['operations'], 'key');
         $operations = [];
 
+        $triggers = [];
+
         foreach ($api['operations'] as $operation) {
             $operations[] = [
                 ...array_intersect_key($operation, array_flip(['key', 'method', 'path', 'label'])),
                 'status' => $existing->has($operation['key']) ? '' : 'new',
             ];
+
+            if ($operation['method'] === 'GET') {
+                $current = $existing->get($operation['key']);
+                $triggers[$operation['key']] = $this->triggerChoice($current?->canBeTrigger() ? $current->trigger : $operation['trigger'], offered: (bool) $current?->trigger_enabled);
+            }
         }
 
         // Eloquent's except() goes by model ID, so filter by operation key here.
         foreach ($import->operations->reject(fn ($operation) => in_array($operation->key, $inFile, true)) as $operation) {
             $operations[] = [...$operation->only(['key', 'method', 'path', 'label']), 'status' => 'removed'];
+
+            if ($operation->method === 'GET') {
+                $triggers[$operation->key] = $this->triggerChoice($operation->trigger, offered: $operation->trigger_enabled);
+            }
         }
 
         $this->choosingNewerFile = false;
@@ -348,6 +404,7 @@ new class extends Component {
             'operations' => $operations,
         ];
         $this->apiOperations = $import->operations->sortBy('id')->where('enabled', true)->pluck('key')->values()->all();
+        $this->apiTriggers = $triggers;
     }
 
     /**
@@ -377,6 +434,9 @@ new class extends Component {
             'warnings' => [],
             'operations' => $import->operations->map(fn ($operation) => [...$operation->only(['key', 'method', 'path', 'label']), 'status' => $operation->removed_upstream ? 'removed' : ''])->all(),
         ];
+        $this->apiTriggers = $import->operations->where('method', 'GET')
+            ->mapWithKeys(fn ($operation) => [$operation->key => $this->triggerChoice($operation->trigger, offered: $operation->trigger_enabled)])
+            ->all();
 
         Flux::modal('import-api')->show();
     }
@@ -405,8 +465,10 @@ new class extends Component {
         $import->update(['name' => $this->apiName, 'base_url' => rtrim($this->apiBaseUrl, '/')]);
         $import->operations()->update(['enabled' => false]);
         $import->operations()->whereIn('key', $this->apiOperations)->update(['enabled' => true]);
+        $apis->offerTriggers($import, $this->offeredTriggers());
         Audit::record('api_import.updated', $import, metadata: [
             'operations' => count($this->apiOperations),
+            'triggers' => count($this->offeredTriggers()),
             ...($changes ? ['from_newer_file' => true, 'added' => $changes['added'], 'removed' => $changes['removed']] : []),
         ], label: $import->name);
 
@@ -445,12 +507,22 @@ new class extends Component {
             'apiBaseUrl' => ['required', 'url:http,https', 'max:2048'],
             'apiOperations' => ['array'],
             'apiOperations.*' => ['string', Rule::in(array_column($this->importPreview['operations'] ?? [], 'key'))],
-        ]);
+            'apiTriggers' => ['array'],
+            'apiTriggers.*.offered' => ['boolean'],
+            'apiTriggers.*.list_path' => ['nullable', 'string', 'max:200'],
+            'apiTriggers.*.id_path' => ['nullable', 'string', 'max:200', 'required_if_accepted:apiTriggers.*.offered'],
+        ], attributes: ['apiTriggers.*.id_path' => __('admin.third_party_nodes.trigger_item_id'), 'apiTriggers.*.list_path' => __('admin.third_party_nodes.trigger_list')]);
+
+        $getOperations = array_column(array_filter($this->importPreview['operations'] ?? [], fn (array $operation) => $operation['method'] === 'GET'), 'key');
+
+        if (array_diff(array_keys($this->apiTriggers), $getOperations) !== []) {
+            throw ValidationException::withMessages(['apiTriggers' => __('admin.third_party_nodes.only_get_triggers')]);
+        }
     }
 
     protected function resetImport(): void
     {
-        $this->reset(['importSource', 'importFile', 'importUrl', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'editingImport', 'choosingNewerFile']);
+        $this->reset(['importSource', 'importFile', 'importUrl', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'apiTriggers', 'editingImport', 'choosingNewerFile']);
         $this->resetValidation();
     }
 
@@ -616,7 +688,7 @@ new class extends Component {
                                         </flux:tooltip>
                                     @endif
                                 </div>
-                                <flux:text class="mt-1 text-xs">{{ __('admin.third_party_nodes.offered_of', ['offered' => count($api['offered']), 'total' => $api['operations']]) }}</flux:text>
+                                <flux:text class="mt-1 text-xs">{{ __('admin.third_party_nodes.offered_of', ['offered' => $api['actions'], 'total' => $api['operations']]) }}@if ($api['triggers'] > 0) · {{ trans_choice('admin.third_party_nodes.trigger_count', $api['triggers'], ['count' => $api['triggers']]) }}@endif</flux:text>
                             </flux:table.cell>
                             <flux:table.cell>
                                 @if ($api['workflows'] === [])
@@ -742,6 +814,35 @@ new class extends Component {
                         </div>
                         <flux:error name="apiOperations" />
                     </div>
+
+                    @if ($apiTriggers !== [])
+                        <div class="space-y-2">
+                            <div>
+                                <flux:heading size="sm">{{ __('admin.third_party_nodes.triggers') }}</flux:heading>
+                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.triggers_help') }}</flux:text>
+                            </div>
+                            <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-triggers">
+                                @foreach (collect($importPreview['operations'])->whereIn('key', array_keys($apiTriggers)) as $operation)
+                                    <div wire:key="trigger-{{ $operation['key'] }}" class="rounded-md px-2 py-1.5">
+                                        <label class="flex cursor-pointer items-start gap-3">
+                                            <flux:checkbox wire:model.live="apiTriggers.{{ $operation['key'] }}.offered" class="mt-0.5" data-test="trigger-{{ $operation['key'] }}" />
+                                            <span class="min-w-0">
+                                                <span class="block text-sm text-zinc-800 dark:text-white">{{ __('imports.trigger.label', ['operation' => $operation['label']]) }}</span>
+                                                <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
+                                            </span>
+                                        </label>
+                                        @if ($apiTriggers[$operation['key']]['offered'] ?? false)
+                                            <div class="mt-2 grid grid-cols-2 gap-2 ps-7">
+                                                <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $operation['key'] }}.list_path" :label="__('admin.third_party_nodes.trigger_list')" :placeholder="__('admin.third_party_nodes.trigger_list_placeholder')" />
+                                                <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $operation['key'] }}.id_path" :label="__('admin.third_party_nodes.trigger_item_id')" placeholder="id" />
+                                            </div>
+                                        @endif
+                                    </div>
+                                @endforeach
+                            </div>
+                            <flux:error name="apiTriggers" />
+                        </div>
+                    @endif
 
                     <div class="flex justify-end gap-2">
                         <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>

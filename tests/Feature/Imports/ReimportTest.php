@@ -68,6 +68,17 @@ class ReimportTest extends TestCase
         $this->assertSame(['Our helpdesk', 'https://us.helpdesk.example.com/api'], [$this->import->name, $this->import->base_url], 'the name and address stay as the admin set them');
     }
 
+    public function test_a_newer_file_keeps_the_triggers_offered_and_their_settings(): void
+    {
+        app(ImportedApis::class)->offerTriggers($this->import, ['list_tickets' => ['list_path' => '', 'id_path' => 'subject']]);
+
+        app(ImportedApis::class)->reimport($this->import, $this->fixture('helpdesk-v2.yaml'));
+
+        $operation = $this->import->operations()->where('key', 'list_tickets')->sole();
+        $this->assertTrue($operation->trigger_enabled);
+        $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $operation->trigger);
+    }
+
     public function test_an_operation_that_reappears_is_no_longer_marked_as_removed(): void
     {
         app(ImportedApis::class)->reimport($this->import, $this->fixture('helpdesk-v2.yaml'));

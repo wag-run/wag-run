@@ -28,6 +28,8 @@ class ApiOperationFactory extends Factory
             'inputs' => [],
             'outputs' => [],
             'body' => null,
+            'trigger' => ['list_path' => '', 'id_path' => 'id'],
+            'trigger_enabled' => false,
         ];
     }
 }

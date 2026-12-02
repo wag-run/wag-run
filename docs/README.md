@@ -8,7 +8,7 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 |---|---|
 | [Getting started](getting-started.md) | Signing in, finding your way around, and building, testing, and publishing your first workflow |
 | [The workflow editor](editor.md) | The canvas, connecting nodes, the settings panel, sticky notes, drafts and versions, workflow settings, import and export |
-| [Triggers](triggers.md) | Manual, webhook, schedule, and form triggers |
+| [Triggers](triggers.md) | Manual, webhook, schedule, and form triggers, and triggers from imported APIs |
 | [Actions](actions.md) | Every built-in action node: flow, data, integrations, storage, wag.run, AI, messaging, and people |
 | [Files](files.md) | Files that runs receive, make, and pass between nodes: uploads, downloads, attachments, and how long they're kept |
 | [Data and placeholders](data-and-placeholders.md) | Using earlier outputs, the data picker, `{{ }}` expressions, and helper functions |

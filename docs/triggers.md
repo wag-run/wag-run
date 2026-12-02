@@ -6,6 +6,8 @@ Triggers only fire for the **published** version. Webhook and form addresses, an
 
 A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
+An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list operations](importing-apis.md#triggers-from-list-operations).
+
 ## Manual
 
 Someone starts the run from inside wag.run: with **Run** in the editor, or **Run manually** on the **Workflows** list. Starting a run needs the **Editor** or **Admin** role.

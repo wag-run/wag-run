@@ -156,4 +156,51 @@ class ImportedApisScreenTest extends TestCase
         ), $workspace));
         $this->assertSame(__('engine.imported_operation_disabled'), $this->stepFor($execution, 'call')->error['message']);
     }
+
+    public function test_an_org_admin_offers_list_operations_as_triggers_with_where_their_list_and_item_ids_are(): void
+    {
+        $this->page()
+            ->call('startImport')
+            ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk.yaml', $this->helpdesk()))
+            ->call('readImport')
+            ->assertSet('apiTriggers', [
+                'list_tickets' => ['offered' => true, 'list_path' => '', 'id_path' => 'id'],
+                'get_ticket' => ['offered' => false, 'list_path' => '', 'id_path' => ''],
+            ])
+            ->set('apiTriggers.get_ticket.offered', true)
+            ->call('saveImport')
+            ->assertHasErrors(['apiTriggers.get_ticket.id_path'])
+            ->set('apiTriggers.get_ticket.offered', false)
+            ->set('apiTriggers.list_tickets.id_path', 'subject')
+            ->call('saveImport')
+            ->assertHasNoErrors();
+
+        $import = ApiImport::query()->sole();
+        $operation = $import->operations()->where('key', 'list_tickets')->sole();
+        $this->assertTrue($operation->trigger_enabled);
+        $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $operation->trigger);
+        $this->assertFalse($import->operations()->where('key', 'get_ticket')->sole()->trigger_enabled);
+
+        $this->page()
+            ->call('editImport', $import->id)
+            ->assertSet('apiTriggers.list_tickets', ['offered' => true, 'list_path' => '', 'id_path' => 'subject'])
+            ->set('apiTriggers.list_tickets.offered', false)
+            ->call('saveEdit')
+            ->assertHasNoErrors();
+
+        $this->assertFalse($operation->refresh()->trigger_enabled);
+        $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $operation->trigger, 'kept for when it is offered again');
+    }
+
+    public function test_offered_triggers_are_in_the_palette_under_triggers(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $import = app(ImportedApis::class)->import($workspace->organization, $this->helpdesk(), enabled: [])['import'];
+        $user = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
+        $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
+        $palette = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])->instance()->palette();
+
+        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($palette['Triggers › Other apps › Acme Helpdesk']['items'], 'type'));
+        $this->assertArrayNotHasKey('Acme Helpdesk', $palette, 'no operation is offered as an action');
+    }
 }
