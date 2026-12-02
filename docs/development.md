@@ -264,7 +264,3 @@ For one that is only in a Git repository, add the repository too:
 ```
 
 Either way, install it with `composer update acme/wag-nodes`. Only install packages you trust: a node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
-
-### Running your packages in production
-
-The published images contain only the nodes that ship with wag.run. To run your own, build the image from this checkout once the package is installed, as in [Building the image yourself](self-hosting.md#building-the-image-yourself). The build installs what `composer.lock` lists and copies `packages/` into the image, so a package installed from that folder needs no access to a private repository during the build.
