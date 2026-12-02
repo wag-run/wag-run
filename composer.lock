@@ -1773,17 +1773,11 @@
         },
         {
             "name": "investbrainapp/investbrain-wag-nodes",
-            "version": "v0.1.0",
-            "source": {
-                "type": "git",
-                "url": "https://github.com/investbrainapp/investbrain-wag-nodes.git",
-                "reference": "55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43"
-            },
+            "version": "0.1.0",
             "dist": {
-                "type": "zip",
-                "url": "https://api.github.com/repos/investbrainapp/investbrain-wag-nodes/zipball/55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43",
-                "reference": "55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43",
-                "shasum": ""
+                "type": "path",
+                "url": "packages/investbrain-wag-nodes",
+                "reference": "505a66aae9732e03fd77f2b45affd7497ed3570a"
             },
             "require": {
                 "php": "^8.4"
@@ -1801,7 +1795,6 @@
                     "Investbrain\\WagNodes\\": "src/"
                 }
             },
-            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "AGPL-3.0-only"
             ],
@@ -1811,12 +1804,10 @@
                 "wag.run",
                 "workflow"
             ],
-            "support": {
-                "issues": "https://github.com/investbrainapp/investbrain-wag-nodes/issues",
-                "source": "https://github.com/investbrainapp/investbrain-wag-nodes/tree/v0.1.0"
-            },
-            "time": "2026-12-02T03:23:42+00:00",
-            "published-time": "2026-12-02T03:29:31+00:00"
+            "transport-options": {
+                "symlink": true,
+                "relative": true
+            }
         },
         {
             "name": "laravel/ai",
