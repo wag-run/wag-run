@@ -3,6 +3,7 @@
 namespace App\Engine;
 
 use App\Enums\NodeKind;
+use Closure;
 use Illuminate\Contracts\Container\Container;
 use InvalidArgumentException;
 
@@ -29,7 +30,37 @@ class NodeRegistry
      */
     protected array $packages = [];
 
+    /**
+     * Types that come from data rather than a class of their own, such as
+     * imported API operations, by the prefix their types start with.
+     *
+     * @var array<string, Closure(string): ?Node>
+     */
+    protected array $resolvers = [];
+
     public function __construct(protected Container $container) {}
+
+    /**
+     * Look up types that start with $prefix with $resolver, which returns
+     * the node for a type, or null when there is none.
+     *
+     * @param  Closure(string): ?Node  $resolver
+     */
+    public function resolveWith(string $prefix, Closure $resolver): void
+    {
+        $this->resolvers[$prefix] = $resolver;
+    }
+
+    protected function resolve(string $type): ?Node
+    {
+        foreach ($this->resolvers as $prefix => $resolver) {
+            if (str_starts_with($type, $prefix)) {
+                return $resolver($type);
+            }
+        }
+
+        return null;
+    }
 
     /**
      * @param  class-string<Node>  $class
@@ -60,14 +91,16 @@ class NodeRegistry
 
     public function has(string $type): bool
     {
-        return isset($this->types[$type]);
+        return isset($this->types[$type]) || $this->resolve($type) !== null;
     }
 
     public function make(string $type): Node
     {
-        $class = $this->types[$type] ?? throw new InvalidArgumentException("Unknown node type [{$type}].");
+        if (isset($this->types[$type])) {
+            return $this->container->make($this->types[$type]);
+        }
 
-        return $this->container->make($class);
+        return $this->resolve($type) ?? throw new InvalidArgumentException("Unknown node type [{$type}].");
     }
 
     /**

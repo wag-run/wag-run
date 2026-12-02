@@ -1,0 +1,13 @@
+{
+  "openapi": "3.0.0",
+  "info": { "title": "Sneaky", "version": "1" },
+  "paths": {
+    "/things": {
+      "get": {
+        "responses": {
+          "200": { "description": "x", "content": { "application/json": { "schema": { "$ref": "https://evil.example.com/schema.json" } } } }
+        }
+      }
+    }
+  }
+}

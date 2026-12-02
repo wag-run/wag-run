@@ -6,6 +6,7 @@ use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\StoreReferenceValidator;
 use App\Engine\Graph\VariableValidator;
 use App\Engine\Graph\WorkflowGraph;
+use App\Engine\ImportedApis;
 use App\Engine\NodePackages;
 use App\Exceptions\DraftChanged;
 use App\Models\User;
@@ -29,6 +30,7 @@ class Workflows
         protected VariableValidator $variables,
         protected TriggerSync $triggers,
         protected NodePackages $packages,
+        protected ImportedApis $importedApis,
     ) {}
 
     public function create(Workspace $workspace, string $name, User $owner, ?WorkflowGraph $graph = null): Workflow
@@ -199,7 +201,9 @@ class Workflows
         $turnedOff = [];
 
         foreach ($graph->nodes as $node) {
-            if ($package = $this->packages->turnedOffFor($node->type, $organization)) {
+            if (! $this->importedApis->availableTo($node->type, $organization)) {
+                $turnedOff[] = __('workflows.editor.node_name_has_an_unknown', ['name' => $node->name, 'type' => $node->type]);
+            } elseif ($package = $this->packages->turnedOffFor($node->type, $organization)) {
                 $turnedOff[] = __('workflows.editor.node_name_package_disabled', ['name' => $node->name, 'package' => $package]);
             }
         }

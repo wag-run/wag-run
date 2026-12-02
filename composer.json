@@ -10,6 +10,7 @@
     "license": "AGPL-3.0-only",
     "require": {
         "php": "^8.4",
+        "devizzent/cebe-php-openapi": "^1.1",
         "getartisanflow/wireflow": "^0.2.4@alpha",
         "investbrainapp/investbrain-wag-nodes": "0.1.0",
         "laravel/ai": "^1.4",
