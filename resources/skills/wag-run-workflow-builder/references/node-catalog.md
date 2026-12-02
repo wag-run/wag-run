@@ -10,7 +10,7 @@ The catalog is not in this file. It lives in the person's workspace, and you get
 
 ## Getting the catalog
 
-1. **List everything, once.** Call `get-node-catalog` with only the `workspace`. You get a short entry for every block: `type` (what goes in a node's `"type"`), `label` (its name in the editor, to use with the person), `description`, `kind` (`trigger` or `action`) and `group` (where it sits in the palette). Use this list to match the steps of the story to blocks, and to see which other apps the workspace has blocks for.
+1. **List everything, once.** Call `get-node-catalog` with only the `workspace`. You get a short entry for every block: `type` (what goes in a node's `"type"`), `label` (its name in the editor, to use with the person), `description`, `kind` (`trigger` or `action`) and `group` (where it sits in the palette). Use this list to match the steps of the story to blocks, and to see which other apps the workspace has blocks for. A type that starts with `api.` is one operation of an API the organization imported, such as `api.helpdesk.create_ticket`: prefer it to a hand-written **HTTP call** to the same system.
 2. **Get the full entry of every block you'll use.** Call it again with `types`, such as `["core.form_trigger", "core.approval", "core.send_email"]`. Ask for all of them in one call. Write a block's settings only from its full entry.
 
 If a block you expected isn't in the list, the workspace doesn't have it. Say so, and suggest the closest thing it does have, or that an admin turn the package on.
