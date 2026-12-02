@@ -65,6 +65,7 @@ wag.run workflows are made of blocks connected in order. Translate each line of 
 | "add a row to the spreadsheet" | **Add row to sheet** | Google Sheets |
 | "update the ticket / CRM / accounting system" | **HTTP call** | Needs the system's details: usually a quick question for IT |
 | "AI reads it and sorts it", "AI drafts the message" | **LLM call** | Have a person check anything the AI writes for customers |
+| "look it up in / update it in" a service that has an MCP server | **MCP tool call** | Needs the server's URL and how to sign in to it. `tool` is the tool's name and `arguments` a JSON object |
 | "work something out, like a due date" | **Compose** | |
 | "keep a running total or a list" | **Update variable** | |
 | "stop here" | **Terminate** | |

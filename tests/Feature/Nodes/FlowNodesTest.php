@@ -32,7 +32,7 @@ class FlowNodesTest extends TestCase
         $registry = app(NodeRegistry::class);
         $types = array_map(fn (string $class) => $class::type(), WorkflowServiceProvider::BUILT_IN_NODES);
 
-        $this->assertCount(30, array_unique($types));
+        $this->assertCount(31, array_unique($types));
         $this->assertSame(4, count(array_filter(array_keys($registry->ofKind(NodeKind::Trigger)), fn (string $type) => $registry->packageOf($type) === null)));
 
         foreach ($types as $type) {

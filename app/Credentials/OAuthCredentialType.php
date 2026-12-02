@@ -5,6 +5,7 @@ namespace App\Credentials;
 use App\Models\Credential;
 use App\Services\OAuthConnections;
 use Illuminate\Http\Client\PendingRequest;
+use RuntimeException;
 
 /**
  * An authentication setting that connects to a provider through OAuth 2.0:
@@ -71,6 +72,30 @@ abstract class OAuthCredentialType extends CredentialType implements HttpAuthent
     public function authorizeParameters(): array
     {
         return [];
+    }
+
+    /**
+     * Parameters sent with both the consent page and every token request,
+     * such as the RFC 8707 resource an MCP server's token is for.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<string, string>
+     */
+    public function requestParameters(array $config): array
+    {
+        return [];
+    }
+
+    /**
+     * Get a saved setting ready to connect, just before the person goes to
+     * the provider: for a type that finds its provider's endpoints or
+     * registers itself, do that and save the result on the setting.
+     *
+     * @throws RuntimeException with a message for people when it can't
+     */
+    public function prepareConnection(Credential $credential): void
+    {
+        //
     }
 
     /**
