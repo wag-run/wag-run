@@ -115,6 +115,49 @@ class TriggersTest extends TestCase
         $this->call('POST', $url, server: ['CONTENT_TYPE' => 'application/json', 'HTTP_X_HUB_SIGNATURE_256' => 'sha256='.hash_hmac('sha256', $body, 'whsec_abc123')], content: $body)->assertAccepted();
     }
 
+    public function test_webhook_slack_verification_checks_the_signature_and_timestamp(): void
+    {
+        $this->freezeTime();
+        $workspace = Workspace::factory()->create();
+        Secret::factory()->for($workspace)->create(['key' => 'slack_signing', 'value' => '8f742231b10e8888abcd99yyyzzz85a5']);
+        $trigger = $this->webhook(['verification' => 'slack', 'secret' => 'slack_signing'], $workspace);
+        $url = route('webhooks.receive', $trigger->key);
+        $body = 'token=x&team_id=T1&command=%2Fdeploy&text=api';
+        parse_str($body, $fields);
+        $send = fn (int $timestamp, string $secret = '8f742231b10e8888abcd99yyyzzz85a5') => $this->call('POST', $url, $fields, server: [
+            'CONTENT_TYPE' => 'application/x-www-form-urlencoded',
+            'HTTP_X_SLACK_REQUEST_TIMESTAMP' => (string) $timestamp,
+            'HTTP_X_SLACK_SIGNATURE' => 'v0='.hash_hmac('sha256', "v0:{$timestamp}:{$body}", $secret),
+        ], content: $body);
+
+        $send(now()->getTimestamp(), 'wrong')->assertForbidden();
+        $send(now()->getTimestamp() - 301)->assertForbidden();
+        $this->call('POST', $url, server: ['CONTENT_TYPE' => 'application/x-www-form-urlencoded'], content: $body)->assertForbidden();
+        $this->assertSame(0, Execution::count());
+
+        $send(now()->getTimestamp() - 60)->assertAccepted();
+        $execution = Execution::sole();
+        $this->assertSame('/deploy', $execution->input['body']['command']);
+        $this->assertArrayNotHasKey('x-slack-signature', $execution->input['headers']);
+    }
+
+    public function test_webhook_slack_verification_answers_the_url_check_without_a_run(): void
+    {
+        $workspace = Workspace::factory()->create();
+        Secret::factory()->for($workspace)->create(['key' => 'slack_signing', 'value' => 'slack-secret']);
+        $trigger = $this->webhook(['verification' => 'slack', 'secret' => 'slack_signing'], $workspace);
+        $body = json_encode(['token' => 'x', 'challenge' => '3eZbrw1aBm2rZgRNFdxV2595E9CY3gmdALWMmHkvFXO7tYXAYM8P', 'type' => 'url_verification']);
+        $timestamp = (string) now()->getTimestamp();
+
+        $this->call('POST', route('webhooks.receive', $trigger->key), server: [
+            'CONTENT_TYPE' => 'application/json',
+            'HTTP_X_SLACK_REQUEST_TIMESTAMP' => $timestamp,
+            'HTTP_X_SLACK_SIGNATURE' => 'v0='.hash_hmac('sha256', "v0:{$timestamp}:{$body}", 'slack-secret'),
+        ], content: $body)->assertOk()->assertExactJson(['challenge' => '3eZbrw1aBm2rZgRNFdxV2595E9CY3gmdALWMmHkvFXO7tYXAYM8P']);
+
+        $this->assertSame(0, Execution::count());
+    }
+
     public function test_webhook_ip_allowlist(): void
     {
         $trigger = $this->webhook(['verification' => 'ip', 'allowed_ips' => "10.0.0.0/8\n192.168.1.5"]);
