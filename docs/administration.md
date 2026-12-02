@@ -246,7 +246,7 @@ Nothing here can be turned off for a whole workflow. To let one value through, a
 
 **Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, how many workflows use it, and an **Enabled** switch.
 
-- **Approved packages** ship with wag.run. Each one is disabled until you switch it on.
+- **Approved packages** ship with wag.run. Each one is disabled until you enable it.
 - **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
 
 Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved or manually installed, and click a column heading to sort.
