@@ -123,6 +123,64 @@
             </div>
         @endif
     </div>
+@elseif ($field->type === Field::MCP_TOOL)
+    @php
+        $mcpTools ??= [];
+        $loadedTools = $mcpTools['tools'] ?? null;
+        $chosenTool = is_array($loadedTools) ? ($loadedTools[trim((string) $value)] ?? null) : null;
+    @endphp
+    <div class="space-y-2" data-test="mcp-tool-field">
+        <flux:input class="font-mono" wire:model.live.debounce.600ms="{{ $model }}" :label="$field->label" :description="$field->description" />
+        <div class="flex flex-wrap items-center gap-2">
+            <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="loadMcpTools" wire:target="loadMcpTools" wire:loading.attr="disabled" data-test="mcp-load-tools">
+                {{ $loadedTools === null ? __('workflows.editor.mcp_tools.load_tools') : __('workflows.editor.mcp_tools.reload_tools') }}
+            </flux:button>
+            @if (is_array($loadedTools) && $loadedTools !== [])
+                <flux:dropdown position="bottom" align="start">
+                    <flux:button size="xs" variant="subtle" icon:trailing="chevron-down" data-test="mcp-choose-tool">{{ __('workflows.editor.mcp_tools.choose_a_tool') }}</flux:button>
+                    <flux:menu class="max-h-80 overflow-y-auto">
+                        @foreach ($loadedTools as $toolName => $tool)
+                            <flux:menu.item wire:click="pickMcpTool(@js($toolName))" data-test="mcp-tool-option">
+                                <span class="font-mono">{{ $toolName }}</span>
+                                @if (filled($tool['title']) && $tool['title'] !== $toolName)
+                                    <span class="ms-auto ps-3 text-xs text-zinc-500 dark:text-zinc-400">{{ $tool['title'] }}</span>
+                                @endif
+                            </flux:menu.item>
+                        @endforeach
+                    </flux:menu>
+                </flux:dropdown>
+            @endif
+        </div>
+        @if (filled($mcpTools['error'] ?? null))
+            <flux:text class="text-xs text-red-600 dark:text-red-400" data-test="mcp-tools-error">{{ $mcpTools['error'] }}</flux:text>
+        @elseif ($loadedTools === [])
+            <flux:text class="text-xs">{{ __('workflows.editor.mcp_tools.no_tools') }}</flux:text>
+        @elseif (is_array($loadedTools) && filled($value) && ! $chosenTool)
+            <flux:text class="text-xs text-amber-600 dark:text-amber-400" data-test="mcp-tool-not-listed">{{ __('workflows.editor.mcp_tools.not_listed') }}</flux:text>
+        @endif
+        @if ($chosenTool)
+            <div class="space-y-2 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-xs dark:border-zinc-700 dark:bg-zinc-800/50" data-test="mcp-tool-details">
+                @if (filled($chosenTool['description']))
+                    <p class="whitespace-pre-line text-zinc-700 dark:text-zinc-200">{{ $chosenTool['description'] }}</p>
+                @endif
+                @if ($chosenTool['parameters'] !== [])
+                    <p class="font-medium text-zinc-800 dark:text-zinc-100">{{ __('workflows.editor.mcp_tools.parameters') }}</p>
+                    <ul class="space-y-1">
+                        @foreach ($chosenTool['parameters'] as $parameter)
+                            <li>
+                                <span class="font-mono text-zinc-800 dark:text-zinc-100">{{ $parameter['name'] }}</span>
+                                <span class="font-mono text-zinc-500 dark:text-zinc-400">{{ $parameter['type'] }}</span>
+                                <span class="text-zinc-500 dark:text-zinc-400">· {{ $parameter['required'] ? __('workflows.editor.mcp_tools.required') : __('workflows.editor.mcp_tools.optional') }}</span>
+                                @if (filled($parameter['description']))
+                                    <span class="block text-zinc-600 dark:text-zinc-300">{{ $parameter['description'] }}</span>
+                                @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                @endif
+            </div>
+        @endif
+    </div>
 @elseif ($field->type === Field::TIMEZONE)
     @php
         $currentTimezone = trim((string) $value);

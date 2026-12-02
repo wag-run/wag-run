@@ -163,6 +163,17 @@ return [
     ],
     'editor' => [
         'format_json' => 'Format',
+        'mcp_tools' => [
+            'choose_a_tool' => 'Choose a tool',
+            'load_tools' => 'Load tools',
+            'needs_a_url' => 'Enter the server URL without placeholders to list its tools.',
+            'no_tools' => 'The server offers no tools.',
+            'not_listed' => 'The server doesn\'t list this tool.',
+            'optional' => 'optional',
+            'parameters' => 'Parameters',
+            'reload_tools' => 'Reload tools',
+            'required' => 'required',
+        ],
         'unknown_time_zone_option' => ':timezone (not a known time zone)',
         'not_valid_json' => 'Not valid JSON: :error',
         'valid_json' => 'Valid JSON',

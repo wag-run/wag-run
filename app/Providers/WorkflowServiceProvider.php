@@ -50,6 +50,7 @@ class WorkflowServiceProvider extends ServiceProvider
         Variables\UpdateVariable::class,
         Actions\CreateFile::class,
         Actions\LlmCall::class,
+        Actions\McpToolCall::class,
         Actions\Merge::class,
         Actions\Approval::class,
         Actions\Task::class,

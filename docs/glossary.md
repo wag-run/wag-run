@@ -68,7 +68,7 @@ The middle of the [editor](editor.md), where you place and connect nodes. The [r
 
 ### Chain depth
 
-How many levels deep a chain of workflows starting other workflows can go, through [Trigger other workflow](#trigger-other-workflow) or an HTTP call to the install's own webhooks. A run past the limit is **Cancelled**, so workflows that start each other can't loop forever. Set under **Org settings → General → Maximum chain depth**, 10 by default.
+How many levels deep a chain of workflows starting other workflows can go, through [Trigger other workflow](#trigger-other-workflow), an HTTP call to the install's own webhooks, or an MCP tool call to its own MCP server. A run past the limit is **Cancelled**, so workflows that start each other can't loop forever. Set under **Org settings → General → Maximum chain depth**, 10 by default.
 
 **Used in:** [Actions › Trigger other workflow](actions.md#trigger-other-workflow) · [Organization administration › General settings](administration.md#general-settings) · [Runs › Statuses](runs.md#statuses)
 
