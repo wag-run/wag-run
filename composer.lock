@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "1f6624b7d1599214c331c85e4f05c62d",
+    "content-hash": "602f499be3986165d2454e2e71c6b549",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1776,7 +1776,7 @@
             "version": "v0.1.0",
             "source": {
                 "type": "git",
-                "url": "https://github.com/investbrainapp/investbrain-wag-nodes",
+                "url": "https://github.com/investbrainapp/investbrain-wag-nodes.git",
                 "reference": "55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43"
             },
             "dist": {
@@ -1801,6 +1801,7 @@
                     "Investbrain\\WagNodes\\": "src/"
                 }
             },
+            "notification-url": "https://packagist.org/downloads/",
             "license": [
                 "AGPL-3.0-only"
             ],
@@ -1810,7 +1811,12 @@
                 "wag.run",
                 "workflow"
             ],
-            "time": "2026-12-02T03:23:42+00:00"
+            "support": {
+                "issues": "https://github.com/investbrainapp/investbrain-wag-nodes/issues",
+                "source": "https://github.com/investbrainapp/investbrain-wag-nodes/tree/v0.1.0"
+            },
+            "time": "2026-12-02T03:23:42+00:00",
+            "published-time": "2026-12-02T03:29:31+00:00"
         },
         {
             "name": "laravel/ai",

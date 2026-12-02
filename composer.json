@@ -140,11 +140,5 @@
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true,
-    "repositories": [{
-        "name": "investbrain-wag-nodes",
-        "type": "vcs",
-        "url": "https://github.com/investbrainapp/investbrain-wag-nodes",
-        "no-api": true
-    }]
+    "prefer-stable": true
 }
