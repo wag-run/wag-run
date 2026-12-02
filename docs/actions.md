@@ -172,7 +172,7 @@ Starts another workflow in the same workspace.
 
 Outputs:
 
-- **Wait for it to finish**: `results`, the last node on each path of the other workflow, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). For a workflow that ends in a node `reply`, `{{ nodes.call.output.results.reply.output.value }}` is that node's value. If the other run fails or is cancelled, this step fails.
+- **Wait for it to finish**: `results`, the last node on each path of the other workflow, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). For a workflow that ends in a node `reply`, `{{ nodes.call.output.results.reply.output.value }}` is that node's value. Also `execution_id`, the ID of the other run. If the other run fails or is cancelled, this step fails.
 - **Start it and move on**: `execution_id` and `status` of the run it started.
 
 See [What a run returns](runs.md#what-a-run-returns) for which nodes of the other workflow that includes, and how the other workflow can return a value it chooses.

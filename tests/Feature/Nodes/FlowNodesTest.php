@@ -349,6 +349,7 @@ class FlowNodesTest extends TestCase
         $execution = $this->runWorkflow($parent, ['values' => ['who' => 'grace']]);
 
         $this->assertSame('hello grace!', $this->stepFor($execution, 'use')->output['value']);
+        $this->assertSame(Execution::where('workflow_id', $child->id)->sole()->id, $this->stepFor($execution, 'call')->output['execution_id']);
     }
 
     public function test_trigger_other_workflow_in_async_mode_moves_on(): void
