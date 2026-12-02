@@ -66,7 +66,16 @@ class NodePackages
     {
         $this->approved ??= array_map(strval(...), array_keys(json_decode((string) @file_get_contents(base_path('composer.json')), true)['require'] ?? []));
 
-        return in_array($name, $this->approved, true);
+        return in_array($this->composerPackageOf($name), $this->approved, true);
+    }
+
+    /**
+     * The Composer package a node package ships in: itself, unless it is
+     * one of several groups in one Composer package.
+     */
+    public function composerPackageOf(string $name): string
+    {
+        return isset($this->packages[$name]) ? $this->packages[$name]->composerPackage() : $name;
     }
 
     /**
@@ -85,7 +94,7 @@ class NodePackages
             ));
         }
 
-        return in_array($name, $this->inDevelopment, true);
+        return in_array($this->composerPackageOf($name), $this->inDevelopment, true);
     }
 
     public function isEnabledFor(string $name, Organization $organization): bool
@@ -121,6 +130,8 @@ class NodePackages
      */
     public function version(string $name): ?string
     {
+        $name = $this->composerPackageOf($name);
+
         return InstalledVersions::isInstalled($name) ? InstalledVersions::getPrettyVersion($name) : null;
     }
 

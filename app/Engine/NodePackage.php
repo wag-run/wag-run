@@ -16,9 +16,21 @@ use Illuminate\Support\ServiceProvider;
 abstract class NodePackage extends ServiceProvider
 {
     /**
-     * The package's Composer name, such as "acme/wag-nodes".
+     * The package's Composer name, such as "acme/wag-nodes". A Composer
+     * package that offers several groups of nodes, each enabled on its own,
+     * names each one under it, such as "acme/wag-nodes/tickets", and says
+     * which Composer package it is part of in composerPackage().
      */
     abstract public function name(): string;
+
+    /**
+     * The Composer package this ships in, which decides whether it is
+     * approved, its version, and whether it is in development.
+     */
+    public function composerPackage(): string
+    {
+        return $this->name();
+    }
 
     /**
      * The name people see, such as "Acme helpdesk".

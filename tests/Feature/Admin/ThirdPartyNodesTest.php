@@ -20,6 +20,7 @@ use Illuminate\Validation\ValidationException;
 use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\Fixtures\Packages\Acme\AcmeServiceProvider;
+use Tests\Fixtures\Packages\GroupedPackage;
 use Tests\Fixtures\Packages\NamedPackage;
 use Tests\TestCase;
 
@@ -311,5 +312,30 @@ class ThirdPartyNodesTest extends TestCase
         $packages = new NodePackages($this->app->make(NodeRegistry::class), $this->app->make(CredentialTypeRegistry::class));
 
         $this->assertFalse($packages->isInDevelopment('laravel/framework'));
+    }
+
+    public function test_groups_in_one_composer_package_are_listed_and_enabled_on_their_own(): void
+    {
+        $this->app->singleton(NodePackages::class, fn ($app) => new NodePackages(
+            $app->make(NodeRegistry::class),
+            $app->make(CredentialTypeRegistry::class),
+            ['acme/suite'],
+            [],
+        ));
+        $packages = $this->app->make(NodePackages::class);
+        $packages->add(new GroupedPackage($this->app, 'tickets', 'Tickets'));
+        $packages->add(new GroupedPackage($this->app, 'billing', 'Billing'));
+        $admin = User::factory()->orgAdmin()->create();
+
+        $this->assertSame(['acme/suite/tickets', 'acme/suite/billing'], array_keys($packages->approved()));
+
+        $page = Livewire::actingAs($admin)->test('pages::admin.third-party-nodes')->call('turnOn', 'acme/suite/tickets');
+
+        $this->assertSame(['acme/suite/tickets'], $this->organization()->enabled_node_packages);
+        $rows = array_column($page->instance()->packages()->items(), null, 'label');
+        $this->assertTrue($rows['Tickets']['enabled']);
+        $this->assertFalse($rows['Billing']['enabled']);
+        $this->assertSame('acme/suite', $rows['Billing']['composer']);
+        $page->assertSee('acme/suite');
     }
 }
