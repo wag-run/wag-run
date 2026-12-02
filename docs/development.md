@@ -267,4 +267,7 @@ Either way, install it with `composer update acme/wag-nodes`. Only install packa
 
 ### Running a package on a self-hosted install
 
+See [Node packages](node-packages.md) for what a published package needs and how one gets approved.
+
+
 Publish the package to Packagist or a Git repository and tag a release. A self-hosted install then lists its name or its repository's address in `WAG_CUSTOM_NODES` and restarts: see [Installing node packages](self-hosting.md#installing-node-packages). Its `composer.json` should require only what it needs beyond wag.run itself, at versions that fit the ones wag.run ships.

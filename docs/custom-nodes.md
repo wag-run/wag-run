@@ -2,7 +2,7 @@
 
 Every trigger and action in wag.run is a PHP class that extends `App\Engine\Node`. The nodes that ship with the app are written against the same class, so anything they can do, yours can do too. This page shows how to write an action, a trigger, and a credential type to go with them.
 
-Custom nodes are for self-hosted installs. They are PHP code that runs in the app. Write them as a package in a [development checkout](development.md#custom-nodes-as-composer-packages), then [install the package](self-hosting.md#installing-node-packages) on your install by listing it in `.env`.
+Custom nodes are for self-hosted installs. They are PHP code that runs in the app. Write them as a package in a [development checkout](development.md#custom-nodes-as-composer-packages), then [install the package](self-hosting.md#installing-node-packages) on your install by listing it in `.env`. [Node packages](node-packages.md) covers publishing one and getting it approved.
 
 ## How a node fits in
 
@@ -665,7 +665,7 @@ php artisan test --compact --filter=AcmeCreateTicketTest
 
 ## Contributing a node to wag.run
 
-A node meant for everyone goes in with the built-in ones:
+A node for another app's service, such as a helpdesk or a CRM, belongs in its own package: see [Node packages](node-packages.md). A node meant for everyone that isn't tied to one service goes in with the built-in ones:
 
 1. Add the class under `app/Engine/Nodes/` and list it in `WorkflowServiceProvider::BUILT_IN_NODES`. Credential types are registered in `AppServiceProvider`.
 2. Put every label in `lang/en/nodes.php` or `lang/en/credentials.php`.
