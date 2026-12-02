@@ -7,6 +7,7 @@ use App\Engine\Editor\ConnectionRules;
 use App\Engine\Editor\DataPicker;
 use App\Engine\Editor\ExpressionPreview;
 use App\Engine\Editor\FieldFacts;
+use App\Engine\Editor\McpToolSchema;
 use App\Engine\Editor\NodeRenamer;
 use App\Engine\Graph\GraphNode;
 use App\Engine\Graph\GraphVariable;
@@ -38,6 +39,7 @@ use App\Models\Workspace;
 use App\Engine\RunVariables;
 use App\Services\DataStore;
 use App\Services\ManualRuns;
+use App\Services\McpServers;
 use App\Services\OAuthConnections;
 use App\Services\Workflows;
 use App\Support\Audit;
@@ -49,6 +51,7 @@ use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Js;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
+use Laravel\Mcp\Client\Primitives\Tool;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Layout;
 use Livewire\Attributes\Locked;
@@ -146,6 +149,16 @@ new class extends Component {
      * @var array{always: string, never: string}
      */
     public array $newMaskPath = ['always' => '', 'never' => ''];
+
+    /**
+     * The tools of the MCP server the selected node names, once loaded:
+     * the node they were loaded for, the tools by name (null until loaded),
+     * and why they couldn't be.
+     *
+     * @var array{node?: string, tools?: array<string, array{title: ?string, description: ?string, parameters: list<array{name: string, type: string, required: bool, description: ?string}>, example: string}>|null, error?: ?string}
+     */
+    #[Locked]
+    public array $mcpTools = [];
 
     public string $name = '';
 
@@ -411,6 +424,66 @@ new class extends Component {
         abort_unless($this->selected && $type && $type->isConfigured(), 404);
 
         $this->redirect($connections->beginForNode($type, $this->workflow, $this->selected, $fieldName, Auth::user()));
+    }
+
+    /**
+     * List the tools of the MCP server the selected node names, so one can
+     * be picked. The server is called with the node's authentication
+     * setting, so it needs a URL without placeholders.
+     */
+    public function loadMcpTools(McpServers $servers): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        abort_unless($this->selected && collect($this->definition?->inputs() ?? [])->contains(fn (Field $field) => $field->type === Field::MCP_TOOL), 404);
+
+        $url = trim((string) ($this->form['server_url'] ?? ''));
+        $credentialId = (string) ($this->form['credential'] ?? '');
+        $this->mcpTools = ['node' => $this->selected, 'tools' => null, 'error' => null];
+
+        if ($url === '' || str_contains($url, '{{')) {
+            $this->mcpTools['error'] = __('workflows.editor.mcp_tools.needs_a_url');
+
+            return;
+        }
+
+        $credential = $credentialId === '' ? null : $this->workspace->credentials()->find($credentialId);
+
+        try {
+            $tools = $servers->tools($this->workspace, $url, $credential);
+        } catch (\RuntimeException $e) {
+            $this->mcpTools['error'] = $e->getMessage();
+
+            return;
+        }
+
+        $this->mcpTools['tools'] = collect($tools)
+            ->sortKeys()
+            ->map(fn (Tool $tool) => McpToolSchema::describe($tool))
+            ->all();
+    }
+
+    /**
+     * Pick one of the listed MCP tools for the selected node. Empty
+     * arguments are filled in with the tool's required ones.
+     */
+    public function pickMcpTool(string $name): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        $tool = ($this->mcpTools['node'] ?? null) === $this->selected ? ($this->mcpTools['tools'][$name] ?? null) : null;
+
+        if ($tool === null) {
+            return;
+        }
+
+        $this->form['tool'] = $name;
+
+        if (array_key_exists('arguments', $this->form) && blank($this->form['arguments'])) {
+            $this->form['arguments'] = $tool['example'];
+        }
+
+        $this->saveSelected();
     }
 
     #[Computed]
@@ -959,6 +1032,7 @@ new class extends Component {
         $this->newNodeId = $nodeId;
         $this->newMaskPath = ['always' => '', 'never' => ''];
         $this->triggerCheck = $focusMoved ? null : $this->triggerCheck;
+        $this->mcpTools = ($this->mcpTools['node'] ?? null) === $nodeId ? $this->mcpTools : [];
         $this->resetValidation();
     }
 
@@ -2325,7 +2399,7 @@ new class extends Component {
                                 @foreach ($definition->inputs() as $field)
                                     @continue(! $field->isVisible($formValues, $definition->inputs()))
                                     <div wire:key="field-{{ $selected }}-{{ $field->name }}">
-                                        @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts])
+                                        @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools])
                                     </div>
                                 @endforeach
                             </fieldset>

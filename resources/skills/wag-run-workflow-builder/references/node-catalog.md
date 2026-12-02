@@ -47,6 +47,8 @@ If a block you expected isn't in the list, the workspace doesn't have it. Say so
 | `workflow` | The id of another workflow, from `list-workflows` |
 | `store_entry` | The name of a data store entry that already exists in the workspace. No tool lists these: ask the person. |
 | `cron`, `timezone` | A five-part cron expression; a time zone name such as `Europe/London` |
+| `mcp_tool` | The name of a tool on the MCP server the node's `server_url` names, such as `"search_issues"`. No tool lists a server's tools: ask the person, or leave it for them to pick with **Load tools** in the editor. |
+| `json` | A JSON object as text, with `{{ }}` inside it if `templated`, such as `"{\"query\": \"{{ trigger.values.query }}\"}"` |
 
 ## What the catalog doesn't say
 

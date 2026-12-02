@@ -27,7 +27,11 @@ class OAuthConnectionController extends Controller
                 ->with('oauth_error', __('oauth.app_not_set_up', ['provider' => $type->label(), 'keys' => implode(', ', $type->environmentKeys())]));
         }
 
-        return redirect()->away($connections->begin($credential, $request->user()));
+        try {
+            return redirect()->away($connections->begin($credential, $request->user()));
+        } catch (RuntimeException $e) {
+            return redirect()->route('workspaces.credentials', $workspace)->with('oauth_error', $e->getMessage());
+        }
     }
 
     public function callback(Request $request, string $type, OAuthConnections $connections): RedirectResponse

@@ -5,6 +5,7 @@ namespace App\Mcp\Tools;
 use App\Http\Resources\ExecutionResource;
 use App\Models\User;
 use App\Services\WorkflowApi;
+use App\Support\RunChain;
 use Illuminate\Contracts\JsonSchema\JsonSchema;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Laravel\Mcp\Request;
@@ -22,8 +23,12 @@ class StartRun extends WorkflowApiTool
         ];
     }
 
+    /**
+     * A run started by a run of this install, such as through an MCP tool
+     * call node, is one level deeper in that run's chain.
+     */
     protected function call(Request $request, WorkflowApi $api, User $user): JsonResource
     {
-        return new ExecutionResource($api->startRun($user, $this->workspace($request, $api, $user), (string) $request->get('workflow'), (array) $request->get('input', [])));
+        return new ExecutionResource($api->startRun($user, $this->workspace($request, $api, $user), (string) $request->get('workflow'), (array) $request->get('input', []), RunChain::from(request())));
     }
 }

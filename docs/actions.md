@@ -454,6 +454,33 @@ Supported providers are Anthropic, OpenAI, Google Gemini, Mistral, Groq, xAI, De
 
 A **Base URL** on a private, loopback, or link-local address, such as a self-hosted Ollama server, needs the workspace's [internal-address allowlist](workspaces.md#workspace-settings). So does Ollama with no base URL, which calls `localhost:11434`.
 
+### MCP tool call
+
+Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and returns its answer. Many services offer an MCP server, so this one node reaches them without an integration built for each. It's the other side of wag.run's own [MCP server](api.md).
+
+| Setting | What it does |
+|---|---|
+| **Server URL** | The server's streamable HTTP endpoint, such as `https://mcp.example.com/mcp`. Placeholders can be used. |
+| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](workspaces.md#credentials), sent with every request to the server. Most hosted MCP servers sign in with an [MCP server (OAuth)](workspaces.md#mcp-servers) setting, which needs only the server's URL. |
+| **Tool** | The tool's name, such as `search_issues` |
+| **Arguments** | A JSON object of the tool's arguments, with placeholders for data, such as `{"query": "{{ trigger.values.query }}", "limit": 10}` |
+| **Fail when the tool reports an error** | On by default. Turn it off to carry on with the tool's error message as its output, with `is_error` true. |
+| **Timeout (s)** | Defaults to 60 |
+
+**Load tools**, under **Tool**, lists the server's tools, using the node's server URL and authentication. Pick one from **Choose a tool** to see what it does and its parameters. If **Arguments** is empty, it's filled in with the tool's required parameters to start from. Loading tools needs a server URL without placeholders.
+
+Outputs:
+
+- `text`: the text the tool returned.
+- `data`: the tool's structured content, if it returns any, such as `{{ nodes.search.output.data.total }}`.
+- `is_error`: true when the tool said it failed.
+- `files`: images and audio the tool returned, as [files](files.md).
+- `content`: every part of the answer as the server sent it. An image or audio part has a `file` instead of its base64 `data`.
+
+A tool that reports an error, or a server that refuses the request or answers with an error, such as an unknown tool, fails the step without retrying. A server that times out or can't be reached is retried, if the node has **Retries**.
+
+Like an [HTTP call](#http-call), a server on a private, loopback, or link-local address needs the workspace's [internal-address allowlist](workspaces.md#workspace-settings). Redirects aren't followed, so the authentication only goes to the server URL. A run started through your own install's MCP server counts as one level deeper in the chain, like one started by [Trigger other workflow](#trigger-other-workflow), so workflows that start each other this way stop at the **Maximum chain depth**.
+
 ## Messaging
 
 ### Send email

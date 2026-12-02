@@ -121,14 +121,15 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 
 | Type | Used by | Fields |
 |---|---|---|
-| **HTTP Basic** | HTTP call | **Username** and **Password** |
-| **API token** | HTTP call | **Header name** (defaults to `Authorization`), **Value prefix** (defaults to `Bearer`; leave it empty to send the token alone) and **Token** |
+| **HTTP Basic** | HTTP call, MCP tool call | **Username** and **Password** |
+| **API token** | HTTP call, MCP tool call | **Header name** (defaults to `Authorization`), **Value prefix** (defaults to `Bearer`; leave it empty to send the token alone) and **Token** |
 | **AI provider** | LLM call | **Provider**, **API key** (not needed for a local Ollama server), and **Base URL** (optional, but needed for an OpenAI-compatible endpoint) |
 | **SMTP server** | Send email | **Host**, **Port**, **Encryption**, **Username**, **Password**, **From address**, and **From name**. Lets a workspace send email through its own server instead of the organization's. |
 | **Chat webhook** | Chat message | **Service** (Slack or Mattermost, Microsoft Teams, Discord, or Google Chat) and **Webhook URL**. See [Chat webhooks](chat-webhooks.md) for getting one from each app. |
 | **S3-compatible storage** | Upload to S3 | **Access key ID**, **Secret access key**, **Region** (defaults to `us-east-1`; Cloudflare R2 uses `auto`), **Endpoint** (leave empty for Amazon S3), and **Address style**: **Virtual-hosted** (the default, usual for Amazon S3) or **Path-style** (usual for MinIO) |
 | **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope |
-| **OAuth 2.0** | HTTP call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
+| **OAuth 2.0** | HTTP call, MCP tool call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
+| **MCP server (OAuth)** | MCP tool call | **Server URL**, and optionally **Scopes**, **Client ID**, and **Client secret**. See [MCP servers](#mcp-servers). |
 
 [Third-party nodes](administration.md#third-party-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
 
@@ -136,7 +137,7 @@ The **Used by** column shows how many of the workspace's workflows use each cred
 
 ### Connecting an account
 
-OAuth 2.0 settings, and some credential types from node packages, such as GitHub's and Google's, connect to an account instead of holding a password.
+OAuth 2.0 and MCP server (OAuth) settings, and some credential types from node packages, such as GitHub's and Google's, connect to an account instead of holding a password.
 
 A type whose app the install has set up, such as GitHub or Google, is connected with a **Connect** button, from either place:
 
@@ -150,6 +151,20 @@ Either way, you approve the connection at the provider, and wag.run describes th
 The connection acts as the account that approved it, so use an account with access to everything the workflows need, such as a bot account. wag.run refreshes the access token on its own when the provider gives it a refresh token, as Google does. An HTTP call that uses one of these settings sends its access token as a bearer token.
 
 For GitHub and Google, an administrator sets up the install's OAuth apps (see [Connecting GitHub and Google](self-hosting.md#connecting-github-and-google)), and their package's docs cover the rest. For an OAuth 2.0 setting, register an app with the provider using the **Callback URL** shown in the form. Its token URL follows the same [internal-address rules](#workspace-settings) as an HTTP call.
+
+### MCP servers
+
+An **MCP server (OAuth)** setting signs in to a remote MCP server for [MCP tool call](actions.md#mcp-tool-call) nodes, the way the MCP specification describes. Most servers need only the **Server URL**, such as `https://mcp.example.com/mcp`. When you save it, wag.run:
+
+1. Asks the server where to sign in.
+2. Registers itself there as an app, unless the setting has a **Client ID**.
+3. Sends you to approve the connection, then back to **Credentials**.
+
+Leave **Scopes** empty to ask for the ones the server suggests. Fill in a **Client ID** and **Client secret** only for a server that doesn't register apps automatically: the error after saving says so. Register its app with the **Callback URL** shown in the form.
+
+The access token is only sent to the setting's own server. An MCP tool call node whose **Server URL** is on another host fails instead of sending it. Like an HTTP call, a server on an internal address needs the [internal-address allowlist](#workspace-settings).
+
+Servers that take an API key instead, sent as a header, use an **API token** setting.
 
 ## Workspace settings
 

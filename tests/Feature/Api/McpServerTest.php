@@ -25,6 +25,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\WorkflowApi;
+use App\Support\RunChain;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Laravel\Passport\Passport;
 use Tests\Concerns\RunsWorkflows;
@@ -84,6 +85,22 @@ class McpServerTest extends TestCase
         $server->tool(ListRuns::class, ['workspace' => $this->workspace->slug, 'status' => 'waiting'])->assertOk()->assertSee([$run->id, '"last_page":1']);
         $server->tool(GetRun::class, ['workspace' => $this->workspace->slug, 'run' => $run->id])->assertOk()->assertSee('"node_id":"wait"');
         $server->tool(CancelRun::class, ['workspace' => $this->workspace->slug, 'run' => $run->id])->assertOk()->assertSee('"status":"cancelled"');
+    }
+
+    public function test_a_run_started_by_one_of_this_installs_runs_continues_its_chain(): void
+    {
+        $this->member();
+        $parent = $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'core.manual_trigger']), $this->workspace));
+
+        $response = $this->postJson('/mcp', [
+            'jsonrpc' => '2.0',
+            'id' => 1,
+            'method' => 'tools/call',
+            'params' => ['name' => 'start-run', 'arguments' => ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'input' => ['order' => 7]]],
+        ], [RunChain::HEADER => RunChain::headerFor($parent)]);
+
+        $run = json_decode($response->json('result.content.0.text'), true);
+        $this->assertSame(2, Execution::find($run['data']['id'])->chain_depth);
     }
 
     public function test_get_run_includes_the_runs_workflow_variables(): void

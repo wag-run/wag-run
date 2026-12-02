@@ -75,6 +75,13 @@ final readonly class Field
     public const TIMEZONE = 'timezone';
 
     /**
+     * The name of a tool on an MCP server: the server named by the sibling
+     * fields "server_url" and "credential". The editor can list the server's
+     * tools to pick from, and fills in a sibling "arguments" field.
+     */
+    public const MCP_TOOL = 'mcp_tool';
+
+    /**
      * @param  array<int|string, string>  $options  value => label, for select fields
      * @param  list<string>  $credentialTypes  allowed authentication types, for credential fields
      * @param  list<Field>  $fields  item fields, for list fields
