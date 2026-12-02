@@ -104,18 +104,19 @@ class NodePackages
     }
 
     /**
-     * How many of the organization's workflows use each package, in their
-     * draft or their published version.
+     * The organization's workflows that use each package, in their draft or
+     * their published version, by name.
      *
-     * @return array<string, int>
+     * @return array<string, list<Workflow>>
      */
-    public function workflowCounts(Organization $organization): array
+    public function workflowsUsing(Organization $organization): array
     {
-        $counts = array_fill_keys(array_keys($this->packages), 0);
+        $usage = array_fill_keys(array_keys($this->packages), []);
 
         $workflows = Workflow::query()
             ->whereIn('workspace_id', $organization->workspaces()->select('id'))
-            ->with('publishedVersion')
+            ->with('publishedVersion', 'workspace')
+            ->orderBy('name')
             ->get();
 
         foreach ($workflows as $workflow) {
@@ -128,12 +129,12 @@ class NodePackages
             }
 
             foreach (array_keys($used) as $package) {
-                if (isset($counts[$package])) {
-                    $counts[$package]++;
+                if (isset($usage[$package])) {
+                    $usage[$package][] = $workflow;
                 }
             }
         }
 
-        return $counts;
+        return $usage;
     }
 }

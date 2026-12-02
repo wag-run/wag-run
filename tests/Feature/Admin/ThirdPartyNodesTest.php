@@ -107,16 +107,16 @@ class ThirdPartyNodesTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'organization.node_package_disabled']);
     }
 
-    public function test_the_page_counts_the_workflows_that_use_a_package(): void
+    public function test_the_page_links_to_the_workflows_that_use_a_package(): void
     {
         $this->turnOn();
-        Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->pingGraph()]);
-        Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
-        $admin = User::factory()->orgAdmin()->create();
+        $using = Workflow::factory()->for($this->workspace)->create(['name' => 'Close stale tickets', 'draft_graph' => $this->pingGraph()]);
+        Workflow::factory()->for($this->workspace)->create(['name' => 'Unrelated', 'draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
 
-        $packages = Livewire::actingAs($admin)->test('pages::admin.third-party-nodes')->instance()->packages();
-
-        $this->assertSame(1, $packages->items()[0]['workflows']);
+        $this->actingAs(User::factory()->orgAdmin()->create())->get(route('admin.third-party-nodes'))
+            ->assertOk()
+            ->assertSeeInOrder(['data-test="package-usage"', '1 workflow', route('workspaces.workflows.edit', [$this->workspace, $using]), 'Close stale tickets'], false)
+            ->assertDontSee('Unrelated');
     }
 
     /**

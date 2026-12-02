@@ -5,6 +5,7 @@ use App\Engine\NodePackage;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Models\Organization;
+use App\Models\Workflow;
 use App\Support\Audit;
 use Flux\Flux;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -56,6 +57,15 @@ new class extends Component {
     }
 
     /**
+     * @return array<string, list<Workflow>>
+     */
+    #[Computed]
+    public function workflowsByPackage(): array
+    {
+        return app(NodePackages::class)->workflowsUsing(Organization::current());
+    }
+
+    /**
      * Every package, with what it adds and how many of the organization's
      * workflows use it.
      *
@@ -67,7 +77,7 @@ new class extends Component {
         $packages = app(NodePackages::class);
         $registry = app(NodeRegistry::class);
         $organization = Organization::current();
-        $workflows = $packages->workflowCounts($organization);
+        $workflows = $this->workflowsByPackage;
 
         return array_values(array_map(fn (NodePackage $package) => [
             'name' => $package->name(),
@@ -78,7 +88,7 @@ new class extends Component {
                 ...array_map(fn (string $class) => $registry->make($class::type())->label(), $package->nodes()),
                 ...array_map(fn (CredentialType $type) => $type->label(), $package->credentialTypes()),
             ],
-            'workflows' => $workflows[$package->name()] ?? 0,
+            'workflows' => count($workflows[$package->name()] ?? []),
             'manual' => ! $packages->isApproved($package->name()),
             'enabled' => $packages->isEnabledFor($package->name(), $organization),
         ], $packages->all()));
@@ -202,7 +212,24 @@ new class extends Component {
                                 @endforeach
                             </div>
                         </flux:table.cell>
-                        <flux:table.cell>{{ trans_choice('admin.third_party_nodes.workflows_count', $package['workflows'], ['count' => $package['workflows']]) }}</flux:table.cell>
+                        <flux:table.cell data-test="package-usage">
+                            @if ($package['workflows'] === 0)
+                                <flux:badge size="sm" color="zinc">{{ __('admin.third_party_nodes.unused') }}</flux:badge>
+                            @else
+                                <flux:tooltip interactive>
+                                    <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.third_party_nodes.workflow_count', $package['workflows'], ['count' => $package['workflows']]) }}</flux:badge>
+                                    <flux:tooltip.content class="max-w-xs">
+                                        <ul class="space-y-0.5">
+                                            @foreach ($this->workflowsByPackage[$package['name']] as $workflow)
+                                                <li wire:key="usage-{{ $package['name'] }}-{{ $workflow->id }}">
+                                                    <a href="{{ route('workspaces.workflows.edit', [$workflow->workspace, $workflow]) }}" wire:navigate class="wrap-anywhere hover:underline">{{ $workflow->name }}</a>
+                                                </li>
+                                            @endforeach
+                                        </ul>
+                                    </flux:tooltip.content>
+                                </flux:tooltip>
+                            @endif
+                        </flux:table.cell>
                         <flux:table.cell align="end">
                             @php($label = __('admin.third_party_nodes.package_is_enabled', ['package' => $package['label']]))
                             {{-- The key changes with the state, so a switch the browser flipped is drawn again from what was saved. --}}
