@@ -3,6 +3,7 @@
 use App\Credentials\CredentialType;
 use App\Credentials\OAuthCredentialType;
 use App\Credentials\CredentialTypeRegistry;
+use App\Engine\NodePackages;
 use App\Models\Credential;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -71,7 +72,12 @@ new class extends Component {
     #[Computed]
     public function types(): array
     {
-        return app(CredentialTypeRegistry::class)->all();
+        $packages = app(NodePackages::class);
+
+        return array_filter(
+            app(CredentialTypeRegistry::class)->all(),
+            fn (CredentialType $type) => $packages->offersCredentialType($type->key(), $this->workspace->organization),
+        );
     }
 
     /**
@@ -152,7 +158,7 @@ new class extends Component {
         $existing = $this->editingId ? $this->workspace->credentials()->findOrFail($this->editingId) : null;
 
         $this->validate([
-            'type' => ['required', Rule::in($existing ? [$existing->type] : array_keys(array_filter($registry->all(), fn (CredentialType $type) => ! ($type instanceof OAuthCredentialType && $type->connectsWithoutDetails()))))],
+            'type' => ['required', Rule::in($existing ? [$existing->type] : array_keys(array_filter($this->types, fn (CredentialType $type) => ! ($type instanceof OAuthCredentialType && $type->connectsWithoutDetails()))))],
             'description' => ['required', 'string', 'max:255',
                 Rule::unique('credentials', 'description')->where('workspace_id', $this->workspace->id)->ignore($this->editingId)],
         ], ['description.unique' => __('workspaces.credentials.another_setting_has_this_description')]);

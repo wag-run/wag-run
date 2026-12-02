@@ -6,6 +6,7 @@ use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\StoreReferenceValidator;
 use App\Engine\Graph\VariableValidator;
 use App\Engine\Graph\WorkflowGraph;
+use App\Engine\NodePackages;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowVersion;
@@ -25,6 +26,7 @@ class Workflows
         protected StoreReferenceValidator $storeReferences,
         protected VariableValidator $variables,
         protected TriggerSync $triggers,
+        protected NodePackages $packages,
     ) {}
 
     public function create(Workspace $workspace, string $name, User $owner, ?WorkflowGraph $graph = null): Workflow
@@ -169,15 +171,25 @@ class Workflows
     }
 
     /**
-     * What stops the graph from running: problems with its shape and its
-     * nodes' settings, with its workflow variables, and with its use of
-     * the workspace's data store.
+     * What stops the graph from running: nodes from a package that is turned
+     * off, problems with its shape and its nodes' settings, with its
+     * workflow variables, and with its use of the workspace's data store.
      *
      * @return list<string>
      */
     protected function problems(Workflow $workflow, WorkflowGraph $graph): array
     {
+        $organization = $workflow->workspace->organization;
+        $turnedOff = [];
+
+        foreach ($graph->nodes as $node) {
+            if ($package = $this->packages->turnedOffFor($node->type, $organization)) {
+                $turnedOff[] = __('workflows.editor.node_name_package_turned_off', ['name' => $node->name, 'package' => $package]);
+            }
+        }
+
         return [
+            ...$turnedOff,
             ...$this->validator->validate($graph),
             ...$this->variables->validate($graph),
             ...$this->storeReferences->validate($graph, $workflow->workspace),
