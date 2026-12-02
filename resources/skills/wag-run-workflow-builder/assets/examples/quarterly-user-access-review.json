@@ -1,0 +1,423 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Quarterly user access review",
+  "description": "Every quarter, fetches the current access lists from your IAM export, asks each system owner to certify their system's access or list what to revoke, then gives IT one task with every change to make. The run page is the audit evidence.\n\nNeeds: an API token authentication setting for the IAM export, which should return JSON with one list of users per system key (idp, cloud, code, crm).\n\nAfter import: choose the authentication on 'Fetch access lists' and replace iam.example.com, pick an owner for each review task, the IT assignee and the people notified, and adjust the schedule's time zone.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Quarterly user access review**\n\nRuns at 09:00 on the first day of each quarter. Each system owner gets the current access list from the IAM export and certifies or lists what to revoke.\n\nAdd or remove a system by copying one of the owner tasks and connecting it to **Fetch access lists** and **All owners done**.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -320
+        }
+      },
+      {
+        "id": "schedule",
+        "type": "core.schedule_trigger",
+        "name": "Start of each quarter",
+        "config": {
+          "mode": "cron",
+          "cron": "0 9 1 1,4,7,10 *",
+          "timezone": "UTC"
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "fetch",
+        "type": "core.http_request",
+        "name": "Fetch access lists",
+        "config": {
+          "method": "GET",
+          "url": "https://iam.example.com/api/access-review/export",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "none",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "query": {
+            "systems": "idp,cloud,code,crm"
+          }
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "fetch_failed",
+        "type": "core.send_notification",
+        "name": "Export failed",
+        "config": {
+          "recipients": [],
+          "title": "Access review export failed",
+          "message": "Run the export by hand and send each owner their list. {{ error.message }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 520
+        }
+      },
+      {
+        "id": "review_idp",
+        "type": "core.task",
+        "name": "Identity provider owner review",
+        "config": {
+          "assignee": "",
+          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: Identity provider",
+          "instructions": "Review everyone with access to the identity provider:\n\n{{ join(default(nodes.fetch.output.body.idp, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "fields": [
+            {
+              "name": "revoke",
+              "label": "Access to remove or reduce",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "certified",
+              "label": "I certify the remaining access is appropriate",
+              "type": "checkbox",
+              "required": true
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 640,
+          "y": -40
+        },
+        "error_path": true
+      },
+      {
+        "id": "review_cloud",
+        "type": "core.task",
+        "name": "Cloud console owner review",
+        "config": {
+          "assignee": "",
+          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: Cloud console",
+          "instructions": "Review everyone with access to the cloud console:\n\n{{ join(default(nodes.fetch.output.body.cloud, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "fields": [
+            {
+              "name": "revoke",
+              "label": "Access to remove or reduce",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "certified",
+              "label": "I certify the remaining access is appropriate",
+              "type": "checkbox",
+              "required": true
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 640,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "review_code",
+        "type": "core.task",
+        "name": "Source control owner review",
+        "config": {
+          "assignee": "",
+          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: Source control",
+          "instructions": "Review everyone with access to the source control:\n\n{{ join(default(nodes.fetch.output.body.code, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "fields": [
+            {
+              "name": "revoke",
+              "label": "Access to remove or reduce",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "certified",
+              "label": "I certify the remaining access is appropriate",
+              "type": "checkbox",
+              "required": true
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 640,
+          "y": 280
+        },
+        "error_path": true
+      },
+      {
+        "id": "review_crm",
+        "type": "core.task",
+        "name": "CRM owner review",
+        "config": {
+          "assignee": "",
+          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: CRM",
+          "instructions": "Review everyone with access to the crm:\n\n{{ join(default(nodes.fetch.output.body.crm, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "fields": [
+            {
+              "name": "revoke",
+              "label": "Access to remove or reduce",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "certified",
+              "label": "I certify the remaining access is appropriate",
+              "type": "checkbox",
+              "required": true
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 640,
+          "y": 440
+        },
+        "error_path": true
+      },
+      {
+        "id": "owner_missed",
+        "type": "core.send_notification",
+        "name": "Owner did not respond",
+        "config": {
+          "recipients": [],
+          "title": "An access review owner missed the deadline",
+          "message": "Chase them, and record the miss as an exception for audit. {{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 520
+        }
+      },
+      {
+        "id": "owners_done",
+        "type": "core.merge",
+        "name": "All owners done",
+        "config": {},
+        "position": {
+          "x": 960,
+          "y": 200
+        }
+      },
+      {
+        "id": "revocations",
+        "type": "core.compose",
+        "name": "Collect revocations",
+        "config": {
+          "template": "{{ empty(nodes.review_idp.output.values.revoke) ? '' : 'Identity provider:\\n' ~ nodes.review_idp.output.values.revoke ~ '\\n' }}\n{{ empty(nodes.review_cloud.output.values.revoke) ? '' : 'Cloud console:\\n' ~ nodes.review_cloud.output.values.revoke ~ '\\n' }}\n{{ empty(nodes.review_code.output.values.revoke) ? '' : 'Source control:\\n' ~ nodes.review_code.output.values.revoke ~ '\\n' }}\n{{ empty(nodes.review_crm.output.values.revoke) ? '' : 'CRM:\\n' ~ nodes.review_crm.output.values.revoke ~ '\\n' }}",
+          "parse_json": false
+        },
+        "position": {
+          "x": 1280,
+          "y": 200
+        }
+      },
+      {
+        "id": "any_revocations",
+        "type": "core.conditional",
+        "name": "Anything to revoke?",
+        "config": {
+          "condition": "{{ trim(nodes.revocations.output.value) != '' }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 200
+        }
+      },
+      {
+        "id": "it_revoke",
+        "type": "core.task",
+        "name": "IT removes access",
+        "config": {
+          "assignee": "",
+          "title": "Remove access from the quarterly review",
+          "instructions": "Remove or reduce this access, then confirm:\n\n{{ nodes.revocations.output.value }}",
+          "fields": [
+            {
+              "name": "done_on",
+              "label": "Completed on",
+              "type": "date",
+              "required": true
+            },
+            {
+              "name": "ticket",
+              "label": "Change ticket",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "notes",
+              "label": "Anything not done, and why",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1920,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "complete",
+        "type": "core.send_notification",
+        "name": "Review complete",
+        "config": {
+          "recipients": [],
+          "title": "Quarterly access review complete",
+          "message": "Owners: {{ join([nodes.review_idp.output.responded_by_name, nodes.review_cloud.output.responded_by_name, nodes.review_code.output.responded_by_name, nodes.review_crm.output.responded_by_name], ', ') }}\nChanges: {{ default(nodes.it_revoke.output.values.ticket, 'none needed') }}\n\nKeep the run page as audit evidence."
+        },
+        "position": {
+          "x": 2240,
+          "y": 200
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "schedule-main-fetch",
+        "source": "schedule",
+        "source_port": "main",
+        "target": "fetch"
+      },
+      {
+        "id": "fetch-error-fetch_failed",
+        "source": "fetch",
+        "source_port": "error",
+        "target": "fetch_failed"
+      },
+      {
+        "id": "fetch-main-review_idp",
+        "source": "fetch",
+        "source_port": "main",
+        "target": "review_idp"
+      },
+      {
+        "id": "review_idp-main-owners_done",
+        "source": "review_idp",
+        "source_port": "main",
+        "target": "owners_done"
+      },
+      {
+        "id": "review_idp-error-owner_missed",
+        "source": "review_idp",
+        "source_port": "error",
+        "target": "owner_missed"
+      },
+      {
+        "id": "fetch-main-review_cloud",
+        "source": "fetch",
+        "source_port": "main",
+        "target": "review_cloud"
+      },
+      {
+        "id": "review_cloud-main-owners_done",
+        "source": "review_cloud",
+        "source_port": "main",
+        "target": "owners_done"
+      },
+      {
+        "id": "review_cloud-error-owner_missed",
+        "source": "review_cloud",
+        "source_port": "error",
+        "target": "owner_missed"
+      },
+      {
+        "id": "fetch-main-review_code",
+        "source": "fetch",
+        "source_port": "main",
+        "target": "review_code"
+      },
+      {
+        "id": "review_code-main-owners_done",
+        "source": "review_code",
+        "source_port": "main",
+        "target": "owners_done"
+      },
+      {
+        "id": "review_code-error-owner_missed",
+        "source": "review_code",
+        "source_port": "error",
+        "target": "owner_missed"
+      },
+      {
+        "id": "fetch-main-review_crm",
+        "source": "fetch",
+        "source_port": "main",
+        "target": "review_crm"
+      },
+      {
+        "id": "review_crm-main-owners_done",
+        "source": "review_crm",
+        "source_port": "main",
+        "target": "owners_done"
+      },
+      {
+        "id": "review_crm-error-owner_missed",
+        "source": "review_crm",
+        "source_port": "error",
+        "target": "owner_missed"
+      },
+      {
+        "id": "owners_done-main-revocations",
+        "source": "owners_done",
+        "source_port": "main",
+        "target": "revocations"
+      },
+      {
+        "id": "revocations-main-any_revocations",
+        "source": "revocations",
+        "source_port": "main",
+        "target": "any_revocations"
+      },
+      {
+        "id": "any_revocations-true-it_revoke",
+        "source": "any_revocations",
+        "source_port": "true",
+        "target": "it_revoke"
+      },
+      {
+        "id": "any_revocations-false-complete",
+        "source": "any_revocations",
+        "source_port": "false",
+        "target": "complete"
+      },
+      {
+        "id": "it_revoke-main-complete",
+        "source": "it_revoke",
+        "source_port": "main",
+        "target": "complete"
+      },
+      {
+        "id": "it_revoke-error-owner_missed",
+        "source": "it_revoke",
+        "source_port": "error",
+        "target": "owner_missed"
+      }
+    ]
+  }
+}

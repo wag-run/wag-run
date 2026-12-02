@@ -38,6 +38,7 @@ The assistant gets these tools:
 
 An assistant can build a workflow for you: it reads the node catalog, creates the workflow from a [definition](#workflow-definitions), changes its draft until it's right, and tests it. You need the **Editor** or **Admin** role in the workspace.
 
+- **It brings its own guide.** The server provides a skill, `wag-run-workflow-builder`, that an assistant supporting [skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) picks up when it connects. It has the assistant ask about your process, write it out as plain steps for you to correct, plan for what can go wrong, and then build and test. It comes with 21 example workflows to start from. Other assistants can read it as a resource.
 - **It can't publish.** `create-workflow` and `update-draft` only save a draft. Open the workflow in the [editor](editor.md) and choose **Publish** when you're happy with it.
 - **It tells you what's wrong.** Both tools answer with the draft's `problems`: what would stop it from being published or tested, the same list the editor shows.
 - **It won't overwrite your edits.** `update-draft` takes the `draft_revision` the assistant last read. If you changed the draft in the editor since then, nothing is saved, and the assistant has to get the workflow again.

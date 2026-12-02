@@ -1,0 +1,319 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Audit evidence collection",
+  "description": "Every quarter, asks each control owner to upload last quarter's evidence for their control, then has a reviewer approve the set before it goes to the auditors. Missed deadlines and rejected evidence are followed up.\n\nNeeds: no secrets or authentication.\n\nAfter import: pick an owner for each control task, the reviewer, the follow-up assignee and the people notified, adjust the controls to your framework, and set the schedule's time zone.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Audit evidence collection**\n\nRuns at 09:00 on the first day of each quarter and asks each control owner for the previous quarter's evidence. Copy a control task to add a control, and connect it to **Start of each quarter** and **All evidence in**.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -320
+        }
+      },
+      {
+        "id": "schedule",
+        "type": "core.schedule_trigger",
+        "name": "Start of each quarter",
+        "config": {
+          "mode": "cron",
+          "cron": "0 9 1 1,4,7,10 *",
+          "timezone": "UTC"
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "evidence_access",
+        "type": "core.task",
+        "name": "Access control evidence",
+        "config": {
+          "assignee": "",
+          "title": "Audit evidence: Access control for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "instructions": "Upload: User access review sign-off and the joiner, mover and leaver tickets for the period.\n\nIf the control did not operate as designed, say so here instead of leaving it out.",
+          "fields": [
+            {
+              "name": "evidence",
+              "label": "Evidence",
+              "type": "file",
+              "required": true
+            },
+            {
+              "name": "operated",
+              "label": "The control operated as designed",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "notes",
+              "label": "Exceptions or notes",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 320,
+          "y": 40
+        },
+        "error_path": true
+      },
+      {
+        "id": "evidence_change",
+        "type": "core.task",
+        "name": "Change management evidence",
+        "config": {
+          "assignee": "",
+          "title": "Audit evidence: Change management for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "instructions": "Upload: A sample of production changes with approvals and test evidence.\n\nIf the control did not operate as designed, say so here instead of leaving it out.",
+          "fields": [
+            {
+              "name": "evidence",
+              "label": "Evidence",
+              "type": "file",
+              "required": true
+            },
+            {
+              "name": "operated",
+              "label": "The control operated as designed",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "notes",
+              "label": "Exceptions or notes",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "evidence_backup",
+        "type": "core.task",
+        "name": "Backup and recovery evidence",
+        "config": {
+          "assignee": "",
+          "title": "Audit evidence: Backup and recovery for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "instructions": "Upload: Backup success reports and the latest restore test.\n\nIf the control did not operate as designed, say so here instead of leaving it out.",
+          "fields": [
+            {
+              "name": "evidence",
+              "label": "Evidence",
+              "type": "file",
+              "required": true
+            },
+            {
+              "name": "operated",
+              "label": "The control operated as designed",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "notes",
+              "label": "Exceptions or notes",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 240
+        },
+        "position": {
+          "x": 320,
+          "y": 360
+        },
+        "error_path": true
+      },
+      {
+        "id": "collected",
+        "type": "core.merge",
+        "name": "All evidence in",
+        "config": {},
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "review",
+        "type": "core.approval",
+        "name": "Reviewer approval",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Approve audit evidence for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "message": "Access control: {{ nodes.evidence_access.output.values.operated ? 'operated' : 'EXCEPTION' }} ({{ nodes.evidence_access.output.responded_by_name }}) {{ nodes.evidence_access.output.values.notes }}\nChange management: {{ nodes.evidence_change.output.values.operated ? 'operated' : 'EXCEPTION' }} ({{ nodes.evidence_change.output.responded_by_name }}) {{ nodes.evidence_change.output.values.notes }}\nBackup and recovery: {{ nodes.evidence_backup.output.values.operated ? 'operated' : 'EXCEPTION' }} ({{ nodes.evidence_backup.output.responded_by_name }}) {{ nodes.evidence_backup.output.values.notes }}\n\nOpen each task from the run page to see the files.",
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "approved",
+        "type": "core.send_notification",
+        "name": "Evidence approved",
+        "config": {
+          "recipients": [],
+          "title": "Audit evidence approved for the quarter",
+          "message": "Approved by {{ nodes.review.output.responded_by_name }}. Share the run page with the auditors."
+        },
+        "position": {
+          "x": 1280,
+          "y": 120
+        }
+      },
+      {
+        "id": "resubmit",
+        "type": "core.task",
+        "name": "Fix the evidence",
+        "config": {
+          "assignee": "",
+          "title": "Audit evidence needs changes",
+          "instructions": "The reviewer said: {{ default(nodes.review.output.comment, 'see the reviewer') }}\n\nFix the evidence with the control owners and upload the corrected set.",
+          "fields": [
+            {
+              "name": "evidence",
+              "label": "Corrected evidence",
+              "type": "file",
+              "required": true
+            },
+            {
+              "name": "notes",
+              "label": "What changed",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1280,
+          "y": 320
+        },
+        "error_path": true
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Evidence missing",
+        "config": {
+          "recipients": [],
+          "title": "Audit evidence is overdue",
+          "message": "A control owner or the reviewer did not respond in time. {{ error.message }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 520
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "schedule-main-evidence_access",
+        "source": "schedule",
+        "source_port": "main",
+        "target": "evidence_access"
+      },
+      {
+        "id": "evidence_access-main-collected",
+        "source": "evidence_access",
+        "source_port": "main",
+        "target": "collected"
+      },
+      {
+        "id": "evidence_access-error-missed",
+        "source": "evidence_access",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "schedule-main-evidence_change",
+        "source": "schedule",
+        "source_port": "main",
+        "target": "evidence_change"
+      },
+      {
+        "id": "evidence_change-main-collected",
+        "source": "evidence_change",
+        "source_port": "main",
+        "target": "collected"
+      },
+      {
+        "id": "evidence_change-error-missed",
+        "source": "evidence_change",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "schedule-main-evidence_backup",
+        "source": "schedule",
+        "source_port": "main",
+        "target": "evidence_backup"
+      },
+      {
+        "id": "evidence_backup-main-collected",
+        "source": "evidence_backup",
+        "source_port": "main",
+        "target": "collected"
+      },
+      {
+        "id": "evidence_backup-error-missed",
+        "source": "evidence_backup",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "collected-main-review",
+        "source": "collected",
+        "source_port": "main",
+        "target": "review"
+      },
+      {
+        "id": "review-approved-approved",
+        "source": "review",
+        "source_port": "approved",
+        "target": "approved"
+      },
+      {
+        "id": "review-rejected-resubmit",
+        "source": "review",
+        "source_port": "rejected",
+        "target": "resubmit"
+      },
+      {
+        "id": "review-error-missed",
+        "source": "review",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "resubmit-error-missed",
+        "source": "resubmit",
+        "source_port": "error",
+        "target": "missed"
+      }
+    ]
+  }
+}

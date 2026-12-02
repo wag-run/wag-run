@@ -1,0 +1,416 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Phishing report triage",
+  "description": "Staff report suspicious emails on a members-only form. A security analyst triages the report; if it's malicious, a second analyst approves blocking the sender and URLs at the email gateway, the reporter is thanked, and anyone else who received it is warned.\n\nNeeds: an API token authentication setting for the email security gateway.\n\nAfter import: choose the authentication on 'Block at the gateway' and replace mailgw.example.com with your gateway's API, pick the triage analyst, the block approvers and the people notified.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Phishing report triage**\n\nPut the form link in your 'Report phishing' button or intranet page. Ask reporters to forward the email as an attachment (.eml) so headers are kept.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "report",
+        "type": "core.form_trigger",
+        "name": "Report a suspicious email",
+        "config": {
+          "title": "Report a suspicious email",
+          "description": "Not sure about an email? Report it here and don't click anything in it.",
+          "fields": [
+            {
+              "name": "reporter_email",
+              "label": "Your email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "sender",
+              "label": "Sender address",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "subject",
+              "label": "Subject line",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "clicked",
+              "label": "I clicked a link, opened an attachment or entered my password",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "message",
+              "label": "The email, forwarded as an attachment (.eml)",
+              "type": "file",
+              "required": false
+            },
+            {
+              "name": "notes",
+              "label": "Anything else",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "access": "members",
+          "success_message": "Thanks for reporting it. Don't interact with the email; security will take it from here."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "clicked",
+        "type": "core.conditional",
+        "name": "Did they interact?",
+        "config": {
+          "condition": "{{ trigger.values.clicked }}"
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "urgent",
+        "type": "core.send_notification",
+        "name": "Possible compromise",
+        "config": {
+          "recipients": [],
+          "title": "URGENT: {{ trigger.values.reporter_email }} interacted with a suspicious email",
+          "message": "From {{ trigger.values.sender }}: '{{ trigger.values.subject }}'. Reset their password and revoke sessions now, before triage finishes."
+        },
+        "position": {
+          "x": 640,
+          "y": 40
+        }
+      },
+      {
+        "id": "triage",
+        "type": "core.task",
+        "name": "Analyst triage",
+        "config": {
+          "assignee": "",
+          "title": "Triage phishing report: {{ trigger.values.subject }}",
+          "instructions": "Reported by {{ trigger.values.reporter_email }}{{ trigger.values.clicked ? ' (they interacted with it)' : '' }}.\nSender: {{ trigger.values.sender }}\n\n{{ default(trigger.values.notes, '') }}\n\nCheck the headers, links and attachments in the .eml attached to the report.",
+          "fields": [
+            {
+              "name": "verdict",
+              "label": "Verdict",
+              "type": "select",
+              "required": true,
+              "options": {
+                "malicious": "Malicious",
+                "spam": "Spam or marketing",
+                "legitimate": "Legitimate",
+                "simulation": "Phishing simulation"
+              }
+            },
+            {
+              "name": "urls",
+              "label": "Malicious URLs or domains, one per line",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "other_recipients",
+              "label": "Other recipients' emails, separated by commas",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "analysis",
+              "label": "Analysis",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 8
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "by_verdict",
+        "type": "core.switch",
+        "name": "By verdict",
+        "config": {
+          "value": "{{ nodes.triage.output.values.verdict }}",
+          "cases": [
+            {
+              "value": "malicious"
+            },
+            {
+              "value": "simulation"
+            }
+          ]
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        }
+      },
+      {
+        "id": "block_ok",
+        "type": "core.approval",
+        "name": "Approve the block",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Block {{ trigger.values.sender }} and {{ length(split(trim(default(nodes.triage.output.values.urls, '')), '\\n')) }} URL(s)?",
+          "message": "{{ nodes.triage.output.values.analysis }}\n\nURLs:\n{{ default(nodes.triage.output.values.urls, 'none') }}",
+          "timeout_hours": 4
+        },
+        "position": {
+          "x": 1280,
+          "y": 40
+        },
+        "error_path": true
+      },
+      {
+        "id": "block",
+        "type": "core.http_request",
+        "name": "Block at the gateway",
+        "config": {
+          "method": "POST",
+          "url": "https://mailgw.example.com/api/v1/blocklist",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"senders\": [{{ json_encode(trigger.values.sender) }}], \"urls\": {{ json_encode(empty(trim(default(nodes.triage.output.values.urls, \"\"))) ? [] : split(trim(nodes.triage.output.values.urls), \"\\n\")) }}, \"reason\": {{ json_encode(\"Phishing report \" ~ execution.id) }}}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 40
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "block_failed",
+        "type": "core.send_notification",
+        "name": "Block failed",
+        "config": {
+          "recipients": [],
+          "title": "Block {{ trigger.values.sender }} at the gateway by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1920,
+          "y": 240
+        }
+      },
+      {
+        "id": "warn_others",
+        "type": "core.conditional",
+        "name": "Other recipients?",
+        "config": {
+          "condition": "{{ not empty(trim(default(nodes.triage.output.values.other_recipients, ''))) }}"
+        },
+        "position": {
+          "x": 1920,
+          "y": 40
+        }
+      },
+      {
+        "id": "warning",
+        "type": "core.send_email",
+        "name": "Warn other recipients",
+        "config": {
+          "to": "{{ nodes.triage.output.values.other_recipients }}",
+          "subject": "Security warning: don't open '{{ trigger.values.subject }}'",
+          "format": "text",
+          "body": "You received a phishing email from {{ trigger.values.sender }} with the subject '{{ trigger.values.subject }}'. Please delete it without clicking anything.\n\nIf you already clicked a link or entered your password, report it to the security team straight away."
+        },
+        "position": {
+          "x": 2240,
+          "y": -40
+        }
+      },
+      {
+        "id": "warning_failed",
+        "type": "core.send_notification",
+        "name": "Warning not sent",
+        "config": {
+          "recipients": [],
+          "title": "Warn the other recipients of '{{ trigger.values.subject }}' by hand",
+          "message": "The warning email could not be sent to: {{ nodes.triage.output.values.other_recipients }}. {{ error.message }}"
+        },
+        "position": {
+          "x": 2560,
+          "y": -40
+        }
+      },
+      {
+        "id": "thanks",
+        "type": "core.send_email",
+        "name": "Thank the reporter",
+        "config": {
+          "to": "{{ trigger.values.reporter_email }}",
+          "subject": "Thanks for reporting '{{ trigger.values.subject }}'",
+          "format": "text",
+          "body": "Thanks for reporting this. Our verdict: {{ nodes.triage.output.values.verdict }}.{{ nodes.triage.output.values.verdict == 'simulation' ? ' This was one of our phishing simulations: well spotted!' : '' }}{{ nodes.triage.output.values.verdict == 'legitimate' ? ' It is safe to use.' : '' }}\n\nSecurity team"
+        },
+        "position": {
+          "x": 2240,
+          "y": 200
+        }
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Report not handled",
+        "config": {
+          "recipients": [],
+          "title": "Phishing report not handled in time: {{ trigger.values.subject }}",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 460
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "report-main-clicked",
+        "source": "report",
+        "source_port": "main",
+        "target": "clicked"
+      },
+      {
+        "id": "clicked-true-urgent",
+        "source": "clicked",
+        "source_port": "true",
+        "target": "urgent"
+      },
+      {
+        "id": "clicked-true-triage",
+        "source": "clicked",
+        "source_port": "true",
+        "target": "triage"
+      },
+      {
+        "id": "clicked-false-triage",
+        "source": "clicked",
+        "source_port": "false",
+        "target": "triage"
+      },
+      {
+        "id": "triage-main-by_verdict",
+        "source": "triage",
+        "source_port": "main",
+        "target": "by_verdict"
+      },
+      {
+        "id": "triage-error-missed",
+        "source": "triage",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "by_verdict-case_1-block_ok",
+        "source": "by_verdict",
+        "source_port": "case_1",
+        "target": "block_ok"
+      },
+      {
+        "id": "by_verdict-case_2-thanks",
+        "source": "by_verdict",
+        "source_port": "case_2",
+        "target": "thanks"
+      },
+      {
+        "id": "by_verdict-default-thanks",
+        "source": "by_verdict",
+        "source_port": "default",
+        "target": "thanks"
+      },
+      {
+        "id": "block_ok-approved-block",
+        "source": "block_ok",
+        "source_port": "approved",
+        "target": "block"
+      },
+      {
+        "id": "block_ok-rejected-thanks",
+        "source": "block_ok",
+        "source_port": "rejected",
+        "target": "thanks"
+      },
+      {
+        "id": "block_ok-error-missed",
+        "source": "block_ok",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "block-main-warn_others",
+        "source": "block",
+        "source_port": "main",
+        "target": "warn_others"
+      },
+      {
+        "id": "block-error-block_failed",
+        "source": "block",
+        "source_port": "error",
+        "target": "block_failed"
+      },
+      {
+        "id": "block_failed-main-warn_others",
+        "source": "block_failed",
+        "source_port": "main",
+        "target": "warn_others"
+      },
+      {
+        "id": "warn_others-true-warning",
+        "source": "warn_others",
+        "source_port": "true",
+        "target": "warning"
+      },
+      {
+        "id": "warn_others-true-thanks",
+        "source": "warn_others",
+        "source_port": "true",
+        "target": "thanks"
+      },
+      {
+        "id": "warn_others-false-thanks",
+        "source": "warn_others",
+        "source_port": "false",
+        "target": "thanks"
+      },
+      {
+        "id": "warning-error-warning_failed",
+        "source": "warning",
+        "source_port": "error",
+        "target": "warning_failed"
+      }
+    ]
+  }
+}

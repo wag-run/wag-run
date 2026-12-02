@@ -1,0 +1,351 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Supplier invoice approval",
+  "description": "Staff submit supplier invoices on a members-only form. Small invoices go straight through, mid-sized ones need the budget owner, and large ones need two finance approvers. Approved invoices are created as bills in your accounting system, and the submitter hears the outcome either way.\n\nNeeds: an API token authentication setting for the accounting system.\n\nAfter import: choose the authentication on 'Create the bill' and replace accounting.example.com, pick the budget owner approvers and the two finance approvers, the people notified, and set 'approval_threshold' and 'two_approver_threshold'.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Supplier invoice approval**\n\nTiers: under `approval_threshold` is approved automatically; from there to `two_approver_threshold` needs one budget owner; above it needs two finance approvers (for example the controller and the CFO).",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "form",
+        "type": "core.form_trigger",
+        "name": "Submit an invoice",
+        "config": {
+          "title": "Submit a supplier invoice",
+          "description": "Attach the invoice and we'll route it for approval.",
+          "fields": [
+            {
+              "name": "submitter_email",
+              "label": "Your email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "supplier",
+              "label": "Supplier",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "invoice_number",
+              "label": "Invoice number",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "amount",
+              "label": "Amount (before tax)",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "currency",
+              "label": "Currency",
+              "type": "select",
+              "required": true,
+              "options": {
+                "USD": "USD",
+                "EUR": "EUR",
+                "GBP": "GBP"
+              }
+            },
+            {
+              "name": "due_date",
+              "label": "Due date",
+              "type": "date",
+              "required": true
+            },
+            {
+              "name": "cost_center",
+              "label": "Cost center",
+              "type": "select",
+              "required": true,
+              "options": {
+                "eng": "Engineering",
+                "sales": "Sales",
+                "marketing": "Marketing",
+                "ops": "Operations"
+              }
+            },
+            {
+              "name": "po_number",
+              "label": "PO number, if any",
+              "type": "text",
+              "required": false
+            },
+            {
+              "name": "invoice",
+              "label": "Invoice (PDF)",
+              "type": "file",
+              "required": true
+            }
+          ],
+          "access": "members",
+          "success_message": "Thanks. You'll get an email when it's approved."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "tier",
+        "type": "core.compose",
+        "name": "Approval tier",
+        "config": {
+          "template": "{{ trigger.values.amount >= vars.two_approver_threshold ? 'finance' : (trigger.values.amount >= vars.approval_threshold ? 'owner' : 'auto') }}",
+          "parse_json": false
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "by_tier",
+        "type": "core.switch",
+        "name": "By tier",
+        "config": {
+          "value": "{{ nodes.tier.output.value }}",
+          "cases": [
+            {
+              "value": "finance"
+            },
+            {
+              "value": "owner"
+            }
+          ]
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "finance_ok",
+        "type": "core.approval",
+        "name": "Two finance approvers",
+        "config": {
+          "approvers": [],
+          "required_approvals": 2,
+          "title": "{{ trigger.values.currency }} {{ number_format(trigger.values.amount, 2) }} from {{ trigger.values.supplier }}",
+          "message": "Invoice {{ trigger.values.invoice_number }}, due {{ date(trigger.values.due_date, 'j M Y') }}. Cost center {{ trigger.values.cost_center }}. PO: {{ default(trigger.values.po_number, 'none') }}.\nSubmitted by {{ trigger.values.submitter_email }}.",
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 960,
+          "y": 40
+        },
+        "error_path": true
+      },
+      {
+        "id": "owner_ok",
+        "type": "core.approval",
+        "name": "Budget owner",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "{{ trigger.values.currency }} {{ number_format(trigger.values.amount, 2) }} from {{ trigger.values.supplier }}",
+          "message": "Invoice {{ trigger.values.invoice_number }}, due {{ date(trigger.values.due_date, 'j M Y') }}. Cost center {{ trigger.values.cost_center }}. PO: {{ default(trigger.values.po_number, 'none') }}.\nSubmitted by {{ trigger.values.submitter_email }}.",
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 960,
+          "y": 220
+        },
+        "error_path": true
+      },
+      {
+        "id": "bill",
+        "type": "core.http_request",
+        "name": "Create the bill",
+        "config": {
+          "method": "POST",
+          "url": "https://accounting.example.com/api/bills",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"supplier\": {{ json_encode(trigger.values.supplier) }}, \"reference\": {{ json_encode(trigger.values.invoice_number) }}, \"amount\": {{ trigger.values.amount }}, \"currency\": {{ json_encode(trigger.values.currency) }}, \"due_date\": {{ json_encode(trigger.values.due_date) }}, \"cost_center\": {{ json_encode(trigger.values.cost_center) }}, \"po_number\": {{ json_encode(default(trigger.values.po_number, null)) }}}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "approved",
+        "type": "core.send_email",
+        "name": "Tell submitter: approved",
+        "config": {
+          "to": "{{ trigger.values.submitter_email }}",
+          "subject": "Invoice {{ trigger.values.invoice_number }} from {{ trigger.values.supplier }} approved",
+          "format": "text",
+          "body": "It's been entered for payment by {{ date(trigger.values.due_date, 'j M Y') }} (bill {{ default(nodes.bill.output.body.id, 'pending') }})."
+        },
+        "position": {
+          "x": 1600,
+          "y": 120
+        }
+      },
+      {
+        "id": "bill_failed",
+        "type": "core.send_notification",
+        "name": "Bill not created",
+        "config": {
+          "recipients": [],
+          "title": "Enter invoice {{ trigger.values.invoice_number }} in accounting by hand",
+          "message": "It was approved but the accounting system refused it. {{ error.message }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 360
+        }
+      },
+      {
+        "id": "rejected",
+        "type": "core.send_email",
+        "name": "Tell submitter: rejected",
+        "config": {
+          "to": "{{ trigger.values.submitter_email }}",
+          "subject": "Invoice {{ trigger.values.invoice_number }} from {{ trigger.values.supplier }} was not approved",
+          "format": "text",
+          "body": "Reason: {{ default(nodes.finance_ok.output.comment, default(nodes.owner_ok.output.comment, 'not given')) }}.\n\nReply to this email if you have questions."
+        },
+        "position": {
+          "x": 1280,
+          "y": 420
+        }
+      },
+      {
+        "id": "stalled",
+        "type": "core.send_notification",
+        "name": "Approval stalled",
+        "config": {
+          "recipients": [],
+          "title": "Invoice {{ trigger.values.invoice_number }} wasn't approved in time",
+          "message": "Due {{ date(trigger.values.due_date, 'j M Y') }}. {{ error.message }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 600
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "form-main-tier",
+        "source": "form",
+        "source_port": "main",
+        "target": "tier"
+      },
+      {
+        "id": "tier-main-by_tier",
+        "source": "tier",
+        "source_port": "main",
+        "target": "by_tier"
+      },
+      {
+        "id": "by_tier-case_1-finance_ok",
+        "source": "by_tier",
+        "source_port": "case_1",
+        "target": "finance_ok"
+      },
+      {
+        "id": "by_tier-case_2-owner_ok",
+        "source": "by_tier",
+        "source_port": "case_2",
+        "target": "owner_ok"
+      },
+      {
+        "id": "by_tier-default-bill",
+        "source": "by_tier",
+        "source_port": "default",
+        "target": "bill"
+      },
+      {
+        "id": "finance_ok-approved-bill",
+        "source": "finance_ok",
+        "source_port": "approved",
+        "target": "bill"
+      },
+      {
+        "id": "finance_ok-rejected-rejected",
+        "source": "finance_ok",
+        "source_port": "rejected",
+        "target": "rejected"
+      },
+      {
+        "id": "finance_ok-error-stalled",
+        "source": "finance_ok",
+        "source_port": "error",
+        "target": "stalled"
+      },
+      {
+        "id": "owner_ok-approved-bill",
+        "source": "owner_ok",
+        "source_port": "approved",
+        "target": "bill"
+      },
+      {
+        "id": "owner_ok-rejected-rejected",
+        "source": "owner_ok",
+        "source_port": "rejected",
+        "target": "rejected"
+      },
+      {
+        "id": "owner_ok-error-stalled",
+        "source": "owner_ok",
+        "source_port": "error",
+        "target": "stalled"
+      },
+      {
+        "id": "bill-main-approved",
+        "source": "bill",
+        "source_port": "main",
+        "target": "approved"
+      },
+      {
+        "id": "bill-error-bill_failed",
+        "source": "bill",
+        "source_port": "error",
+        "target": "bill_failed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "approval_threshold",
+        "type": "number",
+        "value": "1000"
+      },
+      {
+        "name": "two_approver_threshold",
+        "type": "number",
+        "value": "25000"
+      }
+    ]
+  }
+}

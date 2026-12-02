@@ -1,0 +1,418 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Joiner, mover and leaver access changes",
+  "description": "Your HRIS posts lifecycle events to the webhook. Joiners and movers need their manager to approve the access requested before IT provisions it; leavers are disabled in the identity provider straight away and IT then removes the rest.\n\nNeeds: a workspace secret HRIS_WEBHOOK_SECRET (the HRIS signs the body with HMAC-SHA256 in X-Signature), and an API token authentication setting for the identity provider.\n\nAfter import: choose the authentication on 'Disable sign-in' and replace idp.example.com, pick the manager approvers, the IT assignee and the people notified.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Joiner, mover and leaver**\n\nThe HRIS should POST JSON with `event` (joiner, mover or leaver), `employee_id`, `name`, `email`, `manager_email`, `department`, `role`, `effective_date` and, for movers, `previous_role`.\n\nThe Approval node can't pick the manager from the payload, so choose an HR or access approver group.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "hris",
+        "type": "core.webhook_trigger",
+        "name": "HRIS lifecycle event",
+        "config": {
+          "method": "POST",
+          "verification": "signature",
+          "secret": "HRIS_WEBHOOK_SECRET",
+          "header": "X-Signature"
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "by_event",
+        "type": "core.switch",
+        "name": "By event",
+        "config": {
+          "value": "{{ trigger.body.event }}",
+          "cases": [
+            {
+              "value": "joiner"
+            },
+            {
+              "value": "mover"
+            },
+            {
+              "value": "leaver"
+            }
+          ],
+          "ignore_case": true
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "joiner_ok",
+        "type": "core.approval",
+        "name": "Approve joiner access",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Access for new starter {{ trigger.body.name }}",
+          "message": "{{ trigger.body.name }} joins {{ trigger.body.department }} as {{ trigger.body.role }} on {{ date(trigger.body.effective_date, 'j M Y') }}.\nManager: {{ trigger.body.manager_email }}\n\nApprove the standard access for this role, or reject and say what should change.",
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 640,
+          "y": -40
+        },
+        "error_path": true
+      },
+      {
+        "id": "provision",
+        "type": "core.task",
+        "name": "Provision joiner",
+        "config": {
+          "assignee": "",
+          "title": "Set up {{ trigger.body.name }} for {{ date(trigger.body.effective_date, 'j M Y') }}",
+          "instructions": "Create the account ({{ trigger.body.email }}) and grant the standard access for {{ trigger.body.role }} in {{ trigger.body.department }}.\nApprover note: {{ default(nodes.joiner_ok.output.comment, 'none') }}",
+          "fields": [
+            {
+              "name": "granted",
+              "label": "Access granted",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "ticket",
+              "label": "Ticket",
+              "type": "text",
+              "required": true
+            }
+          ],
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 960,
+          "y": -40
+        },
+        "error_path": true
+      },
+      {
+        "id": "mover_ok",
+        "type": "core.approval",
+        "name": "Approve role change",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Access change for {{ trigger.body.name }}",
+          "message": "Moving from {{ default(trigger.body.previous_role, 'their current role') }} to {{ trigger.body.role }} ({{ trigger.body.department }}) on {{ date(trigger.body.effective_date, 'j M Y') }}.\n\nApprove adding the new role's access and removing access the new role doesn't need.",
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 640,
+          "y": 160
+        },
+        "error_path": true
+      },
+      {
+        "id": "change_access",
+        "type": "core.task",
+        "name": "Change mover access",
+        "config": {
+          "assignee": "",
+          "title": "Change access for {{ trigger.body.name }}",
+          "instructions": "Add access for {{ trigger.body.role }} and remove anything only {{ default(trigger.body.previous_role, 'the previous role') }} needed.",
+          "fields": [
+            {
+              "name": "added",
+              "label": "Added",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "removed",
+              "label": "Removed",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "ticket",
+              "label": "Ticket",
+              "type": "text",
+              "required": true
+            }
+          ],
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 960,
+          "y": 160
+        },
+        "error_path": true
+      },
+      {
+        "id": "disable",
+        "type": "core.http_request",
+        "name": "Disable sign-in",
+        "config": {
+          "method": "POST",
+          "url": "https://idp.example.com/api/v1/users/{{ url_encode(trigger.body.employee_id) }}/lifecycle/suspend",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "none",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true
+        },
+        "position": {
+          "x": 640,
+          "y": 380
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "disable_failed",
+        "type": "core.send_notification",
+        "name": "Disable failed",
+        "config": {
+          "recipients": [],
+          "title": "URGENT: disable {{ trigger.body.name }} by hand",
+          "message": "The identity provider did not suspend {{ trigger.body.email }}. Do it now. {{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 560
+        }
+      },
+      {
+        "id": "offboard",
+        "type": "core.task",
+        "name": "Remove remaining access",
+        "config": {
+          "assignee": "",
+          "title": "Offboard {{ trigger.body.name }}",
+          "instructions": "Sign-in is disabled. Remove access in systems not connected to the identity provider, recover equipment and transfer data owned by {{ trigger.body.email }}.",
+          "fields": [
+            {
+              "name": "systems",
+              "label": "Systems access was removed from",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "equipment_returned",
+              "label": "Equipment returned",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "ticket",
+              "label": "Ticket",
+              "type": "text",
+              "required": true
+            }
+          ],
+          "timeout_hours": 48
+        },
+        "position": {
+          "x": 1280,
+          "y": 380
+        },
+        "error_path": true
+      },
+      {
+        "id": "done",
+        "type": "core.send_notification",
+        "name": "Change complete",
+        "config": {
+          "recipients": [],
+          "title": "{{ capitalize(trigger.body.event) }} complete: {{ trigger.body.name }}",
+          "message": "Ticket: {{ default(nodes.provision.output.values.ticket, default(nodes.change_access.output.values.ticket, nodes.offboard.output.values.ticket)) }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 200
+        }
+      },
+      {
+        "id": "rejected",
+        "type": "core.send_email",
+        "name": "Tell the manager",
+        "config": {
+          "to": "{{ trigger.body.manager_email }}",
+          "subject": "Access for {{ trigger.body.name }} was not approved",
+          "format": "text",
+          "body": "The access request for {{ trigger.body.name }} was rejected: {{ default(nodes.joiner_ok.output.comment, default(nodes.mover_ok.output.comment, 'no reason given')) }}.\n\nReply to this email to agree what they need."
+        },
+        "position": {
+          "x": 1280,
+          "y": 40
+        }
+      },
+      {
+        "id": "stalled",
+        "type": "core.send_notification",
+        "name": "Step not answered",
+        "config": {
+          "recipients": [],
+          "title": "Lifecycle change for {{ trigger.body.name }} is stuck",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 560
+        }
+      },
+      {
+        "id": "ignore",
+        "type": "core.terminate",
+        "name": "Ignore other events",
+        "config": {
+          "status": "complete",
+          "output": "Ignored event '{{ trigger.body.event }}'."
+        },
+        "position": {
+          "x": 640,
+          "y": 560
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "hris-main-by_event",
+        "source": "hris",
+        "source_port": "main",
+        "target": "by_event"
+      },
+      {
+        "id": "by_event-case_1-joiner_ok",
+        "source": "by_event",
+        "source_port": "case_1",
+        "target": "joiner_ok"
+      },
+      {
+        "id": "by_event-case_2-mover_ok",
+        "source": "by_event",
+        "source_port": "case_2",
+        "target": "mover_ok"
+      },
+      {
+        "id": "by_event-case_3-disable",
+        "source": "by_event",
+        "source_port": "case_3",
+        "target": "disable"
+      },
+      {
+        "id": "by_event-default-ignore",
+        "source": "by_event",
+        "source_port": "default",
+        "target": "ignore"
+      },
+      {
+        "id": "joiner_ok-approved-provision",
+        "source": "joiner_ok",
+        "source_port": "approved",
+        "target": "provision"
+      },
+      {
+        "id": "joiner_ok-rejected-rejected",
+        "source": "joiner_ok",
+        "source_port": "rejected",
+        "target": "rejected"
+      },
+      {
+        "id": "joiner_ok-error-stalled",
+        "source": "joiner_ok",
+        "source_port": "error",
+        "target": "stalled"
+      },
+      {
+        "id": "mover_ok-approved-change_access",
+        "source": "mover_ok",
+        "source_port": "approved",
+        "target": "change_access"
+      },
+      {
+        "id": "mover_ok-rejected-rejected",
+        "source": "mover_ok",
+        "source_port": "rejected",
+        "target": "rejected"
+      },
+      {
+        "id": "mover_ok-error-stalled",
+        "source": "mover_ok",
+        "source_port": "error",
+        "target": "stalled"
+      },
+      {
+        "id": "disable-main-offboard",
+        "source": "disable",
+        "source_port": "main",
+        "target": "offboard"
+      },
+      {
+        "id": "disable-error-disable_failed",
+        "source": "disable",
+        "source_port": "error",
+        "target": "disable_failed"
+      },
+      {
+        "id": "disable_failed-main-offboard",
+        "source": "disable_failed",
+        "source_port": "main",
+        "target": "offboard"
+      },
+      {
+        "id": "provision-main-done",
+        "source": "provision",
+        "source_port": "main",
+        "target": "done"
+      },
+      {
+        "id": "change_access-main-done",
+        "source": "change_access",
+        "source_port": "main",
+        "target": "done"
+      },
+      {
+        "id": "offboard-main-done",
+        "source": "offboard",
+        "source_port": "main",
+        "target": "done"
+      },
+      {
+        "id": "provision-error-stalled",
+        "source": "provision",
+        "source_port": "error",
+        "target": "stalled"
+      },
+      {
+        "id": "change_access-error-stalled",
+        "source": "change_access",
+        "source_port": "error",
+        "target": "stalled"
+      },
+      {
+        "id": "offboard-error-stalled",
+        "source": "offboard",
+        "source_port": "error",
+        "target": "stalled"
+      }
+    ]
+  }
+}
