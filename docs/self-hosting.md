@@ -161,7 +161,7 @@ Requests to the app, such as webhook calls and form uploads, can be up to 55 MB,
 
 ### WebSockets
 
-Open pages stay up to date over a WebSocket connection: the unread count on the account menu changes as items arrive, and people editing the same workflow see each other's changes. The browser connects to the same address as the app, under `/ws/`, so there is no extra port to publish.
+Open pages stay up to date over a WebSocket connection: the unread count on the account menu changes as items arrive, and people editing the same workflow see each other's changes. The browser connects to the same address as the app, under `/app/`, so there is no extra port to publish.
 
 Your reverse proxy must pass WebSocket upgrades through to the app. Caddy and Traefik do this without any settings. nginx needs these lines in the `location` that forwards to the app:
 
@@ -412,6 +412,6 @@ Besides the web server, which serves the `public` folder, it needs:
   php artisan reverb:start
   ```
 
-  It listens on `127.0.0.1:8081`. Have your web server forward `/ws/` to it, passing WebSocket upgrades through, as in [WebSockets](#websockets). Restart it after every upgrade.
+  It listens on `127.0.0.1:8081`. Have your web server forward `/app/` to it, passing WebSocket upgrades through, as in [WebSockets](#websockets). Restart it after every upgrade.
 
 - **`APP_URL`** set to the public address, because webhook and form links are built from it.
