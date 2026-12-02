@@ -1,89 +1,60 @@
 # Node catalog
 
-A map of the usual node types, to find your way. **Get the block's full entry from `get-node-catalog` before relying on a setting**: this list goes out of date, and a workspace can have blocks it doesn't show, or lack ones it does (the GitHub and Google blocks come from a package an admin turns on). Field types worth knowing: `USER`/`USERS` (user IDs, not templated), `CREDENTIAL` (an authentication setting's UUID; leave empty in templates), `SECRET` (a secret's key, such as `"HELPDESK_WEBHOOK_TOKEN"`), `KEY_VALUE` (a JSON object), `LIST` (a list of objects).
-
-Every action node can have `"retry": {"max_retries": n, "backoff_seconds": s}` (each retry waits twice as long as the one before) and `"error_path": true`, which adds an `error` output port. Nodes reached through `error` can read `error.message` and `error.attempt`.
+The catalog is not in this file. It lives in the person's workspace, and you get it with the `get-node-catalog` tool: the blocks differ from one workspace to the next (an admin can turn packages of blocks on and off, and add their own), and their settings change between versions. This file says how to ask for it and how to read the answer.
 
 ## Contents
-- Triggers
-- People
-- Logic and data
-- Messaging
-- External calls and files
-- Integrations
-- Other
+- Getting the catalog
+- Reading a block's entry
+- What goes in each kind of setting
+- What the catalog doesn't say
 
-## Triggers
+## Getting the catalog
 
-| Type | Key settings | Data under `trigger` |
-|---|---|---|
-| `core.manual_trigger` | `fields`: inputs to ask for (form-field list) | `trigger.values.<key>` |
-| `core.form_trigger` | `title`*, `description`, `fields`* (form-field list), `access`* `public` or `members`, `success_message` | `trigger.values.<key>` |
-| `core.webhook_trigger` | `method`* `POST`/`GET`/`PUT`/`ANY`, `verification`* `none`/`token`/`signature`/`ip`, `secret` (secret key, for token or signature), `header` (defaults `X-Webhook-Token` / `X-Signature`), `allowed_ips` | `trigger.body`, `trigger.query`, `trigger.headers` (lowercase names) |
-| `core.schedule_trigger` | `mode`* `interval` or `cron`, `interval_minutes`, `cron` (5 fields), `timezone` | `trigger.scheduled_at` |
-| `github.new_release` | `credential`* (GitHub), `repository`* `owner/name`, `include_prereleases`, `listen` `poll`/`webhook`, `poll_minutes` | `trigger.tag`, `name`, `body`, `url`, `prerelease`, `author`, `published_at`, `repository` |
-| `github.new_tag`, `github.workflow_run_failed` | as above | see the catalog |
+1. **List everything, once.** Call `get-node-catalog` with only the `workspace`. You get a short entry for every block: `type` (what goes in a node's `"type"`), `label` (its name in the editor, to use with the person), `description`, `kind` (`trigger` or `action`) and `group` (where it sits in the palette). Use this list to match the steps of the story to blocks, and to see which other apps the workspace has blocks for.
+2. **Get the full entry of every block you'll use.** Call it again with `types`, such as `["core.form_trigger", "core.approval", "core.send_email"]`. Ask for all of them in one call. Write a block's settings only from its full entry.
 
-A trigger has no incoming edges; a workflow can have more than one (`execution.trigger.type` says which fired).
+If a block you expected isn't in the list, the workspace doesn't have it. Say so, and suggest the closest thing it does have, or that an admin turn the package on.
 
-**Form-field list** (form trigger, manual trigger, task): `[{"name": "key", "label": "Label", "type": "text", "required": true, "options": {"value": "Label"}}]`. Types: `text`, `textarea`, `number`, `email`, `date`, `checkbox`, `select` (with `options` as an object), `file`.
+## Reading a block's entry
 
-## People
+- **`inputs`** are its settings: each goes in the node's `config` under its `name`.
+  - `required`: the draft has a problem until it's filled.
+  - `default`: what it is when left out.
+  - `templated`: whether it can hold `{{ }}`. A setting that isn't templated takes a fixed value only.
+  - `options`: for a `select`, the allowed values (the keys, not the labels).
+  - `visible_when`: the setting only applies while another setting has one of these values. Leave it out otherwise.
+  - `fields`: for a `list`, the settings of each item.
+  - `description`: read it. It often says what shape the value takes.
+- **`outputs`** are what later steps can read: `nodes.<node id>.output.<name>`, and `children` go one level further (`...output.body.id`). A trigger's outputs are read as `trigger.<name>` instead.
+- **`ports`** are the names connections leave from, for an edge's `source_port`. Most blocks have just `main`.
+- **`has_error_port`**: whether the block can have an `error` output (see below).
+- **`joins_branches`**: the block waits for every branch connected into it before it runs.
 
-| Type | Settings | Ports | Outputs |
-|---|---|---|---|
-| `core.approval` | `approvers`* (user IDs), `required_approvals`* (default 1), `title`*, `message`, `timeout_hours` (48) | `approved`, `rejected`, `error` (timeout) | `decision`, `comment`, `responded_by`, `responded_by_name`, `approvals`, `rejections`, `responses` |
-| `core.task` | `assignee`* (one user ID), `title`*, `instructions`, `fields` (form-field list), `timeout_hours` (48) | `main`, `error` (timeout) | `values.<key>`, `responded_by`, `responded_by_name` |
+## What goes in each kind of setting
 
-Approvers and assignees need an active account and a role in the workspace (Guest is enough). A timed-out request fails the step; connect `error` to handle it.
-
-## Logic and data
-
-| Type | Settings | Ports | Outputs |
-|---|---|---|---|
-| `core.conditional` | `condition`*: exactly one placeholder | `true`, `false` | |
-| `core.switch` | `value`*, `cases`* `[{"value": "x"}, ...]`, `ignore_case` | `case_1`...`case_n`, `default` | |
-| `core.for_loop` | `items`*: one placeholder for a list | `item` (runs per item, `item`, `loop.index`, `loop.count`), `done` | `count`, `results` (per item, keyed by node id), `last` |
-| `core.while_loop` | `condition`*, `check_after`, `max_passes`* | `pass`, `done` | `results`, `last`; inside: `loop.index`, `loop.previous` |
-| `core.filter` | `items`* (one placeholder), `condition`* (one placeholder, `item`, `index`) | `main` | `items`, `count`, `removed` |
-| `core.compose` | `template`, `parse_json` | `main` | `value` |
-| `core.merge` | none: waits for every incoming branch | `main` (no error port) | `branches` |
-| `core.wait` | `mode` `duration` (`amount`, templated; `unit` seconds/minutes/hours/days) or `until` (`until`, templated date) | `main` | |
-| `core.variable_update` | `variable`*, `operation`* `set`/`append` (string or array)/`increment` (number), `value`, `amount` | `main` | |
-| `core.store_update` | `entry`* (a data store entry that must exist in the workspace), `item_key`, `operation`, `value`, `amount` | `main` | |
-| `core.terminate` | `status`* `complete`/`failed`/`cancelled`, `output` | none | |
-| `core.run_workflow` | `workflow`* (a workflow ID), `mode`, `input` (key-value) | `main` | `results` or `execution_id`/`status` |
-
-Reading results after a loop: `column(column(column(nodes.each.output.results, 'line'), 'output'), 'value')` gives every `line` Compose's value.
-
-## Messaging
-
-| Type | Settings | Outputs |
-|---|---|---|
-| `core.send_email` | `to`*, `cc`, `bcc`, `reply_to`, `subject`*, `format` text/html, `body`*, `attachments`, `credential` (SMTP; empty uses the app's mail) | `to`, `subject`, `message_id` |
-| `core.send_notification` | `recipients`* (user IDs), `title`*, `message`, `link` | `recipients`, `count` |
-| `core.chat_message` | `credential`* (chat webhook: Slack, Teams, ...), `message`* | `service`, `status` |
-
-## External calls and files
-
-| Type | Settings | Outputs |
-|---|---|---|
-| `core.http_request` | `method`*, `url`*, `credential` (HTTP basic or API token), `query`, `headers` (key-value), `body_type` none/json/form/raw/file, `body`, `form`, `file`, `timeout` (30), `follow_redirects`, `fail_on_error` (true), `save_as_file`, `allow_insecure` | `status`, `ok`, `headers`, `body` (decoded JSON or text), `file` |
-| `core.s3_upload` | `credential`* (S3), `bucket`*, `key`*, `content`*, `content_type`, `storage_class` | `bucket`, `key`, `url`, `size` |
-| `core.create_file` | `name`*, `content`, `encoding`, `content_type` | the file |
-| `core.llm` | `credential`* (AI provider), `model`*, `system`, `prompt`*, `attachments`, `output`* `text`/`structured`, `schema` `[{"name", "type": string/number/integer/boolean/array, "description", "required"}]`, `timeout` (120) | `text`, or `data.<field>`; `usage` |
-
-With `fail_on_error: false`, an HTTP call answering 5xx doesn't fail the step; branch on `ok` or `status` instead (good for health checks). Connection failures still fail it.
-
-## Integrations
-
-| Type | Notes |
+| Setting `type` | What to write |
 |---|---|
-| `google.append_sheet_row` | `credential`* (Google), `spreadsheet`* (URL or id), `sheet`* (Sheet1), `values`* `[{"value": "..."}]`. Outputs `range`, `rows` |
-| `github.add_comment`, `github.create_issue`, `github.create_release`, `github.run_actions_workflow` | GitHub connection credential; see each class |
-| `wag_run.list_workspaces`, `wag_run.list_workflows` (`workspace`*, `include_definitions`), `wag_run.get_workflow` | `credential`* (a wag.run API token). Outputs `workspaces`/`count`; `workflows`/`count`/`workspace` |
-| `investbrain.*` | Investbrain portfolio actions and the `investbrain.new_transaction` trigger |
+| `text`, `textarea` | Text, with `{{ }}` if `templated` |
+| `number`, `boolean` | A number, or `true`/`false` |
+| `select` | One of the keys of `options` |
+| `users`, `user` | A list of member ids, or one member id, from `get-workspace-options`. Never `{{ }}`: people can't be chosen from data. |
+| `credential` | The id of a connected account from `get-workspace-options`, whose `type` is one of the setting's `credential_types`. Empty in a file to share. |
+| `secret` | A secret's key from `get-workspace-options`, such as `"HELPDESK_WEBHOOK_TOKEN"`. Never the value. |
+| `key_value` | A JSON object, such as headers: `{"Accept": "application/json"}` |
+| `list` | A list of objects, each with the item settings in `fields` |
+| `schema` | A list of `{"name", "type", "description", "required"}`, for structured AI output |
+| `variable` | The name of a variable declared in the graph's `variables` |
+| `workflow` | The id of another workflow, from `list-workflows` |
+| `store_entry` | The name of a data store entry that already exists in the workspace. No tool lists these: ask the person. |
+| `cron`, `timezone` | A five-part cron expression; a time zone name such as `Europe/London` |
 
-## Other
+## What the catalog doesn't say
 
-`core.note`: `text` (markdown), `color` (preset or hex), `opacity`. Not connectable.
+- **Retries and the error output are on the node, not in `config`.** Any action whose `has_error_port` is true can have `"retry": {"max_retries": n, "backoff_seconds": s}` (each retry waits twice as long as the one before) and `"error_path": true`, which adds an `error` port. Steps reached through `error` can read `error.message` and `error.attempt`. For an approval or a task, `error` is where a timeout goes.
+- **Some ports come from the settings.** A Switch lists only `default`: each case adds `case_1`, `case_2`, and so on, in order. If a connection's port is wrong, the draft's problems say so.
+- **Triggers** have no incoming connections. A workflow can have more than one; `execution.trigger.type` says which one fired.
+- **Form fields** (a form or manual trigger's `fields`, a task's `fields`) look like `[{"name": "key", "label": "Label", "type": "text", "required": true}]`. A `select` also has `"options": {"value": "Label"}`. What was entered is read as `trigger.values.<name>`, or `nodes.<task id>.output.values.<name>`.
+- **People** named in an approval, task or notification need an active account and a role in the workspace. Guest is enough.
+- **Conditions** (Conditional logic, Filter, While loop) must be exactly one `{{ }}`.
+- **A loop's results** are keyed by node id for each pass: `column(column(column(nodes.each.output.results, 'line'), 'output'), 'value')` gives the value of the `line` step from every pass.
+- **A block's `description` is one line.** When it doesn't settle how a block behaves, find the closest workflow in `examples.md` and read how that file uses it, then prove it with a test run.

@@ -10,11 +10,11 @@ For you, when step 6 of SKILL.md has you build the workflow: with `create-workfl
 - Checking it
 - Generalizing someone's export
 
-Other references: `node-catalog.md` (a map of the usual blocks, their settings, outputs and branches), `expressions.md` (what can go inside `{{ }}`), and `assets/examples/` (21 finished files to copy from).
+Other references: `node-catalog.md` (how to get the workspace's blocks with `get-node-catalog` and read their settings, outputs and ports), `expressions.md` (what can go inside `{{ }}`), and `assets/examples/` (21 finished files to copy from).
 
 ## Ground rules
 
-1. **The catalog is the source of truth.** Before you write a block's settings, get its full entry from `get-node-catalog` (pass its type in `types`): `inputs` are its settings, `outputs` what later steps can read, `ports` the names its connections leave from. `node-catalog.md` here is a map to find your way, not a substitute, and a workspace can have blocks it doesn't list. Never invent a block type, a setting or a helper function.
+1. **The catalog is the source of truth.** Before you write a block's settings, get its full entry from `get-node-catalog` (pass its type in `types`): `inputs` are its settings, `outputs` what later steps can read, `ports` the names its connections leave from. `node-catalog.md` says how to read an entry. Never invent a block type, a setting or a helper function.
 2. **People, connected accounts and secrets come from the workspace.** `get-workspace-options` lists them. A people setting (approvers, assignee, recipients) takes member ids; a connected-account setting (`credential`) takes that account's id; a secret is named by its key (`secrets.HELPDESK_TOKEN`, or a webhook's `"secret": "HELPDESK_WEBHOOK_TOKEN"`), never by value. Choose them with the person. If what's needed doesn't exist yet, leave the setting empty and tell them what to add.
 3. **A file to share has nothing workspace-specific in it.** For a template or an export for another team, leave people and connected-account settings empty, name secrets by key, and use `example.com` for hosts.
 4. **Rules go in variables**, with clear names and sensible starting values. Legal and policy figures say "confirm with counsel" in the task text or the note.
