@@ -2,6 +2,7 @@
 
 namespace App\Support;
 
+use Composer\Autoload\ClassLoader;
 use Illuminate\Contracts\Config\Repository;
 use Illuminate\Contracts\Foundation\Application;
 use Illuminate\Support\Facades\Log;
@@ -27,7 +28,15 @@ class InstalledNodePackages
         }
 
         try {
-            require_once "{$path}/vendor/autoload.php";
+            $loader = require_once "{$path}/vendor/autoload.php";
+
+            // Composer puts a new autoloader ahead of the app's own. Laravel
+            // reads the app's folder from whichever comes first, so this one
+            // goes to the back of the queue.
+            if ($loader instanceof ClassLoader) {
+                $loader->unregister();
+                $loader->register();
+            }
 
             $installed = json_decode((string) file_get_contents("{$path}/vendor/composer/installed.json"), true)['packages'] ?? [];
 
