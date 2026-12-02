@@ -6,7 +6,6 @@ use App\Credentials\CredentialTypeRegistry;
 use App\Models\Organization;
 use App\Models\Workflow;
 use Composer\InstalledVersions;
-use Illuminate\Database\Eloquent\Collection;
 
 /**
  * The node packages this install has, and which of them an organization
@@ -105,28 +104,36 @@ class NodePackages
     }
 
     /**
-     * The organization's workflows whose draft or published version uses
-     * one of the package's nodes.
+     * How many of the organization's workflows use each package, in their
+     * draft or their published version.
      *
-     * @return Collection<int, Workflow>
+     * @return array<string, int>
      */
-    public function workflowsUsing(string $name, Organization $organization): Collection
+    public function workflowCounts(Organization $organization): array
     {
-        return Workflow::query()
+        $counts = array_fill_keys(array_keys($this->packages), 0);
+
+        $workflows = Workflow::query()
             ->whereIn('workspace_id', $organization->workspaces()->select('id'))
             ->with('publishedVersion')
-            ->get()
-            ->filter(function (Workflow $workflow) use ($name) {
-                foreach (array_filter([$workflow->draft(), $workflow->publishedVersion?->toGraph()]) as $graph) {
-                    foreach ($graph->nodes as $node) {
-                        if ($this->nodes->packageOf($node->type) === $name) {
-                            return true;
-                        }
-                    }
-                }
+            ->get();
 
-                return false;
-            })
-            ->values();
+        foreach ($workflows as $workflow) {
+            $used = [];
+
+            foreach (array_filter([$workflow->draft(), $workflow->publishedVersion?->toGraph()]) as $graph) {
+                foreach ($graph->nodes as $node) {
+                    $used[$this->nodes->packageOf($node->type) ?? ''] = true;
+                }
+            }
+
+            foreach (array_keys($used) as $package) {
+                if (isset($counts[$package])) {
+                    $counts[$package]++;
+                }
+            }
+        }
+
+        return $counts;
     }
 }

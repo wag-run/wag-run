@@ -244,10 +244,12 @@ Nothing here can be turned off for a whole workflow. To let one value through, a
 
 ## Third-party nodes
 
-**Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, and how many workflows use it.
+**Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, how many workflows use it, and a switch.
 
-- **Approved packages** ship with wag.run. Each one is off until you turn it on.
-- **Manually installed** packages were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always on and have no switch here. The section appears only when there are some.
+- **Approved packages** ship with wag.run. Each one is off until you turn its switch on.
+- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always on, and their switch can't be changed.
+
+Packages that are on are listed first. Search by name, filter by on or off and by approved or manually installed, and click a column heading to sort.
 
 While a package is off:
 
@@ -259,7 +261,7 @@ While a package is off:
 | Its triggers | They start no runs until the package is turned on again |
 | Credentials of its types | They are kept |
 
-Turning a package off asks you to confirm first when workflows use it. Turning a package on or off is recorded in the audit log.
+Turning a package off asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
 
 ## General settings
 
