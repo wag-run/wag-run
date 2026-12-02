@@ -21,6 +21,19 @@ abstract class NodePackage extends ServiceProvider
     abstract public function name(): string;
 
     /**
+     * The name people see, such as "Acme helpdesk".
+     */
+    public function label(): string
+    {
+        return $this->name();
+    }
+
+    public function description(): string
+    {
+        return '';
+    }
+
+    /**
      * @return list<class-string<Node>>
      */
     public function nodes(): array
@@ -40,6 +53,8 @@ abstract class NodePackage extends ServiceProvider
     {
         $nodes = $this->app->make(NodeRegistry::class);
         $credentialTypes = $this->app->make(CredentialTypeRegistry::class);
+
+        $this->app->make(NodePackages::class)->add($this);
 
         foreach ($this->nodes() as $node) {
             $nodes->register($node, $this->name());

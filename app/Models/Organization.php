@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Concerns\HasSettings;
+use App\Engine\NodePackages;
 use App\Engine\Redactor;
 use App\Enums\OrgRole;
 use App\Enums\TwoFactorPolicy;
@@ -33,10 +34,11 @@ use Illuminate\Support\Carbon;
  * @property bool $first_workspaces whether newcomers get a workspace of their own
  * @property bool $email_answer_links whether approval and task emails carry links that answer them with no sign-in
  * @property list<string> $sensitive_keys extra header and field names whose values runs mask, see {@see Redactor}
+ * @property list<string> $enabled_node_packages the approved node packages turned on here, see {@see NodePackages}
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  */
-#[Fillable(['name', 'settings', 'mail', 'default_retention_days', 'max_chain_depth', 'max_runs_per_minute', 'allow_account_deletion', 'sensitive_keys', 'password_sign_in', 'two_factor', 'first_workspaces', 'email_answer_links'])]
+#[Fillable(['name', 'settings', 'mail', 'default_retention_days', 'max_chain_depth', 'max_runs_per_minute', 'allow_account_deletion', 'sensitive_keys', 'password_sign_in', 'two_factor', 'first_workspaces', 'email_answer_links', 'enabled_node_packages'])]
 class Organization extends Model
 {
     /** @use HasFactory<OrganizationFactory> */
@@ -56,6 +58,7 @@ class Organization extends Model
         'first_workspaces' => ['bool', true],
         'email_answer_links' => ['bool', true],
         'sensitive_keys' => ['array', []],
+        'enabled_node_packages' => ['array', []],
     ];
 
     protected function casts(): array
