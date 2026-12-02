@@ -1,0 +1,323 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Security policy exception",
+  "description": "Requests to deviate from a security policy. Exceptions longer than the maximum are turned back; the rest need both the risk owner and the CISO to approve. Approved exceptions get a reminder before they expire and a task on the day to remediate or renew.\n\nNeeds: no secrets or authentication.\n\nAfter import: put the risk owner and the CISO as approvers on 'Risk owner and CISO approval' (both must approve), pick the expiry task assignee and the people notified, and set 'max_exception_days' and 'reminder_days'.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Security policy exception**\n\n'Approvals needed' is 2, so add exactly the risk owner and the CISO as approvers. The run waits until the exception expires, so keep run retention long enough for your audit.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "request",
+        "type": "core.form_trigger",
+        "name": "Exception request",
+        "config": {
+          "title": "Request a security policy exception",
+          "description": "Ask for a time-limited exception to a security policy or standard.",
+          "fields": [
+            {
+              "name": "requester_email",
+              "label": "Your email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "policy",
+              "label": "Policy or control",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "scope",
+              "label": "Systems, data or people covered",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "justification",
+              "label": "Why you need it",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "compensating",
+              "label": "Compensating controls",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "expires",
+              "label": "Exception needed until",
+              "type": "date",
+              "required": true
+            }
+          ],
+          "access": "members",
+          "success_message": "Thanks. Your request has gone to the risk owner and the CISO."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "too_long",
+        "type": "core.conditional",
+        "name": "Longer than allowed?",
+        "config": {
+          "condition": "{{ timestamp(trigger.values.expires) > timestamp(add_days(now(), vars.max_exception_days)) }}"
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "too_long_email",
+        "type": "core.send_email",
+        "name": "Turn back: too long",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Exception request for {{ trigger.values.policy }}: please shorten it",
+          "format": "text",
+          "body": "Exceptions can last at most {{ vars.max_exception_days }} days. Please submit it again with an earlier end date, and plan the remediation for after it."
+        },
+        "position": {
+          "x": 640,
+          "y": 380
+        }
+      },
+      {
+        "id": "approve",
+        "type": "core.approval",
+        "name": "Risk owner and CISO approval",
+        "config": {
+          "approvers": [],
+          "required_approvals": 2,
+          "title": "Exception to {{ trigger.values.policy }} until {{ date(trigger.values.expires, 'j M Y') }}",
+          "message": "Requested by {{ trigger.values.requester_email }}\n\nScope: {{ trigger.values.scope }}\n\nWhy: {{ trigger.values.justification }}\n\nCompensating controls: {{ trigger.values.compensating }}",
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 640,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "approved_email",
+        "type": "core.send_email",
+        "name": "Tell requester: approved",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Exception to {{ trigger.values.policy }} approved until {{ date(trigger.values.expires, 'j M Y') }}",
+          "format": "text",
+          "body": "Your exception is approved until {{ date(trigger.values.expires, 'j M Y') }}, on the basis of the compensating controls you described. You will get a reminder {{ vars.reminder_days }} days before it ends."
+        },
+        "position": {
+          "x": 960,
+          "y": 40
+        }
+      },
+      {
+        "id": "rejected_email",
+        "type": "core.send_email",
+        "name": "Tell requester: rejected",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Exception to {{ trigger.values.policy }} not approved",
+          "format": "text",
+          "body": "Your exception request was not approved: {{ default(nodes.approve.output.comment, 'no reason given') }}."
+        },
+        "position": {
+          "x": 960,
+          "y": 260
+        }
+      },
+      {
+        "id": "wait_reminder",
+        "type": "core.wait",
+        "name": "Until the reminder",
+        "config": {
+          "mode": "until",
+          "until": "{{ add_days(trigger.values.expires, 0 - vars.reminder_days) }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 40
+        }
+      },
+      {
+        "id": "reminder",
+        "type": "core.send_email",
+        "name": "Expiry reminder",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Your exception to {{ trigger.values.policy }} ends on {{ date(trigger.values.expires, 'j M Y') }}",
+          "format": "text",
+          "body": "Your exception ends in {{ vars.reminder_days }} days. Finish the remediation, or submit a new request if you still need it."
+        },
+        "position": {
+          "x": 1600,
+          "y": 40
+        }
+      },
+      {
+        "id": "wait_expiry",
+        "type": "core.wait",
+        "name": "Until it expires",
+        "config": {
+          "mode": "until",
+          "until": "{{ trigger.values.expires }}"
+        },
+        "position": {
+          "x": 1920,
+          "y": 40
+        }
+      },
+      {
+        "id": "expired",
+        "type": "core.task",
+        "name": "Remediate or renew",
+        "config": {
+          "assignee": "",
+          "title": "Exception to {{ trigger.values.policy }} has expired",
+          "instructions": "Requested by {{ trigger.values.requester_email }}. Confirm the control is now in place, or that a new exception has been approved.",
+          "fields": [
+            {
+              "name": "outcome",
+              "label": "Outcome",
+              "type": "select",
+              "required": true,
+              "options": {
+                "remediated": "Remediated",
+                "renewed": "Renewed with a new exception",
+                "breach": "Neither: escalate"
+              }
+            },
+            {
+              "name": "notes",
+              "label": "Notes",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 2240,
+          "y": 40
+        },
+        "error_path": true
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Not answered",
+        "config": {
+          "recipients": [],
+          "title": "Policy exception for {{ trigger.values.policy }} needs attention",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 460
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "request-main-too_long",
+        "source": "request",
+        "source_port": "main",
+        "target": "too_long"
+      },
+      {
+        "id": "too_long-true-too_long_email",
+        "source": "too_long",
+        "source_port": "true",
+        "target": "too_long_email"
+      },
+      {
+        "id": "too_long-false-approve",
+        "source": "too_long",
+        "source_port": "false",
+        "target": "approve"
+      },
+      {
+        "id": "approve-approved-approved_email",
+        "source": "approve",
+        "source_port": "approved",
+        "target": "approved_email"
+      },
+      {
+        "id": "approve-rejected-rejected_email",
+        "source": "approve",
+        "source_port": "rejected",
+        "target": "rejected_email"
+      },
+      {
+        "id": "approve-error-missed",
+        "source": "approve",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "approved_email-main-wait_reminder",
+        "source": "approved_email",
+        "source_port": "main",
+        "target": "wait_reminder"
+      },
+      {
+        "id": "wait_reminder-main-reminder",
+        "source": "wait_reminder",
+        "source_port": "main",
+        "target": "reminder"
+      },
+      {
+        "id": "reminder-main-wait_expiry",
+        "source": "reminder",
+        "source_port": "main",
+        "target": "wait_expiry"
+      },
+      {
+        "id": "wait_expiry-main-expired",
+        "source": "wait_expiry",
+        "source_port": "main",
+        "target": "expired"
+      },
+      {
+        "id": "expired-error-missed",
+        "source": "expired",
+        "source_port": "error",
+        "target": "missed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "max_exception_days",
+        "type": "number",
+        "value": "180"
+      },
+      {
+        "name": "reminder_days",
+        "type": "number",
+        "value": "14"
+      }
+    ]
+  }
+}

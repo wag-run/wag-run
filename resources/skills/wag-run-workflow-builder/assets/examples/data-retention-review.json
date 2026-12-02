@@ -1,0 +1,310 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Monthly data retention review",
+  "description": "Each month, asks your data catalog for datasets past their retention period, lists them for the data protection lead to approve, then has the catalog delete the approved datasets and records the result. A legal hold check comes first, so nothing on hold is ever offered for deletion.\n\nNeeds: an API token authentication setting for the data catalog, which returns `datasets` (each with `id`, `name`, `owner`, `retention_ends` and `legal_hold`).\n\nAfter import: choose the authentication on the catalog nodes and replace catalog.example.com, pick the approvers and the people notified, and set the schedule's time zone.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Monthly data retention review**\n\nRetention periods live in your data catalog, not here: **confirm them with counsel** and your records schedule. The workflow only deletes what the approver signs off.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "schedule",
+        "type": "core.schedule_trigger",
+        "name": "First Monday of the month",
+        "config": {
+          "mode": "cron",
+          "cron": "0 10 1-7 * 1",
+          "timezone": "UTC"
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "fetch",
+        "type": "core.http_request",
+        "name": "Find expired datasets",
+        "config": {
+          "method": "GET",
+          "url": "https://catalog.example.com/api/datasets",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "none",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "query": {
+            "retention": "expired"
+          }
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "fetch_failed",
+        "type": "core.send_notification",
+        "name": "Catalog unavailable",
+        "config": {
+          "recipients": [],
+          "title": "Retention review could not run",
+          "message": "The data catalog didn't answer. {{ error.message }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 460
+        }
+      },
+      {
+        "id": "eligible",
+        "type": "core.filter",
+        "name": "Skip legal holds",
+        "config": {
+          "items": "{{ default(nodes.fetch.output.body.datasets, []) }}",
+          "condition": "{{ not item.legal_hold }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "anything",
+        "type": "core.conditional",
+        "name": "Anything expired?",
+        "config": {
+          "condition": "{{ length(nodes.eligible.output.items) > 0 }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        }
+      },
+      {
+        "id": "nothing",
+        "type": "core.terminate",
+        "name": "Nothing to delete",
+        "config": {
+          "status": "complete",
+          "output": "No datasets past retention this month."
+        },
+        "position": {
+          "x": 1280,
+          "y": 400
+        }
+      },
+      {
+        "id": "each",
+        "type": "core.for_loop",
+        "name": "Each dataset",
+        "config": {
+          "items": "{{ nodes.eligible.output.items }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 120
+        }
+      },
+      {
+        "id": "line",
+        "type": "core.compose",
+        "name": "Describe it",
+        "config": {
+          "template": "- {{ item.name }} ({{ item.id }}), owner {{ default(item.owner, 'unknown') }}, retention ended {{ date(item.retention_ends, 'j M Y') }}",
+          "parse_json": false
+        },
+        "position": {
+          "x": 1600,
+          "y": 0
+        }
+      },
+      {
+        "id": "approve",
+        "type": "core.approval",
+        "name": "Approve deletion",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Delete {{ nodes.each.output.count }} dataset(s) past retention",
+          "message": "{{ join(column(column(column(nodes.each.output.results, 'line'), 'output'), 'value'), '\\n') }}\n\nReject, with the IDs to keep in the comment, if any must be kept (for example a new legal hold).",
+          "timeout_hours": 168
+        },
+        "position": {
+          "x": 1600,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "delete",
+        "type": "core.http_request",
+        "name": "Delete approved datasets",
+        "config": {
+          "method": "POST",
+          "url": "https://catalog.example.com/api/datasets/purge",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"ids\": {{ json_encode(column(nodes.eligible.output.items, \"id\")) }}, \"approved_by\": {{ json_encode(nodes.approve.output.responded_by_name) }}, \"reference\": {{ json_encode(\"retention-\" ~ date(trigger.scheduled_at, \"Y-m\")) }}}"
+        },
+        "position": {
+          "x": 1920,
+          "y": 120
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "deleted",
+        "type": "core.send_notification",
+        "name": "Record the deletion",
+        "config": {
+          "recipients": [],
+          "title": "Retention review {{ date(trigger.scheduled_at, 'F Y') }}: {{ nodes.each.output.count }} dataset(s) deleted",
+          "message": "Approved by {{ nodes.approve.output.responded_by_name }}. Keep this run as the deletion record."
+        },
+        "position": {
+          "x": 2240,
+          "y": 120
+        }
+      },
+      {
+        "id": "delete_failed",
+        "type": "core.send_notification",
+        "name": "Deletion failed",
+        "config": {
+          "recipients": [],
+          "title": "Retention deletion failed for {{ date(trigger.scheduled_at, 'F Y') }}",
+          "message": "Nothing may have been deleted. {{ error.message }}"
+        },
+        "position": {
+          "x": 2240,
+          "y": 320
+        }
+      },
+      {
+        "id": "kept",
+        "type": "core.send_notification",
+        "name": "Deletion not approved",
+        "config": {
+          "recipients": [],
+          "title": "Retention review {{ date(trigger.scheduled_at, 'F Y') }}: deletion not approved",
+          "message": "{{ default(nodes.approve.output.comment, 'No reason given.') }} Update the catalog, then run this workflow again by hand."
+        },
+        "position": {
+          "x": 1920,
+          "y": 400
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "schedule-main-fetch",
+        "source": "schedule",
+        "source_port": "main",
+        "target": "fetch"
+      },
+      {
+        "id": "fetch-main-eligible",
+        "source": "fetch",
+        "source_port": "main",
+        "target": "eligible"
+      },
+      {
+        "id": "fetch-error-fetch_failed",
+        "source": "fetch",
+        "source_port": "error",
+        "target": "fetch_failed"
+      },
+      {
+        "id": "eligible-main-anything",
+        "source": "eligible",
+        "source_port": "main",
+        "target": "anything"
+      },
+      {
+        "id": "anything-false-nothing",
+        "source": "anything",
+        "source_port": "false",
+        "target": "nothing"
+      },
+      {
+        "id": "anything-true-each",
+        "source": "anything",
+        "source_port": "true",
+        "target": "each"
+      },
+      {
+        "id": "each-item-line",
+        "source": "each",
+        "source_port": "item",
+        "target": "line"
+      },
+      {
+        "id": "each-done-approve",
+        "source": "each",
+        "source_port": "done",
+        "target": "approve"
+      },
+      {
+        "id": "approve-approved-delete",
+        "source": "approve",
+        "source_port": "approved",
+        "target": "delete"
+      },
+      {
+        "id": "approve-rejected-kept",
+        "source": "approve",
+        "source_port": "rejected",
+        "target": "kept"
+      },
+      {
+        "id": "approve-error-kept",
+        "source": "approve",
+        "source_port": "error",
+        "target": "kept"
+      },
+      {
+        "id": "delete-main-deleted",
+        "source": "delete",
+        "source_port": "main",
+        "target": "deleted"
+      },
+      {
+        "id": "delete-error-delete_failed",
+        "source": "delete",
+        "source_port": "error",
+        "target": "delete_failed"
+      }
+    ]
+  }
+}

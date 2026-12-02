@@ -1,0 +1,575 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Security incident triage",
+  "description": "Triage for suspected security incidents, reported by staff through a members-only form or raised by the SIEM through a webhook. Opens a ticket, has the SOC lead assign an incident commander and propose a severity, gets the severity confirmed, then runs containment tasks for SEV1 and SEV2 or an investigation task for SEV3 and SEV4.\n\nNeeds: a workspace secret SIEM_WEBHOOK_TOKEN (the SIEM sends it in the X-Webhook-Token header), and an API token authentication setting for the ticketing system.\n\nAfter import: choose the authentication on 'Open incident ticket' and 'Update ticket', replace tickets.example.com with your ticketing API, pick the SOC lead, the severity approvers, the containment owners and the people notified, and set the stakeholder list in the 'stakeholder_emails' variable.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Security incident triage**\n\nTwo ways in: the members-only form for staff, and the webhook for the SIEM (POST JSON with `title`, `description`, `source`, `affected_assets`, `reporter_email`).\n\nPick people on every Task, Approval and Send notification node, and the ticketing authentication on both HTTP nodes.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "report_form",
+        "type": "core.form_trigger",
+        "name": "Report an incident",
+        "config": {
+          "title": "Report a security incident",
+          "description": "Use this for anything that might be a security incident. The security team will pick it up straight away.",
+          "fields": [
+            {
+              "name": "title",
+              "label": "What happened, in one line",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "description",
+              "label": "Details",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "affected_assets",
+              "label": "Affected systems or accounts",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "reporter_email",
+              "label": "Your email",
+              "type": "email",
+              "required": true
+            }
+          ],
+          "access": "members",
+          "success_message": "Thanks. The security team has been alerted."
+        },
+        "position": {
+          "x": 0,
+          "y": 80
+        }
+      },
+      {
+        "id": "siem_webhook",
+        "type": "core.webhook_trigger",
+        "name": "SIEM alert",
+        "config": {
+          "method": "POST",
+          "verification": "token",
+          "secret": "SIEM_WEBHOOK_TOKEN",
+          "header": "X-Webhook-Token"
+        },
+        "position": {
+          "x": 0,
+          "y": 320
+        }
+      },
+      {
+        "id": "incident",
+        "type": "core.compose",
+        "name": "Normalise the report",
+        "config": {
+          "template": "{\"title\": {{ json_encode(default(trigger.values.title, default(trigger.body.title, \"Untitled alert\"))) }}, \"description\": {{ json_encode(default(trigger.values.description, default(trigger.body.description, \"\"))) }}, \"assets\": {{ json_encode(default(trigger.values.affected_assets, default(trigger.body.affected_assets, \"\"))) }}, \"reporter\": {{ json_encode(default(trigger.values.reporter_email, default(trigger.body.reporter_email, \"\"))) }}, \"source\": {{ json_encode(execution.trigger.type == \"core.form_trigger\" ? \"Staff report\" : default(trigger.body.source, \"SIEM\")) }}}",
+          "parse_json": true
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "ticket",
+        "type": "core.http_request",
+        "name": "Open incident ticket",
+        "config": {
+          "method": "POST",
+          "url": "https://tickets.example.com/api/incidents",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"title\": {{ json_encode(nodes.incident.output.value.title) }}, \"description\": {{ json_encode(nodes.incident.output.value.description) }}, \"source\": {{ json_encode(nodes.incident.output.value.source) }}, \"wag_run_execution\": {{ json_encode(execution.id) }}}"
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "ticket_failed",
+        "type": "core.send_notification",
+        "name": "Ticket could not be opened",
+        "config": {
+          "recipients": [],
+          "title": "Incident ticket not opened: {{ nodes.incident.output.value.title }}",
+          "message": "Triage is continuing without a ticket. Open one by hand. Error: {{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 420
+        }
+      },
+      {
+        "id": "assign",
+        "type": "core.task",
+        "name": "Assign incident commander",
+        "config": {
+          "assignee": "",
+          "title": "Triage: {{ nodes.incident.output.value.title }}",
+          "instructions": "Source: {{ nodes.incident.output.value.source }}\nTicket: {{ default(nodes.ticket.output.body.id, 'not opened') }}\n\n{{ nodes.incident.output.value.description }}\n\nAffected: {{ default(nodes.incident.output.value.assets, 'not given') }}\n\nName an incident commander and propose a severity using your severity matrix.",
+          "fields": [
+            {
+              "name": "commander",
+              "label": "Incident commander",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "commander_email",
+              "label": "Incident commander email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "severity",
+              "label": "Proposed severity",
+              "type": "select",
+              "required": true,
+              "options": {
+                "sev1": "SEV1 - critical",
+                "sev2": "SEV2 - high",
+                "sev3": "SEV3 - medium",
+                "sev4": "SEV4 - low"
+              }
+            },
+            {
+              "name": "summary",
+              "label": "Initial assessment",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 2
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "assign_missed",
+        "type": "core.send_notification",
+        "name": "Nobody picked it up",
+        "config": {
+          "recipients": [],
+          "title": "Unassigned incident: {{ nodes.incident.output.value.title }}",
+          "message": "The triage task was not picked up within 2 hours. Escalate to the on-call security manager."
+        },
+        "position": {
+          "x": 1280,
+          "y": 420
+        }
+      },
+      {
+        "id": "confirm_severity",
+        "type": "core.approval",
+        "name": "Confirm severity",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Confirm {{ upper(nodes.assign.output.values.severity) }}: {{ nodes.incident.output.value.title }}",
+          "message": "Commander: {{ nodes.assign.output.values.commander }}\n\n{{ nodes.assign.output.values.summary }}\n\nApprove to confirm the proposed severity, or reject with the severity you think is right in the comment.",
+          "timeout_hours": 4
+        },
+        "position": {
+          "x": 1280,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "by_severity",
+        "type": "core.switch",
+        "name": "By severity",
+        "config": {
+          "value": "{{ nodes.assign.output.values.severity }}",
+          "cases": [
+            {
+              "value": "sev1"
+            },
+            {
+              "value": "sev2"
+            }
+          ],
+          "ignore_case": true
+        },
+        "position": {
+          "x": 1600,
+          "y": 120
+        }
+      },
+      {
+        "id": "isolate",
+        "type": "core.task",
+        "name": "Contain affected systems",
+        "config": {
+          "assignee": "",
+          "title": "Contain: {{ nodes.incident.output.value.title }}",
+          "instructions": "Isolate the affected hosts or accounts ({{ default(nodes.incident.output.value.assets, 'see ticket') }}). Preserve evidence before wiping anything.",
+          "fields": [
+            {
+              "name": "actions",
+              "label": "What was contained",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "evidence_preserved",
+              "label": "Evidence preserved",
+              "type": "checkbox",
+              "required": true
+            }
+          ],
+          "timeout_hours": 4
+        },
+        "position": {
+          "x": 1920,
+          "y": -40
+        },
+        "error_path": true
+      },
+      {
+        "id": "credentials",
+        "type": "core.task",
+        "name": "Rotate exposed credentials",
+        "config": {
+          "assignee": "",
+          "title": "Rotate credentials: {{ nodes.incident.output.value.title }}",
+          "instructions": "Rotate any credentials, keys or sessions that may be exposed and list what was rotated.",
+          "fields": [
+            {
+              "name": "rotated",
+              "label": "What was rotated",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 4
+        },
+        "position": {
+          "x": 1920,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "contained",
+        "type": "core.merge",
+        "name": "Containment done",
+        "config": {},
+        "position": {
+          "x": 2240,
+          "y": 40
+        }
+      },
+      {
+        "id": "stakeholders",
+        "type": "core.send_email",
+        "name": "Brief stakeholders",
+        "config": {
+          "to": "{{ vars.stakeholder_emails }}",
+          "subject": "[{{ upper(nodes.assign.output.values.severity) }}] {{ nodes.incident.output.value.title }} contained",
+          "format": "text",
+          "body": "Incident commander: {{ nodes.assign.output.values.commander }} ({{ nodes.assign.output.values.commander_email }})\n\nContainment:\n{{ nodes.isolate.output.values.actions }}\n\nCredentials rotated:\n{{ nodes.credentials.output.values.rotated }}\n\nThe incident commander will send the next update."
+        },
+        "position": {
+          "x": 2560,
+          "y": 40
+        }
+      },
+      {
+        "id": "investigate",
+        "type": "core.task",
+        "name": "Investigate and close",
+        "config": {
+          "assignee": "",
+          "title": "Investigate: {{ nodes.incident.output.value.title }}",
+          "instructions": "Lower-severity incident. Investigate, fix the cause and record the outcome.",
+          "fields": [
+            {
+              "name": "root_cause",
+              "label": "Root cause",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "resolution",
+              "label": "Resolution",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "false_positive",
+              "label": "False positive",
+              "type": "checkbox",
+              "required": false
+            }
+          ],
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 1920,
+          "y": 320
+        },
+        "error_path": true
+      },
+      {
+        "id": "update_ticket",
+        "type": "core.http_request",
+        "name": "Update ticket",
+        "config": {
+          "method": "PATCH",
+          "url": "https://tickets.example.com/api/incidents/{{ nodes.ticket.output.body.id }}",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"severity\": {{ json_encode(nodes.assign.output.values.severity) }}, \"commander\": {{ json_encode(nodes.assign.output.values.commander) }}, \"status\": \"contained\"}"
+        },
+        "position": {
+          "x": 2880,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "ticket_update_failed",
+        "type": "core.send_notification",
+        "name": "Ticket not updated",
+        "config": {
+          "recipients": [],
+          "title": "Update the ticket for {{ nodes.incident.output.value.title }} by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 3200,
+          "y": 320
+        }
+      },
+      {
+        "id": "reassess",
+        "type": "core.task",
+        "name": "Reassess severity",
+        "config": {
+          "assignee": "",
+          "title": "Severity not confirmed: {{ nodes.incident.output.value.title }}",
+          "instructions": "The approver rejected {{ upper(nodes.assign.output.values.severity) }}: {{ default(nodes.confirm_severity.output.comment, 'no comment') }}. Agree the right severity with them and run the matching playbook by hand.",
+          "fields": [
+            {
+              "name": "agreed_severity",
+              "label": "Agreed severity",
+              "type": "select",
+              "required": true,
+              "options": {
+                "sev1": "SEV1 - critical",
+                "sev2": "SEV2 - high",
+                "sev3": "SEV3 - medium",
+                "sev4": "SEV4 - low"
+              }
+            }
+          ],
+          "timeout_hours": 2
+        },
+        "position": {
+          "x": 1600,
+          "y": 420
+        },
+        "error_path": true
+      },
+      {
+        "id": "not_confirmed",
+        "type": "core.send_notification",
+        "name": "Severity approval missed",
+        "config": {
+          "recipients": [],
+          "title": "Severity not confirmed in time: {{ nodes.incident.output.value.title }}",
+          "message": "Treat it as {{ upper(nodes.assign.output.values.severity) }} until someone confirms. {{ error.message }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 600
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "report_form-main-incident",
+        "source": "report_form",
+        "source_port": "main",
+        "target": "incident"
+      },
+      {
+        "id": "siem_webhook-main-incident",
+        "source": "siem_webhook",
+        "source_port": "main",
+        "target": "incident"
+      },
+      {
+        "id": "incident-main-ticket",
+        "source": "incident",
+        "source_port": "main",
+        "target": "ticket"
+      },
+      {
+        "id": "ticket-main-assign",
+        "source": "ticket",
+        "source_port": "main",
+        "target": "assign"
+      },
+      {
+        "id": "ticket-error-ticket_failed",
+        "source": "ticket",
+        "source_port": "error",
+        "target": "ticket_failed"
+      },
+      {
+        "id": "ticket_failed-main-assign",
+        "source": "ticket_failed",
+        "source_port": "main",
+        "target": "assign"
+      },
+      {
+        "id": "assign-main-confirm_severity",
+        "source": "assign",
+        "source_port": "main",
+        "target": "confirm_severity"
+      },
+      {
+        "id": "assign-error-assign_missed",
+        "source": "assign",
+        "source_port": "error",
+        "target": "assign_missed"
+      },
+      {
+        "id": "confirm_severity-approved-by_severity",
+        "source": "confirm_severity",
+        "source_port": "approved",
+        "target": "by_severity"
+      },
+      {
+        "id": "confirm_severity-rejected-reassess",
+        "source": "confirm_severity",
+        "source_port": "rejected",
+        "target": "reassess"
+      },
+      {
+        "id": "confirm_severity-error-not_confirmed",
+        "source": "confirm_severity",
+        "source_port": "error",
+        "target": "not_confirmed"
+      },
+      {
+        "id": "by_severity-case_1-isolate",
+        "source": "by_severity",
+        "source_port": "case_1",
+        "target": "isolate"
+      },
+      {
+        "id": "by_severity-case_1-credentials",
+        "source": "by_severity",
+        "source_port": "case_1",
+        "target": "credentials"
+      },
+      {
+        "id": "by_severity-case_2-isolate",
+        "source": "by_severity",
+        "source_port": "case_2",
+        "target": "isolate"
+      },
+      {
+        "id": "by_severity-case_2-credentials",
+        "source": "by_severity",
+        "source_port": "case_2",
+        "target": "credentials"
+      },
+      {
+        "id": "isolate-main-contained",
+        "source": "isolate",
+        "source_port": "main",
+        "target": "contained"
+      },
+      {
+        "id": "credentials-main-contained",
+        "source": "credentials",
+        "source_port": "main",
+        "target": "contained"
+      },
+      {
+        "id": "contained-main-stakeholders",
+        "source": "contained",
+        "source_port": "main",
+        "target": "stakeholders"
+      },
+      {
+        "id": "stakeholders-main-update_ticket",
+        "source": "stakeholders",
+        "source_port": "main",
+        "target": "update_ticket"
+      },
+      {
+        "id": "by_severity-default-investigate",
+        "source": "by_severity",
+        "source_port": "default",
+        "target": "investigate"
+      },
+      {
+        "id": "investigate-main-update_ticket",
+        "source": "investigate",
+        "source_port": "main",
+        "target": "update_ticket"
+      },
+      {
+        "id": "update_ticket-error-ticket_update_failed",
+        "source": "update_ticket",
+        "source_port": "error",
+        "target": "ticket_update_failed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "stakeholder_emails",
+        "type": "string",
+        "value": "security-leads@example.com, it-leads@example.com"
+      }
+    ]
+  }
+}

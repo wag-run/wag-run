@@ -1,0 +1,439 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Vendor security review",
+  "description": "Intake for a new vendor or tool. The business owner fills in a members-only form; security and privacy review it in parallel; anything rated high or critical needs a risk acceptance; the vendor is then recorded in the vendor register and the business owner hears the outcome.\n\nNeeds: an API token authentication setting for your GRC or vendor register.\n\nAfter import: choose the authentication on 'Record in vendor register' and replace grc.example.com, pick the security reviewer, privacy reviewer, risk acceptance approvers and the people notified, and set 'risk_appetite' to the highest rating you accept without sign-off.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Vendor security review**\n\nShare the form link with budget holders. Ratings are low, medium, high, critical; anything above `risk_appetite` needs a risk acceptance.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "intake",
+        "type": "core.form_trigger",
+        "name": "Vendor intake",
+        "config": {
+          "title": "New vendor or tool",
+          "description": "Tell us about the vendor before you sign. Security and privacy will review it.",
+          "fields": [
+            {
+              "name": "vendor",
+              "label": "Vendor name",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "website",
+              "label": "Vendor website",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "service",
+              "label": "What will they do for us?",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "data_access",
+              "label": "Data they will see",
+              "type": "select",
+              "required": true,
+              "options": {
+                "none": "No company data",
+                "internal": "Internal data only",
+                "personal": "Personal data",
+                "sensitive": "Sensitive or special category data"
+              }
+            },
+            {
+              "name": "sso",
+              "label": "Staff sign in with SSO",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "annual_value",
+              "label": "Annual contract value",
+              "type": "number",
+              "required": false
+            },
+            {
+              "name": "owner_email",
+              "label": "Business owner email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "questionnaire",
+              "label": "Security questionnaire or SOC 2 report",
+              "type": "file",
+              "required": false
+            }
+          ],
+          "access": "members",
+          "success_message": "Thanks. Security and privacy will review this within a week."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "security_review",
+        "type": "core.task",
+        "name": "Security review",
+        "config": {
+          "assignee": "",
+          "title": "Security review: {{ trigger.values.vendor }}",
+          "instructions": "{{ trigger.values.vendor }} ({{ trigger.values.website }}): {{ trigger.values.service }}\nData: {{ trigger.values.data_access }}. SSO: {{ trigger.values.sso ? 'yes' : 'no' }}.\n\nReview the questionnaire or report attached to the intake and rate the security risk.",
+          "fields": [
+            {
+              "name": "rating",
+              "label": "Security risk",
+              "type": "select",
+              "required": true,
+              "options": {
+                "low": "Low",
+                "medium": "Medium",
+                "high": "High",
+                "critical": "Critical"
+              }
+            },
+            {
+              "name": "findings",
+              "label": "Findings and conditions",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 320,
+          "y": 80
+        },
+        "error_path": true
+      },
+      {
+        "id": "privacy_review",
+        "type": "core.task",
+        "name": "Privacy review",
+        "config": {
+          "assignee": "",
+          "title": "Privacy review: {{ trigger.values.vendor }}",
+          "instructions": "Data: {{ trigger.values.data_access }}. If they process no personal data, rate it low and say so.\n\nCheck the DPA, sub-processors and transfer mechanism (confirm with counsel where needed).",
+          "fields": [
+            {
+              "name": "rating",
+              "label": "Privacy risk",
+              "type": "select",
+              "required": true,
+              "options": {
+                "low": "Low",
+                "medium": "Medium",
+                "high": "High",
+                "critical": "Critical"
+              }
+            },
+            {
+              "name": "dpa_needed",
+              "label": "DPA needed",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "findings",
+              "label": "Findings and conditions",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 320,
+          "y": 320
+        },
+        "error_path": true
+      },
+      {
+        "id": "reviews_done",
+        "type": "core.merge",
+        "name": "Both reviews done",
+        "config": {},
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "overall",
+        "type": "core.compose",
+        "name": "Overall rating",
+        "config": {
+          "template": "{{ 'critical' in [nodes.security_review.output.values.rating, nodes.privacy_review.output.values.rating] ? 'critical' : ('high' in [nodes.security_review.output.values.rating, nodes.privacy_review.output.values.rating] ? 'high' : ('medium' in [nodes.security_review.output.values.rating, nodes.privacy_review.output.values.rating] ? 'medium' : 'low')) }}",
+          "parse_json": false
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        }
+      },
+      {
+        "id": "above_appetite",
+        "type": "core.conditional",
+        "name": "Above risk appetite?",
+        "config": {
+          "condition": "{{ nodes.overall.output.value == 'critical' or (nodes.overall.output.value == 'high' and vars.risk_appetite in ['low', 'medium']) or (nodes.overall.output.value == 'medium' and vars.risk_appetite == 'low') }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 200
+        }
+      },
+      {
+        "id": "accept",
+        "type": "core.approval",
+        "name": "Risk acceptance",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Accept {{ nodes.overall.output.value }} risk: {{ trigger.values.vendor }}",
+          "message": "Security ({{ nodes.security_review.output.values.rating }}): {{ nodes.security_review.output.values.findings }}\n\nPrivacy ({{ nodes.privacy_review.output.values.rating }}): {{ nodes.privacy_review.output.values.findings }}",
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1600,
+          "y": 80
+        },
+        "error_path": true
+      },
+      {
+        "id": "approved",
+        "type": "core.compose",
+        "name": "Approved",
+        "config": {
+          "template": "approved",
+          "parse_json": false
+        },
+        "position": {
+          "x": 1920,
+          "y": 200
+        }
+      },
+      {
+        "id": "declined",
+        "type": "core.compose",
+        "name": "Declined",
+        "config": {
+          "template": "declined",
+          "parse_json": false
+        },
+        "position": {
+          "x": 1920,
+          "y": 40
+        }
+      },
+      {
+        "id": "register",
+        "type": "core.http_request",
+        "name": "Record in vendor register",
+        "config": {
+          "method": "POST",
+          "url": "https://grc.example.com/api/vendors",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"name\": {{ json_encode(trigger.values.vendor) }}, \"website\": {{ json_encode(trigger.values.website) }}, \"data_access\": {{ json_encode(trigger.values.data_access) }}, \"security_rating\": {{ json_encode(nodes.security_review.output.values.rating) }}, \"privacy_rating\": {{ json_encode(nodes.privacy_review.output.values.rating) }}, \"decision\": {{ json_encode(default(nodes.declined.output.value, nodes.approved.output.value)) }}}"
+        },
+        "position": {
+          "x": 2240,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "register_failed",
+        "type": "core.send_notification",
+        "name": "Register not updated",
+        "config": {
+          "recipients": [],
+          "title": "Add {{ trigger.values.vendor }} to the vendor register by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 2560,
+          "y": 400
+        }
+      },
+      {
+        "id": "tell_owner",
+        "type": "core.send_email",
+        "name": "Tell the business owner",
+        "config": {
+          "to": "{{ trigger.values.owner_email }}",
+          "subject": "Vendor review for {{ trigger.values.vendor }}: {{ default(nodes.declined.output.value, nodes.approved.output.value) }}",
+          "format": "text",
+          "body": "The review of {{ trigger.values.vendor }} is finished: {{ default(nodes.declined.output.value, nodes.approved.output.value) }}.\n\nSecurity: {{ nodes.security_review.output.values.findings }}\n\nPrivacy: {{ nodes.privacy_review.output.values.findings }}{{ nodes.privacy_review.output.values.dpa_needed ? '\n\nA data processing agreement is needed before signing.' : '' }}"
+        },
+        "position": {
+          "x": 2560,
+          "y": 200
+        }
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Review stalled",
+        "config": {
+          "recipients": [],
+          "title": "Vendor review for {{ trigger.values.vendor }} has stalled",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 460
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "intake-main-security_review",
+        "source": "intake",
+        "source_port": "main",
+        "target": "security_review"
+      },
+      {
+        "id": "intake-main-privacy_review",
+        "source": "intake",
+        "source_port": "main",
+        "target": "privacy_review"
+      },
+      {
+        "id": "security_review-main-reviews_done",
+        "source": "security_review",
+        "source_port": "main",
+        "target": "reviews_done"
+      },
+      {
+        "id": "privacy_review-main-reviews_done",
+        "source": "privacy_review",
+        "source_port": "main",
+        "target": "reviews_done"
+      },
+      {
+        "id": "security_review-error-missed",
+        "source": "security_review",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "privacy_review-error-missed",
+        "source": "privacy_review",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "reviews_done-main-overall",
+        "source": "reviews_done",
+        "source_port": "main",
+        "target": "overall"
+      },
+      {
+        "id": "overall-main-above_appetite",
+        "source": "overall",
+        "source_port": "main",
+        "target": "above_appetite"
+      },
+      {
+        "id": "above_appetite-true-accept",
+        "source": "above_appetite",
+        "source_port": "true",
+        "target": "accept"
+      },
+      {
+        "id": "above_appetite-false-approved",
+        "source": "above_appetite",
+        "source_port": "false",
+        "target": "approved"
+      },
+      {
+        "id": "accept-approved-approved",
+        "source": "accept",
+        "source_port": "approved",
+        "target": "approved"
+      },
+      {
+        "id": "accept-rejected-declined",
+        "source": "accept",
+        "source_port": "rejected",
+        "target": "declined"
+      },
+      {
+        "id": "accept-error-missed",
+        "source": "accept",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "approved-main-register",
+        "source": "approved",
+        "source_port": "main",
+        "target": "register"
+      },
+      {
+        "id": "declined-main-register",
+        "source": "declined",
+        "source_port": "main",
+        "target": "register"
+      },
+      {
+        "id": "register-main-tell_owner",
+        "source": "register",
+        "source_port": "main",
+        "target": "tell_owner"
+      },
+      {
+        "id": "register-error-register_failed",
+        "source": "register",
+        "source_port": "error",
+        "target": "register_failed"
+      },
+      {
+        "id": "register_failed-main-tell_owner",
+        "source": "register_failed",
+        "source_port": "main",
+        "target": "tell_owner"
+      }
+    ],
+    "variables": [
+      {
+        "name": "risk_appetite",
+        "type": "string",
+        "value": "medium"
+      }
+    ]
+  }
+}

@@ -1,0 +1,445 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Personal data breach assessment",
+  "description": "Run by the privacy team when a security incident may involve personal data. Records the facts, flags risk indicators, has privacy assess the risk to individuals, gets privacy counsel to sign off, then records the notification decision and starts the notification tasks.\n\nNothing in this workflow decides whether notification is legally required: that is for counsel. The notification window and the volume threshold are workflow variables to confirm with counsel for your jurisdictions.\n\nNeeds: no secrets or authentication.\n\nAfter import: pick the assessor, privacy counsel, the notification owner and the people notified, and confirm the 'regulator_window_hours' and 'high_volume_threshold' variables with counsel.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Personal data breach assessment**\n\nStart it by hand from the incident. `regulator_window_hours` (72 by default) is a placeholder: **confirm with counsel** which deadlines apply in each jurisdiction and when the clock starts.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "start",
+        "type": "core.manual_trigger",
+        "name": "Start assessment",
+        "config": {
+          "fields": [
+            {
+              "name": "incident_ref",
+              "label": "Incident reference",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "discovered_on",
+              "label": "Date the organisation became aware",
+              "type": "date",
+              "required": true
+            },
+            {
+              "name": "summary",
+              "label": "What happened",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "data_categories",
+              "label": "Categories of personal data involved",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "records",
+              "label": "Approximate number of individuals",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "special_category",
+              "label": "Includes special category or sensitive data",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "encrypted",
+              "label": "Data was encrypted and the key is not compromised",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "jurisdictions",
+              "label": "Countries or states of the individuals",
+              "type": "text",
+              "required": true
+            }
+          ]
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "indicators",
+        "type": "core.compose",
+        "name": "Risk indicators",
+        "config": {
+          "template": "{\"elevated\": {{ json_encode(trigger.values.special_category or not trigger.values.encrypted or trigger.values.records >= vars.high_volume_threshold) }}, \"aware_on\": {{ json_encode(date(trigger.values.discovered_on, \"j M Y\")) }}, \"window_ends\": {{ json_encode(date(add_days(trigger.values.discovered_on, vars.regulator_window_hours / 24), \"j M Y\")) }}}",
+          "parse_json": true
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "assess",
+        "type": "core.task",
+        "name": "Privacy risk assessment",
+        "config": {
+          "assignee": "",
+          "title": "Assess breach {{ trigger.values.incident_ref }}",
+          "instructions": "Aware on: {{ nodes.indicators.output.value.aware_on }}\nIndicative notification window ends: {{ nodes.indicators.output.value.window_ends }} (confirm with counsel)\nRisk indicators present: {{ nodes.indicators.output.value.elevated ? 'yes' : 'no' }}\n\n{{ trigger.values.summary }}\n\nData: {{ trigger.values.data_categories }}\nIndividuals: about {{ trigger.values.records }}, in {{ trigger.values.jurisdictions }}\n\nAssess the likely risk to individuals' rights and freedoms.",
+          "fields": [
+            {
+              "name": "risk",
+              "label": "Likely risk to individuals",
+              "type": "select",
+              "required": true,
+              "options": {
+                "unlikely": "Unlikely to result in a risk",
+                "risk": "Risk",
+                "high_risk": "High risk"
+              }
+            },
+            {
+              "name": "affected",
+              "label": "Confirmed number of individuals",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "analysis",
+              "label": "Reasoning",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "mitigations",
+              "label": "Mitigations already in place",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 24
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "counsel",
+        "type": "core.approval",
+        "name": "Privacy counsel sign-off",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Breach {{ trigger.values.incident_ref }}: {{ nodes.assess.output.values.risk }}",
+          "message": "Assessed by {{ nodes.assess.output.responded_by_name }}.\n\n{{ nodes.assess.output.values.analysis }}\n\nApprove the assessment, or reject with what needs to change.",
+          "timeout_hours": 12
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "decision",
+        "type": "core.task",
+        "name": "Record notification decision",
+        "config": {
+          "assignee": "",
+          "title": "Notification decision for {{ trigger.values.incident_ref }}",
+          "instructions": "Record the decision counsel agreed for each jurisdiction ({{ trigger.values.jurisdictions }}). Indicative window ends {{ nodes.indicators.output.value.window_ends }}: confirm with counsel.",
+          "fields": [
+            {
+              "name": "notify_regulator",
+              "label": "Notify one or more regulators",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "regulators",
+              "label": "Which regulators",
+              "type": "textarea",
+              "required": false
+            },
+            {
+              "name": "notify_individuals",
+              "label": "Notify affected individuals",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "rationale",
+              "label": "Rationale for the decision",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 12
+        },
+        "position": {
+          "x": 1280,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "regulator_needed",
+        "type": "core.conditional",
+        "name": "Notify a regulator?",
+        "config": {
+          "condition": "{{ nodes.decision.output.values.notify_regulator }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 40
+        }
+      },
+      {
+        "id": "regulator",
+        "type": "core.task",
+        "name": "Prepare regulator notification",
+        "config": {
+          "assignee": "",
+          "title": "Regulator notification for {{ trigger.values.incident_ref }}",
+          "instructions": "File with: {{ nodes.decision.output.values.regulators }}. Use each regulator's own form, and record the reference numbers.",
+          "fields": [
+            {
+              "name": "references",
+              "label": "Filing references",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "filed_on",
+              "label": "Filed on",
+              "type": "date",
+              "required": true
+            }
+          ],
+          "timeout_hours": 24
+        },
+        "position": {
+          "x": 1920,
+          "y": -40
+        },
+        "error_path": true
+      },
+      {
+        "id": "individuals_needed",
+        "type": "core.conditional",
+        "name": "Notify individuals?",
+        "config": {
+          "condition": "{{ nodes.decision.output.values.notify_individuals }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 240
+        }
+      },
+      {
+        "id": "individuals",
+        "type": "core.task",
+        "name": "Notify individuals",
+        "config": {
+          "assignee": "",
+          "title": "Notify individuals for {{ trigger.values.incident_ref }}",
+          "instructions": "Draft the notice with counsel, send it, and record how and when it went out.",
+          "fields": [
+            {
+              "name": "method",
+              "label": "How individuals were notified",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "sent_on",
+              "label": "Sent on",
+              "type": "date",
+              "required": true
+            }
+          ],
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 1920,
+          "y": 240
+        },
+        "error_path": true
+      },
+      {
+        "id": "record",
+        "type": "core.send_notification",
+        "name": "Breach register entry",
+        "config": {
+          "recipients": [],
+          "title": "Breach {{ trigger.values.incident_ref }} assessed",
+          "message": "Risk: {{ nodes.assess.output.values.risk }}. Regulator: {{ nodes.decision.output.values.notify_regulator ? 'yes' : 'no' }}. Individuals: {{ nodes.decision.output.values.notify_individuals ? 'yes' : 'no' }}.\n\nRationale: {{ nodes.decision.output.values.rationale }}\n\nAdd this to the breach register, including if nothing was notified."
+        },
+        "position": {
+          "x": 1600,
+          "y": 440
+        }
+      },
+      {
+        "id": "revise",
+        "type": "core.task",
+        "name": "Revise the assessment",
+        "config": {
+          "assignee": "",
+          "title": "Counsel asked for changes: {{ trigger.values.incident_ref }}",
+          "instructions": "{{ default(nodes.counsel.output.comment, 'See counsel.') }}\n\nRevise the assessment with counsel and run this workflow again.",
+          "fields": [],
+          "timeout_hours": 12
+        },
+        "position": {
+          "x": 1280,
+          "y": 360
+        },
+        "error_path": true
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Something was not answered",
+        "config": {
+          "recipients": [],
+          "title": "Breach {{ trigger.values.incident_ref }} needs attention",
+          "message": "A step was not answered in time and the notification window may be running. {{ error.message }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 560
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-main-indicators",
+        "source": "start",
+        "source_port": "main",
+        "target": "indicators"
+      },
+      {
+        "id": "indicators-main-assess",
+        "source": "indicators",
+        "source_port": "main",
+        "target": "assess"
+      },
+      {
+        "id": "assess-main-counsel",
+        "source": "assess",
+        "source_port": "main",
+        "target": "counsel"
+      },
+      {
+        "id": "assess-error-missed",
+        "source": "assess",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "counsel-approved-decision",
+        "source": "counsel",
+        "source_port": "approved",
+        "target": "decision"
+      },
+      {
+        "id": "counsel-rejected-revise",
+        "source": "counsel",
+        "source_port": "rejected",
+        "target": "revise"
+      },
+      {
+        "id": "counsel-error-missed",
+        "source": "counsel",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "decision-main-regulator_needed",
+        "source": "decision",
+        "source_port": "main",
+        "target": "regulator_needed"
+      },
+      {
+        "id": "decision-main-individuals_needed",
+        "source": "decision",
+        "source_port": "main",
+        "target": "individuals_needed"
+      },
+      {
+        "id": "decision-main-record",
+        "source": "decision",
+        "source_port": "main",
+        "target": "record"
+      },
+      {
+        "id": "decision-error-missed",
+        "source": "decision",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "regulator_needed-true-regulator",
+        "source": "regulator_needed",
+        "source_port": "true",
+        "target": "regulator"
+      },
+      {
+        "id": "individuals_needed-true-individuals",
+        "source": "individuals_needed",
+        "source_port": "true",
+        "target": "individuals"
+      },
+      {
+        "id": "regulator-error-missed",
+        "source": "regulator",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "individuals-error-missed",
+        "source": "individuals",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "revise-error-missed",
+        "source": "revise",
+        "source_port": "error",
+        "target": "missed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "regulator_window_hours",
+        "type": "number",
+        "value": "72"
+      },
+      {
+        "name": "high_volume_threshold",
+        "type": "number",
+        "value": "500"
+      }
+    ]
+  }
+}

@@ -1,0 +1,250 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Release announcement",
+  "description": "When a new release is published on GitHub, an AI model turns the release notes into a short customer-facing announcement. A product manager approves it, then it's posted to your announcements channel and emailed to your customer list. Pre-releases are skipped.\n\nNeeds: a GitHub connection, an AI provider key and a chat webhook.\n\nAfter import: choose the GitHub connection and set the repository on 'New GitHub release', choose the AI provider key and model on 'Write the announcement', the chat webhook on 'Post to announcements', pick the approvers, and set 'customer_list'.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Release announcement**\n\nThe approver can't edit the draft in the approval itself: reject with the changes in the comment, fix the release notes, and run it again from the run page.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "release",
+        "type": "github.new_release",
+        "name": "New GitHub release",
+        "config": {
+          "credential": "",
+          "repository": "your-org/your-repo",
+          "include_prereleases": false,
+          "listen": "poll",
+          "poll_minutes": 15
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "is_pre",
+        "type": "core.conditional",
+        "name": "Pre-release?",
+        "config": {
+          "condition": "{{ trigger.prerelease }}"
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "skip",
+        "type": "core.terminate",
+        "name": "Skip pre-releases",
+        "config": {
+          "status": "complete",
+          "output": "Pre-release {{ trigger.tag }} not announced."
+        },
+        "position": {
+          "x": 640,
+          "y": 400
+        }
+      },
+      {
+        "id": "draft",
+        "type": "core.llm",
+        "name": "Write the announcement",
+        "config": {
+          "credential": "",
+          "model": "claude-sonnet-5-5",
+          "system": "You write short, friendly product announcements for customers. Lead with what they can now do. No internal jargon, ticket numbers, contributor names or commit hashes. Under 150 words, plain text, 3-5 bullet points.",
+          "prompt": "Release {{ trigger.name }} ({{ trigger.tag }}) of {{ trigger.repository }}.\n\nRelease notes:\n{{ trigger.body }}",
+          "output": "text",
+          "timeout": 120
+        },
+        "position": {
+          "x": 640,
+          "y": 120
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 20
+        },
+        "error_path": true
+      },
+      {
+        "id": "approve",
+        "type": "core.approval",
+        "name": "Approve the announcement",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Announce {{ trigger.tag }}?",
+          "message": "{{ nodes.draft.output.text }}\n\nRelease: {{ trigger.url }}",
+          "timeout_hours": 48
+        },
+        "position": {
+          "x": 960,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "post",
+        "type": "core.chat_message",
+        "name": "Post to announcements",
+        "config": {
+          "credential": "",
+          "message": "*{{ trigger.name }}* is out :tada:\n\n{{ nodes.draft.output.text }}\n\n{{ trigger.url }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 40
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 15
+        },
+        "error_path": true
+      },
+      {
+        "id": "customers",
+        "type": "core.send_email",
+        "name": "Email customers",
+        "config": {
+          "to": "{{ vars.customer_list }}",
+          "subject": "What's new in {{ trigger.name }}",
+          "format": "text",
+          "body": "{{ nodes.draft.output.text }}\n\nFull release notes: {{ trigger.url }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 220
+        }
+      },
+      {
+        "id": "post_failed",
+        "type": "core.send_notification",
+        "name": "Not posted",
+        "config": {
+          "recipients": [],
+          "title": "Post the {{ trigger.tag }} announcement by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 40
+        }
+      },
+      {
+        "id": "rejected",
+        "type": "core.send_notification",
+        "name": "Announcement rejected",
+        "config": {
+          "recipients": [],
+          "title": "{{ trigger.tag }} announcement rejected",
+          "message": "{{ default(nodes.approve.output.comment, 'No comment.') }}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 420
+        }
+      },
+      {
+        "id": "draft_failed",
+        "type": "core.send_notification",
+        "name": "Draft failed",
+        "config": {
+          "recipients": [],
+          "title": "Couldn't draft the {{ trigger.tag }} announcement",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 400
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "release-main-is_pre",
+        "source": "release",
+        "source_port": "main",
+        "target": "is_pre"
+      },
+      {
+        "id": "is_pre-true-skip",
+        "source": "is_pre",
+        "source_port": "true",
+        "target": "skip"
+      },
+      {
+        "id": "is_pre-false-draft",
+        "source": "is_pre",
+        "source_port": "false",
+        "target": "draft"
+      },
+      {
+        "id": "draft-main-approve",
+        "source": "draft",
+        "source_port": "main",
+        "target": "approve"
+      },
+      {
+        "id": "draft-error-draft_failed",
+        "source": "draft",
+        "source_port": "error",
+        "target": "draft_failed"
+      },
+      {
+        "id": "approve-approved-post",
+        "source": "approve",
+        "source_port": "approved",
+        "target": "post"
+      },
+      {
+        "id": "approve-approved-customers",
+        "source": "approve",
+        "source_port": "approved",
+        "target": "customers"
+      },
+      {
+        "id": "approve-rejected-rejected",
+        "source": "approve",
+        "source_port": "rejected",
+        "target": "rejected"
+      },
+      {
+        "id": "approve-error-rejected",
+        "source": "approve",
+        "source_port": "error",
+        "target": "rejected"
+      },
+      {
+        "id": "post-error-post_failed",
+        "source": "post",
+        "source_port": "error",
+        "target": "post_failed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "customer_list",
+        "type": "string",
+        "value": "customers@example.com"
+      }
+    ]
+  }
+}

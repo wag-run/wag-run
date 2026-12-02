@@ -2,12 +2,14 @@
 
 namespace App\Services;
 
+use App\Engine\Editor\WorkflowExport;
 use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\StoreReferenceValidator;
 use App\Engine\Graph\VariableValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\ImportedApis;
 use App\Engine\NodePackages;
+use App\Enums\ConcurrencyPolicy;
 use App\Exceptions\DraftChanged;
 use App\Models\User;
 use App\Models\Workflow;
@@ -42,6 +44,26 @@ class Workflows
         ]);
 
         Audit::record('workflow.created', $workflow, $workspace);
+
+        return $workflow;
+    }
+
+    /**
+     * Create a workflow from what an exported file holds, as an unpublished
+     * draft. Authentication settings of another workspace are left empty.
+     *
+     * @param  array{name: string, description: string|null, concurrency: ConcurrencyPolicy, retention_days: int|null, graph: WorkflowGraph}  $export  as {@see WorkflowExport::fromArray()} reads it
+     */
+    public function import(Workspace $workspace, array $export, User $owner): Workflow
+    {
+        $workflow = $this->create($workspace, $export['name'], $owner, WorkflowExport::withOwnCredentials($export['graph'], $workspace));
+        $workflow->forceFill([
+            'description' => $export['description'],
+            'concurrency' => $export['concurrency'],
+            'retention_days' => $export['retention_days'],
+        ])->save();
+
+        Audit::record('workflow.imported', $workflow, $workspace);
 
         return $workflow;
     }
@@ -195,7 +217,7 @@ class Workflows
      *
      * @return list<string>
      */
-    protected function problems(Workflow $workflow, WorkflowGraph $graph): array
+    public function problems(Workflow $workflow, WorkflowGraph $graph): array
     {
         $organization = $workflow->workspace->organization;
         $turnedOff = [];

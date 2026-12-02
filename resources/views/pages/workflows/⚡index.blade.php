@@ -9,7 +9,6 @@ use App\Enums\NodeKind;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
-use App\Support\Audit;
 use Flux\Flux;
 use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
@@ -70,16 +69,7 @@ new class extends Component {
         $this->authorize('edit-workflows', $this->workspace);
         $this->validate(['import' => ['required', 'file', 'max:2048']]);
 
-        $data = WorkflowExport::parse((string) file_get_contents($this->import->getRealPath()));
-
-        $workflow = $workflows->create($this->workspace, $data['name'], Auth::user(), WorkflowExport::withOwnCredentials($data['graph'], $this->workspace));
-        $workflow->forceFill([
-            'description' => $data['description'],
-            'concurrency' => $data['concurrency'],
-            'retention_days' => $data['retention_days'],
-        ])->save();
-
-        Audit::record('workflow.imported', $workflow, $this->workspace);
+        $workflow = $workflows->import($this->workspace, WorkflowExport::parse((string) file_get_contents($this->import->getRealPath())), Auth::user());
 
         $this->redirectRoute('workspaces.workflows.edit', [$this->workspace, $workflow], navigate: true);
     }

@@ -1,0 +1,343 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Lost or stolen device",
+  "description": "Staff report a lost or stolen laptop or phone. The device is locked through the MDM straight away and the person's sessions are revoked; IT confirms the device's encryption status, and if personal data may be exposed, privacy is told to start a breach assessment.\n\nNeeds: API token authentication settings for the MDM and the identity provider.\n\nAfter import: choose the authentication on 'Lock the device' and 'Revoke sessions' and replace mdm.example.com and idp.example.com, pick the IT assignee and the privacy and security people notified.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Lost or stolen device**\n\nSpeed matters more than detail here: the lock and the session revoke run before anyone looks at the report. If the device may hold personal data, run the **Personal data breach assessment** template.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "report",
+        "type": "core.form_trigger",
+        "name": "Report a lost device",
+        "config": {
+          "title": "Report a lost or stolen device",
+          "description": "Report it as soon as you notice. We'll lock it remotely.",
+          "fields": [
+            {
+              "name": "email",
+              "label": "Your work email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "device",
+              "label": "Device",
+              "type": "select",
+              "required": true,
+              "options": {
+                "laptop": "Laptop",
+                "phone": "Phone",
+                "tablet": "Tablet"
+              }
+            },
+            {
+              "name": "serial",
+              "label": "Serial number or asset tag, if you know it",
+              "type": "text",
+              "required": false
+            },
+            {
+              "name": "stolen",
+              "label": "It was stolen (not just lost)",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "when_where",
+              "label": "When and where",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "access": "public",
+          "success_message": "Thanks. We're locking the device now and IT will contact you about a replacement."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "lock",
+        "type": "core.http_request",
+        "name": "Lock the device",
+        "config": {
+          "method": "POST",
+          "url": "https://mdm.example.com/api/v1/devices/lock",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"owner_email\": {{ json_encode(trigger.values.email) }}, \"serial\": {{ json_encode(default(trigger.values.serial, null)) }}, \"device_type\": {{ json_encode(trigger.values.device) }}, \"message\": \"This device is lost. Please return it to the IT desk.\"}"
+        },
+        "position": {
+          "x": 320,
+          "y": 80
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "sessions",
+        "type": "core.http_request",
+        "name": "Revoke sessions",
+        "config": {
+          "method": "POST",
+          "url": "https://idp.example.com/api/v1/users/{{ url_encode(trigger.values.email) }}/sessions/revoke",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "none",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true
+        },
+        "position": {
+          "x": 320,
+          "y": 320
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "lock_failed",
+        "type": "core.send_notification",
+        "name": "Lock failed",
+        "config": {
+          "recipients": [],
+          "title": "Lock {{ trigger.values.email }}'s {{ trigger.values.device }} by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 640,
+          "y": -80
+        }
+      },
+      {
+        "id": "sessions_failed",
+        "type": "core.send_notification",
+        "name": "Session revoke failed",
+        "config": {
+          "recipients": [],
+          "title": "Revoke {{ trigger.values.email }}'s sessions by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 480
+        }
+      },
+      {
+        "id": "locked",
+        "type": "core.merge",
+        "name": "Locked down",
+        "config": {},
+        "position": {
+          "x": 960,
+          "y": 200
+        }
+      },
+      {
+        "id": "it_check",
+        "type": "core.task",
+        "name": "IT checks the device",
+        "config": {
+          "assignee": "",
+          "title": "Lost {{ trigger.values.device }}: {{ trigger.values.email }}",
+          "instructions": "{{ trigger.values.stolen ? 'Stolen' : 'Lost' }}. {{ trigger.values.when_where }}\nLock: {{ nodes.lock.output.status ? 'sent' : 'FAILED, check' }}. Sessions: {{ nodes.sessions.output.status ? 'revoked' : 'FAILED, check' }}.\n\nCheck the MDM record and arrange a replacement.",
+          "fields": [
+            {
+              "name": "encrypted",
+              "label": "Full-disk encryption was on and the device was locked",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "personal_data",
+              "label": "May hold personal data outside managed apps (downloads, local files, email cache)",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "asset_tag",
+              "label": "Asset tag",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "police_ref",
+              "label": "Police reference, if stolen",
+              "type": "text",
+              "required": false
+            }
+          ],
+          "timeout_hours": 24
+        },
+        "position": {
+          "x": 1280,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "exposure",
+        "type": "core.conditional",
+        "name": "Possible data exposure?",
+        "config": {
+          "condition": "{{ nodes.it_check.output.values.personal_data or not nodes.it_check.output.values.encrypted }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 200
+        }
+      },
+      {
+        "id": "privacy",
+        "type": "core.send_notification",
+        "name": "Tell privacy",
+        "config": {
+          "recipients": [],
+          "title": "Possible breach: lost {{ trigger.values.device }} ({{ nodes.it_check.output.values.asset_tag }})",
+          "message": "Encrypted: {{ nodes.it_check.output.values.encrypted ? 'yes' : 'NO' }}. Personal data on the device: {{ nodes.it_check.output.values.personal_data ? 'possibly' : 'no' }}.\n\nStart a personal data breach assessment."
+        },
+        "position": {
+          "x": 1920,
+          "y": 80
+        }
+      },
+      {
+        "id": "closed",
+        "type": "core.send_notification",
+        "name": "Close it out",
+        "config": {
+          "recipients": [],
+          "title": "Lost device handled: {{ nodes.it_check.output.values.asset_tag }}",
+          "message": "Encrypted and locked, no personal data exposure expected. Record it in the asset register."
+        },
+        "position": {
+          "x": 1920,
+          "y": 320
+        }
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "IT check not done",
+        "config": {
+          "recipients": [],
+          "title": "Lost device for {{ trigger.values.email }} hasn't been checked",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 460
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "report-main-lock",
+        "source": "report",
+        "source_port": "main",
+        "target": "lock"
+      },
+      {
+        "id": "report-main-sessions",
+        "source": "report",
+        "source_port": "main",
+        "target": "sessions"
+      },
+      {
+        "id": "lock-main-locked",
+        "source": "lock",
+        "source_port": "main",
+        "target": "locked"
+      },
+      {
+        "id": "lock-error-lock_failed",
+        "source": "lock",
+        "source_port": "error",
+        "target": "lock_failed"
+      },
+      {
+        "id": "lock_failed-main-locked",
+        "source": "lock_failed",
+        "source_port": "main",
+        "target": "locked"
+      },
+      {
+        "id": "sessions-main-locked",
+        "source": "sessions",
+        "source_port": "main",
+        "target": "locked"
+      },
+      {
+        "id": "sessions-error-sessions_failed",
+        "source": "sessions",
+        "source_port": "error",
+        "target": "sessions_failed"
+      },
+      {
+        "id": "sessions_failed-main-locked",
+        "source": "sessions_failed",
+        "source_port": "main",
+        "target": "locked"
+      },
+      {
+        "id": "locked-main-it_check",
+        "source": "locked",
+        "source_port": "main",
+        "target": "it_check"
+      },
+      {
+        "id": "it_check-main-exposure",
+        "source": "it_check",
+        "source_port": "main",
+        "target": "exposure"
+      },
+      {
+        "id": "it_check-error-missed",
+        "source": "it_check",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "exposure-true-privacy",
+        "source": "exposure",
+        "source_port": "true",
+        "target": "privacy"
+      },
+      {
+        "id": "exposure-false-closed",
+        "source": "exposure",
+        "source_port": "false",
+        "target": "closed"
+      }
+    ]
+  }
+}

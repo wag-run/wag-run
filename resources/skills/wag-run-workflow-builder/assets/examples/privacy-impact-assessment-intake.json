@@ -1,0 +1,334 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Privacy impact assessment intake",
+  "description": "Product and engineering teams describe a new project or change on a members-only form. Privacy screens it and decides whether a full DPIA is needed; if it is, the project owner completes it and privacy signs it off.\n\nNeeds: no secrets or authentication.\n\nAfter import: pick the privacy reviewer, the DPIA owner, the DPIA sign-off approvers and the people notified.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Privacy impact assessment intake**\n\nThe screening criteria in the review task are prompts, not legal tests: **confirm with counsel** which triggers require a DPIA where you operate.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "intake",
+        "type": "core.form_trigger",
+        "name": "Project intake",
+        "config": {
+          "title": "Privacy review for a new project",
+          "description": "Fill this in before you build or buy something that uses personal data.",
+          "fields": [
+            {
+              "name": "project",
+              "label": "Project name",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "owner_email",
+              "label": "Project owner email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "description",
+              "label": "What it does",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "data",
+              "label": "Personal data it uses",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "special_category",
+              "label": "Uses special category data (health, biometrics and so on)",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "profiling",
+              "label": "Profiles people or makes automated decisions about them",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "new_vendor",
+              "label": "Involves a new vendor",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "launch",
+              "label": "Planned launch date",
+              "type": "date",
+              "required": true
+            }
+          ],
+          "access": "members",
+          "success_message": "Thanks. Privacy will review this and get back to you."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "screen",
+        "type": "core.task",
+        "name": "Privacy screening",
+        "config": {
+          "assignee": "",
+          "title": "Screen {{ trigger.values.project }} (launch {{ date(trigger.values.launch, 'j M Y') }})",
+          "instructions": "{{ trigger.values.description }}\n\nData: {{ trigger.values.data }}\nSpecial category: {{ trigger.values.special_category ? 'yes' : 'no' }} \u00b7 Profiling: {{ trigger.values.profiling ? 'yes' : 'no' }} \u00b7 New vendor: {{ trigger.values.new_vendor ? 'yes' : 'no' }}\n\nDecide whether a full DPIA is needed (confirm the criteria with counsel).",
+          "fields": [
+            {
+              "name": "dpia_needed",
+              "label": "DPIA needed",
+              "type": "select",
+              "required": true,
+              "options": {
+                "yes": "Yes, a full DPIA",
+                "no": "No, screening is enough"
+              }
+            },
+            {
+              "name": "risk",
+              "label": "Privacy risk",
+              "type": "select",
+              "required": true,
+              "options": {
+                "low": "Low",
+                "medium": "Medium",
+                "high": "High",
+                "critical": "Critical"
+              }
+            },
+            {
+              "name": "conditions",
+              "label": "Conditions or advice for the team",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "needs_dpia",
+        "type": "core.conditional",
+        "name": "DPIA needed?",
+        "config": {
+          "condition": "{{ nodes.screen.output.values.dpia_needed == 'yes' }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "dpia",
+        "type": "core.task",
+        "name": "Complete the DPIA",
+        "config": {
+          "assignee": "",
+          "title": "DPIA for {{ trigger.values.project }}",
+          "instructions": "Privacy asked for a full DPIA: {{ nodes.screen.output.values.conditions }}\n\nComplete it in the DPIA template and attach it here.",
+          "fields": [
+            {
+              "name": "document",
+              "label": "Completed DPIA",
+              "type": "file",
+              "required": true
+            },
+            {
+              "name": "residual_risk",
+              "label": "Residual risk",
+              "type": "select",
+              "required": true,
+              "options": {
+                "low": "Low",
+                "medium": "Medium",
+                "high": "High",
+                "critical": "Critical"
+              }
+            },
+            {
+              "name": "summary",
+              "label": "Key risks and mitigations",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 336
+        },
+        "position": {
+          "x": 960,
+          "y": 80
+        },
+        "error_path": true
+      },
+      {
+        "id": "dpia_signoff",
+        "type": "core.approval",
+        "name": "DPIA sign-off",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Sign off the DPIA for {{ trigger.values.project }}",
+          "message": "Residual risk: {{ nodes.dpia.output.values.residual_risk }}\n\n{{ nodes.dpia.output.values.summary }}\n\nIf residual risk is still high, ask counsel whether the regulator must be consulted before launch.",
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1280,
+          "y": 80
+        },
+        "error_path": true
+      },
+      {
+        "id": "cleared",
+        "type": "core.send_email",
+        "name": "Tell the owner: cleared",
+        "config": {
+          "to": "{{ trigger.values.owner_email }}",
+          "subject": "Privacy review for {{ trigger.values.project }}: cleared",
+          "format": "text",
+          "body": "{{ trigger.values.project }} is cleared from a privacy point of view.\n\nConditions: {{ nodes.screen.output.values.conditions }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 200
+        }
+      },
+      {
+        "id": "blocked",
+        "type": "core.send_email",
+        "name": "Tell the owner: not signed off",
+        "config": {
+          "to": "{{ trigger.values.owner_email }}",
+          "subject": "Privacy review for {{ trigger.values.project }}: not signed off",
+          "format": "text",
+          "body": "The DPIA was not signed off: {{ default(nodes.dpia_signoff.output.comment, 'privacy will be in touch') }}.\n\nPlease don't launch until it is."
+        },
+        "position": {
+          "x": 1600,
+          "y": -40
+        }
+      },
+      {
+        "id": "logged",
+        "type": "core.send_notification",
+        "name": "Add to the register",
+        "config": {
+          "recipients": [],
+          "title": "PIA done: {{ trigger.values.project }}",
+          "message": "DPIA: {{ nodes.screen.output.values.dpia_needed }}. Risk: {{ default(nodes.dpia.output.values.residual_risk, nodes.screen.output.values.risk) }}. Add it to the processing register."
+        },
+        "position": {
+          "x": 1920,
+          "y": 200
+        }
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Review stalled",
+        "config": {
+          "recipients": [],
+          "title": "Privacy review for {{ trigger.values.project }} has stalled",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 420
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "intake-main-screen",
+        "source": "intake",
+        "source_port": "main",
+        "target": "screen"
+      },
+      {
+        "id": "screen-main-needs_dpia",
+        "source": "screen",
+        "source_port": "main",
+        "target": "needs_dpia"
+      },
+      {
+        "id": "screen-error-missed",
+        "source": "screen",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "needs_dpia-true-dpia",
+        "source": "needs_dpia",
+        "source_port": "true",
+        "target": "dpia"
+      },
+      {
+        "id": "needs_dpia-false-cleared",
+        "source": "needs_dpia",
+        "source_port": "false",
+        "target": "cleared"
+      },
+      {
+        "id": "dpia-main-dpia_signoff",
+        "source": "dpia",
+        "source_port": "main",
+        "target": "dpia_signoff"
+      },
+      {
+        "id": "dpia-error-missed",
+        "source": "dpia",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "dpia_signoff-approved-cleared",
+        "source": "dpia_signoff",
+        "source_port": "approved",
+        "target": "cleared"
+      },
+      {
+        "id": "dpia_signoff-rejected-blocked",
+        "source": "dpia_signoff",
+        "source_port": "rejected",
+        "target": "blocked"
+      },
+      {
+        "id": "dpia_signoff-error-missed",
+        "source": "dpia_signoff",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "cleared-main-logged",
+        "source": "cleared",
+        "source_port": "main",
+        "target": "logged"
+      }
+    ]
+  }
+}

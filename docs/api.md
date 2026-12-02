@@ -24,10 +24,26 @@ The assistant gets these tools:
 | `list-workspaces` | The workspaces you belong to |
 | `list-workflows` | A workspace's workflows, with the inputs each one takes |
 | `get-workflow` | One workflow, its inputs, and its definition |
+| `get-node-catalog` | The node types a workflow in the workspace can use, and the settings, outputs, and ports of the ones you name |
+| `get-workspace-options` | The workspace's people, authentication settings, and secret names, for node settings to refer to. Never a secret or authentication value. |
+| `create-workflow` | Create a workflow from a definition, as an unpublished draft |
+| `update-draft` | Replace a workflow's draft |
+| `test-draft` | Start a test run of a workflow's draft |
 | `start-run` | Start a run of a workflow's published version |
 | `list-runs` | A workspace's runs, newest first, optionally for one workflow or one status |
 | `get-run` | One run with its input, output, error, the current values of its workflow variables, and every step |
 | `cancel-run` | Cancel a run that's still going |
+
+### Building workflows with an assistant
+
+An assistant can build a workflow for you: it reads the node catalog, creates the workflow from a [definition](#workflow-definitions), changes its draft until it's right, and tests it. You need the **Editor** or **Admin** role in the workspace.
+
+- **It brings its own guide.** The server provides a skill, `wag-run-workflow-builder`, that an assistant supporting [skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) picks up when it connects. It has the assistant ask about your process, write it out as plain steps for you to correct, plan for what can go wrong, and then build and test. It comes with 21 example workflows to start from. Other assistants can read it as a resource.
+- **It can't publish.** `create-workflow` and `update-draft` only save a draft. Open the workflow in the [editor](editor.md) and choose **Publish** when you're happy with it.
+- **It tells you what's wrong.** Both tools answer with the draft's `problems`: what would stop it from being published or tested, the same list the editor shows.
+- **It won't overwrite your edits.** `update-draft` takes the `draft_revision` the assistant last read. If you changed the draft in the editor since then, nothing is saved, and the assistant has to get the workflow again.
+- **A test run is real.** `test-draft` works like **Test draft** in the editor: it sends the emails and messages and calls the other systems, and its approvals and tasks land in people's inboxes. The assistant is told to say what a test will do and ask you first. It needs the `runs:write` scope when the assistant uses an API token.
+- **Authentication settings stay in their workspace.** A definition that names an authentication setting from another workspace has that setting left empty, as with an [import](editor.md#export-and-import).
 
 An assistant that can't connect through OAuth can use an [API token](#api-tokens) instead, sent as a bearer token. It's limited to the token's scopes.
 
@@ -38,6 +54,7 @@ Under **Preferences → API tokens**, give the token a name, choose what it may 
 | Scope | What it allows |
 |---|---|
 | `workflows:read` | List workspaces and workflows |
+| `workflows:write` | Create workflows and change their drafts, through the MCP server |
 | `runs:read` | List runs and see their steps |
 | `runs:write` | Start and cancel runs |
 
@@ -73,6 +90,8 @@ A workflow's `definition` is its draft: its nodes, connections, variables, and s
 curl "https://wag.example.com/api/v1/workspaces/ops/workflows?include=definition" \
   -H "Authorization: Bearer $WAG_TOKEN"
 ```
+
+A workflow's `draft_revision` goes up by one each time its draft changes.
 
 A workflow can call these endpoints itself with the [wag.run nodes](actions.md#wagrun), such as to back every workflow up.
 

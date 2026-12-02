@@ -1,0 +1,319 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Website uptime check",
+  "description": "Checks your site every 5 minutes. If it doesn't answer with a success status, it checks again 2 minutes later to rule out a blip, then alerts the on-call channel and gives the on-call engineer a task. While that task is open, new checks are skipped, so one outage raises one alert; the run then confirms the recovery.\n\nNeeds: a chat webhook for the on-call channel.\n\nAfter import: set 'url' to the page to check, choose the chat webhook on both chat nodes, and pick the on-call engineer.",
+  "concurrency": "skip",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Website uptime check**\n\nConcurrency is set to **skip if running**: while an outage run waits on the on-call task, the every-5-minutes checks are skipped instead of alerting again.\n\nCheck a lightweight page such as `/health`.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "every",
+        "type": "core.schedule_trigger",
+        "name": "Every 5 minutes",
+        "config": {
+          "mode": "interval",
+          "interval_minutes": 5
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "check",
+        "type": "core.http_request",
+        "name": "Check the site",
+        "config": {
+          "method": "GET",
+          "url": "{{ vars.url }}",
+          "timeout": 10,
+          "follow_redirects": true,
+          "fail_on_error": false
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "healthy",
+        "type": "core.conditional",
+        "name": "Up?",
+        "config": {
+          "condition": "{{ nodes.check.output.ok }}"
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "fine",
+        "type": "core.terminate",
+        "name": "All good",
+        "config": {
+          "status": "complete",
+          "output": "{{ vars.url }} answered {{ nodes.check.output.status }}."
+        },
+        "position": {
+          "x": 960,
+          "y": 360
+        }
+      },
+      {
+        "id": "pause",
+        "type": "core.wait",
+        "name": "Wait 2 minutes",
+        "config": {
+          "mode": "duration",
+          "amount": 2,
+          "unit": "minutes"
+        },
+        "position": {
+          "x": 960,
+          "y": 120
+        }
+      },
+      {
+        "id": "recheck",
+        "type": "core.http_request",
+        "name": "Check again",
+        "config": {
+          "method": "GET",
+          "url": "{{ vars.url }}",
+          "timeout": 10,
+          "follow_redirects": true,
+          "fail_on_error": false
+        },
+        "position": {
+          "x": 1280,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "still_down",
+        "type": "core.conditional",
+        "name": "Still down?",
+        "config": {
+          "condition": "{{ not nodes.recheck.output.ok }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 120
+        }
+      },
+      {
+        "id": "blip",
+        "type": "core.terminate",
+        "name": "Just a blip",
+        "config": {
+          "status": "complete",
+          "output": "Recovered within 2 minutes."
+        },
+        "position": {
+          "x": 1920,
+          "y": 300
+        }
+      },
+      {
+        "id": "alert",
+        "type": "core.chat_message",
+        "name": "Alert on-call",
+        "config": {
+          "credential": "",
+          "message": ":red_circle: {{ vars.url }} is DOWN ({{ default(nodes.recheck.output.status, 'no response') }}) since {{ date(execution.started_at, 'H:i T') }}."
+        },
+        "position": {
+          "x": 1920,
+          "y": 40
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 15
+        },
+        "error_path": true
+      },
+      {
+        "id": "investigate",
+        "type": "core.task",
+        "name": "On-call investigates",
+        "config": {
+          "assignee": "",
+          "title": "{{ vars.url }} is down",
+          "instructions": "First failed at {{ date(execution.started_at, 'H:i T, j M') }}, status {{ default(nodes.check.output.status, 'no response') }}; still down 2 minutes later.\n\nSubmit this once the site is back up.",
+          "fields": [
+            {
+              "name": "cause",
+              "label": "Cause",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "postmortem",
+              "label": "Needs a postmortem",
+              "type": "checkbox",
+              "required": false
+            }
+          ],
+          "timeout_hours": 24
+        },
+        "position": {
+          "x": 2240,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "confirm",
+        "type": "core.http_request",
+        "name": "Confirm recovery",
+        "config": {
+          "method": "GET",
+          "url": "{{ vars.url }}",
+          "timeout": 10,
+          "follow_redirects": true,
+          "fail_on_error": false
+        },
+        "position": {
+          "x": 2560,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "recovered",
+        "type": "core.chat_message",
+        "name": "Post recovery",
+        "config": {
+          "credential": "",
+          "message": "{{ nodes.confirm.output.ok ? ':large_green_circle: ' ~ vars.url ~ ' is back up.' : ':warning: ' ~ vars.url ~ ' still failing after the on-call task was closed.' }} Cause: {{ nodes.investigate.output.values.cause }}"
+        },
+        "position": {
+          "x": 2880,
+          "y": 120
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 15
+        },
+        "error_path": true
+      }
+    ],
+    "edges": [
+      {
+        "id": "every-main-check",
+        "source": "every",
+        "source_port": "main",
+        "target": "check"
+      },
+      {
+        "id": "check-main-healthy",
+        "source": "check",
+        "source_port": "main",
+        "target": "healthy"
+      },
+      {
+        "id": "check-error-pause",
+        "source": "check",
+        "source_port": "error",
+        "target": "pause"
+      },
+      {
+        "id": "healthy-true-fine",
+        "source": "healthy",
+        "source_port": "true",
+        "target": "fine"
+      },
+      {
+        "id": "healthy-false-pause",
+        "source": "healthy",
+        "source_port": "false",
+        "target": "pause"
+      },
+      {
+        "id": "pause-main-recheck",
+        "source": "pause",
+        "source_port": "main",
+        "target": "recheck"
+      },
+      {
+        "id": "recheck-main-still_down",
+        "source": "recheck",
+        "source_port": "main",
+        "target": "still_down"
+      },
+      {
+        "id": "recheck-error-alert",
+        "source": "recheck",
+        "source_port": "error",
+        "target": "alert"
+      },
+      {
+        "id": "still_down-true-alert",
+        "source": "still_down",
+        "source_port": "true",
+        "target": "alert"
+      },
+      {
+        "id": "still_down-false-blip",
+        "source": "still_down",
+        "source_port": "false",
+        "target": "blip"
+      },
+      {
+        "id": "alert-main-investigate",
+        "source": "alert",
+        "source_port": "main",
+        "target": "investigate"
+      },
+      {
+        "id": "alert-error-investigate",
+        "source": "alert",
+        "source_port": "error",
+        "target": "investigate"
+      },
+      {
+        "id": "investigate-main-confirm",
+        "source": "investigate",
+        "source_port": "main",
+        "target": "confirm"
+      },
+      {
+        "id": "confirm-main-recovered",
+        "source": "confirm",
+        "source_port": "main",
+        "target": "recovered"
+      },
+      {
+        "id": "confirm-error-recovered",
+        "source": "confirm",
+        "source_port": "error",
+        "target": "recovered"
+      }
+    ],
+    "variables": [
+      {
+        "name": "url",
+        "type": "string",
+        "value": "https://www.example.com/health"
+      }
+    ]
+  }
+}

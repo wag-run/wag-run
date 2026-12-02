@@ -1,0 +1,312 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Weekly workflow backup",
+  "description": "Every week, saves the draft of every workflow in every workspace the API token can see to an S3-compatible bucket, one importable .workflow.json file per workflow, in a dated folder per workspace. Failures are collected and reported once at the end instead of stopping the backup.\n\nNeeds: a wag.run API token setting whose user can read the workspaces to back up (an organization admin's token covers all of them), and an S3 storage setting that can write to the bucket.\n\nAfter import: choose the API token on 'List workspaces' and 'List its workflows', the storage on 'Upload to S3', set the 'bucket' and 'folder' variables, pick who gets the failure report, and adjust the schedule and its time zone.",
+  "concurrency": "skip",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Weekly workflow backup**\n\nFiles land at `<folder>/<date>/<workspace>/<workflow>-<id>.workflow.json` and can be imported as they are.\n\nBackups hold workflow drafts only: never secret values or credentials, which aren't part of the export format.\n\nConsider a bucket lifecycle rule to expire old backups.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -300
+        }
+      },
+      {
+        "id": "start",
+        "type": "core.schedule_trigger",
+        "name": "Fridays at midnight",
+        "config": {
+          "mode": "cron",
+          "cron": "0 0 * * 5",
+          "timezone": "UTC"
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        }
+      },
+      {
+        "id": "workspaces",
+        "type": "wag_run.list_workspaces",
+        "name": "List workspaces",
+        "config": {
+          "credential": ""
+        },
+        "position": {
+          "x": 280,
+          "y": 0
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "list_failed",
+        "type": "core.send_notification",
+        "name": "Backup could not start",
+        "config": {
+          "recipients": [],
+          "title": "Weekly workflow backup did not run",
+          "message": "Listing the workspaces failed, so nothing was backed up. {{ error.message }}"
+        },
+        "position": {
+          "x": 560,
+          "y": 220
+        }
+      },
+      {
+        "id": "each_workspace",
+        "type": "core.for_loop",
+        "name": "Each workspace",
+        "config": {
+          "items": "{{ nodes.workspaces.output.workspaces }}"
+        },
+        "position": {
+          "x": 560,
+          "y": 0
+        }
+      },
+      {
+        "id": "workflows",
+        "type": "wag_run.list_workflows",
+        "name": "List its workflows",
+        "config": {
+          "credential": "",
+          "workspace": "{{ item.slug }}",
+          "include_definitions": true
+        },
+        "position": {
+          "x": 840,
+          "y": 160
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "workspace_failed",
+        "type": "core.variable_update",
+        "name": "Note the failed workspace",
+        "config": {
+          "variable": "failures",
+          "operation": "append",
+          "value": "Workspace {{ item.slug }}: {{ error.message }}"
+        },
+        "position": {
+          "x": 1120,
+          "y": 360
+        }
+      },
+      {
+        "id": "each_workflow",
+        "type": "core.for_loop",
+        "name": "Each workflow",
+        "config": {
+          "items": "{{ nodes.workflows.output.workflows }}"
+        },
+        "position": {
+          "x": 1120,
+          "y": 160
+        }
+      },
+      {
+        "id": "upload",
+        "type": "core.s3_upload",
+        "name": "Upload to S3",
+        "config": {
+          "credential": "",
+          "bucket": "{{ vars.bucket }}",
+          "key": "{{ vars.folder }}/{{ date(execution.started_at, 'Y-m-d') }}/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json",
+          "content": "{{ item.definition }}",
+          "content_type": "application/json"
+        },
+        "position": {
+          "x": 1400,
+          "y": 300
+        },
+        "retry": {
+          "max_retries": 2,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "count",
+        "type": "core.variable_update",
+        "name": "Count it",
+        "config": {
+          "variable": "saved",
+          "operation": "increment",
+          "amount": 1
+        },
+        "position": {
+          "x": 1680,
+          "y": 220
+        }
+      },
+      {
+        "id": "upload_failed",
+        "type": "core.variable_update",
+        "name": "Note the failed file",
+        "config": {
+          "variable": "failures",
+          "operation": "append",
+          "value": "{{ nodes.workflows.output.workspace }}/{{ item.name }}: {{ error.message }}"
+        },
+        "position": {
+          "x": 1680,
+          "y": 420
+        }
+      },
+      {
+        "id": "any_failures",
+        "type": "core.conditional",
+        "name": "Anything fail?",
+        "config": {
+          "condition": "{{ length(vars.failures) > 0 }}"
+        },
+        "position": {
+          "x": 840,
+          "y": -160
+        }
+      },
+      {
+        "id": "report",
+        "type": "core.send_notification",
+        "name": "Report failures",
+        "config": {
+          "recipients": [],
+          "title": "Workflow backup: {{ length(vars.failures) }} problem(s)",
+          "message": "{{ vars.saved }} workflow(s) from {{ nodes.each_workspace.output.count }} workspace(s) were saved to {{ vars.bucket }}, but these failed:\n\n{{ join(vars.failures, '\\n') }}"
+        },
+        "position": {
+          "x": 1120,
+          "y": -240
+        }
+      },
+      {
+        "id": "done",
+        "type": "core.terminate",
+        "name": "Backup complete",
+        "config": {
+          "status": "complete",
+          "output": "Saved {{ vars.saved }} workflow(s) from {{ nodes.each_workspace.output.count }} workspace(s) to {{ vars.bucket }}/{{ vars.folder }}/{{ date(execution.started_at, 'Y-m-d') }}."
+        },
+        "position": {
+          "x": 1120,
+          "y": -80
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "start-main-workspaces",
+        "source": "start",
+        "source_port": "main",
+        "target": "workspaces"
+      },
+      {
+        "id": "workspaces-main-each_workspace",
+        "source": "workspaces",
+        "source_port": "main",
+        "target": "each_workspace"
+      },
+      {
+        "id": "workspaces-error-list_failed",
+        "source": "workspaces",
+        "source_port": "error",
+        "target": "list_failed"
+      },
+      {
+        "id": "each_workspace-item-workflows",
+        "source": "each_workspace",
+        "source_port": "item",
+        "target": "workflows"
+      },
+      {
+        "id": "workflows-main-each_workflow",
+        "source": "workflows",
+        "source_port": "main",
+        "target": "each_workflow"
+      },
+      {
+        "id": "workflows-error-workspace_failed",
+        "source": "workflows",
+        "source_port": "error",
+        "target": "workspace_failed"
+      },
+      {
+        "id": "each_workflow-item-upload",
+        "source": "each_workflow",
+        "source_port": "item",
+        "target": "upload"
+      },
+      {
+        "id": "upload-main-count",
+        "source": "upload",
+        "source_port": "main",
+        "target": "count"
+      },
+      {
+        "id": "upload-error-upload_failed",
+        "source": "upload",
+        "source_port": "error",
+        "target": "upload_failed"
+      },
+      {
+        "id": "each_workspace-done-any_failures",
+        "source": "each_workspace",
+        "source_port": "done",
+        "target": "any_failures"
+      },
+      {
+        "id": "any_failures-true-report",
+        "source": "any_failures",
+        "source_port": "true",
+        "target": "report"
+      },
+      {
+        "id": "any_failures-false-done",
+        "source": "any_failures",
+        "source_port": "false",
+        "target": "done"
+      }
+    ],
+    "variables": [
+      {
+        "name": "bucket",
+        "type": "string",
+        "value": "your-backup-bucket"
+      },
+      {
+        "name": "folder",
+        "type": "string",
+        "value": "wag-run workflow backups"
+      },
+      {
+        "name": "saved",
+        "type": "number",
+        "value": "0"
+      },
+      {
+        "name": "failures",
+        "type": "array",
+        "value": ""
+      }
+    ]
+  }
+}

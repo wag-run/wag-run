@@ -1,0 +1,338 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Inbound lead routing",
+  "description": "Your website's contact form sends leads here. The company is looked up in your enrichment service, bigger companies go straight to an account executive with a task to follow up within a day, smaller ones get a helpful email with resources, and every lead is logged in a Google Sheet.\n\nNeeds: an API token authentication setting for the enrichment service and a connected Google account.\n\nAfter import: choose the authentication on 'Enrich the company' and replace enrich.example.com, connect the Google account on 'Log the lead' and paste your spreadsheet's URL, pick the account executive, and set 'big_company_size' and 'resources_url'.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Inbound lead routing**\n\nIf enrichment fails the lead is still routed, using the size the visitor picked. The sheet gets: date, name, email, company, size, route, message.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "form",
+        "type": "core.form_trigger",
+        "name": "Contact sales",
+        "config": {
+          "title": "Talk to sales",
+          "description": "Tell us a bit about you and we'll be in touch.",
+          "fields": [
+            {
+              "name": "name",
+              "label": "Your name",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "email",
+              "label": "Work email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "company",
+              "label": "Company",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "size",
+              "label": "Company size",
+              "type": "select",
+              "required": true,
+              "options": {
+                "1-50": "1-50",
+                "51-200": "51-200",
+                "201-1000": "201-1000",
+                "1000+": "1000+"
+              }
+            },
+            {
+              "name": "interest",
+              "label": "What are you interested in?",
+              "type": "select",
+              "required": true,
+              "options": {
+                "demo": "A demo",
+                "pricing": "Pricing",
+                "partnership": "Partnership",
+                "other": "Something else"
+              }
+            },
+            {
+              "name": "message",
+              "label": "Anything else?",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "access": "public",
+          "success_message": "Thanks! We'll get back to you within one business day."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "enrich",
+        "type": "core.http_request",
+        "name": "Enrich the company",
+        "config": {
+          "method": "GET",
+          "url": "https://enrich.example.com/v1/companies",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "none",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "query": {
+            "domain": "{{ last(split(trigger.values.email, '@')) }}"
+          }
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "lead",
+        "type": "core.compose",
+        "name": "Score the lead",
+        "config": {
+          "template": "{\"employees\": {{ json_encode(default(nodes.enrich.output.body.employees, {\"1-50\": 25, \"51-200\": 120, \"201-1000\": 500, \"1000+\": 2000}[trigger.values.size])) }}, \"industry\": {{ json_encode(default(nodes.enrich.output.body.industry, \"unknown\")) }}, \"route\": {{ json_encode(default(nodes.enrich.output.body.employees, {\"1-50\": 25, \"51-200\": 120, \"201-1000\": 500, \"1000+\": 2000}[trigger.values.size]) >= vars.big_company_size ? \"account_executive\" : \"self_serve\") }}}",
+          "parse_json": true
+        },
+        "position": {
+          "x": 640,
+          "y": 200
+        }
+      },
+      {
+        "id": "big",
+        "type": "core.conditional",
+        "name": "Big company?",
+        "config": {
+          "condition": "{{ nodes.lead.output.value.route == 'account_executive' }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 200
+        }
+      },
+      {
+        "id": "ae",
+        "type": "core.task",
+        "name": "Account executive follow-up",
+        "config": {
+          "assignee": "",
+          "title": "New lead: {{ trigger.values.name }} at {{ trigger.values.company }}",
+          "instructions": "{{ trigger.values.email }}, {{ nodes.lead.output.value.employees }} employees ({{ nodes.lead.output.value.industry }}). Interested in: {{ trigger.values.interest }}.\n\n{{ default(trigger.values.message, '') }}\n\nReach out within one business day.",
+          "fields": [
+            {
+              "name": "outcome",
+              "label": "Outcome",
+              "type": "select",
+              "required": true,
+              "options": {
+                "meeting": "Meeting booked",
+                "nurture": "Not now: nurture",
+                "unqualified": "Unqualified"
+              }
+            },
+            {
+              "name": "notes",
+              "label": "Notes",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "timeout_hours": 24
+        },
+        "position": {
+          "x": 1280,
+          "y": 80
+        },
+        "error_path": true
+      },
+      {
+        "id": "ae_missed",
+        "type": "core.send_notification",
+        "name": "Lead not followed up",
+        "config": {
+          "recipients": [],
+          "title": "Lead {{ trigger.values.company }} wasn't followed up within a day",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 40
+        }
+      },
+      {
+        "id": "nurture",
+        "type": "core.send_email",
+        "name": "Send resources",
+        "config": {
+          "to": "{{ trigger.values.email }}",
+          "subject": "Thanks for reaching out, {{ trigger.values.name }}",
+          "format": "text",
+          "body": "Hi {{ trigger.values.name }},\n\nThanks for your interest. These will help you get started straight away: {{ vars.resources_url }}\n\nReply to this email if you'd like to talk to someone.\n\nThe team"
+        },
+        "position": {
+          "x": 1280,
+          "y": 320
+        }
+      },
+      {
+        "id": "log",
+        "type": "google.append_sheet_row",
+        "name": "Log the lead",
+        "config": {
+          "credential": "",
+          "spreadsheet": "https://docs.google.com/spreadsheets/d/your-sheet-id",
+          "sheet": "Leads",
+          "values": [
+            {
+              "value": "{{ date(now(), 'Y-m-d H:i') }}"
+            },
+            {
+              "value": "{{ trigger.values.name }}"
+            },
+            {
+              "value": "{{ trigger.values.email }}"
+            },
+            {
+              "value": "{{ trigger.values.company }}"
+            },
+            {
+              "value": "{{ nodes.lead.output.value.employees }}"
+            },
+            {
+              "value": "{{ nodes.lead.output.value.route }}"
+            },
+            {
+              "value": "{{ default(trigger.values.message, '') }}"
+            }
+          ]
+        },
+        "position": {
+          "x": 1600,
+          "y": 200
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "log_failed",
+        "type": "core.send_notification",
+        "name": "Sheet not updated",
+        "config": {
+          "recipients": [],
+          "title": "Add lead {{ trigger.values.email }} to the sheet by hand",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1920,
+          "y": 320
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "form-main-enrich",
+        "source": "form",
+        "source_port": "main",
+        "target": "enrich"
+      },
+      {
+        "id": "enrich-main-lead",
+        "source": "enrich",
+        "source_port": "main",
+        "target": "lead"
+      },
+      {
+        "id": "enrich-error-lead",
+        "source": "enrich",
+        "source_port": "error",
+        "target": "lead"
+      },
+      {
+        "id": "lead-main-big",
+        "source": "lead",
+        "source_port": "main",
+        "target": "big"
+      },
+      {
+        "id": "big-true-ae",
+        "source": "big",
+        "source_port": "true",
+        "target": "ae"
+      },
+      {
+        "id": "big-false-nurture",
+        "source": "big",
+        "source_port": "false",
+        "target": "nurture"
+      },
+      {
+        "id": "ae-main-log",
+        "source": "ae",
+        "source_port": "main",
+        "target": "log"
+      },
+      {
+        "id": "ae-error-ae_missed",
+        "source": "ae",
+        "source_port": "error",
+        "target": "ae_missed"
+      },
+      {
+        "id": "nurture-main-log",
+        "source": "nurture",
+        "source_port": "main",
+        "target": "log"
+      },
+      {
+        "id": "log-error-log_failed",
+        "source": "log",
+        "source_port": "error",
+        "target": "log_failed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "big_company_size",
+        "type": "number",
+        "value": "200"
+      },
+      {
+        "name": "resources_url",
+        "type": "string",
+        "value": "https://www.example.com/getting-started"
+      }
+    ]
+  }
+}

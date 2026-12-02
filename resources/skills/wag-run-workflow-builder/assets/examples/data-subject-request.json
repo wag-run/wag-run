@@ -1,0 +1,534 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Data subject request",
+  "description": "Handles privacy requests (access, correction, deletion, objection) from a public form: acknowledges the request with its due date, checks identity, has each system owner search their system, gets legal review, then records the response.\n\nNeeds: no secrets or authentication. Emails go through the app's default mail server unless you choose an SMTP setting.\n\nAfter import: pick the identity checker, an owner for each system search, the legal approvers, the fulfilment assignee and the people notified, and confirm 'response_days' with counsel.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Data subject request**\n\nLink the public form from your privacy notice. `response_days` (30 by default) is a placeholder: **confirm with counsel** the deadline and any extension rules for each jurisdiction you serve.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -320
+        }
+      },
+      {
+        "id": "request",
+        "type": "core.form_trigger",
+        "name": "Privacy request form",
+        "config": {
+          "title": "Make a privacy request",
+          "description": "Ask for a copy of your data, a correction, or deletion. We will check your identity before we act.",
+          "fields": [
+            {
+              "name": "name",
+              "label": "Full name",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "email",
+              "label": "Email address",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "type",
+              "label": "What would you like?",
+              "type": "select",
+              "required": true,
+              "options": {
+                "access": "A copy of my data",
+                "correction": "Correct my data",
+                "deletion": "Delete my data",
+                "objection": "Stop using my data for marketing or profiling"
+              }
+            },
+            {
+              "name": "location",
+              "label": "Country or state where you live",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "details",
+              "label": "Anything that helps us find your data",
+              "type": "textarea",
+              "required": false
+            }
+          ],
+          "access": "public",
+          "success_message": "Thanks. We have emailed you a confirmation and will be in touch."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "due",
+        "type": "core.compose",
+        "name": "Response due",
+        "config": {
+          "template": "{{ date(add_days(now(), vars.response_days), 'j F Y') }}",
+          "parse_json": false
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "acknowledge",
+        "type": "core.send_email",
+        "name": "Acknowledge the request",
+        "config": {
+          "to": "{{ trigger.values.email }}",
+          "subject": "We received your privacy request",
+          "format": "text",
+          "body": "Hi {{ trigger.values.name }},\n\nWe received your request ({{ trigger.values.type }}) and will reply by {{ nodes.due.output.value }}.\n\nWe may contact you to confirm your identity before we act on it.\n\nPrivacy team"
+        },
+        "position": {
+          "x": 640,
+          "y": 80
+        }
+      },
+      {
+        "id": "identity",
+        "type": "core.task",
+        "name": "Verify identity",
+        "config": {
+          "assignee": "",
+          "title": "Verify identity for {{ trigger.values.type }} request from {{ trigger.values.name }}",
+          "instructions": "Email: {{ trigger.values.email }}\nLocation: {{ trigger.values.location }}\nDue: {{ nodes.due.output.value }}\n\nConfirm the requester is who they say they are, using only the data you need.",
+          "fields": [
+            {
+              "name": "verified",
+              "label": "Identity verified",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "method",
+              "label": "How it was verified, or what is missing",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 640,
+          "y": 280
+        },
+        "error_path": true
+      },
+      {
+        "id": "verified",
+        "type": "core.conditional",
+        "name": "Verified?",
+        "config": {
+          "condition": "{{ nodes.identity.output.values.verified }}"
+        },
+        "position": {
+          "x": 960,
+          "y": 280
+        }
+      },
+      {
+        "id": "need_more",
+        "type": "core.send_email",
+        "name": "Ask for more information",
+        "config": {
+          "to": "{{ trigger.values.email }}",
+          "subject": "We need a little more to confirm your identity",
+          "format": "text",
+          "body": "Hi {{ trigger.values.name }},\n\n{{ nodes.identity.output.values.method }}\n\nReply to this email and we will continue your request.\n\nPrivacy team"
+        },
+        "position": {
+          "x": 1280,
+          "y": 440
+        }
+      },
+      {
+        "id": "search_crm",
+        "type": "core.task",
+        "name": "Search CRM and marketing",
+        "config": {
+          "assignee": "",
+          "title": "CRM and marketing: {{ trigger.values.type }} request for {{ trigger.values.email }}",
+          "instructions": "Search the crm and marketing for {{ trigger.values.name }} ({{ trigger.values.email }}). {{ trigger.values.details }}\n\nFor access: export what you find. For deletion or correction: list what you will change, but don't change it until legal approves.",
+          "fields": [
+            {
+              "name": "found",
+              "label": "Data found",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "summary",
+              "label": "What was found",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "export",
+              "label": "Export file",
+              "type": "file",
+              "required": false
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1280,
+          "y": 40
+        },
+        "error_path": true
+      },
+      {
+        "id": "search_support",
+        "type": "core.task",
+        "name": "Search Support desk",
+        "config": {
+          "assignee": "",
+          "title": "Support desk: {{ trigger.values.type }} request for {{ trigger.values.email }}",
+          "instructions": "Search the support desk for {{ trigger.values.name }} ({{ trigger.values.email }}). {{ trigger.values.details }}\n\nFor access: export what you find. For deletion or correction: list what you will change, but don't change it until legal approves.",
+          "fields": [
+            {
+              "name": "found",
+              "label": "Data found",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "summary",
+              "label": "What was found",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "export",
+              "label": "Export file",
+              "type": "file",
+              "required": false
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1280,
+          "y": 180
+        },
+        "error_path": true
+      },
+      {
+        "id": "search_product",
+        "type": "core.task",
+        "name": "Search Product database",
+        "config": {
+          "assignee": "",
+          "title": "Product database: {{ trigger.values.type }} request for {{ trigger.values.email }}",
+          "instructions": "Search the product database for {{ trigger.values.name }} ({{ trigger.values.email }}). {{ trigger.values.details }}\n\nFor access: export what you find. For deletion or correction: list what you will change, but don't change it until legal approves.",
+          "fields": [
+            {
+              "name": "found",
+              "label": "Data found",
+              "type": "checkbox",
+              "required": false
+            },
+            {
+              "name": "summary",
+              "label": "What was found",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "export",
+              "label": "Export file",
+              "type": "file",
+              "required": false
+            }
+          ],
+          "timeout_hours": 120
+        },
+        "position": {
+          "x": 1280,
+          "y": 320
+        },
+        "error_path": true
+      },
+      {
+        "id": "searched",
+        "type": "core.merge",
+        "name": "All systems searched",
+        "config": {},
+        "position": {
+          "x": 1600,
+          "y": 200
+        }
+      },
+      {
+        "id": "legal",
+        "type": "core.approval",
+        "name": "Legal review",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "Approve response to {{ trigger.values.name }} ({{ trigger.values.type }})",
+          "message": "CRM and marketing: {{ nodes.search_crm.output.values.summary }}\nSupport desk: {{ nodes.search_support.output.values.summary }}\nProduct database: {{ nodes.search_product.output.values.summary }}\n\nCheck exemptions and third-party data before approving (confirm with counsel). Due {{ nodes.due.output.value }}.",
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 1920,
+          "y": 200
+        },
+        "error_path": true
+      },
+      {
+        "id": "fulfil",
+        "type": "core.task",
+        "name": "Fulfil and respond",
+        "config": {
+          "assignee": "",
+          "title": "Respond to {{ trigger.values.name }} by {{ nodes.due.output.value }}",
+          "instructions": "Legal approved. Carry out the {{ trigger.values.type }} request, send the response securely, and record what was sent.",
+          "fields": [
+            {
+              "name": "response",
+              "label": "What was sent or done",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "sent_on",
+              "label": "Sent on",
+              "type": "date",
+              "required": true
+            }
+          ],
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 2240,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "rework",
+        "type": "core.task",
+        "name": "Rework the response",
+        "config": {
+          "assignee": "",
+          "title": "Legal asked for changes: {{ trigger.values.name }}",
+          "instructions": "{{ default(nodes.legal.output.comment, 'See legal.') }}\n\nUpdate the response with legal, then fulfil it by {{ nodes.due.output.value }}.",
+          "fields": [
+            {
+              "name": "response",
+              "label": "What was sent or done",
+              "type": "textarea",
+              "required": true
+            },
+            {
+              "name": "sent_on",
+              "label": "Sent on",
+              "type": "date",
+              "required": true
+            }
+          ],
+          "timeout_hours": 72
+        },
+        "position": {
+          "x": 2240,
+          "y": 320
+        },
+        "error_path": true
+      },
+      {
+        "id": "closed",
+        "type": "core.send_notification",
+        "name": "Request closed",
+        "config": {
+          "recipients": [],
+          "title": "Privacy request closed: {{ trigger.values.type }} for {{ trigger.values.name }}",
+          "message": "Due {{ nodes.due.output.value }}. Add it to the request log."
+        },
+        "position": {
+          "x": 2560,
+          "y": 200
+        }
+      },
+      {
+        "id": "missed",
+        "type": "core.send_notification",
+        "name": "Deadline at risk",
+        "config": {
+          "recipients": [],
+          "title": "Privacy request for {{ trigger.values.name }} is at risk",
+          "message": "A step was not done in time. Response due {{ nodes.due.output.value }}. {{ error.message }}"
+        },
+        "position": {
+          "x": 1920,
+          "y": 520
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "request-main-due",
+        "source": "request",
+        "source_port": "main",
+        "target": "due"
+      },
+      {
+        "id": "due-main-acknowledge",
+        "source": "due",
+        "source_port": "main",
+        "target": "acknowledge"
+      },
+      {
+        "id": "due-main-identity",
+        "source": "due",
+        "source_port": "main",
+        "target": "identity"
+      },
+      {
+        "id": "identity-main-verified",
+        "source": "identity",
+        "source_port": "main",
+        "target": "verified"
+      },
+      {
+        "id": "identity-error-missed",
+        "source": "identity",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "verified-false-need_more",
+        "source": "verified",
+        "source_port": "false",
+        "target": "need_more"
+      },
+      {
+        "id": "verified-true-search_crm",
+        "source": "verified",
+        "source_port": "true",
+        "target": "search_crm"
+      },
+      {
+        "id": "search_crm-main-searched",
+        "source": "search_crm",
+        "source_port": "main",
+        "target": "searched"
+      },
+      {
+        "id": "search_crm-error-missed",
+        "source": "search_crm",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "verified-true-search_support",
+        "source": "verified",
+        "source_port": "true",
+        "target": "search_support"
+      },
+      {
+        "id": "search_support-main-searched",
+        "source": "search_support",
+        "source_port": "main",
+        "target": "searched"
+      },
+      {
+        "id": "search_support-error-missed",
+        "source": "search_support",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "verified-true-search_product",
+        "source": "verified",
+        "source_port": "true",
+        "target": "search_product"
+      },
+      {
+        "id": "search_product-main-searched",
+        "source": "search_product",
+        "source_port": "main",
+        "target": "searched"
+      },
+      {
+        "id": "search_product-error-missed",
+        "source": "search_product",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "searched-main-legal",
+        "source": "searched",
+        "source_port": "main",
+        "target": "legal"
+      },
+      {
+        "id": "legal-approved-fulfil",
+        "source": "legal",
+        "source_port": "approved",
+        "target": "fulfil"
+      },
+      {
+        "id": "legal-rejected-rework",
+        "source": "legal",
+        "source_port": "rejected",
+        "target": "rework"
+      },
+      {
+        "id": "legal-error-missed",
+        "source": "legal",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "fulfil-main-closed",
+        "source": "fulfil",
+        "source_port": "main",
+        "target": "closed"
+      },
+      {
+        "id": "rework-main-closed",
+        "source": "rework",
+        "source_port": "main",
+        "target": "closed"
+      },
+      {
+        "id": "fulfil-error-missed",
+        "source": "fulfil",
+        "source_port": "error",
+        "target": "missed"
+      },
+      {
+        "id": "rework-error-missed",
+        "source": "rework",
+        "source_port": "error",
+        "target": "missed"
+      }
+    ],
+    "variables": [
+      {
+        "name": "response_days",
+        "type": "number",
+        "value": "30"
+      }
+    ]
+  }
+}

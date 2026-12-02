@@ -1,0 +1,369 @@
+{
+  "format": "wag.run/workflow",
+  "version": 1,
+  "name": "Just-in-time privileged access",
+  "description": "Engineers request temporary admin access for a set number of hours. Once a system owner approves, the access is granted in the identity provider and removed again automatically when the time is up, with a revoke task for IT if the automatic removal fails.\n\nNeeds: an API token authentication setting for the identity provider, allowed to add and remove members of the privileged groups.\n\nAfter import: choose the authentication on both identity provider nodes and replace idp.example.com, map the form's system choices to your group IDs in 'Privileged group', pick the approvers, the fallback IT assignee and the people notified, and set 'max_hours'.",
+  "concurrency": "allow",
+  "retention_days": null,
+  "graph": {
+    "version": 1,
+    "nodes": [
+      {
+        "id": "setup",
+        "type": "core.note",
+        "name": "Setup",
+        "config": {
+          "text": "**Just-in-time privileged access**\n\nNobody keeps standing admin rights: access lasts at most `max_hours` and is removed by the workflow. The run page is the audit trail of who had what, when, and who approved it.",
+          "color": "yellow"
+        },
+        "position": {
+          "x": -40,
+          "y": -260
+        }
+      },
+      {
+        "id": "request",
+        "type": "core.form_trigger",
+        "name": "Request elevated access",
+        "config": {
+          "title": "Request temporary admin access",
+          "description": "Access is removed automatically when the time is up.",
+          "fields": [
+            {
+              "name": "requester_email",
+              "label": "Your work email",
+              "type": "email",
+              "required": true
+            },
+            {
+              "name": "system",
+              "label": "System",
+              "type": "select",
+              "required": true,
+              "options": {
+                "prod_db": "Production database",
+                "cloud_admin": "Cloud console admin",
+                "k8s_admin": "Kubernetes cluster admin"
+              }
+            },
+            {
+              "name": "hours",
+              "label": "For how many hours",
+              "type": "number",
+              "required": true
+            },
+            {
+              "name": "ticket",
+              "label": "Ticket or incident",
+              "type": "text",
+              "required": true
+            },
+            {
+              "name": "reason",
+              "label": "What you need to do",
+              "type": "textarea",
+              "required": true
+            }
+          ],
+          "access": "members",
+          "success_message": "Request sent. You'll get an email when it's approved."
+        },
+        "position": {
+          "x": 0,
+          "y": 200
+        }
+      },
+      {
+        "id": "too_long",
+        "type": "core.conditional",
+        "name": "Longer than allowed?",
+        "config": {
+          "condition": "{{ trigger.values.hours > vars.max_hours or trigger.values.hours < 1 }}"
+        },
+        "position": {
+          "x": 320,
+          "y": 200
+        }
+      },
+      {
+        "id": "too_long_email",
+        "type": "core.send_email",
+        "name": "Turn back: too long",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Admin access request: ask for {{ vars.max_hours }} hours or less",
+          "format": "text",
+          "body": "Temporary access can last 1 to {{ vars.max_hours }} hours. Please request again, and request again later if you need more time."
+        },
+        "position": {
+          "x": 640,
+          "y": 400
+        }
+      },
+      {
+        "id": "approve",
+        "type": "core.approval",
+        "name": "System owner approval",
+        "config": {
+          "approvers": [],
+          "required_approvals": 1,
+          "title": "{{ trigger.values.hours }}h {{ trigger.values.system }} access for {{ trigger.values.requester_email }}",
+          "message": "Ticket: {{ trigger.values.ticket }}\n\n{{ trigger.values.reason }}",
+          "timeout_hours": 4
+        },
+        "position": {
+          "x": 640,
+          "y": 120
+        },
+        "error_path": true
+      },
+      {
+        "id": "group",
+        "type": "core.compose",
+        "name": "Privileged group",
+        "config": {
+          "template": "{{ {'prod_db': 'grp-prod-db-admin', 'cloud_admin': 'grp-cloud-admin', 'k8s_admin': 'grp-k8s-admin'}[trigger.values.system] }}",
+          "parse_json": false
+        },
+        "position": {
+          "x": 960,
+          "y": 120
+        }
+      },
+      {
+        "id": "grant",
+        "type": "core.http_request",
+        "name": "Grant access",
+        "config": {
+          "method": "POST",
+          "url": "https://idp.example.com/api/v1/groups/{{ nodes.group.output.value }}/members",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "json",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true,
+          "body": "{\"email\": {{ json_encode(trigger.values.requester_email) }}, \"reason\": {{ json_encode(trigger.values.ticket) }}}"
+        },
+        "position": {
+          "x": 1280,
+          "y": 120
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "granted",
+        "type": "core.send_email",
+        "name": "Tell requester: granted",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Admin access granted until {{ date(timestamp() + trigger.values.hours * 3600, 'H:i T, j M') }}",
+          "format": "text",
+          "body": "You have {{ trigger.values.system }} access for {{ trigger.values.hours }} hours (approved by {{ nodes.approve.output.responded_by_name }}). It will be removed automatically."
+        },
+        "position": {
+          "x": 1600,
+          "y": 120
+        }
+      },
+      {
+        "id": "wait",
+        "type": "core.wait",
+        "name": "Wait out the window",
+        "config": {
+          "mode": "duration",
+          "amount": "{{ trigger.values.hours }}",
+          "unit": "hours"
+        },
+        "position": {
+          "x": 1920,
+          "y": 120
+        }
+      },
+      {
+        "id": "revoke",
+        "type": "core.http_request",
+        "name": "Remove access",
+        "config": {
+          "method": "DELETE",
+          "url": "https://idp.example.com/api/v1/groups/{{ nodes.group.output.value }}/members/{{ url_encode(trigger.values.requester_email) }}",
+          "headers": {
+            "Accept": "application/json"
+          },
+          "body_type": "none",
+          "timeout": 30,
+          "follow_redirects": true,
+          "fail_on_error": true
+        },
+        "position": {
+          "x": 2240,
+          "y": 120
+        },
+        "retry": {
+          "max_retries": 3,
+          "backoff_seconds": 30
+        },
+        "error_path": true
+      },
+      {
+        "id": "revoked",
+        "type": "core.send_notification",
+        "name": "Access removed",
+        "config": {
+          "recipients": [],
+          "title": "Temporary {{ trigger.values.system }} access ended for {{ trigger.values.requester_email }}",
+          "message": "Ticket {{ trigger.values.ticket }}. Granted for {{ trigger.values.hours }}h, approved by {{ nodes.approve.output.responded_by_name }}."
+        },
+        "position": {
+          "x": 2560,
+          "y": 120
+        }
+      },
+      {
+        "id": "manual_revoke",
+        "type": "core.task",
+        "name": "Remove access by hand",
+        "config": {
+          "assignee": "",
+          "title": "Remove {{ trigger.values.system }} access from {{ trigger.values.requester_email }} NOW",
+          "instructions": "The automatic removal failed: {{ error.message }}\n\nRemove them from {{ nodes.group.output.value }} and confirm.",
+          "fields": [
+            {
+              "name": "removed",
+              "label": "Removed",
+              "type": "checkbox",
+              "required": true
+            }
+          ],
+          "timeout_hours": 2
+        },
+        "position": {
+          "x": 2560,
+          "y": 320
+        },
+        "error_path": true
+      },
+      {
+        "id": "grant_failed",
+        "type": "core.send_notification",
+        "name": "Grant failed",
+        "config": {
+          "recipients": [],
+          "title": "Could not grant {{ trigger.values.system }} access to {{ trigger.values.requester_email }}",
+          "message": "{{ error.message }}"
+        },
+        "position": {
+          "x": 1600,
+          "y": 320
+        }
+      },
+      {
+        "id": "rejected",
+        "type": "core.send_email",
+        "name": "Tell requester: rejected",
+        "config": {
+          "to": "{{ trigger.values.requester_email }}",
+          "subject": "Admin access request not approved",
+          "format": "text",
+          "body": "Your request for {{ trigger.values.system }} access was not approved: {{ default(nodes.approve.output.comment, 'no reason given') }}."
+        },
+        "position": {
+          "x": 960,
+          "y": 320
+        }
+      }
+    ],
+    "edges": [
+      {
+        "id": "request-main-too_long",
+        "source": "request",
+        "source_port": "main",
+        "target": "too_long"
+      },
+      {
+        "id": "too_long-true-too_long_email",
+        "source": "too_long",
+        "source_port": "true",
+        "target": "too_long_email"
+      },
+      {
+        "id": "too_long-false-approve",
+        "source": "too_long",
+        "source_port": "false",
+        "target": "approve"
+      },
+      {
+        "id": "approve-approved-group",
+        "source": "approve",
+        "source_port": "approved",
+        "target": "group"
+      },
+      {
+        "id": "approve-rejected-rejected",
+        "source": "approve",
+        "source_port": "rejected",
+        "target": "rejected"
+      },
+      {
+        "id": "approve-error-rejected",
+        "source": "approve",
+        "source_port": "error",
+        "target": "rejected"
+      },
+      {
+        "id": "group-main-grant",
+        "source": "group",
+        "source_port": "main",
+        "target": "grant"
+      },
+      {
+        "id": "grant-main-granted",
+        "source": "grant",
+        "source_port": "main",
+        "target": "granted"
+      },
+      {
+        "id": "grant-error-grant_failed",
+        "source": "grant",
+        "source_port": "error",
+        "target": "grant_failed"
+      },
+      {
+        "id": "granted-main-wait",
+        "source": "granted",
+        "source_port": "main",
+        "target": "wait"
+      },
+      {
+        "id": "wait-main-revoke",
+        "source": "wait",
+        "source_port": "main",
+        "target": "revoke"
+      },
+      {
+        "id": "revoke-main-revoked",
+        "source": "revoke",
+        "source_port": "main",
+        "target": "revoked"
+      },
+      {
+        "id": "revoke-error-manual_revoke",
+        "source": "revoke",
+        "source_port": "error",
+        "target": "manual_revoke"
+      }
+    ],
+    "variables": [
+      {
+        "name": "max_hours",
+        "type": "number",
+        "value": "8"
+      }
+    ]
+  }
+}

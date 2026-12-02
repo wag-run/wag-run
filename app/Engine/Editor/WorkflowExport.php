@@ -79,8 +79,18 @@ class WorkflowExport
      */
     public static function parse(string $json): array
     {
-        $data = json_decode($json, true);
+        return self::fromArray(json_decode($json, true));
+    }
 
+    /**
+     * Read what an exported file holds, once decoded.
+     *
+     * @return array{name: string, description: string|null, concurrency: ConcurrencyPolicy, retention_days: int|null, graph: WorkflowGraph}
+     *
+     * @throws ValidationException
+     */
+    public static function fromArray(mixed $data): array
+    {
         if (! is_array($data) || ($data['format'] ?? null) !== self::FORMAT) {
             throw ValidationException::withMessages(['file' => __('workflows.editor.this_is_not_a_workflow')]);
         }

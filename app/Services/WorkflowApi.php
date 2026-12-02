@@ -2,10 +2,19 @@
 
 namespace App\Services;
 
+use App\Engine\Editor\WorkflowExport;
 use App\Engine\Engine;
+use App\Engine\Graph\WorkflowGraph;
+use App\Engine\Node;
+use App\Engine\NodePackages;
+use App\Engine\NodeRegistry;
 use App\Enums\ExecutionStatus;
+use App\Enums\NodeKind;
 use App\Enums\WorkspacePermission;
+use App\Exceptions\DraftChanged;
+use App\Models\Credential;
 use App\Models\Execution;
+use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -14,6 +23,7 @@ use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
@@ -34,6 +44,8 @@ class WorkflowApi
 {
     public const SCOPE_WORKFLOWS_READ = 'workflows:read';
 
+    public const SCOPE_WORKFLOWS_WRITE = 'workflows:write';
+
     public const SCOPE_RUNS_READ = 'runs:read';
 
     public const SCOPE_RUNS_WRITE = 'runs:write';
@@ -45,6 +57,9 @@ class WorkflowApi
     public function __construct(
         protected ManualRuns $manualRuns,
         protected Engine $engine,
+        protected Workflows $workflowDrafts,
+        protected NodeRegistry $nodes,
+        protected NodePackages $packages,
     ) {}
 
     /**
@@ -56,6 +71,7 @@ class WorkflowApi
     {
         return [
             self::SCOPE_WORKFLOWS_READ => __('api.scopes.workflows_read'),
+            self::SCOPE_WORKFLOWS_WRITE => __('api.scopes.workflows_write'),
             self::SCOPE_RUNS_READ => __('api.scopes.runs_read'),
             self::SCOPE_RUNS_WRITE => __('api.scopes.runs_write'),
             self::SCOPE_MCP => __('api.scopes.mcp_use'),
@@ -112,6 +128,137 @@ class WorkflowApi
     }
 
     /**
+     * The node types a workflow in the workspace can use. Without $types,
+     * a short entry for each; with them, everything about those types:
+     * their settings, outputs and ports.
+     *
+     * @param  list<string>  $types
+     * @return list<array<string, mixed>>
+     *
+     * @throws ValidationException when a type is unknown or not offered in the workspace
+     */
+    public function nodeCatalog(User $user, Workspace $workspace, array $types = []): array
+    {
+        $this->authorize($user, self::SCOPE_WORKFLOWS_READ, WorkspacePermission::ViewWorkflows, $workspace);
+
+        $offered = array_filter(
+            $this->nodes->all(),
+            fn (Node $node, string $type) => $this->packages->offersNode($type, $workspace->organization),
+            ARRAY_FILTER_USE_BOTH,
+        );
+
+        if ($types === []) {
+            return array_values(array_map(fn (Node $node) => [
+                'type' => $node::type(),
+                'label' => $node->label(),
+                'description' => $node->description(),
+                'kind' => $node->kind()->value,
+                'group' => implode(' › ', $node->paletteGroup()),
+            ], array_filter($offered, fn (Node $node) => $node->kind() !== NodeKind::Note)));
+        }
+
+        if ($unknown = array_values(array_diff($types, array_keys($offered)))) {
+            throw ValidationException::withMessages(['types' => __('api.unknown_node_types', ['types' => implode(', ', $unknown)])]);
+        }
+
+        return array_map(fn (string $type) => Arr::except($offered[$type]->describe(), ['icon']), array_values(array_unique($types)));
+    }
+
+    /**
+     * What the workspace has for a node's people, authentication and
+     * secret settings to name: its members, its authentication settings
+     * and the keys of its secrets. Never a secret or authentication value.
+     * Each list is there only when the user's role lets them see it.
+     *
+     * @return array{members?: list<array<string, mixed>>, credentials?: list<array<string, mixed>>, secrets?: list<array<string, mixed>>}
+     */
+    public function workspaceOptions(User $user, Workspace $workspace): array
+    {
+        $this->authorize($user, self::SCOPE_WORKFLOWS_READ, WorkspacePermission::ViewWorkflows, $workspace);
+
+        $options = [];
+
+        if ($user->hasWorkspacePermission($workspace, WorkspacePermission::ViewMembers)) {
+            $options['members'] = array_values($workspace->members()->orderBy('name')->get()->map(fn (User $member) => [
+                'id' => $member->id,
+                'name' => $member->name,
+                'email' => $member->email,
+                'role' => $member->roleIn($workspace)?->value,
+            ])->all());
+        }
+
+        if ($user->hasWorkspacePermission($workspace, WorkspacePermission::ViewCredentials)) {
+            $options['credentials'] = array_values($workspace->credentials()->orderBy('description')->get()->map(fn (Credential $credential) => [
+                'id' => $credential->id,
+                'type' => $credential->type,
+                'description' => $credential->description,
+            ])->all());
+        }
+
+        if ($user->hasWorkspacePermission($workspace, WorkspacePermission::ViewSecrets)) {
+            $options['secrets'] = array_values($workspace->secrets()->orderBy('key')->get()->map(fn (Secret $secret) => [
+                'key' => $secret->key,
+                'description' => $secret->description,
+            ])->all());
+        }
+
+        return $options;
+    }
+
+    /**
+     * Create a workflow from a definition, in the format workflows export
+     * and import in. It starts as an unpublished draft.
+     *
+     * @param  array<string, mixed>  $definition
+     *
+     * @throws ValidationException when the definition is not in that format
+     */
+    public function createWorkflow(User $user, Workspace $workspace, array $definition): Workflow
+    {
+        $this->authorize($user, self::SCOPE_WORKFLOWS_WRITE, WorkspacePermission::EditWorkflows, $workspace);
+
+        return $this->workflowDrafts->import($workspace, WorkflowExport::fromArray($definition), $user)
+            ->setRelation('workspace', $workspace);
+    }
+
+    /**
+     * Replace a workflow's draft with $graph. Nothing is published.
+     *
+     * @param  int  $revision  the draft_revision the change was made on top of
+     * @param  array<string, mixed>  $graph  nodes, edges and variables, as in a definition
+     *
+     * @throws DraftChanged when the draft was saved since that revision
+     * @throws ValidationException when $graph has no list of nodes
+     */
+    public function updateDraft(User $user, Workspace $workspace, string $workflowId, int $revision, array $graph): Workflow
+    {
+        $this->authorize($user, self::SCOPE_WORKFLOWS_WRITE, WorkspacePermission::EditWorkflows, $workspace);
+        $workflow = $workspace->workflows()->with('publishedVersion')->findOrFail($this->uuid($workflowId, Workflow::class))->setRelation('workspace', $workspace);
+
+        if (! is_array($graph['nodes'] ?? null) || ! is_array($graph['edges'] ?? [])) {
+            throw ValidationException::withMessages(['graph' => __('workflows.editor.file_has_no_workflow_graph')]);
+        }
+
+        if ($workflow->draft_revision !== $revision) {
+            throw new DraftChanged;
+        }
+
+        $this->workflowDrafts->saveDraft($workflow, WorkflowExport::withOwnCredentials(WorkflowGraph::fromArray($graph), $workspace), $user);
+
+        return $workflow;
+    }
+
+    /**
+     * What stops the workflow's draft from being published or tested.
+     *
+     * @return list<string>
+     */
+    public function draftProblems(Workflow $workflow): array
+    {
+        return $this->workflowDrafts->problems($workflow, $workflow->draft());
+    }
+
+    /**
      * The inputs a run of the workflow takes: its Manual trigger's fields.
      *
      * @return list<array<string, mixed>>
@@ -139,6 +286,26 @@ class WorkflowApi
         }
 
         return $this->manualRuns->start($workflow, $user, $input, self::TRIGGER_TYPE, $startedBy)
+            ->refresh()
+            ->setRelations(['workspace' => $workspace, 'workflow' => $workflow]);
+    }
+
+    /**
+     * Start a test run of the workflow's draft, without publishing it. It is
+     * a real run: its steps send what they send and call what they call.
+     *
+     * @param  array<string, mixed>  $input  values for the draft's Manual trigger's fields
+     * @param  array<string, mixed>  $payload  what the draft's first trigger receives, when it has no Manual trigger
+     *
+     * @throws ValidationException when the draft cannot run, or the input does not match its fields
+     */
+    public function testDraft(User $user, Workspace $workspace, string $workflowId, array $input = [], array $payload = []): Execution
+    {
+        $this->authorize($user, self::SCOPE_RUNS_WRITE, WorkspacePermission::EditWorkflows, $workspace);
+        $this->authorize($user, self::SCOPE_RUNS_WRITE, WorkspacePermission::RunWorkflows, $workspace);
+        $workflow = $workspace->workflows()->with('publishedVersion')->findOrFail($this->uuid($workflowId, Workflow::class))->setRelation('workspace', $workspace);
+
+        return $this->manualRuns->startTest($workflow, $user, $input, $payload === [] ? null : (string) json_encode($payload))
             ->refresh()
             ->setRelations(['workspace' => $workspace, 'workflow' => $workflow]);
     }
