@@ -475,6 +475,7 @@ return [
         'respond_using_a_respond_to_webhook_node' => 'Using a Respond to webhook node',
         'secret_from_this_workspace' => 'A secret from this workspace.',
         'shared_token' => 'Shared token',
+        'slack_signing_secret' => 'Slack signing secret',
         'token_or_signing_secret' => 'Token or signing secret',
         'verify_requests_by' => 'Verify requests by',
         'webhook' => 'Webhook',

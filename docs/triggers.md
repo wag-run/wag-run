@@ -42,10 +42,10 @@ https://wag.example.com/hooks/9f2c…
 |---|---|
 | **Method** | The HTTP method to accept: **POST** (the default), **GET**, **PUT**, or **Any method** |
 | **Verify requests by** | How to check that a request really comes from the sender you expect. See below. |
-| **Token or signing secret** | For token and signature checks: a [secret](workspaces.md#secrets) from this workspace |
+| **Token or signing secret** | For token, signature, and Slack checks: a [secret](workspaces.md#secrets) from this workspace |
 | **Header** | For token and signature checks: which header holds the token or signature. Defaults to `X-Webhook-Token` or `X-Signature`. |
 | **Allowed IPs** | For an IP allowlist: one IP address or CIDR range per line, such as `203.0.113.7` or `10.0.0.0/8` |
-| **Respond** | **Immediately** (the default) answers `202` as soon as the run starts. **When the workflow responds** holds the request until a [Respond to webhook](actions.md#respond-to-webhook) node answers it, for up to 30 seconds. See [Waiting for the workflow's response](#waiting-for-the-workflows-response). |
+| **Respond** | **Immediately** (the default) answers `202` as soon as the run starts. **Using a Respond to webhook node** holds the request until a [Respond to webhook](actions.md#respond-to-webhook) node answers it, for up to 30 seconds. See [Waiting for the workflow's response](#waiting-for-the-workflows-response). |
 
 ### Verifying requests
 
@@ -60,15 +60,18 @@ https://wag.example.com/hooks/9f2c…
   ```
 
 - **HMAC-SHA256 signature**: the sender signs the raw request body with the secret and sends the signature, in hex, in the header. A `sha256=` prefix is allowed, as GitHub and others send it.
+- **Slack signing secret**: checks Slack's [request signature](https://api.slack.com/authentication/verifying-requests-from-slack). Save the app's **Signing Secret** (under **Basic Information** in your Slack app's settings) as a workspace secret and choose it. Slack signs the timestamp and the body together; a request whose `X-Slack-Request-Timestamp` is more than 5 minutes from now is refused, so a captured request can't be replayed. When you set the address as an Events API **Request URL**, Slack sends a `url_verification` challenge first; the trigger answers it without starting a run.
 - **IP allowlist**: only requests from the listed addresses are accepted.
+
+To handle a Slack slash command, choose **Slack signing secret**, set **Respond** to **Using a Respond to webhook node**, and put a [Respond to webhook](actions.md#respond-to-webhook) node early in the workflow: Slack expects an answer within 3 seconds. The command's fields, such as `{{ trigger.body.text }}` and `{{ trigger.body.response_url }}`, are under `trigger.body`.
 
 ### What the sender gets back
 
 | Response | When |
 |---|---|
-| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. With **Respond** set to **When the workflow responds**, the `202` comes only if the workflow doesn't answer in time. |
-| What the workflow sets | **Respond** is set to **When the workflow responds** and a Respond to webhook node answered in time |
-| `200` or `500` with `{"execution_id": "…", "status": "complete"}` | **Respond** is set to **When the workflow responds**, and the run ended before any Respond to webhook node answered: `200` if it completed, `500` if it failed or was cancelled |
+| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. With **Respond** set to **Using a Respond to webhook node**, the `202` comes only if the workflow doesn't answer in time. |
+| What the workflow sets | **Respond** is set to **Using a Respond to webhook node** and a Respond to webhook node answered in time |
+| `200` or `500` with `{"execution_id": "…", "status": "complete"}` | **Respond** is set to **Using a Respond to webhook node**, and the run ended before any Respond to webhook node answered: `200` if it completed, `500` if it failed or was cancelled |
 | `403` | The request failed verification |
 | `404` | The address doesn't exist, or the workflow has no published version |
 | `405` | The request used a method the trigger doesn't accept |
@@ -77,7 +80,7 @@ https://wag.example.com/hooks/9f2c…
 
 ### Waiting for the workflow's response
 
-By default the webhook answers as soon as the run starts. Set **Respond** to **When the workflow responds** to let the workflow choose the answer instead, with a [Respond to webhook](actions.md#respond-to-webhook) node. This makes a workflow work as a small API, a slash-command handler, or a form processor that replies with a result.
+By default the webhook answers as soon as the run starts. Set **Respond** to **Using a Respond to webhook node** to let the workflow choose the answer instead, with a [Respond to webhook](actions.md#respond-to-webhook) node. This makes a workflow work as a small API, a slash-command handler, or a form processor that replies with a result.
 
 The request is held until the first of these:
 

@@ -11,8 +11,8 @@ use App\Enums\NodeKind;
 
 /**
  * Starts the workflow when an HTTP request arrives at its unique URL.
- * Requests can be verified by HMAC signature, a shared token, or an IP
- * allowlist. The request itself is handled by WebhookController.
+ * Requests can be verified by HMAC signature, a shared token, Slack's
+ * request signing, or an IP allowlist. The request itself is handled by WebhookController.
  *
  * The caller gets a 202 as soon as the run starts, or, set to wait, the
  * answer of the run's Respond to webhook node (WebhookResponses).
@@ -63,9 +63,10 @@ class WebhookTrigger extends Node
                 'none' => __('nodes.webhook_trigger.nothing_the_url_is_the'),
                 'token' => __('nodes.webhook_trigger.shared_token'),
                 'signature' => __('nodes.webhook_trigger.hmac_sha256_signature'),
+                'slack' => __('nodes.webhook_trigger.slack_signing_secret'),
                 'ip' => __('nodes.webhook_trigger.ip_allowlist'),
             ]),
-            new Field('secret', __('nodes.webhook_trigger.token_or_signing_secret'), Field::SECRET, required: true, description: __('nodes.webhook_trigger.secret_from_this_workspace'), visibleWhen: ['verification' => ['token', 'signature']]),
+            new Field('secret', __('nodes.webhook_trigger.token_or_signing_secret'), Field::SECRET, required: true, description: __('nodes.webhook_trigger.secret_from_this_workspace'), visibleWhen: ['verification' => ['token', 'signature', 'slack']]),
             new Field('header', __('nodes.webhook_trigger.header'), Field::TEXT, description: __('nodes.webhook_trigger.where_the_token_or_signature'), visibleWhen: ['verification' => ['token', 'signature']]),
             new Field('allowed_ips', __('nodes.webhook_trigger.allowed_ips'), Field::TEXTAREA, required: true, description: __('nodes.webhook_trigger.one_ip_address_or_cidr'), visibleWhen: ['verification' => 'ip']),
             new Field('respond', __('nodes.webhook_trigger.respond'), Field::SELECT, default: 'immediately', options: [
