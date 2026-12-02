@@ -15,7 +15,7 @@ return [
     'function_argument_wrong_type' => ':function() needs :expected for :argument, but got :given.',
     'function_cannot_use_value' => ':function() cannot use the value it was given.',
     'node_type_type_is_not' => 'Node type [:type] is not installed.',
-    'node_package_turned_off' => 'The node package :package is turned off for this organization.',
+    'node_package_disabled' => 'The node package :package is disabled for this organization.',
     'template_error_message' => 'Template error: :message',
     'unclosed_placeholder' => 'a {{ placeholder is not closed with }}.',
     'this_step_is_not_waiting' => 'This step is not waiting for a response.',

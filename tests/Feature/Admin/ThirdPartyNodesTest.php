@@ -167,8 +167,8 @@ class ThirdPartyNodesTest extends TestCase
         $labels = fn () => array_column($page->instance()->packages()->items(), 'label');
 
         $this->assertSame(['Bravo'], $labels($page->set('search', 'b/BRA')));
-        $this->assertSame(['Bravo', 'Delta'], $labels($page->set('search', '')->set('status', 'on')));
-        $this->assertSame(['Alpha'], $labels($page->set('status', 'off')));
+        $this->assertSame(['Bravo', 'Delta'], $labels($page->set('search', '')->set('status', 'enabled')));
+        $this->assertSame(['Alpha'], $labels($page->set('status', 'disabled')));
         $this->assertSame(['Delta'], $labels($page->set('status', '')->set('source', 'manual')));
         $this->assertSame(['Bravo', 'Alpha'], $labels($page->set('source', 'approved')));
         $page->set('search', 'nothing like this')->assertSee(__('admin.third_party_nodes.no_matching_packages'));

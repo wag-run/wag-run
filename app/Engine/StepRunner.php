@@ -109,7 +109,7 @@ class StepRunner
         }
 
         if ($package = $this->packages->turnedOffFor($step->node_type, $execution->workspace->organization)) {
-            $this->coordinator->apply($step, $token, NodeResult::fail(__('engine.node_package_turned_off', ['package' => $package]), retryable: false));
+            $this->coordinator->apply($step, $token, NodeResult::fail(__('engine.node_package_disabled', ['package' => $package]), retryable: false));
 
             return;
         }

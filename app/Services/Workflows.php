@@ -184,7 +184,7 @@ class Workflows
 
         foreach ($graph->nodes as $node) {
             if ($package = $this->packages->turnedOffFor($node->type, $organization)) {
-                $turnedOff[] = __('workflows.editor.node_name_package_turned_off', ['name' => $node->name, 'package' => $package]);
+                $turnedOff[] = __('workflows.editor.node_name_package_disabled', ['name' => $node->name, 'package' => $package]);
             }
         }
 

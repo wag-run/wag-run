@@ -244,24 +244,24 @@ Nothing here can be turned off for a whole workflow. To let one value through, a
 
 ## Third-party nodes
 
-**Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, how many workflows use it, and a switch.
+**Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, how many workflows use it, and an **Enabled** switch.
 
-- **Approved packages** ship with wag.run. Each one is off until you turn its switch on.
-- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always on, and their switch can't be changed.
+- **Approved packages** ship with wag.run. Each one is disabled until you switch it on.
+- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
 
-Packages that are on are listed first. Search by name, filter by on or off and by approved or manually installed, and click a column heading to sort.
+Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved or manually installed, and click a column heading to sort.
 
-While a package is off:
+While a package is disabled:
 
 | Where | What happens |
 |---|---|
 | The editor's palette and the credential form | Its nodes and credential types aren't offered |
 | A draft that uses one of its nodes | Publishing and test runs are refused, with a message that names the package |
 | A published workflow that uses one of its nodes | That step fails without a retry. Steps before it still run |
-| Its triggers | They start no runs until the package is turned on again |
+| Its triggers | They start no runs until the package is enabled again |
 | Credentials of its types | They are kept |
 
-Turning a package off asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
+Disabling a package asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
 
 ## General settings
 

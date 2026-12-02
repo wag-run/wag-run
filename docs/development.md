@@ -200,7 +200,7 @@ class AcmeServiceProvider extends NodePackage
 }
 ```
 
-`name()` is the package's Composer name. Override `label()` and `description()` to say what the package is on the [Third-party nodes](administration.md#third-party-nodes) screen, where a package you install this way is listed under **Manually installed** and is always on. A provider that has its own `boot()` method must call `parent::boot()` in it.
+`name()` is the package's Composer name. Override `label()` and `description()` to say what the package is on the [Third-party nodes](administration.md#third-party-nodes) screen, where a package you install this way is marked **Manually installed** and is always enabled. A provider that has its own `boot()` method must call `parent::boot()` in it.
 
 The node and credential classes go beside the provider in `src/`, in the package's namespace. They are otherwise the classes shown in [Creating nodes](custom-nodes.md).
 

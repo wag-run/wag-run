@@ -22,7 +22,7 @@ new class extends Component {
     public string $search = '';
 
     /**
-     * '' for both, 'on', or 'off'.
+     * '' for both, 'enabled', or 'disabled'.
      */
     #[Url]
     public string $status = '';
@@ -86,7 +86,7 @@ new class extends Component {
 
     /**
      * The page of packages to show: searched and filtered, with the ones
-     * that are on first, then in the chosen order.
+     * that are enabled first, then in the chosen order.
      *
      * @return LengthAwarePaginator<int, array<string, mixed>>
      */
@@ -98,7 +98,7 @@ new class extends Component {
         $column = in_array($this->sortBy, ['label', 'version', 'workflows'], true) ? $this->sortBy : 'label';
 
         $rows = array_filter($this->all, fn (array $package) => ($search === '' || str_contains(mb_strtolower($package['label'].' '.$package['name']), $search))
-            && ($this->status === '' || $package['enabled'] === ($this->status === 'on'))
+            && ($this->status === '' || $package['enabled'] === ($this->status === 'enabled'))
             && ($this->source === '' || $package['manual'] === ($this->source === 'manual')));
 
         usort($rows, fn (array $a, array $b) => $b['enabled'] <=> $a['enabled']
@@ -143,7 +143,7 @@ new class extends Component {
         }
 
         unset($this->all, $this->packages);
-        Flux::toast(variant: 'success', text: __($enabled ? 'admin.third_party_nodes.turned_on' : 'admin.third_party_nodes.turned_off', ['package' => $packages->all()[$name]->label()]));
+        Flux::toast(variant: 'success', text: __($enabled ? 'admin.third_party_nodes.package_enabled' : 'admin.third_party_nodes.package_disabled', ['package' => $packages->all()[$name]->label()]));
     }
 
     public function render()
@@ -157,10 +157,10 @@ new class extends Component {
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <flux:input wire:model.live.debounce.300ms="search" size="sm" icon="magnifying-glass" clearable class="max-w-64"
                 :placeholder="__('admin.third_party_nodes.search_packages')" :aria-label="__('admin.third_party_nodes.search_packages')" data-test="package-search" />
-            <flux:select wire:model.live="status" size="sm" class="max-w-40" :aria-label="__('common.status')" data-test="status-filter">
-                <flux:select.option value="">{{ __('admin.third_party_nodes.any_status') }}</flux:select.option>
-                <flux:select.option value="on">{{ __('admin.third_party_nodes.on') }}</flux:select.option>
-                <flux:select.option value="off">{{ __('admin.third_party_nodes.off') }}</flux:select.option>
+            <flux:select wire:model.live="status" size="sm" class="max-w-52" :aria-label="__('common.status')" data-test="status-filter">
+                <flux:select.option value="">{{ __('admin.third_party_nodes.enabled_or_disabled') }}</flux:select.option>
+                <flux:select.option value="enabled">{{ __('admin.third_party_nodes.enabled') }}</flux:select.option>
+                <flux:select.option value="disabled">{{ __('admin.third_party_nodes.disabled') }}</flux:select.option>
             </flux:select>
             <flux:select wire:model.live="source" size="sm" class="max-w-52" :aria-label="__('admin.third_party_nodes.any_source')" data-test="source-filter">
                 <flux:select.option value="">{{ __('admin.third_party_nodes.any_source') }}</flux:select.option>
@@ -175,7 +175,7 @@ new class extends Component {
                 <flux:table.column sortable :sorted="$sortBy === 'version'" :direction="$sortDirection" wire:click="sort('version')">{{ __('admin.third_party_nodes.version') }}</flux:table.column>
                 <flux:table.column>{{ __('admin.third_party_nodes.adds') }}</flux:table.column>
                 <flux:table.column sortable :sorted="$sortBy === 'workflows'" :direction="$sortDirection" wire:click="sort('workflows')">{{ __('admin.third_party_nodes.used_by') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('admin.third_party_nodes.on') }}</flux:table.column>
+                <flux:table.column align="end">{{ __('admin.third_party_nodes.enabled') }}</flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
                 @forelse ($this->packages as $package)
@@ -204,7 +204,7 @@ new class extends Component {
                         </flux:table.cell>
                         <flux:table.cell>{{ trans_choice('admin.third_party_nodes.workflows_count', $package['workflows'], ['count' => $package['workflows']]) }}</flux:table.cell>
                         <flux:table.cell align="end">
-                            @php($label = __('admin.third_party_nodes.package_is_on', ['package' => $package['label']]))
+                            @php($label = __('admin.third_party_nodes.package_is_enabled', ['package' => $package['label']]))
                             {{-- The key changes with the state, so a switch the browser flipped is drawn again from what was saved. --}}
                             <div wire:key="switch-{{ $package['name'] }}-{{ $package['enabled'] ? 'on' : 'off' }}">
                             @if ($package['manual'])
@@ -214,9 +214,9 @@ new class extends Component {
                             @elseif ($package['workflows'] === 0)
                                 <flux:switch checked wire:click="turnOff({{ \Illuminate\Support\Js::from($package['name']) }})" :aria-label="$label" data-test="package-switch" />
                             @else
-                                {{-- Goes back to on when the confirmation is cancelled. --}}
+                                {{-- Goes back to enabled when the confirmation is cancelled. --}}
                                 <flux:switch checked :aria-label="$label" data-test="package-switch"
-                                    x-on:click.prevent="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.third_party_nodes.turn_off_title', ['package' => $package['label']]), 'message' => trans_choice('admin.third_party_nodes.turn_off_message', $package['workflows'], ['count' => $package['workflows']]), 'confirm' => __('admin.third_party_nodes.turn_off'), 'danger' => true]) }}).then((ok) => ok ? $wire.turnOff({{ \Illuminate\Support\Js::from($package['name']) }}) : ($el.checked = true))" />
+                                    x-on:click.prevent="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.third_party_nodes.disable_package', ['package' => $package['label']]), 'message' => trans_choice('admin.third_party_nodes.disable_message', $package['workflows'], ['count' => $package['workflows']]), 'confirm' => __('admin.third_party_nodes.disable'), 'danger' => true]) }}).then((ok) => ok ? $wire.turnOff({{ \Illuminate\Support\Js::from($package['name']) }}) : ($el.checked = true))" />
                             @endif
                             </div>
                         </flux:table.cell>
