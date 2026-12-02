@@ -94,7 +94,7 @@ class DataPicker
     protected function executionGroup(): array
     {
         return ['label' => __('workflows.editor.run'), 'items' => [
-            ['label' => __('common.run_id'), 'path' => 'execution.id', 'type' => 'number'],
+            ['label' => __('common.run_id'), 'path' => 'execution.id', 'type' => 'string'],
             ['label' => __('workflows.editor.workflow_name'), 'path' => 'execution.workflow', 'type' => 'string'],
             ['label' => __('workflows.editor.started_at'), 'path' => 'execution.started_at', 'type' => 'string'],
             ['label' => __('workflows.editor.trigger_node_id'), 'path' => 'execution.trigger.id', 'type' => 'string'],

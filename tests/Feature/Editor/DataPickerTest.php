@@ -46,7 +46,8 @@ class DataPickerTest extends TestCase
         $this->assertContains('execution.trigger.config', $paths['Run']);
 
         $groups = app(DataPicker::class)->optionsFor($graph, 'later', Workspace::factory()->create());
-        $this->assertContains('Run ID', array_column(collect($groups)->firstWhere('label', 'Run')['items'], 'label'));
+        $runItems = collect(collect($groups)->firstWhere('label', 'Run')['items']);
+        $this->assertSame('string', $runItems->firstWhere('label', 'Run ID')['type'], 'run IDs are UUIDs');
     }
 
     public function test_offers_the_other_runs_id_after_trigger_other_workflow_in_either_mode(): void
