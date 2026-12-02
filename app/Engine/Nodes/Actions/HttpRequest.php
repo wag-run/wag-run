@@ -13,10 +13,9 @@ use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowFiles;
+use App\Support\Redirects;
 use App\Support\RunChain;
 use GuzzleHttp\Exception\RequestException;
-use GuzzleHttp\Psr7\Uri;
-use GuzzleHttp\Psr7\UriResolver;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\Response;
@@ -29,16 +28,14 @@ use RuntimeException;
  * Internal addresses are refused unless allowlisted, on every redirect hop,
  * and the connection is pinned to the address that was checked.
  *
- * Redirects are followed here rather than by Guzzle, to check each hop, so
- * this node decides what a hop gets: the authentication and the node's
- * headers go only to the host the URL names, and never over plain HTTP
- * after HTTPS. The query parameters are added to the first request only,
- * since a redirect's Location is the whole address to go to.
+ * Redirects are followed by {@see Redirects}, one hop at a time, so this
+ * node decides what a hop gets: the authentication and the node's headers
+ * go only to the host the URL names, and never over plain HTTP after HTTPS.
+ * The query parameters are added to the first request only, since a
+ * redirect's Location is the whole address to go to.
  */
 class HttpRequest extends Node
 {
-    public const MAX_REDIRECTS = 5;
-
     public const MAX_BODY_BYTES = 1_048_576;
 
     public static function type(): string
@@ -154,30 +151,10 @@ class HttpRequest extends Node
      */
     protected function send(NodeContext $context, string $method, string $url, array $options, ?string $download): NodeResult
     {
-        $originHost = strtolower((string) parse_url($url, PHP_URL_HOST));
-        $originIsSecure = strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https';
-
         try {
-            for ($hop = 0; ; $hop++) {
-                $host = strtolower((string) parse_url($url, PHP_URL_HOST));
-                $trusted = $host === $originHost && (! $originIsSecure || strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https');
-                $response = $this->request($context, $host, $trusted, $hop === 0)->send($method, $url, $options);
-
-                if (! $context->input('follow_redirects', true) || ! $response->redirect() || ! $response->header('Location')) {
-                    break;
-                }
-
-                if ($hop >= self::MAX_REDIRECTS) {
-                    return NodeResult::fail(__('nodes.http_request.too_many_redirects'), retryable: false);
-                }
-
-                $url = (string) UriResolver::resolve(new Uri($url), new Uri($response->header('Location')));
-
-                if ($response->status() === 303 || (in_array($response->status(), [301, 302], true) && $method !== 'GET' && $method !== 'HEAD')) {
-                    $method = 'GET';
-                    $options = [];
-                }
-            }
+            [$response, $url] = $context->input('follow_redirects', true)
+                ? Redirects::follow(fn (string $host, bool $trusted, bool $firstHop) => $this->request($context, $host, $trusted, $firstHop), $method, $url, $options)
+                : [$this->request($context, strtolower((string) parse_url($url, PHP_URL_HOST)))->send($method, $url, $options), $url];
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('nodes.http_request.connection_failed_message', ['message' => $e->getMessage()]));
         } catch (RequestException $e) {

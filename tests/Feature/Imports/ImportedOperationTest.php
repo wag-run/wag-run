@@ -44,7 +44,11 @@ class ImportedOperationTest extends TestCase
         {
             public function resolve(string $host): array
             {
-                return $host === 'eu.helpdesk.example.com' ? ['93.184.215.14'] : parent::resolve($host);
+                return match ($host) {
+                    'eu.helpdesk.example.com' => ['93.184.215.14'],
+                    'files.example.net' => ['93.184.215.16'],
+                    default => parent::resolve($host),
+                };
             }
         });
     }
@@ -105,6 +109,42 @@ class ImportedOperationTest extends TestCase
 
         Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/tickets?status=open' && $request->header('X-Request-Id') === ['abc']);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/tickets/12%2F34');
+    }
+
+    private function useKeyHeaderCredential(): void
+    {
+        Credential::query()->whereKey($this->settingId('helpdesk'))->sole()->update(['config' => ['header' => 'X-Api-Key', 'prefix' => '', 'token' => 'secret-key']]);
+    }
+
+    public function test_a_redirect_to_another_host_gets_no_credential_headers_or_query(): void
+    {
+        $this->useKeyHeaderCredential();
+        Http::fake([
+            'eu.helpdesk.example.com/*' => Http::response('', 302, ['Location' => 'https://files.example.net/tickets.json']),
+            'files.example.net/*' => Http::response([], 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        $execution = $this->runOperation('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/tickets?status=open'
+            && $request->header('X-Api-Key') === ['secret-key'] && $request->header('X-Request-Id') === ['abc']);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://files.example.net/tickets.json'
+            && ! $request->hasHeader('X-Api-Key') && ! $request->hasHeader('X-Request-Id'));
+    }
+
+    public function test_a_redirect_on_the_apis_own_host_keeps_the_credential_and_headers(): void
+    {
+        $this->useKeyHeaderCredential();
+        Http::fake([
+            'eu.helpdesk.example.com/api/tickets*' => Http::response('', 301, ['Location' => '/api/v2/tickets?status=open']),
+            'eu.helpdesk.example.com/api/v2/*' => Http::response([], 200, ['Content-Type' => 'application/json']),
+        ]);
+
+        $this->runOperation('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/v2/tickets?status=open'
+            && $request->header('X-Api-Key') === ['secret-key'] && $request->header('X-Request-Id') === ['abc']);
     }
 
     public function test_an_error_answer_fails_the_step_and_only_server_errors_are_retried(): void
