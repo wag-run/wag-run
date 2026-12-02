@@ -15,9 +15,19 @@ class AcmeServiceProvider extends NodePackage
         return 'acme/wag-nodes';
     }
 
+    public function label(): string
+    {
+        return 'Acme helpdesk';
+    }
+
+    public function description(): string
+    {
+        return 'Nodes for the Acme helpdesk.';
+    }
+
     public function nodes(): array
     {
-        return [Ping::class];
+        return [Ping::class, Tick::class];
     }
 
     public function credentialTypes(): array
