@@ -1,6 +1,6 @@
 # Actions
 
-Actions are the nodes that do the work after a trigger. They're grouped in the palette as **Flow**, **Data**, **Integrations**, **Storage**, **GitHub**, **Google**, **wag.run**, **AI**, **Messaging**, and **People**.
+Actions are the nodes that do the work after a trigger. They're grouped in the palette as **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. [Third-party nodes](administration.md#third-party-nodes) an admin has enabled, such as GitHub and Google, add groups of their own and are documented with their package.
 
 Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](data-and-placeholders.md).
 
@@ -383,92 +383,6 @@ Outputs: `bucket`, `key`, `url` (the file's address), and `size` (in bytes).
 Like HTTP calls, an upload can't reach a storage endpoint on a private, loopback, or link-local address, such as a MinIO server at `10.0.0.5`, unless a workspace admin lists it in the [internal-address allowlist](workspaces.md#workspace-settings).
 
 If the storage service refuses the upload, the step fails with its status and message. Server errors, rate limits, request timeouts, and connection problems are retried; other refusals, such as wrong keys or a missing bucket, are not. A bucket name that isn't 3 to 63 lowercase letters, numbers, dots, and hyphens fails the step before anything is sent.
-
-## GitHub
-
-These nodes work on a GitHub repository as a GitHub account, personal access token, or GitHub App. Each has a **GitHub connection**: a GitHub account, which you can connect right from the node with **Connect GitHub** (see [Connecting an account](workspaces.md#connecting-an-account)), or a personal access token or GitHub App (see [Other ways to connect GitHub](workspaces.md#other-ways-to-connect-github)), and a **Repository**, as `owner/name` or the repository's URL. A placeholder works in **Repository**, such as `{{ trigger.repository }}` after a [GitHub trigger](triggers.md#github).
-
-If GitHub refuses the request, the step fails with GitHub's message. Only server errors, rate limits, and request timeouts are retried.
-
-### Create issue
-
-Opens an issue. **Title** is required; **Body**, **Labels**, and **Assignees** (usernames) are optional, with labels and assignees separated by commas.
-
-Outputs: `number`, `url`, and `id`.
-
-### Comment on issue or PR
-
-Adds a **Comment** to the issue or pull request with the given **number**.
-
-Outputs: `id` and `url`.
-
-### Create release
-
-Publishes a release for **Tag**. If the tag doesn't exist yet, GitHub creates it at **Target**, a branch or commit (the default branch if empty). **Name** defaults to the tag. Turn on **Generate release notes** to have GitHub add notes from the pull requests since the last release, or **Save as a draft** or **Pre-release** as needed.
-
-Outputs: `id`, `tag`, and `url`.
-
-### Run Actions workflow
-
-Starts a GitHub Actions workflow on **Branch or tag**. **Actions workflow** is its file name, such as `deploy.yml`, and it needs a `workflow_dispatch` trigger. **Inputs** are the inputs it declares. GitHub doesn't say which run it started.
-
-Outputs: `workflow` and `ref`.
-
-## Google
-
-These nodes work with a sheet of a Google Sheets spreadsheet, as a connected Google account. Connect one right from the node with **Connect Google** (see [Connecting an account](workspaces.md#connecting-an-account)). Each has these settings:
-
-| Setting | What it does |
-|---|---|
-| **Google account** | The connected Google account to use |
-| **Spreadsheet** | The spreadsheet's URL or ID |
-| **Sheet** | The sheet's name, `Sheet1` by default |
-
-A column is named by its header in the sheet's first row, such as `Email`, or by its letter, such as `C`. A header matches ignoring case.
-
-If Google refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
-
-### Read rows from sheet
-
-Reads a sheet's rows as a list, for a [For loop](#for-loop) or a [Filter](#filter). Each row has its number in the sheet as `row`, and its values by header as `value`:
-
-```json
-[
-  { "row": 2, "value": { "Email": "ada@example.com", "Status": "" } },
-  { "row": 3, "value": { "Email": "grace@example.com", "Status": "sent" } }
-]
-```
-
-Inside a For loop over the rows, `{{ item.value.Email }}` is the row's email and `{{ item.row }}` its number. Use `item.value['First name']` for a header with a space.
-
-Empty rows are left out. Numbers and true/false values come as such, and dates as the sheet shows them. A column without a header is named by its letter, and a repeated header gets its letter added, such as `Total (D)`.
-
-| Setting | What it does |
-|---|---|
-| **Cells** | Only these cells, such as `A:D` or `A1:D100`. Leave it empty for the whole sheet. |
-| **First row is headers** | On by default. Turned off, values are named by column letter, and the first row is a row like the others. |
-| **Only rows where column** and **Equals** | Keep only the rows whose value in that column is exactly this, ignoring spaces at the ends, such as an order's ID or a person's email. With **Equals** empty, it keeps the rows where that column is empty, such as rows with no status yet. Leave the column empty to read every row. |
-
-It reads at most 10,000 rows. Narrow a bigger sheet with **Cells** or **Only rows where column**.
-
-Outputs: `rows`, `count`, and `headers`, each column's name.
-
-### Add row to sheet
-
-Adds a row after the last one in the sheet. **Values** holds one value per column, starting from the first. Values are entered as if typed, so numbers and dates are recognised.
-
-Outputs: `range`, the cells it wrote, such as `'Orders'!A5:C5`, and `rows`.
-
-### Update row in sheet
-
-Changes cells in one row of the sheet, such as writing a status back to the row a run came from. **Find the row by** is either:
-
-- **Its row number**: **Row number**, such as `{{ item.row }}` inside a For loop over [Read rows from sheet](#read-rows-from-sheet), or `{{ trigger.row }}` from [New row in sheet](triggers.md#new-row-in-sheet).
-- **A value in a column**: **Where column** and **Equals** find the row, such as the row whose `Order` is `{{ trigger.order_id }}`. Every row that matches is changed, and when none does, nothing is and the step still succeeds with `rows` at 0.
-
-**New values** pairs a column with the value to put in it, such as `Status` and `sent`. Columns left out keep their values. Values are entered as if typed.
-
-Outputs: `rows`, how many rows changed, and `row_numbers`.
 
 ## wag.run
 

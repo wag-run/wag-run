@@ -84,13 +84,13 @@ Until email is set up, outgoing mail isn't sent, and at the default `LOG_LEVEL` 
 
 ## Connecting GitHub and Google
 
-Workspaces connect GitHub and Google accounts through OAuth, for the [GitHub](triggers.md#github) and [Google](actions.md#google) nodes. An OAuth app is tied to one install, because the provider sends people back to that install's address. Google needs one before anyone can connect: until it's set up, the **Add credential** form and the Google nodes say which settings are missing instead of showing a **Connect** button. For GitHub, it's optional (see below).
+Workspaces connect GitHub and Google accounts through OAuth, for the [GitHub and Google nodes](https://github.com/wag-run/managed-nodes), which ship with wag.run and are enabled under [Third-party nodes](administration.md#third-party-nodes). An OAuth app is tied to one install, because the provider sends people back to that install's address. Google needs one before anyone can connect: until it's set up, the **Add credential** form and the Google nodes say which settings are missing instead of showing a **Connect** button. For GitHub, it's optional (see below).
 
 The provider only sends people's browsers back to wag.run, so connecting works even when the install isn't reachable from the internet, such as on a private network.
 
 ### GitHub
 
-Setting up an install-wide GitHub **OAuth App** lets anyone in a workspace connect their GitHub account in one click, without any GitHub details of their own. It's optional: workspaces can also use a personal access token, a GitHub App, or a GitHub setting with its own OAuth app. See [Other ways to connect GitHub](workspaces.md#other-ways-to-connect-github).
+Setting up an install-wide GitHub **OAuth App** lets anyone in a workspace connect their GitHub account in one click, without any GitHub details of their own. It's optional: workspaces can also use a personal access token, a GitHub App, or a GitHub setting with its own OAuth app. See [Other ways to connect GitHub](https://github.com/wag-run/managed-nodes#other-ways-to-connect-github).
 
 1. Open the form for a new OAuth App. Create it under your GitHub organization, so it doesn't depend on one person's account: the organization's **Settings → Developer settings → OAuth Apps → New OAuth App**. Or, under your own account, your avatar → **Settings → Developer settings → OAuth Apps → New OAuth App**.
 2. Fill it in:

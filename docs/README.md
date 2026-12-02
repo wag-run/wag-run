@@ -8,8 +8,8 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 |---|---|
 | [Getting started](getting-started.md) | Signing in, finding your way around, and building, testing, and publishing your first workflow |
 | [The workflow editor](editor.md) | The canvas, connecting nodes, the settings panel, sticky notes, drafts and versions, workflow settings, import and export |
-| [Triggers](triggers.md) | Manual, webhook, schedule, form, GitHub, and Google Sheets triggers |
-| [Actions](actions.md) | Every action node: flow, data, integrations, storage, GitHub, Google, wag.run, AI, messaging, and people |
+| [Triggers](triggers.md) | Manual, webhook, schedule, and form triggers |
+| [Actions](actions.md) | Every built-in action node: flow, data, integrations, storage, wag.run, AI, messaging, and people |
 | [Files](files.md) | Files that runs receive, make, and pass between nodes: uploads, downloads, attachments, and how long they're kept |
 | [Data and placeholders](data-and-placeholders.md) | Using earlier outputs, the data picker, `{{ }}` expressions, and helper functions |
 | [Chat webhooks](chat-webhooks.md) | Getting an incoming webhook from Slack, Mattermost, Microsoft Teams, Discord, and Google Chat for the Chat message action |
@@ -26,8 +26,8 @@ wag.run is a workflow automation app for teams. You build a workflow on a visual
 ## What you can do with it
 
 - **Build visually.** Drag nodes onto a canvas and draw connections between them. Each node's outputs can be used by the nodes after it, through a data picker or `{{ }}` placeholders.
-- **Start workflows many ways.** Run one by hand, call it from another system with a webhook or the API, run it on a schedule, let people start it by filling in a form, or start it on a new GitHub tag, release, or failed Actions run.
-- **Call other systems.** Make HTTP requests, work with GitHub issues, releases, and Actions, read, add, and update rows in Google Sheets, send email, post to Slack, Teams, Discord, or Google Chat, send in-app notifications, call an LLM, or start another workflow.
+- **Start workflows many ways.** Run one by hand, call it from another system with a webhook or the API, run it on a schedule, let people start it by filling in a form, or start it from another app's events with [third-party nodes](administration.md#third-party-nodes), such as a new GitHub release or Google Sheets row.
+- **Call other systems.** Make HTTP requests, work with GitHub and Google Sheets through their node packages, send email, post to Slack, Teams, Discord, or Google Chat, send in-app notifications, call an LLM, or start another workflow.
 - **Add logic.** Branch on a condition, switch on a value, loop over or filter a list, wait, merge parallel branches, or end a run early.
 - **Remember things.** Keep typed values in workflow variables for the length of a run, to total or collect as it goes, and in the workspace data store between runs, to share a setting, skip what you've already handled, pick up where the last run stopped, or count in a row.
 - **Bring people in.** Approvals pause a run until enough approvers say yes. Tasks pause it until someone fills in a form.
