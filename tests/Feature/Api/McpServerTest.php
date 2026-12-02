@@ -5,12 +5,19 @@ namespace Tests\Feature\Api;
 use App\Enums\WorkspaceRole;
 use App\Mcp\Servers\WorkflowServer;
 use App\Mcp\Tools\CancelRun;
+use App\Mcp\Tools\CreateWorkflow;
+use App\Mcp\Tools\GetNodeCatalog;
 use App\Mcp\Tools\GetRun;
 use App\Mcp\Tools\GetWorkflow;
+use App\Mcp\Tools\GetWorkspaceOptions;
 use App\Mcp\Tools\ListRuns;
 use App\Mcp\Tools\ListWorkflows;
 use App\Mcp\Tools\ListWorkspaces;
 use App\Mcp\Tools\StartRun;
+use App\Mcp\Tools\TestDraft;
+use App\Mcp\Tools\UpdateDraft;
+use App\Models\AuditLog;
+use App\Models\Credential;
 use App\Models\Execution;
 use App\Models\User;
 use App\Models\Workflow;
@@ -121,6 +128,162 @@ class McpServerTest extends TestCase
         $server->tool(ListRuns::class, ['workspace' => $this->workspace->slug])->assertOk();
         $server->tool(StartRun::class, ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'input' => ['order' => 1]])
             ->assertHasErrors(['This token doesn\'t have the runs:write scope.']);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function definition(): array
+    {
+        return [
+            'format' => 'wag.run/workflow',
+            'version' => 1,
+            'name' => 'Invoice approval',
+            'description' => 'Asks finance to approve an invoice.',
+            'concurrency' => 'skip',
+            'graph' => $this->graph(['start' => 'core.manual_trigger', 'wait' => 'pause'], ['start->wait']),
+        ];
+    }
+
+    public function test_the_catalog_lists_node_types_briefly_and_describes_the_ones_asked_for(): void
+    {
+        $server = WorkflowServer::actingAs($this->member(WorkspaceRole::Viewer));
+
+        $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug])
+            ->assertOk()->assertSee(['"type":"core.approval"', '"kind":"trigger"'])->assertDontSee(['"inputs"', 'core.note']);
+        $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['core.approval']])
+            ->assertOk()->assertSee(['"inputs":[', '"name":"approvers"', '"ports":["approved","rejected"'])->assertDontSee('core.manual_trigger');
+        $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['core.nope']])
+            ->assertHasErrors(['This workspace has no node type named: core.nope.']);
+    }
+
+    public function test_workspace_options_name_people_authentication_settings_and_secret_keys_without_values(): void
+    {
+        $user = $this->member(WorkspaceRole::Viewer);
+        $credential = $this->workspace->credentials()->forceCreate(['type' => 'bearer', 'description' => 'Helpdesk', 'config' => ['token' => 'tok-very-secret']]);
+        $this->workspace->secrets()->create(['key' => 'HELPDESK_TOKEN', 'value' => 'shh-very-secret', 'description' => 'For the helpdesk']);
+
+        WorkflowServer::actingAs($user)->tool(GetWorkspaceOptions::class, ['workspace' => $this->workspace->slug])
+            ->assertOk()
+            ->assertSee(['"email":"'.$user->email.'"', '"role":"viewer"', '"id":"'.$credential->id.'"', '"description":"Helpdesk"', '"key":"HELPDESK_TOKEN"'])
+            ->assertDontSee(['tok-very-secret', 'shh-very-secret']);
+    }
+
+    public function test_creates_a_workflow_as_an_unpublished_draft_and_lists_its_problems(): void
+    {
+        $user = $this->member();
+        $definition = $this->definition();
+        $definition['graph']['nodes'][] = ['id' => 'mystery', 'type' => 'core.nope', 'name' => 'Mystery'];
+
+        WorkflowServer::actingAs($user)->tool(CreateWorkflow::class, ['workspace' => $this->workspace->slug, 'definition' => $definition])
+            ->assertOk()
+            ->assertSee(['"name":"Invoice approval"', '"published_version":null', '"draft_revision":', '"definition":{', '"problems":[', 'unknown type [core.nope]']);
+
+        $workflow = $this->workspace->workflows()->where('name', 'Invoice approval')->sole();
+        $this->assertNull($workflow->published_version_id);
+        $this->assertSame($user->id, $workflow->owner_id);
+        $this->assertSame('skip', $workflow->concurrency->value);
+        $this->assertTrue($workflow->draft()->has('wait'));
+        $this->assertTrue(AuditLog::query()->where('action', 'workflow.imported')->where('user_id', $user->id)->exists());
+    }
+
+    public function test_a_created_workflow_leaves_out_authentication_settings_of_another_workspace(): void
+    {
+        $elsewhere = Credential::factory()->create();
+        $definition = $this->definition();
+        $definition['graph']['nodes'][] = ['id' => 'call', 'type' => 'core.http_request', 'name' => 'Call', 'config' => ['url' => 'https://example.com', 'credential' => $elsewhere->id]];
+
+        WorkflowServer::actingAs($this->member())->tool(CreateWorkflow::class, ['workspace' => $this->workspace->slug, 'definition' => $definition])->assertOk();
+
+        $this->assertArrayNotHasKey('credential', $this->workspace->workflows()->where('name', 'Invoice approval')->sole()->draft()->node('call')->config);
+    }
+
+    public function test_updates_a_draft_without_publishing_it(): void
+    {
+        $server = WorkflowServer::actingAs($this->member());
+        $graph = $this->graph(['start' => 'core.manual_trigger', 'wait' => 'pause', 'again' => 'pause'], ['start->wait', 'wait->again']);
+
+        $server->tool(UpdateDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'revision' => $this->workflow->draft_revision, 'graph' => $graph])
+            ->assertOk()->assertSee(['"published_version":1', '"draft_revision":'.($this->workflow->draft_revision + 1), '"id":"again"', '"problems":[]']);
+
+        $this->workflow->refresh();
+        $this->assertTrue($this->workflow->draft()->has('again'));
+        $this->assertFalse($this->workflow->publishedVersion->toGraph()->has('again'));
+        $this->assertSame(1, $this->workflow->versions()->count());
+    }
+
+    public function test_an_update_on_top_of_an_old_revision_saves_nothing(): void
+    {
+        $server = WorkflowServer::actingAs($this->member());
+        $stale = $this->workflow->draft_revision;
+        $this->workflow->forceFill(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])])->save();
+
+        $server->tool(UpdateDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'revision' => $stale, 'graph' => $this->graph(['start' => 'core.manual_trigger', 'mine' => 'pause'])])
+            ->assertHasErrors([__('api.draft_changed')]);
+        $server->tool(UpdateDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'revision' => $stale + 1, 'graph' => ['name' => 'no nodes']])
+            ->assertHasErrors(['The file has no workflow graph.']);
+
+        $this->assertFalse($this->workflow->refresh()->draft()->has('mine'));
+    }
+
+    public function test_changing_workflows_needs_the_editor_role_and_the_write_scope(): void
+    {
+        $viewer = WorkflowServer::actingAs($this->member(WorkspaceRole::Viewer));
+        $viewer->tool(CreateWorkflow::class, ['workspace' => $this->workspace->slug, 'definition' => $this->definition()])
+            ->assertHasErrors(['Your role in this workspace doesn\'t allow this.']);
+        $viewer->tool(UpdateDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'revision' => $this->workflow->draft_revision, 'graph' => $this->graph(['start' => 'core.manual_trigger'])])
+            ->assertHasErrors(['Your role in this workspace doesn\'t allow this.']);
+
+        $reader = WorkflowServer::actingAs($this->member(scopes: [WorkflowApi::SCOPE_WORKFLOWS_READ]));
+        $reader->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug])->assertOk();
+        $reader->tool(CreateWorkflow::class, ['workspace' => $this->workspace->slug, 'definition' => $this->definition()])
+            ->assertHasErrors(['This token doesn\'t have the workflows:write scope.']);
+
+        $this->assertSame(1, $this->workspace->workflows()->count());
+    }
+
+    public function test_tests_a_draft_that_was_never_published(): void
+    {
+        $user = $this->member();
+        $server = WorkflowServer::actingAs($user);
+        $server->tool(CreateWorkflow::class, ['workspace' => $this->workspace->slug, 'definition' => [
+            ...$this->definition(),
+            'graph' => $this->graph(['start' => ['core.manual_trigger', ['fields' => [['name' => 'order', 'label' => 'Order', 'type' => 'number', 'required' => true]]]], 'wait' => 'pause'], ['start->wait']),
+        ]])->assertOk();
+        $workflow = $this->workspace->workflows()->where('name', 'Invoice approval')->sole();
+
+        $server->tool(TestDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $workflow->id])
+            ->assertHasErrors(['The Order field is required.']);
+        $server->tool(TestDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $workflow->id, 'input' => ['order' => 7]])
+            ->assertOk()->assertSee(['"status":"waiting"', '"is_test":true', '"order":7']);
+
+        $run = $workflow->executions()->sole();
+        $this->assertTrue($run->version->is_draft);
+        $this->assertSame($user->id, $run->triggered_by);
+        $this->assertNull($workflow->refresh()->published_version_id);
+    }
+
+    public function test_a_draft_without_a_manual_trigger_is_tested_with_sample_data(): void
+    {
+        $this->workflow->forceFill(['draft_graph' => $this->graph(['hook' => 'core.webhook_trigger', 'wait' => 'pause'], ['hook->wait'])])->save();
+
+        WorkflowServer::actingAs($this->member())
+            ->tool(TestDraft::class, ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'payload' => ['body' => ['ticket' => 41]]])
+            ->assertOk()->assertSee('"ticket":41');
+
+        $this->assertTrue($this->workflow->executions()->sole()->version->is_draft);
+    }
+
+    public function test_a_draft_with_problems_or_a_person_who_cant_edit_starts_no_test(): void
+    {
+        $this->workflow->forceFill(['draft_graph' => $this->graph(['start' => 'core.manual_trigger', 'mystery' => 'core.nope'], ['start->mystery'])])->save();
+        $arguments = ['workspace' => $this->workspace->slug, 'workflow' => $this->workflow->id, 'input' => ['order' => 1]];
+
+        WorkflowServer::actingAs($this->member())->tool(TestDraft::class, $arguments)->assertHasErrors(['Node "mystery" has an unknown type [core.nope].']);
+        WorkflowServer::actingAs($this->member(WorkspaceRole::Viewer))->tool(TestDraft::class, $arguments)->assertHasErrors(['Your role in this workspace doesn\'t allow this.']);
+        WorkflowServer::actingAs($this->member(scopes: [WorkflowApi::SCOPE_WORKFLOWS_WRITE]))->tool(TestDraft::class, $arguments)->assertHasErrors(['This token doesn\'t have the runs:write scope.']);
+
+        $this->assertSame(0, $this->workflow->executions()->count());
     }
 
     public function test_clients_can_register_ten_times_a_minute(): void
