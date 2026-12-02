@@ -28,8 +28,10 @@ FROM base AS vendor
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 RUN apk add --no-cache git unzip
 
-COPY composer.json composer.lock ./
-RUN composer install --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
+# No lock file is kept, so each build resolves the newest versions that
+# composer.json allows.
+COPY composer.json ./
+RUN composer update --no-dev --no-scripts --no-autoloader --prefer-dist --no-interaction --no-progress
 
 COPY . .
 RUN composer install --no-dev --classmap-authoritative --no-interaction --no-progress

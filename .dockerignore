@@ -18,6 +18,8 @@ auth.json
 
 node_modules
 vendor
+# Builds resolve their own versions, not a lock file left in a checkout.
+composer.lock
 public/build
 public/hot
 public/storage

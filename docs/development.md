@@ -34,7 +34,7 @@ php artisan boost:update
 
 **Run this as part of every new setup.** wag.run uses [Laravel Boost](https://github.com/laravel/boost) to give AI coding agents its guidelines and skills. The setup is committed in `boost.json`, `AGENTS.md`, `.mcp.json` and `.ai/rules`, but the skills themselves are not: `boost:update` generates them into `.claude/skills` from the packages installed in `vendor/`, so they always match the versions you have. `.claude` is ignored by Git.
 
-Run it again after `composer update`, or whenever you pull changes to `composer.lock` or `boost.json`, so the skills and `AGENTS.md` stay current.
+Run it again after `composer update`, or whenever you pull changes to `composer.json` or `boost.json`, so the skills and `AGENTS.md` stay current.
 
 The `.ai/skills` folder is for overrides only. Boost treats anything in it as a project-specific skill and copies it over the generated one with the same name, so don't move or copy Boost's generated skills into it. Add a folder there only when you want to replace or add a skill on purpose.
 
@@ -113,21 +113,11 @@ For a package that is already in `composer.json`, leave out the `require` entry 
 
 ### Pulling changes while a local package is installed
 
-Installing a local package changes your copy of `composer.lock`. Don't commit that change. Before you pull, put the lock file back, then install your package again:
+wag.run doesn't keep a `composer.lock` in Git, so pulling changes never conflicts with your local package. After you pull, update everything so you get what the pull changed and keep your package installed:
 
 ```bash
-git checkout composer.lock
+composer update
 ```
-
-```bash
-git pull
-```
-
-```bash
-composer update acme/wag-nodes
-```
-
-The last command also installs whatever the pull changed. Running `composer install` instead stops with "Required package is not present in the lock file".
 
 ### Removing a local package
 
