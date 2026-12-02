@@ -75,7 +75,7 @@ class WebhookController extends Controller
         $execution = $engine->start($trigger->workflow, $payload, triggerType: 'webhook', triggerNodeId: $trigger->node_id, startedBy: RunChain::from($request));
 
         if (($execution->error['code'] ?? null) === Engine::RUN_LIMIT_REACHED) {
-            return response()->json(['run_id' => $execution->id, 'status' => $execution->status->value, 'message' => $execution->error['message']], 429, ['Retry-After' => '60']);
+            return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value, 'message' => $execution->error['message']], 429, ['Retry-After' => '60']);
         }
 
         if (! WebhookTrigger::waitsForResponse($config) || $execution->status === ExecutionStatus::Skipped) {
@@ -100,7 +100,7 @@ class WebhookController extends Controller
      */
     protected function accepted(Execution $execution): JsonResponse
     {
-        return response()->json(['run_id' => $execution->id, 'status' => $execution->status->value], 202);
+        return response()->json(['execution_id' => $execution->id, 'status' => $execution->status->value], 202);
     }
 
     /**

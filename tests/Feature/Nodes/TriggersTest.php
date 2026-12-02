@@ -74,7 +74,7 @@ class TriggersTest extends TestCase
         $response = $this->postJson(route('webhooks.receive', $trigger->key).'?source=shop', ['order_id' => 991], ['Authorization' => 'Bearer hidden']);
 
         $execution = Execution::sole();
-        $response->assertAccepted()->assertJson(['run_id' => $execution->id]);
+        $response->assertAccepted()->assertJson(['execution_id' => $execution->id]);
         $this->assertSame('webhook', $execution->trigger_type);
         $this->assertSame(['order_id' => 991], $execution->input['body']);
         $this->assertSame(['source' => 'shop'], $execution->input['query']);
