@@ -91,7 +91,6 @@ class ChatMessage extends Node
         try {
             $response = Http::guarded($context->workspace())
                 ->timeout(30)
-                ->withOptions(['allow_redirects' => false])
                 ->post($url, $this->payload($service, $message));
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('nodes.chat_message.could_not_reach', ['message' => $e->getMessage()]));

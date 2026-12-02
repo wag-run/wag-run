@@ -48,8 +48,7 @@ final class Investbrain
             ->baseUrl($url.'/api')
             ->withToken(trim((string) ($credential->config['token'] ?? '')))
             ->acceptJson()
-            ->timeout(30)
-            ->withOptions(['allow_redirects' => false]);
+            ->timeout(30);
     }
 
     /**
@@ -134,10 +133,6 @@ final class Investbrain
 
     public static function failure(Response $response): string
     {
-        if ($response->redirect()) {
-            return __('nodes.investbrain.redirected', ['status' => $response->status(), 'location' => $response->header('Location')]);
-        }
-
         return __('nodes.investbrain.answered', ['status' => $response->status(), 'message' => $response->json('message') ?? Str::limit(trim($response->body()), 300)]);
     }
 }

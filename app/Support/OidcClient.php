@@ -117,7 +117,7 @@ class OidcClient
         $tokenEndpoint = (string) $document['token_endpoint'];
 
         try {
-            $response = $this->request($tokenEndpoint)->asForm()
+            $response = $this->request($tokenEndpoint)->withoutRedirecting()->asForm()
                 ->withBasicAuth(rawurlencode($provider->client_id), rawurlencode($provider->client_secret))
                 ->post($tokenEndpoint, [
                     'grant_type' => 'authorization_code',
@@ -215,11 +215,11 @@ class OidcClient
     }
 
     /**
-     * A request to one of the provider's endpoints. On the hosted version the
-     * URL must not reach an internal address: the connection is pinned to the
-     * address that was checked, and redirects aren't followed, so neither DNS
-     * nor a redirect can send it somewhere else. A self-hosted install often
-     * runs its provider on its own network, so it isn't checked.
+     * A request to one of the provider's endpoints. On the hosted version
+     * neither the URL nor any redirect from it may reach an internal address,
+     * and each connection is pinned to the address that was checked, so DNS
+     * can't send it somewhere else. A self-hosted install often runs its
+     * provider on its own network, so it isn't checked.
      *
      * Sending a checked request throws a RuntimeException when the URL
      * doesn't reach a public address.
@@ -228,7 +228,7 @@ class OidcClient
     {
         $request = Http::timeout(10)->acceptJson();
 
-        return config('app.self_hosted') ? $request : $request->guarded()->withOptions(['allow_redirects' => false]);
+        return config('app.self_hosted') ? $request : $request->guarded();
     }
 
     protected static function notOnTheInternet(string $url): RuntimeException

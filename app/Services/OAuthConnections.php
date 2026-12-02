@@ -305,7 +305,7 @@ class OAuthConnections
         $request = Http::asForm()->acceptJson()->timeout(30);
 
         if ($type->hasUserUrls()) {
-            $request->guarded($credential->workspace)->withOptions(['allow_redirects' => false]);
+            $request->guarded($credential->workspace)->withoutRedirecting();
         }
 
         try {

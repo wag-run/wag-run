@@ -108,8 +108,7 @@ abstract class WagRunAction extends Node
 
         $request = Http::withToken(trim((string) ($credential->config['token'] ?? '')))
             ->acceptJson()
-            ->timeout(30)
-            ->withOptions(['allow_redirects' => false]);
+            ->timeout(30);
 
         $url = rtrim(trim((string) ($credential->config['url'] ?? '')), '/');
 

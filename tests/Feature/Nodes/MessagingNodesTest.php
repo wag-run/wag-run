@@ -214,6 +214,39 @@ class MessagingNodesTest extends TestCase
         Http::assertNothingSent();
     }
 
+    public function test_chat_message_follows_a_redirect(): void
+    {
+        $this->fakeChatHost();
+        Http::fake([
+            'hooks.example.com/services/*' => Http::response('', 308, ['Location' => 'https://hooks.example.com/v2/hook']),
+            'hooks.example.com/v2/*' => Http::response('ok'),
+        ]);
+        $workspace = Workspace::factory()->create();
+        Credential::factory()->for($workspace)->chatWebhook()->create(['id' => $this->settingId('ops'), 'description' => 'ops']);
+
+        $execution = $this->runChatMessage($workspace, 'Hello');
+
+        Http::assertSent(fn ($request) => $request->method() === 'POST' && $request->url() === 'https://hooks.example.com/v2/hook');
+        $this->assertSame(200, $this->stepFor($execution, 'chat')->output['status']);
+    }
+
+    public function test_chat_message_refuses_a_redirect_to_an_internal_address(): void
+    {
+        $this->fakeChatHost();
+        Http::fake([
+            'hooks.example.com/*' => Http::response('', 307, ['Location' => 'http://127.0.0.1/admin']),
+            '127.0.0.1/*' => Http::response('ok'),
+        ]);
+        $workspace = Workspace::factory()->create();
+        Credential::factory()->for($workspace)->chatWebhook()->create(['id' => $this->settingId('ops'), 'description' => 'ops']);
+
+        $execution = $this->runChatMessage($workspace, 'Hello');
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringContainsString('internal address 127.0.0.1', $execution->error['message']);
+        Http::assertNotSent(fn ($request) => str_contains($request->url(), '127.0.0.1'));
+    }
+
     public function test_chat_message_fails_when_the_chat_webhook_is_missing(): void
     {
         Http::fake();
