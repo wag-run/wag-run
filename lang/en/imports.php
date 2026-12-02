@@ -26,4 +26,7 @@ return [
     'invalid_json' => 'The :field isn\'t valid JSON.',
     'answered' => 'The API answered :status :reason.',
     'connection_failed' => 'Couldn\'t reach the API: :message',
+    'url_invalid' => 'Give an http or https address.',
+    'url_unreachable' => 'Couldn\'t fetch the file: :message',
+    'url_answered' => 'Fetching the file got :status.',
 ];

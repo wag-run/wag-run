@@ -6,10 +6,13 @@ use App\Engine\Nodes\ImportedOperation;
 use App\Models\ApiImport;
 use App\Models\ApiOperation;
 use App\Models\Organization;
+use App\Models\Workflow;
 use App\Support\OpenApi\OpenApiReader;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
+use Throwable;
 
 /**
  * The APIs organizations imported from OpenAPI files, and the nodes their
@@ -21,34 +24,127 @@ class ImportedApis
     public function __construct(protected OpenApiReader $reader) {}
 
     /**
-     * Import an OpenAPI file for an organization, with every operation enabled.
+     * Import an OpenAPI file for an organization.
      *
+     * @param  list<string>|null  $enabled  the keys of the operations to offer as nodes, or null for all of them
      * @return array{import: ApiImport, warnings: list<string>}
      *
      * @throws InvalidArgumentException when the file can't be imported
      */
-    public function import(Organization $organization, string $document, ?string $name = null): array
+    public function import(Organization $organization, string $document, ?string $name = null, ?string $baseUrl = null, ?array $enabled = null): array
     {
         $api = $this->reader->read($document);
         $name = trim((string) $name) ?: $api['name'];
 
-        $import = DB::transaction(function () use ($organization, $api, $name) {
+        $import = DB::transaction(function () use ($organization, $api, $name, $baseUrl, $enabled) {
             $import = ApiImport::query()->create([
                 'organization_id' => $organization->id,
                 'name' => $name,
                 'slug' => $this->freeSlug($name),
-                'base_url' => $api['base_url'],
+                'base_url' => rtrim(trim((string) $baseUrl), '/') ?: $api['base_url'],
                 'auth' => $api['auth'],
             ]);
 
             foreach ($api['operations'] as $operation) {
-                $import->operations()->create($operation);
+                $import->operations()->create([...$operation, 'enabled' => $enabled === null || in_array($operation['key'], $enabled, true)]);
             }
 
             return $import;
         });
 
         return ['import' => $import, 'warnings' => $api['warnings']];
+    }
+
+    /**
+     * An OpenAPI file from an address, fetched as any workflow request is,
+     * so it can't reach the install's own network.
+     *
+     * @throws InvalidArgumentException when it can't be fetched
+     */
+    public function fetch(string $url): string
+    {
+        if (! preg_match('#^https?://#i', $url)) {
+            throw new InvalidArgumentException(__('imports.url_invalid'));
+        }
+
+        try {
+            $response = Http::guarded()->timeout(15)->withOptions(['stream' => false])->get($url);
+        } catch (Throwable $e) {
+            throw new InvalidArgumentException(__('imports.url_unreachable', ['message' => $e->getPrevious()?->getMessage() ?? $e->getMessage()]), previous: $e);
+        }
+
+        if (! $response->successful()) {
+            throw new InvalidArgumentException(__('imports.url_answered', ['status' => $response->status()]));
+        }
+
+        return $response->body();
+    }
+
+    /**
+     * The organization's workflows that use each import's operations, in
+     * their draft or their published version, by import ID.
+     *
+     * @return array<int, list<Workflow>>
+     */
+    public function workflowsUsing(Organization $organization): array
+    {
+        $slugs = $organization->apiImports()->pluck('id', 'slug')->all();
+        $usage = array_fill_keys(array_values($slugs), []);
+
+        if ($slugs === []) {
+            return $usage;
+        }
+
+        $workflows = Workflow::query()
+            ->whereIn('workspace_id', $organization->workspaces()->select('id'))
+            ->with('publishedVersion', 'workspace')
+            ->orderBy('name')
+            ->get();
+
+        foreach ($workflows as $workflow) {
+            $used = [];
+
+            foreach (array_filter([$workflow->draft(), $workflow->publishedVersion?->toGraph()]) as $graph) {
+                foreach ($graph->nodes as $node) {
+                    if ($this->isImportedType($node->type)) {
+                        $slug = explode('.', substr($node->type, strlen(ApiOperation::TYPE_PREFIX)), 2)[0];
+
+                        if (isset($slugs[$slug])) {
+                            $used[$slugs[$slug]] = true;
+                        }
+                    }
+                }
+            }
+
+            foreach (array_keys($used) as $id) {
+                $usage[$id][] = $workflow;
+            }
+        }
+
+        return $usage;
+    }
+
+    /**
+     * The nodes an organization's imported operations offer, by type.
+     *
+     * @return array<string, ImportedOperation>
+     */
+    public function nodesFor(Organization $organization): array
+    {
+        $nodes = [];
+
+        $operations = ApiOperation::query()
+            ->with('import')
+            ->where('enabled', true)
+            ->whereHas('import', fn ($query) => $query->where('organization_id', $organization->id))
+            ->orderBy('id')
+            ->get();
+
+        foreach ($operations as $operation) {
+            $nodes[$operation->nodeType()] = new ImportedOperation($operation);
+        }
+
+        return $nodes;
     }
 
     /**
@@ -109,6 +205,26 @@ class ImportedApis
      */
     public function availableTo(string $type, Organization $organization): bool
     {
-        return ! $this->isImportedType($type) || $this->operation($type)?->import->organization_id === $organization->id;
+        return $this->unavailableBecause($type, $organization) === null;
+    }
+
+    /**
+     * Why an organization may not use a node type: "unknown" when it isn't
+     * one of its imported operations, "disabled" when it is but isn't
+     * offered, or null when it may.
+     */
+    public function unavailableBecause(string $type, Organization $organization): ?string
+    {
+        if (! $this->isImportedType($type)) {
+            return null;
+        }
+
+        $operation = $this->operation($type);
+
+        return match (true) {
+            $operation === null || $operation->import->organization_id !== $organization->id => 'unknown',
+            ! $operation->enabled => 'disabled',
+            default => null,
+        };
     }
 }

@@ -202,6 +202,7 @@ return [
         'only_actions_can_change_their_id' => 'Only actions can change their ID. A trigger\'s ID is tied to its published URL, schedule, or subscription.',
         'node_id_id_must_start' => 'Node id [:id] must start with a letter or underscore and use only letters, numbers, and underscores, so templates can reference it.',
         'node_name_has_an_unknown' => 'Node ":name" has an unknown type [:type].',
+        'node_name_operation_disabled' => 'Node ":name" uses an imported API operation that is turned off.',
         'node_name_package_disabled' => 'Node ":name" comes from the package :package, which is disabled for this organization.',
         'node_name_has_no_error' => 'Node ":name" has no error output.',
         'node_name_has_no_output' => 'Node ":name" has no output named ":port".',

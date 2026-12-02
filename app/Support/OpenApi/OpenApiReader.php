@@ -347,7 +347,7 @@ class OpenApiReader
         $type = $this->schemaType($schema);
         $input = [
             'name' => $this->uniqueName($param, $inputs, $in),
-            'label' => Str::limit($param, 100),
+            'label' => Str::limit($in === 'header' ? $param : Str::ucfirst(Str::lower(Str::headline($param))), 100),
             'in' => $in,
             'param' => $param,
             'type' => match (true) {
