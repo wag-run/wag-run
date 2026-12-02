@@ -100,7 +100,7 @@ What a placeholder can read:
 | `vars.<name>` | One of the workflow's variables, as it is in this run when the step runs |
 | `store.<key>` | An entry of the workspace's data store, as it is when the step runs |
 | `secrets.<key>` | A workspace secret. Its value is masked in run logs, but the step that uses it gets the real value. |
-| `run` | The run's `id`, `workflow` name, `trigger_type`, and `started_at`, and `trigger`, the `id`, `type`, and `config` of the trigger that started it |
+| `execution` | The run's `id`, `workflow` name, `trigger_type`, and `started_at`, and `trigger`, the `id`, `type`, and `config` of the trigger that started it |
 | `item`, `loop` | Inside a For loop: the current item, and its `index` and `count`. Inside a While loop: `loop.index` and `loop.previous`. |
 | `error` | On a node reached through an **on error** connection: what went wrong |
 

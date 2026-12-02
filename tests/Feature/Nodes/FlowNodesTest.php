@@ -366,7 +366,7 @@ class FlowNodesTest extends TestCase
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
         $this->assertSame(ExecutionStatus::Waiting, $childRun->status);
         $this->assertNull($childRun->parent_step_id);
-        $this->assertSame($childRun->id, $this->stepFor($execution, 'call')->output['run_id']);
+        $this->assertSame($childRun->id, $this->stepFor($execution, 'call')->output['execution_id']);
     }
 
     public function test_trigger_other_workflow_fails_when_a_required_input_of_its_trigger_is_missing(): void

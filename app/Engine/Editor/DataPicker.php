@@ -62,7 +62,7 @@ class DataPicker
             $groups[] = ['label' => __('common.data_store'), 'items' => $entries];
         }
 
-        $groups[] = $this->runGroup();
+        $groups[] = $this->executionGroup();
 
         return $this->withTextLabels($groups);
     }
@@ -91,15 +91,15 @@ class DataPicker
     /**
      * @return array{label: mixed, items: list<array{label: mixed, path: string, type: string}>}
      */
-    protected function runGroup(): array
+    protected function executionGroup(): array
     {
         return ['label' => __('workflows.editor.run'), 'items' => [
-            ['label' => __('common.run_id'), 'path' => 'run.id', 'type' => 'number'],
-            ['label' => __('workflows.editor.workflow_name'), 'path' => 'run.workflow', 'type' => 'string'],
-            ['label' => __('workflows.editor.started_at'), 'path' => 'run.started_at', 'type' => 'string'],
-            ['label' => __('workflows.editor.trigger_node_id'), 'path' => 'run.trigger.id', 'type' => 'string'],
-            ['label' => __('workflows.editor.trigger_node_type'), 'path' => 'run.trigger.type', 'type' => 'string'],
-            ['label' => __('workflows.editor.trigger_settings'), 'path' => 'run.trigger.config', 'type' => 'object'],
+            ['label' => __('common.run_id'), 'path' => 'execution.id', 'type' => 'number'],
+            ['label' => __('workflows.editor.workflow_name'), 'path' => 'execution.workflow', 'type' => 'string'],
+            ['label' => __('workflows.editor.started_at'), 'path' => 'execution.started_at', 'type' => 'string'],
+            ['label' => __('workflows.editor.trigger_node_id'), 'path' => 'execution.trigger.id', 'type' => 'string'],
+            ['label' => __('workflows.editor.trigger_node_type'), 'path' => 'execution.trigger.type', 'type' => 'string'],
+            ['label' => __('workflows.editor.trigger_settings'), 'path' => 'execution.trigger.config', 'type' => 'object'],
         ]];
     }
 
@@ -189,7 +189,7 @@ class DataPicker
             $groups[] = ['label' => __('common.secrets'), 'items' => $secrets];
         }
 
-        $groups[] = $this->runGroup();
+        $groups[] = $this->executionGroup();
 
         return $groups;
     }

@@ -352,7 +352,7 @@ new class extends Component {
 
     public function render()
     {
-        return $this->view()->title(__('common.run_id', ['id' => \App\Models\Execution::reference($this->execution->id)]).' · '.$this->execution->workflow->name);
+        return $this->view()->title(__('common.run_number', ['id' => \App\Models\Execution::reference($this->execution->id)]).' · '.$this->execution->workflow->name);
     }
 }; ?>
 
@@ -361,7 +361,7 @@ new class extends Component {
     <div class="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:button size="sm" variant="ghost" icon="arrow-left" :href="route('workspaces.executions', [$workspace, 'workflow' => $execution->workflow_id])" wire:navigate :aria-label="__('runs.show.back_to_runs')" />
         <div class="min-w-0">
-            <flux:heading class="truncate">{{ __('common.run_id', ['id' => \App\Models\Execution::reference($execution->id)]) }} · {{ $execution->workflow->name }}</flux:heading>
+            <flux:heading class="truncate">{{ __('common.run_number', ['id' => \App\Models\Execution::reference($execution->id)]) }} · {{ $execution->workflow->name }}</flux:heading>
             <flux:text class="text-xs">
                 {{ $execution->version->label() }}
                 · {{ __('runs.trigger_types.'.$execution->trigger_type) }}

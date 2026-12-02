@@ -7,9 +7,9 @@ use Illuminate\Console\Attributes\Description;
 use Illuminate\Console\Attributes\Signature;
 use Illuminate\Console\Command;
 
-#[Signature('workflows:purge-runs')]
+#[Signature('workflows:purge-executions')]
 #[Description('Remove run logs that have passed their retention period')]
-class PurgeRuns extends Command
+class PurgeExecutions extends Command
 {
     public function handle(ExecutionRetention $retention): int
     {
