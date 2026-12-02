@@ -59,6 +59,8 @@ return [
         'organization' => [
             'settings_updated' => 'Organization settings updated',
             'mail_updated' => 'Email settings updated',
+            'node_package_enabled' => 'Node package enabled',
+            'node_package_disabled' => 'Node package disabled',
         ],
         'secret' => [
             'created' => 'Secret created',
