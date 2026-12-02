@@ -69,7 +69,7 @@ new class extends Component {
      * Every package, with what it adds and how many of the organization's
      * workflows use it.
      *
-     * @return list<array{name: string, label: string, description: string, version: string|null, adds: list<string>, workflows: int, manual: bool, development: bool, enabled: bool}>
+     * @return list<array{name: string, composer: string, label: string, description: string, version: string|null, adds: list<string>, workflows: int, manual: bool, development: bool, enabled: bool}>
      */
     #[Computed]
     public function all(): array
@@ -81,6 +81,7 @@ new class extends Component {
 
         return array_values(array_map(fn (NodePackage $package) => [
             'name' => $package->name(),
+            'composer' => $package->composerPackage(),
             'label' => $package->label(),
             'description' => $package->description(),
             'version' => $packages->version($package->name()),
@@ -108,7 +109,7 @@ new class extends Component {
         $direction = $this->sortDirection === 'desc' ? -1 : 1;
         $column = in_array($this->sortBy, ['label', 'version', 'workflows'], true) ? $this->sortBy : 'label';
 
-        $rows = array_filter($this->all, fn (array $package) => ($search === '' || str_contains(mb_strtolower($package['label'].' '.$package['name']), $search))
+        $rows = array_filter($this->all, fn (array $package) => ($search === '' || str_contains(mb_strtolower($package['label'].' '.$package['composer']), $search))
             && ($this->status === '' || $package['enabled'] === ($this->status === 'enabled'))
             && match ($this->source) {
                 'approved' => ! $package['manual'],
@@ -210,7 +211,7 @@ new class extends Component {
                                     </flux:tooltip>
                                 @endif
                             </div>
-                            <div class="font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $package['name'] }}</div>
+                            <div class="font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $package['composer'] }}</div>
                             @if ($package['description'] !== '')
                                 <flux:text class="mt-1 max-w-md whitespace-normal text-xs">{{ $package['description'] }}</flux:text>
                             @endif

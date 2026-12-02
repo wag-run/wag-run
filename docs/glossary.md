@@ -10,7 +10,7 @@ If two terms sound alike, check [Easily confused terms](#easily-confused-terms) 
 
 ### Action
 
-Any node that does work after a [trigger](#trigger), such as an HTTP call, a condition, or sending an email. In the [node palette](#node-palette), actions are grouped as **Flow**, **Data**, **Integrations**, **Storage**, **GitHub**, **Google**, **wag.run**, **AI**, **Messaging**, and **People**.
+Any node that does work after a [trigger](#trigger), such as an HTTP call, a condition, or sending an email. In the [node palette](#node-palette), actions are grouped as **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**.
 
 **Used in:** [Actions](actions.md) · [Overview › Workflow](README.md#workflow) · [Creating nodes](custom-nodes.md#an-action)
 
@@ -328,9 +328,9 @@ An [expression](#expression) between double braces, such as `{{ trigger.values.n
 
 ### Polling
 
-How a trigger on another app's events finds out about them when it isn't sent webhooks: wag.run asks the app what's new every few minutes. The first check after publishing only notes what already exists. GitHub and Google Sheets triggers use it.
+How a trigger on another app's events finds out about them when it isn't sent webhooks: wag.run asks the app what's new every few minutes. The first check after publishing only notes what already exists. Triggers from node packages, such as GitHub's and Google Sheets', use it.
 
-**Used in:** [Triggers › Polling or a webhook](triggers.md#polling-or-a-webhook) · [Triggers › New row in sheet](triggers.md#new-row-in-sheet) · [Creating nodes › Polling](custom-nodes.md#polling)
+**Used in:** [Creating nodes › Polling](custom-nodes.md#polling)
 
 ### Publish
 
@@ -485,7 +485,7 @@ An action that starts another workflow in the same workspace, either waiting for
 
 ### Trigger URLs
 
-The section of the [workflow settings](#workflow-settings) that shows a published workflow's webhook and form addresses, and the status of its GitHub and Google Sheets triggers.
+The section of the [workflow settings](#workflow-settings) that shows a published workflow's webhook and form addresses, and the status of its triggers on other apps' events.
 
 **Used in:** [The workflow editor › Workflow settings](editor.md#workflow-settings) · [Triggers › Webhook](triggers.md#webhook) · [Triggers › Form](triggers.md#form)
 

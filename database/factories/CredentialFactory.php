@@ -87,11 +87,11 @@ class CredentialFactory extends Factory
     }
 
     /**
-     * An OAuth setting already connected, for "github", "google" or "oauth2".
+     * An OAuth setting already connected, of an OAuth type such as "oauth2".
      *
      * @param  array<string, mixed>  $overrides
      */
-    public function oauth(string $type = 'github', array $overrides = []): static
+    public function oauth(string $type = 'oauth2', array $overrides = []): static
     {
         return $this->state(fn () => [
             'type' => $type,

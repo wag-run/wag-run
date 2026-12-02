@@ -539,7 +539,7 @@ public function receive(array $config, Request $request, string $secret): ?array
 
 Always verify the signature with `hash_equals()`. The address is public, and anyone who learns it can otherwise start runs.
 
-To offer both, add a setting that picks one and return it from `listensBy()`. The GitHub triggers do this: `App\Engine\Nodes\GitHub\GitHubTrigger` is the fullest example, with polling that sends ETags and remembers the items it has seen.
+To offer both, add a setting that picks one and return it from `listensBy()`. The GitHub triggers do this: `GitHubTrigger` in [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes) is the fullest example, with polling that sends ETags and remembers the items it has seen.
 
 One limit: `subscribe()` is called once per trigger with that trigger's own address. An app that sends every event to one address for the whole install (Slack's Events API, for example) does not fit this contract yet.
 
@@ -599,7 +599,7 @@ $this->app->make(CredentialTypeRegistry::class)->register(new AcmeAccount);
 - **`CredentialField::secret()`** fields are masked in the UI and in run logs.
 - **`HttpAuthenticator`** is optional. Implementing it lets the HTTP call node use the credential too.
 - **On a node**, accept it with `credentialTypes: ['acme_account']`.
-- **For OAuth**, extend `App\Credentials\OAuthCredentialType` instead. It handles the authorization code flow with PKCE and refreshes tokens before use. `GoogleOAuth` is a short example.
+- **For OAuth**, extend `App\Credentials\OAuthCredentialType` instead. It handles the authorization code flow with PKCE and refreshes tokens before use. `GoogleOAuth` in [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes) is a short example.
 
 ## Text and translations
 

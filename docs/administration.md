@@ -246,7 +246,7 @@ Nothing here can be turned off for a whole workflow. To let one value through, a
 
 **Org settings → Third-party nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, which workflows use it, and an **Enabled** switch. Hover the workflow count to see them and open one.
 
-- **Approved packages** ship with wag.run. Each one is disabled until you enable it. The first is [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions; its own page documents them.
+- **Approved packages** ship with wag.run. Each one is disabled until you enable it. Approved so far: GitHub and Google, from [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes), each enabled on its own, and [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions; its own page documents them.
 - **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
 - **In development** packages, marked with their own badge, are installed from a folder on the machine, which is how a package is worked on (see [Developing a package locally](development.md#developing-a-package-locally)). One that isn't approved is always enabled.
 
