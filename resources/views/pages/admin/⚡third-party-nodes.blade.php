@@ -4,7 +4,15 @@ use App\Credentials\CredentialType;
 use App\Engine\NodePackage;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
+use App\Engine\ImportedApis;
+use App\Models\ApiImport;
 use App\Models\Organization;
+use App\Support\OpenApi\OpenApiReader;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use App\Models\Workflow;
 use App\Support\Audit;
 use Flux\Flux;
@@ -12,10 +20,11 @@ use Illuminate\Pagination\LengthAwarePaginator;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
+use Livewire\WithFileUploads;
 use Livewire\WithPagination;
 
 new class extends Component {
-    use WithPagination;
+    use WithFileUploads, WithPagination;
 
     public const PER_PAGE = 15;
 
@@ -169,6 +178,206 @@ new class extends Component {
         Flux::toast(variant: 'success', text: __($enabled ? 'admin.third_party_nodes.package_enabled' : 'admin.third_party_nodes.package_disabled', ['package' => $packages->all()[$name]->label()]));
     }
 
+    /**
+     * Where the file to import comes from: "file" or "url".
+     */
+    public string $importSource = 'file';
+
+    /**
+     * @var TemporaryUploadedFile|null
+     */
+    public $importFile = null;
+
+    public string $importUrl = '';
+
+    /**
+     * The file that was read, kept in the cache under this key until it is
+     * imported, so the page doesn't carry it.
+     */
+    public ?string $importKey = null;
+
+    /**
+     * What the file holds, to choose from before importing.
+     *
+     * @var array{name?: string, auth?: string|null, warnings?: list<string>, operations?: list<array{key: string, method: string, path: string, label: string}>}
+     */
+    public array $importPreview = [];
+
+    public string $apiName = '';
+
+    public string $apiBaseUrl = '';
+
+    /**
+     * The keys of the operations to offer as nodes.
+     *
+     * @var list<string>
+     */
+    public array $apiOperations = [];
+
+    /**
+     * The import being edited, or null when one is being added.
+     */
+    public ?int $editingImport = null;
+
+    /**
+     * The organization's imported APIs, with how many workflows use each.
+     *
+     * @return list<array{id: int, name: string, base_url: string, offered: list<string>, operations: int, workflows: list<Workflow>}>
+     */
+    #[Computed]
+    public function imports(): array
+    {
+        $organization = Organization::current();
+        $usage = app(ImportedApis::class)->workflowsUsing($organization);
+
+        return $organization->apiImports()->with(['operations' => fn ($query) => $query->orderBy('id')])->orderBy('name')->get()
+            ->map(fn (ApiImport $import) => [
+                'id' => $import->id,
+                'name' => $import->name,
+                'base_url' => $import->base_url,
+                'offered' => $import->operations->where('enabled', true)->pluck('label')->values()->all(),
+                'operations' => $import->operations->count(),
+                'workflows' => $usage[$import->id] ?? [],
+            ])->all();
+    }
+
+    public function startImport(): void
+    {
+        $this->authorize('org-admin');
+        $this->resetImport();
+        Flux::modal('import-api')->show();
+    }
+
+    /**
+     * Read the file, from an upload or an address, and show what it holds.
+     */
+    public function readImport(ImportedApis $apis, OpenApiReader $reader): void
+    {
+        $this->authorize('org-admin');
+
+        $this->validate($this->importSource === 'url'
+            ? ['importUrl' => ['required', 'url:http,https', 'max:2048']]
+            : ['importFile' => ['required', 'file', 'max:'.(OpenApiReader::MAX_BYTES / 1024)]]);
+
+        try {
+            $document = $this->importSource === 'url' ? $apis->fetch($this->importUrl) : (string) file_get_contents($this->importFile->getRealPath());
+            $api = $reader->read($document);
+        } catch (\InvalidArgumentException $e) {
+            throw ValidationException::withMessages([$this->importSource === 'url' ? 'importUrl' : 'importFile' => $e->getMessage()]);
+        }
+
+        $this->importKey = (string) Str::uuid();
+        Cache::put("api-import:{$this->importKey}", $document, now()->addMinutes(30));
+
+        $this->importPreview = [
+            'name' => $api['name'],
+            'auth' => $this->authLabel($api['auth']['credential_type'] ?? null),
+            'warnings' => $api['warnings'],
+            'operations' => array_map(fn (array $operation) => array_intersect_key($operation, array_flip(['key', 'method', 'path', 'label'])), $api['operations']),
+        ];
+        $this->apiName = $api['name'];
+        $this->apiBaseUrl = $api['base_url'];
+        $this->apiOperations = array_column($api['operations'], 'key');
+    }
+
+    public function saveImport(ImportedApis $apis): void
+    {
+        $this->authorize('org-admin');
+        $this->validateApi();
+
+        $document = $this->importKey ? Cache::get("api-import:{$this->importKey}") : null;
+
+        if (! is_string($document)) {
+            $this->resetImport();
+            throw ValidationException::withMessages(['importFile' => __('admin.third_party_nodes.read_the_file_again')]);
+        }
+
+        $import = $apis->import(Organization::current(), $document, $this->apiName, $this->apiBaseUrl, $this->apiOperations)['import'];
+        Cache::forget("api-import:{$this->importKey}");
+        Audit::record('api_import.imported', $import, metadata: ['operations' => count($this->apiOperations)], label: $import->name);
+
+        Flux::modal('import-api')->close();
+        Flux::toast(variant: 'success', text: __('admin.third_party_nodes.api_imported', ['name' => $import->name]));
+        $this->resetImport();
+        unset($this->imports);
+    }
+
+    public function editImport(int $id): void
+    {
+        $this->authorize('org-admin');
+
+        $import = Organization::current()->apiImports()->with(['operations' => fn ($query) => $query->orderBy('id')])->findOrFail($id);
+
+        $this->resetImport();
+        $this->editingImport = $import->id;
+        $this->apiName = $import->name;
+        $this->apiBaseUrl = $import->base_url;
+        $this->apiOperations = $import->operations->where('enabled', true)->pluck('key')->values()->all();
+        $this->importPreview = [
+            'name' => $import->name,
+            'auth' => $this->authLabel($import->auth['credential_type'] ?? null),
+            'warnings' => [],
+            'operations' => $import->operations->map(fn ($operation) => $operation->only(['key', 'method', 'path', 'label']))->all(),
+        ];
+
+        Flux::modal('import-api')->show();
+    }
+
+    public function saveEdit(): void
+    {
+        $this->authorize('org-admin');
+        $this->validateApi();
+
+        $import = Organization::current()->apiImports()->findOrFail($this->editingImport);
+        $import->update(['name' => $this->apiName, 'base_url' => rtrim($this->apiBaseUrl, '/')]);
+        $import->operations()->update(['enabled' => false]);
+        $import->operations()->whereIn('key', $this->apiOperations)->update(['enabled' => true]);
+        Audit::record('api_import.updated', $import, metadata: ['operations' => count($this->apiOperations)], label: $import->name);
+
+        Flux::modal('import-api')->close();
+        Flux::toast(variant: 'success', text: __('admin.third_party_nodes.api_updated', ['name' => $import->name]));
+        $this->resetImport();
+        unset($this->imports);
+    }
+
+    public function deleteImport(int $id): void
+    {
+        $this->authorize('org-admin');
+
+        $import = Organization::current()->apiImports()->findOrFail($id);
+        Audit::record('api_import.deleted', $import, label: $import->name);
+        $import->delete();
+
+        Flux::toast(text: __('admin.third_party_nodes.api_deleted', ['name' => $import->name]));
+        unset($this->imports);
+    }
+
+    protected function authLabel(?string $credentialType): ?string
+    {
+        return match ($credentialType) {
+            'api_token' => __('admin.third_party_nodes.auth_api_token'),
+            'http_basic' => __('admin.third_party_nodes.auth_http_basic'),
+            'oauth2' => __('admin.third_party_nodes.auth_oauth2'),
+            default => null,
+        };
+    }
+
+    protected function validateApi(): void
+    {
+        $this->validate([
+            'apiName' => ['required', 'string', 'max:200'],
+            'apiBaseUrl' => ['required', 'url:http,https', 'max:2048'],
+            'apiOperations' => ['array'],
+            'apiOperations.*' => ['string', Rule::in(array_column($this->importPreview['operations'] ?? [], 'key'))],
+        ]);
+    }
+
+    protected function resetImport(): void
+    {
+        $this->reset(['importSource', 'importFile', 'importUrl', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'editingImport']);
+        $this->resetValidation();
+    }
+
     public function render()
     {
         return $this->view()->title(__('admin.third_party_nodes.title'));
@@ -286,5 +495,161 @@ new class extends Component {
                 @endforelse
             </flux:table.rows>
         </flux:table>
+
+        <div class="mt-12 space-y-4" data-test="imported-apis">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <flux:heading size="lg" level="2">{{ __('admin.third_party_nodes.imported_apis') }}</flux:heading>
+                    <flux:subheading>{{ __('admin.third_party_nodes.imported_apis_help') }}</flux:subheading>
+                </div>
+                <flux:button variant="primary" icon="arrow-up-tray" wire:click="startImport" data-test="import-api">{{ __('admin.third_party_nodes.import_an_api') }}</flux:button>
+            </div>
+
+            <flux:table>
+                <flux:table.columns>
+                    <flux:table.column>{{ __('admin.third_party_nodes.api') }}</flux:table.column>
+                    <flux:table.column>{{ __('admin.third_party_nodes.offered_as_nodes') }}</flux:table.column>
+                    <flux:table.column>{{ __('admin.third_party_nodes.used_by') }}</flux:table.column>
+                    <flux:table.column></flux:table.column>
+                </flux:table.columns>
+                <flux:table.rows>
+                    @forelse ($this->imports as $api)
+                        <flux:table.row :key="'import-'.$api['id']" data-test="imported-api-{{ $api['id'] }}">
+                            <flux:table.cell>
+                                <div class="font-medium text-zinc-800 dark:text-white">{{ $api['name'] }}</div>
+                                <div class="font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $api['base_url'] }}</div>
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                @php($more = array_slice($api['offered'], self::ADDS_SHOWN))
+                                <div class="flex max-w-sm flex-wrap items-center gap-1.5">
+                                    @forelse (array_slice($api['offered'], 0, self::ADDS_SHOWN) as $label)
+                                        <flux:badge size="sm">{{ $label }}</flux:badge>
+                                    @empty
+                                        <flux:text class="text-xs">{{ __('admin.third_party_nodes.no_operations_offered') }}</flux:text>
+                                    @endforelse
+                                    @if ($more !== [])
+                                        <flux:tooltip interactive>
+                                            <button type="button" class="cursor-default text-xs text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400">{{ __('admin.third_party_nodes.and_more', ['count' => count($more)]) }}</button>
+                                            <flux:tooltip.content class="max-w-xs">
+                                                <ul class="space-y-0.5">
+                                                    @foreach ($more as $label)
+                                                        <li>{{ $label }}</li>
+                                                    @endforeach
+                                                </ul>
+                                            </flux:tooltip.content>
+                                        </flux:tooltip>
+                                    @endif
+                                </div>
+                                <flux:text class="mt-1 text-xs">{{ __('admin.third_party_nodes.offered_of', ['offered' => count($api['offered']), 'total' => $api['operations']]) }}</flux:text>
+                            </flux:table.cell>
+                            <flux:table.cell>
+                                @if ($api['workflows'] === [])
+                                    <flux:badge size="sm" color="zinc">{{ __('admin.third_party_nodes.unused') }}</flux:badge>
+                                @else
+                                    <flux:tooltip interactive>
+                                        <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.third_party_nodes.workflow_count', count($api['workflows']), ['count' => count($api['workflows'])]) }}</flux:badge>
+                                        <flux:tooltip.content class="max-w-xs">
+                                            <ul class="space-y-0.5">
+                                                @foreach ($api['workflows'] as $workflow)
+                                                    <li wire:key="import-usage-{{ $api['id'] }}-{{ $workflow->id }}">
+                                                        <a href="{{ route('workspaces.workflows.edit', [$workflow->workspace, $workflow]) }}" wire:navigate class="wrap-anywhere hover:underline">{{ $workflow->name }}</a>
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        </flux:tooltip.content>
+                                    </flux:tooltip>
+                                @endif
+                            </flux:table.cell>
+                            <flux:table.cell align="end">
+                                <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="editImport({{ $api['id'] }})" :aria-label="__('common.edit')" data-test="edit-import" />
+                                <flux:button size="sm" variant="ghost" icon="trash" :aria-label="__('common.delete')" data-test="delete-import"
+                                    x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.third_party_nodes.delete_api', ['name' => $api['name']]), 'message' => $api['workflows'] === [] ? __('admin.third_party_nodes.delete_api_unused') : trans_choice('admin.third_party_nodes.delete_api_used', count($api['workflows']), ['count' => count($api['workflows'])]), 'confirm' => __('common.delete')]) }}).then((ok) => ok && $wire.deleteImport({{ $api['id'] }}))" />
+                            </flux:table.cell>
+                        </flux:table.row>
+                    @empty
+                        <flux:table.row>
+                            <flux:table.cell colspan="4" class="text-center text-zinc-500">{{ __('admin.third_party_nodes.no_imported_apis') }}</flux:table.cell>
+                        </flux:table.row>
+                    @endforelse
+                </flux:table.rows>
+            </flux:table>
+        </div>
+
+        <flux:modal name="import-api" class="md:w-xl" data-test="import-api-modal">
+            @if ($importPreview === [])
+                <form wire:submit="readImport" class="space-y-6">
+                    <div>
+                        <flux:heading size="lg">{{ __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+                        <flux:text class="mt-1">{{ __('admin.third_party_nodes.import_help') }}</flux:text>
+                    </div>
+                    <flux:radio.group wire:model.live="importSource" variant="segmented" size="sm">
+                        <flux:radio value="file" :label="__('admin.third_party_nodes.upload_a_file')" />
+                        <flux:radio value="url" :label="__('admin.third_party_nodes.from_an_address')" />
+                    </flux:radio.group>
+                    @if ($importSource === 'url')
+                        <flux:input wire:model="importUrl" type="url" class="font-mono" placeholder="https://api.example.com/openapi.json" :label="__('admin.third_party_nodes.file_address')" data-test="import-url" />
+                    @else
+                        <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
+                    @endif
+                    <div class="flex justify-end gap-2">
+                        <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
+                        <flux:button type="submit" variant="primary" data-test="read-import">{{ __('admin.third_party_nodes.read_file') }}</flux:button>
+                    </div>
+                </form>
+            @else
+                <form wire:submit="{{ $editingImport ? 'saveEdit' : 'saveImport' }}" class="space-y-6">
+                    <flux:heading size="lg">{{ $editingImport ? __('admin.third_party_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+
+                    @if (($importPreview['warnings'] ?? []) !== [])
+                        <flux:callout variant="warning" icon="exclamation-triangle" data-test="import-warnings">
+                            <flux:callout.text>
+                                <ul class="list-disc space-y-0.5 ps-4">
+                                    @foreach ($importPreview['warnings'] as $warning)
+                                        <li>{{ $warning }}</li>
+                                    @endforeach
+                                </ul>
+                            </flux:callout.text>
+                        </flux:callout>
+                    @endif
+
+                    <flux:input wire:model="apiName" :label="__('common.name')" required />
+                    <flux:input wire:model="apiBaseUrl" type="url" class="font-mono" :label="__('admin.third_party_nodes.base_url')" :description="__('admin.third_party_nodes.base_url_help')" required />
+                    <div>
+                        <flux:heading size="sm">{{ __('admin.third_party_nodes.signs_in_with') }}</flux:heading>
+                        <flux:text class="text-sm">{{ $importPreview['auth'] ?? __('admin.third_party_nodes.no_sign_in') }}</flux:text>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div class="flex items-end justify-between gap-2">
+                            <div>
+                                <flux:heading size="sm">{{ __('admin.third_party_nodes.operations') }}</flux:heading>
+                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.operations_help') }}</flux:text>
+                            </div>
+                            <div class="flex gap-1">
+                                <flux:button size="xs" variant="subtle" wire:click="$set('apiOperations', {{ \Illuminate\Support\Js::from(array_column($importPreview['operations'], 'key')) }})">{{ __('admin.third_party_nodes.select_all') }}</flux:button>
+                                <flux:button size="xs" variant="subtle" wire:click="$set('apiOperations', [])">{{ __('admin.third_party_nodes.select_none') }}</flux:button>
+                            </div>
+                        </div>
+                        <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-operations">
+                            @foreach ($importPreview['operations'] as $operation)
+                                <label wire:key="operation-{{ $operation['key'] }}" class="flex cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                    <flux:checkbox wire:model="apiOperations" :value="$operation['key']" class="mt-0.5" />
+                                    <span class="min-w-0">
+                                        <span class="block text-sm text-zinc-800 dark:text-white">{{ $operation['label'] }}</span>
+                                        <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
+                                    </span>
+                                </label>
+                            @endforeach
+                        </div>
+                        <flux:error name="apiOperations" />
+                    </div>
+
+                    <div class="flex justify-end gap-2">
+                        <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
+                        <flux:button type="submit" variant="primary" data-test="save-import">{{ $editingImport ? __('common.save') : __('admin.third_party_nodes.import') }}</flux:button>
+                    </div>
+                </form>
+            @endif
+        </flux:modal>
     </x-pages::admin.layout>
 </section>
