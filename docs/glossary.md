@@ -519,7 +519,7 @@ A setting on a node's **Behavior** tab. With it on, a node that several [branche
 
 ### Webhook trigger
 
-A [trigger](#trigger) that starts a run when another system sends an HTTP request to the workflow's own address. It can check requests with a shared token, an HMAC signature, or an IP allowlist. The request's body, query, and headers are under `trigger`.
+A [trigger](#trigger) that starts a run when another system sends an HTTP request to the workflow's own address. It can check requests with a shared token, an HMAC signature, Slack's request signing, or an IP allowlist. The request's body, query, and headers are under `trigger`.
 
 **Used in:** [Triggers › Webhook](triggers.md#webhook) · [Files › Where files come from](files.md#where-files-come-from)
 
