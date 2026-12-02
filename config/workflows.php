@@ -60,4 +60,22 @@ return [
     'webhooks' => [
         'max_waiting' => (int) env('WEBHOOK_MAX_WAITING', 8),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | Node packages from the environment
+    |--------------------------------------------------------------------------
+    |
+    | On a self-hosted install, node packages to install into the storage
+    | volume when the container starts: Composer names separated by spaces,
+    | each with an optional version constraint after a colon, such as
+    | "acme/wag-nodes:^1.0". repositories lists the Git repositories of
+    | packages that aren't on Packagist. path is where they are installed.
+    |
+    */
+    'node_packages' => [
+        'install' => (string) env('WAG_NODE_PACKAGES', ''),
+        'repositories' => (string) env('WAG_NODE_REPOSITORIES', ''),
+        'path' => storage_path('packages'),
+    ],
 ];

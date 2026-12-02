@@ -39,3 +39,5 @@ yarn-error.log
 
 # Local Composer packages, such as custom nodes (see docs/development.md).
 /composer.local.json
+/storage/packages
+/storage/packages-next
