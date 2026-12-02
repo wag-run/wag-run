@@ -8,7 +8,6 @@ use App\Models\ApiImport;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
-use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
@@ -73,31 +72,6 @@ class ImportedApisScreenTest extends TestCase
             ->assertHasErrors(['importFile']);
 
         $this->assertSame(0, ApiImport::count());
-    }
-
-    public function test_a_file_can_come_from_an_address_but_not_from_the_installs_own_network(): void
-    {
-        $this->app->instance(HostResolver::class, new class extends HostResolver
-        {
-            public function resolve(string $host): array
-            {
-                return $host === 'docs.example.com' ? ['93.184.215.14'] : parent::resolve($host);
-            }
-        });
-        Http::fake(['docs.example.com/*' => Http::response($this->helpdesk())]);
-
-        $this->page()
-            ->set('importSource', 'url')
-            ->set('importUrl', 'https://docs.example.com/openapi.yaml')
-            ->call('readImport')
-            ->assertHasNoErrors()
-            ->assertSet('apiName', 'Acme Helpdesk');
-
-        $this->page()
-            ->set('importSource', 'url')
-            ->set('importUrl', 'http://127.0.0.1/openapi.yaml')
-            ->call('readImport')
-            ->assertHasErrors(['importUrl']);
     }
 
     public function test_an_org_admin_edits_and_deletes_an_imported_api(): void

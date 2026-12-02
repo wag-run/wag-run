@@ -10,10 +10,8 @@ use App\Models\Organization;
 use App\Models\Workflow;
 use App\Support\OpenApi\OpenApiReader;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Str;
 use InvalidArgumentException;
-use Throwable;
 
 /**
  * The APIs organizations imported from OpenAPI files, and the nodes their
@@ -111,31 +109,6 @@ class ImportedApis
 
             return $result;
         });
-    }
-
-    /**
-     * An OpenAPI file from an address, fetched as any workflow request is,
-     * so it can't reach the install's own network.
-     *
-     * @throws InvalidArgumentException when it can't be fetched
-     */
-    public function fetch(string $url): string
-    {
-        if (! preg_match('#^https?://#i', $url)) {
-            throw new InvalidArgumentException(__('imports.url_invalid'));
-        }
-
-        try {
-            $response = Http::guarded()->timeout(15)->withOptions(['stream' => false])->get($url);
-        } catch (Throwable $e) {
-            throw new InvalidArgumentException(__('imports.url_unreachable', ['message' => $e->getPrevious()?->getMessage() ?? $e->getMessage()]), previous: $e);
-        }
-
-        if (! $response->successful()) {
-            throw new InvalidArgumentException(__('imports.url_answered', ['status' => $response->status()]));
-        }
-
-        return $response->body();
     }
 
     /**

@@ -5,7 +5,7 @@ Import an API's OpenAPI file and its operations become action nodes, with a fiel
 ## Importing a file
 
 1. Open **Org settings → Third-party nodes** and choose **Import an API** under **Imported APIs**.
-2. Upload the file, or choose **From an address** and give its URL. The file is OpenAPI 3.0 or 3.1, in JSON or YAML.
+2. Upload the file: OpenAPI 3.0 or 3.1, in JSON or YAML. To import a file published at an address, download it first.
 3. Choose **Read file**. wag.run shows what it found:
     - **Name**: the API's title from the file. It names the API's group in the editor's palette.
     - **Base URL**: where requests go, from the file's first server. Each operation's path is added to it. Give it yourself if the file has none.
@@ -17,8 +17,6 @@ Import an API's OpenAPI file and its operations become action nodes, with a fiel
 If the file holds something wag.run leaves out, such as a cookie parameter, a note above the name says so.
 
 A file can't be imported when it is a Swagger 2.0 file, larger than 2 MB, has more than 500 operations, or refers to another file or address with a `$ref`. Convert a Swagger 2.0 file to OpenAPI 3 first, for example with the [Swagger Editor](https://editor.swagger.io).
-
-A file fetched from an address follows the same [internal-address rules](workspaces.md#workspace-settings) as an HTTP call, so an address on your own network is refused. Upload the file instead.
 
 ## Using the nodes
 

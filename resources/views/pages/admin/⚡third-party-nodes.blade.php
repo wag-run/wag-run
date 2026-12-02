@@ -179,16 +179,9 @@ new class extends Component {
     }
 
     /**
-     * Where the file to import comes from: "file" or "url".
-     */
-    public string $importSource = 'file';
-
-    /**
      * @var TemporaryUploadedFile|null
      */
     public $importFile = null;
-
-    public string $importUrl = '';
 
     /**
      * The file that was read, kept in the cache under this key until it is
@@ -269,21 +262,19 @@ new class extends Component {
     }
 
     /**
-     * Read the file, from an upload or an address, and show what it holds.
+     * Read the uploaded file and show what it holds.
      */
-    public function readImport(ImportedApis $apis, OpenApiReader $reader): void
+    public function readImport(OpenApiReader $reader): void
     {
         $this->authorize('org-admin');
 
-        $this->validate($this->importSource === 'url'
-            ? ['importUrl' => ['required', 'url:http,https', 'max:2048']]
-            : ['importFile' => ['required', 'file', 'max:'.(OpenApiReader::MAX_BYTES / 1024)]]);
+        $this->validate(['importFile' => ['required', 'file', 'max:'.(OpenApiReader::MAX_BYTES / 1024)]]);
 
         try {
-            $document = $this->importSource === 'url' ? $apis->fetch($this->importUrl) : (string) file_get_contents($this->importFile->getRealPath());
+            $document = (string) file_get_contents($this->importFile->getRealPath());
             $api = $reader->read($document);
         } catch (\InvalidArgumentException $e) {
-            throw ValidationException::withMessages([$this->importSource === 'url' ? 'importUrl' : 'importFile' => $e->getMessage()]);
+            throw ValidationException::withMessages(['importFile' => $e->getMessage()]);
         }
 
         $this->importKey = (string) Str::uuid();
@@ -522,7 +513,7 @@ new class extends Component {
 
     protected function resetImport(): void
     {
-        $this->reset(['importSource', 'importFile', 'importUrl', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'apiTriggers', 'editingImport', 'choosingNewerFile']);
+        $this->reset(['importFile', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'apiTriggers', 'editingImport', 'choosingNewerFile']);
         $this->resetValidation();
     }
 
@@ -730,15 +721,7 @@ new class extends Component {
                         <flux:heading size="lg">{{ $choosingNewerFile ? __('admin.third_party_nodes.update_from_newer_file') : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
                         <flux:text class="mt-1">{{ $choosingNewerFile ? __('admin.third_party_nodes.update_help') : __('admin.third_party_nodes.import_help') }}</flux:text>
                     </div>
-                    <flux:radio.group wire:model.live="importSource" variant="segmented" size="sm">
-                        <flux:radio value="file" :label="__('admin.third_party_nodes.upload_a_file')" />
-                        <flux:radio value="url" :label="__('admin.third_party_nodes.from_an_address')" />
-                    </flux:radio.group>
-                    @if ($importSource === 'url')
-                        <flux:input wire:model="importUrl" type="url" class="font-mono" placeholder="https://api.example.com/openapi.json" :label="__('admin.third_party_nodes.file_address')" data-test="import-url" />
-                    @else
-                        <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
-                    @endif
+                    <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
                     <div class="flex justify-end gap-2">
                         @if ($choosingNewerFile)
                             <flux:button variant="ghost" wire:click="$set('choosingNewerFile', false)">{{ __('common.back') }}</flux:button>
