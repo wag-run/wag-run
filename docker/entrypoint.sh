@@ -71,7 +71,7 @@ fi
 
 echo "Starting wag.run ${VERSION:-dev}"
 
-# Node packages listed in WAG_NODE_PACKAGES go into the storage volume. The
+# Node packages listed in WAG_CUSTOM_NODES go into the storage volume. The
 # command reports a failed install, and the app starts with what it had.
 php artisan node-packages:install --no-interaction || true
 

@@ -82,7 +82,7 @@ RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf
 
 # Composer, with Git and unzip, installs the node packages listed in
-# WAG_NODE_PACKAGES into the storage volume when the container starts.
+# WAG_CUSTOM_NODES into the storage volume when the container starts.
 COPY --from=composer:2 /usr/bin/composer /usr/local/bin/composer
 RUN apk add --no-cache git unzip
 

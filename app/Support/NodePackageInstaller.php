@@ -8,7 +8,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * Installs the node packages a self-hosted install lists in its environment.
+ * Installs the node packages a self-hosted install lists in WAG_CUSTOM_NODES.
  *
  * The app's own code is read-only in the image, so the packages go into the
  * storage volume as a Composer project of their own. That project is told
@@ -21,6 +21,15 @@ class NodePackageInstaller
 
     public const CONSTRAINT_PATTERN = '/^[A-Za-z0-9.^~*<>=|,@ -]+$/';
 
+    public const REPOSITORY_PATTERN = '/^https:\/\/[A-Za-z0-9.-]+(:\d+)?\/[A-Za-z0-9._~\/-]+$/';
+
+    /**
+     * The names of the packages the last install() put in place.
+     *
+     * @var list<string>
+     */
+    public array $installed = [];
+
     public function __construct(protected Filesystem $files) {}
 
     /**
@@ -32,49 +41,31 @@ class NodePackageInstaller
     }
 
     /**
-     * The packages asked for, as name => version constraint.
+     * The entries asked for. Each is a Packagist name, or the address of a
+     * Git repository whose package name Composer has yet to read.
      *
-     * @return array<string, string>
+     * @return list<array{name: string|null, repository: string|null, constraint: string}>
      *
-     * @throws InvalidArgumentException when an entry isn't a package name with an optional constraint
+     * @throws InvalidArgumentException when an entry is neither
      */
     public function wanted(): array
     {
         $wanted = [];
 
         foreach (preg_split('/[\s,]+/', (string) config('workflows.node_packages.install'), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $entry) {
-            [$name, $constraint] = array_pad(explode(':', $entry, 2), 2, '*');
+            $isAddress = str_contains($entry, '://');
+            [$subject, $constraint] = array_pad(explode($isAddress ? '#' : ':', $entry, 2), 2, '*');
 
-            if (! preg_match(self::NAME_PATTERN, $name) || ! preg_match(self::CONSTRAINT_PATTERN, $constraint)) {
-                throw new InvalidArgumentException("[{$entry}] is not a package name, such as acme/wag-nodes or acme/wag-nodes:^1.0.");
+            if (! preg_match($isAddress ? self::REPOSITORY_PATTERN : self::NAME_PATTERN, $subject) || ! preg_match(self::CONSTRAINT_PATTERN, $constraint)) {
+                throw new InvalidArgumentException("[{$entry}] is not a package name, such as acme/wag-nodes or acme/wag-nodes:^1.0, or the https address of a Git repository.");
             }
 
-            $wanted[$name] = $constraint;
+            $wanted[$entry] = ['name' => $isAddress ? null : $subject, 'repository' => $isAddress ? $subject : null, 'constraint' => $constraint];
         }
 
         ksort($wanted);
 
-        return $wanted;
-    }
-
-    /**
-     * The Git repositories to look for packages in, besides Packagist.
-     *
-     * @return list<string>
-     *
-     * @throws InvalidArgumentException when an entry isn't an https or ssh address
-     */
-    public function repositories(): array
-    {
-        $repositories = preg_split('/[\s,]+/', (string) config('workflows.node_packages.repositories'), flags: PREG_SPLIT_NO_EMPTY) ?: [];
-
-        foreach ($repositories as $repository) {
-            if (! preg_match('/^(https:\/\/|git@|ssh:\/\/)[^\s]+$/', $repository)) {
-                throw new InvalidArgumentException("[{$repository}] is not a Git repository address.");
-            }
-        }
-
-        return $repositories;
+        return array_values($wanted);
     }
 
     /**
@@ -104,34 +95,47 @@ class NodePackageInstaller
     /**
      * The composer.json of the project the packages are installed into.
      *
-     * @param  array<string, string>  $wanted
-     * @param  list<string>  $repositories
+     * @param  array<string, string>  $require  package name => version constraint
+     * @param  list<string>  $repositories  the Git repositories to look in besides Packagist
      * @param  array<string, string>  $shipped
      * @return array<string, mixed>
      */
-    public function manifest(array $wanted, array $repositories, array $shipped): array
+    public function manifest(array $require, array $repositories, array $shipped): array
     {
         return [
             'name' => 'wag-run/installed-node-packages',
-            'description' => 'Written by wag.run from WAG_NODE_PACKAGES. Changes made here are overwritten.',
+            'description' => 'Written by wag.run from WAG_CUSTOM_NODES. Changes made here are overwritten.',
             'version' => '1.0.0',
-            'require' => $wanted,
-            'replace' => array_diff_key($shipped, $wanted),
-            'repositories' => array_map(fn (string $url) => ['type' => 'vcs', 'url' => $url], $repositories),
-            'config' => ['allow-plugins' => false, 'platform' => ['php' => PHP_VERSION]],
+            'require' => $require,
+            'replace' => array_diff_key($shipped, $require),
+            'repositories' => $this->repositoryEntries($repositories),
+            'config' => ['allow-plugins' => false, 'platform' => ['php' => PHP_VERSION], 'github-protocols' => ['https']],
             'minimum-stability' => 'stable',
         ];
     }
 
     /**
-     * Changes whenever the packages asked for, or what the app ships,
-     * changes, so an unchanged restart installs nothing.
+     * Repositories are read with Git over https, not through a host's API,
+     * so a public one needs no account and no rate limit applies.
      *
-     * @param  array<string, mixed>  $manifest
+     * @param  list<string>  $repositories
+     * @return list<array<string, mixed>>
      */
-    public function fingerprint(array $manifest): string
+    protected function repositoryEntries(array $repositories): array
     {
-        return hash('sha256', (string) json_encode($manifest));
+        return array_map(fn (string $url) => ['type' => 'vcs', 'url' => $url, 'no-api' => true], $repositories);
+    }
+
+    /**
+     * Changes whenever the entries asked for, or what the app ships,
+     * change, so an unchanged restart installs nothing and asks nobody.
+     *
+     * @param  list<array<string, mixed>>  $wanted
+     * @param  array<string, string>  $shipped
+     */
+    public function fingerprint(array $wanted, array $shipped): string
+    {
+        return hash('sha256', (string) json_encode([$wanted, $shipped]));
     }
 
     /**
@@ -157,8 +161,8 @@ class NodePackageInstaller
             return 'removed';
         }
 
-        $manifest = $this->manifest($wanted, $this->repositories(), $this->shipped());
-        $fingerprint = $this->fingerprint($manifest);
+        $shipped = $this->shipped();
+        $fingerprint = $this->fingerprint($wanted, $shipped);
 
         if ($this->files->exists("{$path}/vendor/autoload.php") && $this->files->exists("{$path}/.fingerprint") && $this->files->get("{$path}/.fingerprint") === $fingerprint) {
             return 'unchanged';
@@ -169,22 +173,74 @@ class NodePackageInstaller
         $next = "{$path}-next";
         $this->files->deleteDirectory($next);
         $this->files->ensureDirectoryExists($next);
-        $this->files->put("{$next}/composer.json", (string) json_encode($manifest, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
 
-        $result = Process::path($next)->timeout(600)->run([
-            'composer', 'update', '--no-dev', '--no-plugins', '--no-scripts', '--no-interaction', '--no-progress', '--optimize-autoloader',
-        ]);
+        try {
+            $require = [];
 
-        if ($result->failed()) {
+            foreach ($wanted as $entry) {
+                $require[$entry['name'] ?? $this->packageIn((string) $entry['repository'], $next)] = $entry['constraint'];
+            }
+
+            $repositories = array_values(array_filter(array_column($wanted, 'repository')));
+            $this->files->put("{$next}/composer.json", (string) json_encode($this->manifest($require, $repositories, $shipped), JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+            $this->composer($next, ['update', '--no-dev', '--no-scripts', '--no-progress', '--optimize-autoloader']);
+        } catch (RuntimeException $e) {
             $this->files->deleteDirectory($next);
 
-            throw new RuntimeException(trim($result->errorOutput() ?: $result->output()));
+            throw $e;
         }
 
         $this->files->put("{$next}/.fingerprint", $fingerprint);
         $this->files->deleteDirectory($path);
         $this->files->move($next, $path);
+        $this->installed = array_keys($require);
 
         return 'installed';
+    }
+
+    /**
+     * The name of the package a Git repository holds, which Composer needs
+     * before it can install it.
+     *
+     * @throws RuntimeException when the repository can't be read or holds no package
+     */
+    protected function packageIn(string $repository, string $workingPath): string
+    {
+        $probe = "{$workingPath}/probe";
+        $this->files->ensureDirectoryExists($probe);
+        $this->files->put("{$probe}/composer.json", (string) json_encode([
+            'repositories' => [...$this->repositoryEntries([$repository]), ['packagist.org' => false]],
+            'config' => ['allow-plugins' => false, 'github-protocols' => ['https']],
+        ]));
+
+        $output = $this->composer($probe, ['show', '--available', '--format=json']);
+        $this->files->deleteDirectory($probe);
+
+        $names = array_values(array_unique(array_column(json_decode($output, true)['available'] ?? [], 'name')));
+
+        if (count($names) !== 1 || ! preg_match(self::NAME_PATTERN, (string) $names[0])) {
+            throw new RuntimeException("[{$repository}] is not a Git repository that holds one Composer package.");
+        }
+
+        return $names[0];
+    }
+
+    /**
+     * Run Composer with plugins off and nothing asked of anyone.
+     *
+     * @param  list<string>  $arguments
+     *
+     * @throws RuntimeException with Composer's own message when it fails
+     */
+    protected function composer(string $workingPath, array $arguments): string
+    {
+        $result = Process::path($workingPath)->timeout(600)->run(['composer', ...$arguments, '--no-plugins', '--no-interaction']);
+
+        if ($result->failed()) {
+            throw new RuntimeException(trim($result->errorOutput() ?: $result->output()));
+        }
+
+        return $result->output();
     }
 }

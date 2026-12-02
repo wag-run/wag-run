@@ -27,7 +27,7 @@ class NodePackagesFromEnvironmentTest extends TestCase
         parent::setUp();
 
         $this->path = storage_path('framework/testing/node-packages-'.uniqid());
-        config(['workflows.node_packages.path' => $this->path, 'workflows.node_packages.install' => '', 'workflows.node_packages.repositories' => '']);
+        config(['workflows.node_packages.path' => $this->path, 'workflows.node_packages.install' => '']);
     }
 
     protected function tearDown(): void
@@ -39,13 +39,20 @@ class NodePackagesFromEnvironmentTest extends TestCase
     }
 
     /**
-     * Stand in for Composer: a run that succeeds leaves an autoloader behind.
+     * Stand in for Composer: asked what a repository holds, it names
+     * $inRepository; an update that succeeds leaves an autoloader behind.
+     *
+     * @param  list<string>  $inRepository
      */
-    private function fakeComposer(bool $succeeds = true): void
+    private function fakeComposer(bool $succeeds = true, array $inRepository = ['acme/wag-nodes']): void
     {
-        Process::fake(function (PendingProcess $process) use ($succeeds) {
+        Process::fake(function (PendingProcess $process) use ($succeeds, $inRepository) {
             if (! $succeeds) {
                 return Process::result(errorOutput: 'Could not find package.', exitCode: 2);
+            }
+
+            if (in_array('show', (array) $process->command, true)) {
+                return Process::result((string) json_encode(['available' => array_map(fn (string $name) => ['name' => $name], $inRepository)]));
             }
 
             File::ensureDirectoryExists("{$process->path}/vendor");
@@ -55,11 +62,16 @@ class NodePackagesFromEnvironmentTest extends TestCase
         });
     }
 
-    public function test_the_list_is_read_as_names_with_optional_constraints(): void
+    public function test_the_list_is_read_as_package_names_and_git_addresses_with_optional_constraints(): void
     {
-        config(['workflows.node_packages.install' => "zeta/nodes:^2.1  acme/wag-nodes,\nbeta/pkg:1.0.*"]);
+        config(['workflows.node_packages.install' => "zeta/nodes:^2.1  acme/wag-nodes,\nhttps://github.com/beta/pkg https://git.example.com/team/nodes.git#^1.0"]);
 
-        $this->assertSame(['acme/wag-nodes' => '*', 'beta/pkg' => '1.0.*', 'zeta/nodes' => '^2.1'], app(NodePackageInstaller::class)->wanted());
+        $this->assertSame([
+            ['name' => 'acme/wag-nodes', 'repository' => null, 'constraint' => '*'],
+            ['name' => null, 'repository' => 'https://git.example.com/team/nodes.git', 'constraint' => '^1.0'],
+            ['name' => null, 'repository' => 'https://github.com/beta/pkg', 'constraint' => '*'],
+            ['name' => 'zeta/nodes', 'repository' => null, 'constraint' => '^2.1'],
+        ], app(NodePackageInstaller::class)->wanted());
     }
 
     #[DataProvider('badEntries')]
@@ -82,6 +94,8 @@ class NodePackagesFromEnvironmentTest extends TestCase
             'no vendor' => ['wag-nodes'],
             'a path' => ['../../etc/passwd'],
             'a constraint with shell characters' => ['acme/wag-nodes:1.0;rm'],
+            'an address that is not https' => ['ssh://git@example.com/acme/wag-nodes'],
+            'an address with a query' => ['https://example.com/acme/wag-nodes?x=1'],
         ];
     }
 
@@ -95,7 +109,7 @@ class NodePackagesFromEnvironmentTest extends TestCase
 
         $this->assertSame(['acme/wag-nodes' => '^1.0'], $manifest['require']);
         $this->assertSame(['laravel/framework' => 'v13.0.0'], $manifest['replace']);
-        $this->assertSame([['type' => 'vcs', 'url' => 'https://github.com/acme/wag-nodes']], $manifest['repositories']);
+        $this->assertSame([['type' => 'vcs', 'url' => 'https://github.com/acme/wag-nodes', 'no-api' => true]], $manifest['repositories']);
         $this->assertFalse($manifest['config']['allow-plugins']);
     }
 
@@ -116,13 +130,42 @@ class NodePackagesFromEnvironmentTest extends TestCase
         $this->assertSame('installed', $installer->install());
         $this->assertSame(['acme/wag-nodes' => '^1.0'], json_decode(File::get("{$this->path}/composer.json"), true)['require']);
         $this->assertDirectoryDoesNotExist("{$this->path}-next");
-        Process::assertRan(fn (PendingProcess $process) => $process->command === ['composer', 'update', '--no-dev', '--no-plugins', '--no-scripts', '--no-interaction', '--no-progress', '--optimize-autoloader']);
+        Process::assertRan(fn (PendingProcess $process) => $process->command === ['composer', 'update', '--no-dev', '--no-scripts', '--no-progress', '--optimize-autoloader', '--no-plugins', '--no-interaction']);
 
         $this->assertSame('unchanged', $installer->install());
         Process::assertRanTimes(fn () => true, 1);
 
         config(['workflows.node_packages.install' => 'acme/wag-nodes:^2.0']);
         $this->assertSame('installed', $installer->install());
+    }
+
+    public function test_a_git_address_is_installed_under_the_package_name_its_repository_holds(): void
+    {
+        $this->fakeComposer(inRepository: ['acme/wag-nodes']);
+        config(['workflows.node_packages.install' => 'https://github.com/acme/nodes-for-wag#^1.0']);
+
+        $this->artisan('node-packages:install')->assertSuccessful()->expectsOutputToContain('acme/wag-nodes');
+
+        $manifest = json_decode(File::get("{$this->path}/composer.json"), true);
+        $this->assertSame(['acme/wag-nodes' => '^1.0'], $manifest['require']);
+        $this->assertSame('https://github.com/acme/nodes-for-wag', $manifest['repositories'][0]['url']);
+        $this->assertDirectoryDoesNotExist("{$this->path}/probe");
+
+        // An unchanged list asks Composer nothing more, so a restart needs no network.
+        Process::assertRanTimes(fn () => true, 2);
+        $this->assertSame('unchanged', app(NodePackageInstaller::class)->install());
+        Process::assertRanTimes(fn () => true, 2);
+    }
+
+    public function test_an_address_that_holds_no_single_package_is_refused(): void
+    {
+        $this->fakeComposer(inRepository: []);
+        config(['workflows.node_packages.install' => 'https://github.com/acme/not-a-package']);
+
+        $this->artisan('node-packages:install')->assertFailed()->expectsOutputToContain('holds one Composer package');
+
+        $this->assertDirectoryDoesNotExist($this->path);
+        $this->assertDirectoryDoesNotExist("{$this->path}-next");
     }
 
     public function test_a_failed_install_keeps_what_was_installed_before(): void

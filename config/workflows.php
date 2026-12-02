@@ -63,19 +63,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Node packages from the environment
+    | Custom nodes from the environment
     |--------------------------------------------------------------------------
     |
     | On a self-hosted install, node packages to install into the storage
-    | volume when the container starts: Composer names separated by spaces,
-    | each with an optional version constraint after a colon, such as
-    | "acme/wag-nodes:^1.0". repositories lists the Git repositories of
-    | packages that aren't on Packagist. path is where they are installed.
+    | volume when the container starts, separated by spaces. Each is a
+    | Packagist name with an optional version constraint after a colon, such
+    | as "acme/wag-nodes:^1.0", or the https address of a Git repository
+    | with an optional constraint after a hash, such as
+    | "https://github.com/acme/wag-nodes#^1.0". path is where they are
+    | installed.
     |
     */
     'node_packages' => [
-        'install' => (string) env('WAG_NODE_PACKAGES', ''),
-        'repositories' => (string) env('WAG_NODE_REPOSITORIES', ''),
+        'install' => (string) env('WAG_CUSTOM_NODES', ''),
         'path' => storage_path('packages'),
     ],
 ];
