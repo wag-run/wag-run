@@ -20,6 +20,12 @@ The workspace [role](#role) that can do everything an [Editor](#editor) can, and
 
 **Used in:** [Workspaces › Members and roles](workspaces.md#members-and-roles) · [Overview › Workspace](README.md#workspace)
 
+### API token
+
+A token you create under **Preferences → API tokens** so scripts and other apps can use the REST API as you, limited to the scopes you choose: `workflows:read`, `runs:read`, and `runs:write`. It's shown only once and expires after a year.
+
+**Used in:** [API and MCP server › API tokens](api.md#api-tokens) · [Actions › wag.run](actions.md#wagrun)
+
 ### Approval
 
 A node, under **People**, that pauses a run until enough of the chosen approvers approve, or until it's rejected. Each approver gets a request in their [Inbox](#inbox) and by email. The run then continues down the node's **approved** or **rejected** output. **Approvals needed** sets how many yeses it takes.
@@ -28,9 +34,9 @@ A node, under **People**, that pauses a run until enough of the chosen approvers
 
 ### Attempt
 
-One try at running a [step](#step). A step that fails and has [retries](#retries) gets more attempts, each shown on the [run page](#run-page). On an [on error path](#on-error-path), `error.attempt` says which attempt failed last.
+One try at running a [step](#step). A step that fails and has [retries](#retries) gets more attempts, each shown on the [run page](#run-page). On an [on error output](#on-error-output), `error.attempt` says which attempt failed last.
 
-**Used in:** [Runs › Retries and error paths](runs.md#retries-and-error-paths) · [Runs › The run page](runs.md#the-run-page)
+**Used in:** [Runs › Retries and error outputs](runs.md#retries-and-error-outputs) · [Runs › The run page](runs.md#the-run-page)
 
 ### Audit log
 
@@ -157,9 +163,9 @@ One named, typed value in the [data store](#data-store), such as `api_base_url`.
 
 ### Execution
 
-Another word for a [run](#run), used in a few names: the `execution` placeholder (the run's ID, workflow, trigger, and start time), `execution_id` in API and webhook answers, and **Execution log retention**.
+The technical name for a [run](#run), used where developers see it: the `execution` placeholder (the run's ID, workflow, trigger, and start time), `execution_id` in webhook answers and in what [Trigger other workflow](actions.md#trigger-other-workflow) returns, `execution_ids` in app event webhook answers, and the `workflows:purge-executions` command. Everything else, such as **Run log retention**, says run.
 
-**Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Triggers › Webhook](triggers.md#webhook) · [Workspaces › Workspace settings](workspaces.md#workspace-settings)
+**Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Triggers › Webhook](triggers.md#webhook) · [Actions › Trigger other workflow](actions.md#trigger-other-workflow)
 
 ### Expression
 
@@ -293,11 +299,11 @@ The list of nodes on the left of the [editor](editor.md). Click a node to add it
 
 ## O
 
-### On error path
+### On error output
 
-An extra **on error** [output](#output) a node gets when you turn on **Show "on error" path** on its **Behavior** tab. If the step still fails after its [retries](#retries), the nodes connected to it run instead of the run failing, and can read `error.message` and `error.attempt`.
+An extra **on error** [output](#output) a node gets when you tick **Add an "on error" output** on its **Behavior** tab. If the step still fails after its [retries](#retries), the nodes connected to it run instead of the run failing, and can read `error.message` and `error.attempt`.
 
-**Used in:** [Runs › The "on error" path](runs.md#the-on-error-path) · [Approvals, tasks, and the Inbox › When nobody responds](people.md#when-nobody-responds)
+**Used in:** [Runs › The "on error" output](runs.md#the-on-error-output) · [Approvals, tasks, and the Inbox › When nobody responds](people.md#when-nobody-responds)
 
 ### Organization admin
 
@@ -313,12 +319,6 @@ Someone who looks after the whole install: user accounts, workspaces, sign-in, e
 **Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Data and placeholders › Nodes inside results](data-and-placeholders.md#nodes-inside-results) · [The workflow editor › Connecting nodes](editor.md#connecting-nodes)
 
 ## P
-
-### Personal access token
-
-A token you create under **Preferences → API tokens** so scripts and other apps can use the REST API as you, limited to the scopes you choose: `workflows:read`, `runs:read`, and `runs:write`. It's shown only once and expires after a year.
-
-**Used in:** [API and MCP server › Personal access tokens](api.md#personal-access-tokens) · [Actions › wag.run](actions.md#wagrun)
 
 ### Placeholder
 
@@ -378,7 +378,7 @@ Going back to an older [version](#version) from the editor's **Versions** list. 
 
 ### Run
 
-One execution of a workflow, from its trigger to its last step. wag.run records each run with every [step](#step)'s input, output, and error. Every run has a [status](#status).
+One time a workflow runs, from its trigger to its last step. wag.run records each run with every [step](#step)'s input, output, and error. Every run has a [status](#status). Where developers see it, such as in placeholders and webhook answers, a run is called an [execution](#execution).
 
 **Used in:** [Runs](runs.md) · [Overview › Run](README.md#run) · [Getting started › Follow your runs](getting-started.md#9-follow-your-runs)
 
@@ -555,6 +555,7 @@ Where a team's work happens. Each has its own workflows, runs, [data store](#dat
 | [Secret](#secret) and [credential](#credential) | A secret is one value you read with a placeholder. A credential is a set of sign-in details, or a connected account, that a node picks from a list. |
 | [Draft](#draft) and [published version](#published-version) | The draft is what you're editing, and only [test runs](#test-run) use it. Everything else runs the published version. |
 | [Webhook trigger](#webhook-trigger), [chat webhook](#chat-webhook), and a GitHub webhook | A webhook trigger receives requests to start a run. A chat webhook is an address wag.run sends messages to. A GitHub webhook is one wag.run adds to a repository so a GitHub trigger hears about events. |
-| [Personal access token](#personal-access-token) and the **API token** credential | A personal access token lets others call wag.run's API as you. An **API token** credential holds another service's token, for HTTP calls. To call wag.run from a workflow, store a personal access token in a **wag.run API token** credential. |
+| [API token](#api-token) and the **API token** credential | An API token lets others call wag.run's API as you. An **API token** credential holds another service's token, for HTTP calls. To call wag.run from a workflow, store an API token in a **wag.run API token** credential. |
 | [Merge](#merge) and [Wait for all incoming branches](#wait-for-all-incoming-branches) | Both wait for every branch. Merge also gathers the branches' outputs in one place. |
 | [Admin](#admin) and [organization admin](#organization-admin) | An Admin manages one workspace. An organization admin manages the whole install, and acts as Admin in every workspace. |
+| [Run](#run) and [execution](#execution) | The same thing. Run is the word in the app and these docs. Execution is the technical name, in placeholders such as `{{ execution.id }}`, webhook answers, and node outputs such as `execution_id`. |
