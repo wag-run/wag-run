@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "5837d2ab6b8bd3976b0c48f7d60793aa",
+    "content-hash": "602f499be3986165d2454e2e71c6b549",
     "packages": [
         {
             "name": "aws/aws-crt-php",
@@ -1770,6 +1770,53 @@
             ],
             "time": "2026-08-24T17:13:02+00:00",
             "published-time": "2026-08-24T17:13:22+00:00"
+        },
+        {
+            "name": "investbrainapp/investbrain-wag-nodes",
+            "version": "v0.1.0",
+            "source": {
+                "type": "git",
+                "url": "https://github.com/investbrainapp/investbrain-wag-nodes.git",
+                "reference": "55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43"
+            },
+            "dist": {
+                "type": "zip",
+                "url": "https://api.github.com/repos/investbrainapp/investbrain-wag-nodes/zipball/55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43",
+                "reference": "55e01dd3620a9b1fd0ecd7f0bf25b548c4238a43",
+                "shasum": ""
+            },
+            "require": {
+                "php": "^8.4"
+            },
+            "type": "wag-node-package",
+            "extra": {
+                "laravel": {
+                    "providers": [
+                        "Investbrain\\WagNodes\\InvestbrainServiceProvider"
+                    ]
+                }
+            },
+            "autoload": {
+                "psr-4": {
+                    "Investbrain\\WagNodes\\": "src/"
+                }
+            },
+            "notification-url": "https://packagist.org/downloads/",
+            "license": [
+                "AGPL-3.0-only"
+            ],
+            "description": "Investbrain nodes for wag.run: portfolios, holdings, transactions, quotes, and backups.",
+            "keywords": [
+                "investbrain",
+                "wag.run",
+                "workflow"
+            ],
+            "support": {
+                "issues": "https://github.com/investbrainapp/investbrain-wag-nodes/issues",
+                "source": "https://github.com/investbrainapp/investbrain-wag-nodes/tree/v0.1.0"
+            },
+            "time": "2026-12-02T03:23:42+00:00",
+            "published-time": "2026-12-02T03:29:31+00:00"
         },
         {
             "name": "laravel/ai",

@@ -6,6 +6,8 @@ use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Support\InstalledNodePackages;
 use App\Support\NodePackageInstaller;
+use Composer\Autoload\ClassLoader;
+use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Process\PendingProcess;
 use Illuminate\Support\Facades\File;
@@ -251,6 +253,20 @@ class NodePackagesFromEnvironmentTest extends TestCase
         $this->assertTrue($this->app->make(NodeRegistry::class)->has('acme.ping'));
         $this->assertArrayHasKey('acme/wag-nodes', $packages->manuallyInstalled());
         $this->assertFalse($packages->isInDevelopment('acme/wag-nodes'));
+    }
+
+    public function test_the_packages_autoloader_does_not_come_ahead_of_the_apps_own(): void
+    {
+        $this->installedFolder('<?php $loader = new Composer\Autoload\ClassLoader(__DIR__); $loader->register(true); return $loader;');
+
+        InstalledNodePackages::load($this->app);
+
+        $registered = ClassLoader::getRegisteredLoaders();
+        $ours = $registered["{$this->path}/vendor"];
+        $ours->unregister();
+
+        $this->assertSame(base_path('vendor'), array_key_first($registered));
+        $this->assertSame(base_path(), Application::inferBasePath());
     }
 
     public function test_a_broken_folder_is_logged_and_does_not_stop_the_app(): void
