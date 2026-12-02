@@ -56,6 +56,52 @@ class ImportedApis
     }
 
     /**
+     * Update an imported API from a newer version of its file. Operations are
+     * matched by key, so workflows keep working: one still in the file takes
+     * its new definition and keeps whether it is offered, a new one is added
+     * without being offered, and one the file no longer has is kept and
+     * marked as removed upstream. The API's name and base URL stay as they
+     * are, unless it has no base URL yet.
+     *
+     * @return array{added: list<string>, updated: list<string>, removed: list<string>, warnings: list<string>}
+     *
+     * @throws InvalidArgumentException when the file can't be imported
+     */
+    public function reimport(ApiImport $import, string $document): array
+    {
+        $api = $this->reader->read($document);
+
+        return DB::transaction(function () use ($import, $api) {
+            $existing = $import->operations()->get()->keyBy('key');
+            $result = ['added' => [], 'updated' => [], 'removed' => [], 'warnings' => $api['warnings']];
+
+            $import->update([
+                'auth' => $api['auth'],
+                'base_url' => trim($import->base_url) === '' ? $api['base_url'] : $import->base_url,
+            ]);
+
+            foreach ($api['operations'] as $operation) {
+                $current = $existing->pull($operation['key']);
+
+                if ($current) {
+                    $current->update([...$operation, 'removed_upstream' => false]);
+                    $result['updated'][] = $operation['key'];
+                } else {
+                    $import->operations()->create([...$operation, 'enabled' => false]);
+                    $result['added'][] = $operation['key'];
+                }
+            }
+
+            foreach ($existing as $gone) {
+                $gone->update(['removed_upstream' => true]);
+                $result['removed'][] = $gone->key;
+            }
+
+            return $result;
+        });
+    }
+
+    /**
      * An OpenAPI file from an address, fetched as any workflow request is,
      * so it can't reach the install's own network.
      *

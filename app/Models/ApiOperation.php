@@ -21,6 +21,7 @@ use Illuminate\Support\Carbon;
  * @property string $label
  * @property string|null $description
  * @property bool $enabled
+ * @property bool $removed_upstream whether a newer file of the API no longer has it; it is kept so workflows that use it keep their settings
  * @property list<array{name: string, label: string, in: string, param: string, type: string, required: bool, options?: array<string, string>, description?: string}> $inputs
  * @property list<array<string, mixed>> $outputs as Output::toArray() writes them
  * @property array{content_type: string, mode: string}|null $body how the request body is sent: "fields" (one input per property) or "raw"
@@ -28,7 +29,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon $created_at
  * @property Carbon $updated_at
  */
-#[Fillable(['api_import_id', 'key', 'method', 'path', 'label', 'description', 'enabled', 'inputs', 'outputs', 'body'])]
+#[Fillable(['api_import_id', 'key', 'method', 'path', 'label', 'description', 'enabled', 'removed_upstream', 'inputs', 'outputs', 'body'])]
 class ApiOperation extends Model
 {
     /** @use HasFactory<ApiOperationFactory> */
@@ -43,6 +44,7 @@ class ApiOperation extends Model
     {
         return [
             'enabled' => 'boolean',
+            'removed_upstream' => 'boolean',
             'inputs' => 'array',
             'outputs' => 'array',
             'body' => 'array',
