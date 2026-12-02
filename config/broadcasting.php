@@ -40,7 +40,7 @@ return [
                 'port' => env('REVERB_PORT', 8081),
                 // Ends in a slash: the address events are sent to is
                 // resolved against it, which would drop a last segment.
-                'path' => rtrim(env('REVERB_SERVER_PATH', '/ws'), '/').'/',
+                'path' => is_string($path = env('REVERB_SERVER_PATH', '/ws')) ? rtrim($path, '/').'/' : '/ws/',
                 'scheme' => env('REVERB_SCHEME', 'http'),
                 'useTLS' => env('REVERB_SCHEME', 'http') === 'https',
             ],
