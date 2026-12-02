@@ -11,7 +11,9 @@ use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Models\ApiOperation;
+use App\Support\Redirects;
 use Illuminate\Http\Client\ConnectionException;
+use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use Illuminate\Support\Facades\Http;
@@ -23,6 +25,10 @@ use RuntimeException;
  *
  * Every imported operation is this one class, built from the operation's
  * row, so its type, label, and fields come from that row, not from the class.
+ *
+ * Redirects are followed by {@see Redirects}, so the credential and the
+ * operation's header parameters go only to the API's own host, and never
+ * over plain HTTP when the API is on HTTPS.
  */
 class ImportedOperation extends Node
 {
@@ -119,26 +125,35 @@ class ImportedOperation extends Node
             return NodeResult::fail(__('imports.no_base_url'), retryable: false);
         }
 
-        try {
-            $request = Http::guarded($context->workspace())->timeout(30)->acceptJson();
+        $authenticate = fn (PendingRequest $request): PendingRequest => $request;
 
-            if ($import->auth) {
-                $credential = $context->credential($context->input('credential'));
-                $type = $credential?->credentialType();
+        if ($import->auth) {
+            $credential = $context->credential($context->input('credential'));
+            $type = $credential?->credentialType();
 
-                if (! $credential) {
-                    return NodeResult::fail(__('imports.choose_a_credential'), retryable: false);
-                }
-
-                if (! $type instanceof HttpAuthenticator || $credential->type !== $import->auth['credential_type']) {
-                    return NodeResult::fail(__('imports.credential_unusable'), retryable: false);
-                }
-
-                $request = $type->authenticate($request, $credential->config);
+            if (! $credential) {
+                return NodeResult::fail(__('imports.choose_a_credential'), retryable: false);
             }
 
+            if (! $type instanceof HttpAuthenticator || $credential->type !== $import->auth['credential_type']) {
+                return NodeResult::fail(__('imports.credential_unusable'), retryable: false);
+            }
+
+            $authenticate = fn (PendingRequest $request): PendingRequest => $type->authenticate($request, $credential->config);
+        }
+
+        try {
             [$url, $query, $headers, $options] = $this->requestParts($context, $import->base_url);
-            $response = $request->withHeaders($headers)->send($this->operation->method, $url, [...$options, 'query' => $query]);
+
+            [$response] = Redirects::follow(function (string $host, bool $trusted, bool $firstHop) use ($context, $authenticate, $query, $headers): PendingRequest {
+                $request = Http::guarded($context->workspace())->timeout(30)->acceptJson();
+
+                if ($firstHop && $query !== []) {
+                    $request->withQueryParameters($query);
+                }
+
+                return $trusted ? $authenticate($request->withHeaders($headers)) : $request;
+            }, $this->operation->method, $url, $options);
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('imports.connection_failed', ['message' => $e->getMessage()]));
         } catch (RequestException $e) {
@@ -162,7 +177,9 @@ class ImportedOperation extends Node
 
     /**
      * The address with its path filled in, the query, the headers, and the
-     * body, from the node's inputs.
+     * body with its content type, from the node's inputs. The headers go
+     * only to the API's own host; the body goes wherever a redirect that
+     * keeps the method sends it.
      *
      * @return array{0: string, 1: array<string, mixed>, 2: array<string, string>, 3: array<string, mixed>}
      *
@@ -208,7 +225,7 @@ class ImportedOperation extends Node
                 $options['json'] = $body;
             } elseif ($raw !== null && $raw !== '') {
                 $options = is_string($raw) ? ['body' => $raw] : ['json' => $raw];
-                $headers['Content-Type'] = (string) $contentType;
+                $options['headers'] = ['Content-Type' => (string) $contentType];
             }
         }
 

@@ -155,7 +155,6 @@ return [
         'raw_text' => 'Raw text',
         'status_code' => 'Status code',
         'succeeded_2xx' => 'Succeeded (2xx)',
-        'too_many_redirects' => 'Too many redirects.',
         'url' => 'URL',
         'a_file' => 'A file',
         'file' => 'File',
