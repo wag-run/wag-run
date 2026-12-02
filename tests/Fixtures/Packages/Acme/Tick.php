@@ -30,6 +30,11 @@ class Tick extends Node implements EventTrigger
         return NodeKind::Trigger;
     }
 
+    public function paletteGroup(): array
+    {
+        return [__('common.triggers'), __('common.other_apps'), 'Acme'];
+    }
+
     public function execute(NodeContext $context): NodeResult
     {
         return NodeResult::complete($context->triggerInput());

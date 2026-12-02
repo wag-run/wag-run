@@ -19,6 +19,7 @@ use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\Concerns\RunsWorkflows;
+use Tests\Fixtures\Packages\Acme\AcmeServiceProvider;
 use Tests\TestCase;
 
 class WorkflowEditorTest extends TestCase
@@ -384,8 +385,9 @@ class WorkflowEditorTest extends TestCase
 
     public function test_rows_of_a_templated_list_offer_the_data_picker_and_preview_but_other_lists_do_not(): void
     {
+        $this->registerFixtureNodes();
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
-            ['start' => 'core.manual_trigger', 'append' => ['google.append_sheet_row', ['values' => [['value' => '{{ trigger.values.name }}']]]], 'route' => ['core.switch', ['value' => 'x', 'cases' => [['value' => 'pro']]]]],
+            ['start' => 'core.manual_trigger', 'append' => ['row', ['values' => [['value' => '{{ trigger.values.name }}']]]], 'route' => ['core.switch', ['value' => 'x', 'cases' => [['value' => 'pro']]]]],
             ['start->append', 'append->route'],
         ));
         $editor = $this->editor($workspace, $workflow, $user);
@@ -608,19 +610,18 @@ class WorkflowEditorTest extends TestCase
 
     public function test_the_palette_nests_other_apps_triggers_under_triggers(): void
     {
+        $this->app->register(AcmeServiceProvider::class);
         [$workspace, $workflow, $user] = $this->setUpEditor();
 
         $palette = $this->editor($workspace, $workflow, $user)->instance()->palette();
         $types = fn (string $folder) => array_column($palette[$folder]['items'], 'type');
 
         $this->assertSame('Triggers', $palette['']['groups'][0]['name']);
-        $this->assertSame(['key' => 'Triggers › Other apps', 'name' => 'Other apps', 'icon' => 'tag', 'count' => 4], $palette['Triggers']['groups'][0]);
+        $this->assertSame(['Triggers › Other apps'], array_column($palette['Triggers']['groups'], 'key'));
         $this->assertSame(['core.manual_trigger', 'core.webhook_trigger', 'core.schedule_trigger', 'core.form_trigger'], $types('Triggers'));
         $this->assertSame([], $types('Triggers › Other apps'));
-        $this->assertSame(['github.new_tag', 'github.new_release', 'github.workflow_run_failed'], $types('Triggers › Other apps › GitHub'));
-        $this->assertSame(['google.new_sheet_row'], $types('Triggers › Other apps › Google'));
-        $this->assertSame(['google.read_sheet_rows', 'google.append_sheet_row', 'google.update_sheet_row'], $types('Google'));
-        $this->assertContains('github.create_issue', $types('GitHub'));
+        $this->assertSame(['acme.tick'], $types('Triggers › Other apps › Acme'));
+        $this->assertSame(['acme.ping'], $types('Acme'));
     }
 
     public function test_a_sticky_note_goes_where_the_canvas_was_clicked_and_its_text_and_color_save(): void
@@ -908,7 +909,8 @@ class WorkflowEditorTest extends TestCase
 
     public function test_an_event_trigger_shows_how_its_events_are_arriving(): void
     {
-        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(['rows' => 'google.new_sheet_row']));
+        $this->app->register(AcmeServiceProvider::class);
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(['rows' => 'acme.tick']));
         $trigger = WorkflowTrigger::query()->create(['workflow_id' => $workflow->id, 'workspace_id' => $workspace->id, 'node_id' => 'rows', 'type' => WorkflowTrigger::POLL, 'state' => ['checked_at' => now()->subMinutes(3)->toIso8601String()]]);
         $editor = $this->editor($workspace, $workflow, $user);
 
