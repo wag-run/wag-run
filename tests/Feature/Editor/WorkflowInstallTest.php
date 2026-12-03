@@ -108,6 +108,13 @@ class WorkflowInstallTest extends TestCase
         $this->assertSame(['Welcome email', 'Welcome email'], Workflow::pluck('name')->all());
     }
 
+    public function test_posting_a_workflow_leaves_the_session_cookie_alone(): void
+    {
+        $response = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])->assertStatus(303);
+
+        $this->assertSame([], $response->headers->getCookies(), 'a cross-site post arrives without the session cookie, so a new one would sign the user out');
+    }
+
     public function test_posts_without_a_workflow_definition_are_refused(): void
     {
         $this->post(route('workflow-installs.store'))->assertStatus(422);
