@@ -2557,7 +2557,7 @@ new class extends Component {
                         <flux:switch wire:model.live="customRunLimit" :label="__('workflows.edit.override_run_limit')" />
                         @if ($customRunLimit)
                             <flux:input type="number" min="1" max="10000" wire:model="maxRunsPerMinute" :label="__('workflows.edit.maximum_runs_per_minute')"
-                                :description="__('workflows.edit.runs_past_it_are_cancelled')" data-test="max-runs-per-minute" />
+                                :description="__('workflows.edit.runs_past_it_are_queued')" data-test="max-runs-per-minute" />
                         @endif
                         @if ($this->canEdit)
                             <flux:button type="submit" size="sm" variant="primary">{{ __('common.save_settings') }}</flux:button>

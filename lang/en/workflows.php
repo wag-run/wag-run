@@ -68,7 +68,7 @@ return [
         'override_log_retention' => 'Override log retention',
         'override_run_limit' => 'Override run limit',
         'maximum_runs_per_minute' => 'Maximum runs per minute',
-        'runs_past_it_are_cancelled' => 'Runs past it are cancelled, which slows down a workflow that keeps firing its own trigger. Test runs don\'t count.',
+        'runs_past_it_are_queued' => 'Runs past it are queued and start as the limit frees up, which slows down a workflow that keeps firing its own trigger. Test runs don\'t count.',
         'paste_here' => 'Paste here',
         'paste_keys' => '⌘V',
         'publish' => 'Publish',
