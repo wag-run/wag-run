@@ -92,6 +92,15 @@ class Execution extends Model
     }
 
     /**
+     * Whether the run hasn't finished: queued, running, or waiting. Such a
+     * run can still be cancelled.
+     */
+    public function isUnfinished(): bool
+    {
+        return in_array($this->status, ExecutionStatus::unfinished(), true);
+    }
+
+    /**
      * How long the run took, or has taken so far, as "2m 5s".
      */
     public function durationForHumans(): ?string

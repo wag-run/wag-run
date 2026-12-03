@@ -85,18 +85,19 @@ Because this follows the shape of the workflow, adding a node to the end of a pa
 
 | Status | Meaning |
 |---|---|
+| **Queued** | Waiting to start, because its workflow has already started as many [runs that minute](#runs-per-minute) as it may |
 | **Running** | Steps are being worked on |
 | **Waiting** | Paused on a Wait, an approval, a task, or another workflow it started |
 | **Complete** | Finished |
 | **Failed** | A step failed and nothing handled the error, or a **Terminate** node ended it as failed |
-| **Cancelled** | Someone cancelled it, a newer run replaced it, a **Terminate** node ended it as cancelled, it was too many levels deep in a chain of workflows starting workflows, or its workflow had already started too many [runs that minute](#runs-per-minute) |
+| **Cancelled** | Someone cancelled it, a newer run replaced it, a **Terminate** node ended it as cancelled, it was too many levels deep in a chain of workflows starting workflows, or its workflow already had 1,000 runs [queued](#runs-per-minute) |
 | **Skipped** | Never started, because the workflow runs one at a time and another run was going |
 
 When a run fails, the owner of the workflow gets an item in their [Inbox](people.md#the-inbox) and an email. They can turn either off under **Preferences → Notifications**.
 
 ## Cancelling a run
 
-To stop a run that is running or waiting, click **Cancel run** on its page. You need the **Editor** or **Admin** role. Steps still open are cancelled, any workflows it started are cancelled too, and open approvals and tasks are withdrawn.
+To stop a run that is queued, running, or waiting, click **Cancel run** on its page, or the stop button beside it in the **Runs** list. You need the **Editor** or **Admin** role. Steps still open are cancelled, any workflows it started are cancelled too, and open approvals and tasks are withdrawn.
 
 ## Retries and error outputs
 
@@ -132,13 +133,23 @@ A run counts as going while it is **Running** or **Waiting**.
 
 ## Runs per minute
 
-Each workflow can start up to 60 runs a minute. Runs past the limit are recorded as **Cancelled** with the reason, and don't do anything. This keeps a loop from running away, such as a workflow that creates a GitHub tag and is itself triggered by new tags.
+Each workflow can start up to 60 runs a minute. This keeps a loop from running away, such as a workflow that creates a GitHub tag and is itself triggered by new tags.
 
-An organization admin sets the default under **Org settings → General → Maximum runs per minute**. To give one workflow a different limit, turn on **Override run limit** in its [workflow settings](editor.md#workflow-settings). Test runs don't count toward the limit.
+Runs past the limit are recorded as **Queued** and wait their turn. Every minute, queued runs start, oldest first, as far as the limit allows. While a workflow has runs queued, new runs join the queue behind them, so runs always start in the order they came in. This way a burst of webhooks, or a check that finds more new items than the limit, still runs every one of them, only spread out.
+
+A queued run starts like a new one:
+
+- The workflow's [concurrent runs](#running-one-at-a-time) setting applies when the run starts, not when it was queued. A queued run doesn't count as going, so it doesn't make new runs skip or cancel.
+- A step waiting on a queued run, such as a **Run workflow** node, keeps waiting until that run starts and finishes.
+- A disabled workflow's queued runs stay queued, and start once it's enabled again. To drop them, cancel them from the **Runs** list.
+
+A workflow can have up to 1,000 runs queued. Past that, new runs are recorded as **Cancelled** with the reason. A queue that long usually means a loop.
+
+An organization admin sets the default under **Org settings → General → Maximum runs per minute**. To give one workflow a different limit, turn on **Override run limit** in its [workflow settings](editor.md#workflow-settings). Test runs are never limited or queued.
 
 ## How long runs are kept
 
-Run logs are deleted once they're older than the retention period, checked every hour. Completed, failed, cancelled, and skipped runs are all removed the same way. Runs still going are never removed. The period is set at three levels, and the most specific one wins:
+Run logs are deleted once they're older than the retention period, checked every hour. Completed, failed, cancelled, and skipped runs are all removed the same way. Runs that are queued or still going are never removed. The period is set at three levels, and the most specific one wins:
 
 1. **The organization's default**, under **Org settings → General**. 30 days unless changed, or keep forever.
 2. **The workspace**, under **Settings**, which can use its own period.

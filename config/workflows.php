@@ -48,6 +48,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Queued runs
+    |--------------------------------------------------------------------------
+    |
+    | Runs past a workflow's runs per minute wait as Queued and start, oldest
+    | first, as the limit frees up. max_queued caps how many one workflow
+    | may have waiting; past it, new runs are cancelled.
+    |
+    */
+    'runs' => [
+        'max_queued' => 1000,
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Webhook responses
     |--------------------------------------------------------------------------
     |

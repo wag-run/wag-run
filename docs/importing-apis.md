@@ -80,7 +80,7 @@ How it behaves:
 - Each later check starts one run per item it hasn't seen, oldest first.
 - When a placeholder in the address or query reads a different value, such as a data store entry pointed at another account, the next check is treated as a first check, so the items already in that list start nothing. A value only in a header, such as a token, doesn't count.
 - Only the first page of the list is read. If the API lists the oldest items first, set its sort parameter, if it has one, so the newest are on the first page; otherwise new items are never seen.
-- A check that finds more new items than the workflow's [runs per minute](runs.md#runs-per-minute) records the extra runs as **Cancelled**.
+- A check that finds more new items than the workflow's [runs per minute](runs.md#runs-per-minute) queues the extra runs, which start over the next minutes, oldest first.
 - A trigger that's no longer offered, or whose API was deleted, stops checking.
 
 ### Credentials

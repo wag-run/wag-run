@@ -71,14 +71,14 @@ To handle a Slack slash command, choose **Slack signing secret**, set **Respond*
 
 | Response | When |
 |---|---|
-| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going. With **Respond** set to **Using a Respond to webhook node**, the `202` comes only if the workflow doesn't answer in time. |
+| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going, or `queued` if the workflow has started as many [runs that minute](runs.md#runs-per-minute) as it may. With **Respond** set to **Using a Respond to webhook node**, the `202` comes only if the workflow doesn't answer in time; a queued run answers at once. |
 | What the workflow sets | **Respond** is set to **Using a Respond to webhook node** and a Respond to webhook node answered in time |
 | `200` or `500` with `{"execution_id": "…", "status": "complete"}` | **Respond** is set to **Using a Respond to webhook node**, and the run ended before any Respond to webhook node answered: `200` if it completed, `500` if it failed or was cancelled |
 | `403` | The request failed verification |
 | `404` | The address doesn't exist, or the workflow has no published version |
 | `405` | The request used a method the trigger doesn't accept |
 | `409` | The workflow is [disabled](editor.md#workflow-settings). No run is recorded. |
-| `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can start only so many runs a minute (see [Runs per minute](runs.md#runs-per-minute)). A run refused for the workflow's limit is still recorded, as **Cancelled**. |
+| `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can have only 1,000 runs queued behind its [runs per minute](runs.md#runs-per-minute). A run refused for a full queue is still recorded, as **Cancelled**. |
 
 ### Waiting for the workflow's response
 

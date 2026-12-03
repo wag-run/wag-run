@@ -1,9 +1,12 @@
 <?php
 
+use App\Engine\Engine;
 use App\Enums\ExecutionStatus;
 use App\Models\Execution;
 use App\Models\Workspace;
+use Flux\Flux;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Support\Facades\Auth;
 use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 use Livewire\Component;
@@ -56,7 +59,31 @@ new class extends Component {
     #[Computed]
     public function hasRunsInProgress(): bool
     {
-        return $this->executions->getCollection()->contains(fn (Execution $execution) => $execution->isInProgress());
+        return $this->executions->getCollection()->contains(fn (Execution $execution) => $execution->isUnfinished());
+    }
+
+    #[Computed]
+    public function canCancel(): bool
+    {
+        return Auth::user()->can('cancel-executions', $this->workspace);
+    }
+
+    /**
+     * Cancel a run that hasn't finished, such as one queued behind its
+     * workflow's runs per minute.
+     */
+    public function cancel(string $id, Engine $engine): void
+    {
+        $this->authorize('cancel-executions', $this->workspace);
+
+        $execution = $this->workspace->executions()->findOrFail($id);
+
+        if ($execution->isUnfinished()) {
+            $engine->cancel($execution, Auth::user());
+            Flux::toast(text: __('runs.show.run_cancelled'));
+        }
+
+        unset($this->executions);
     }
 
     public function render()
@@ -95,6 +122,9 @@ new class extends Component {
             <flux:table.column>{{ __('runs.index.trigger') }}</flux:table.column>
             <flux:table.column>{{ __('runs.index.started') }}</flux:table.column>
             <flux:table.column>{{ __('runs.index.duration') }}</flux:table.column>
+            @if ($this->canCancel)
+                <flux:table.column><span class="sr-only">{{ __('common.actions') }}</span></flux:table.column>
+            @endif
         </flux:table.columns>
         <flux:table.rows>
             @forelse ($this->executions as $execution)
@@ -114,12 +144,25 @@ new class extends Component {
                         {{ __('runs.trigger_types.'.$execution->trigger_type) }}
                         @if ($execution->triggeredBy) <span class="text-xs text-zinc-500">· {{ $execution->triggeredBy->name }}</span> @endif
                     </flux:table.cell>
-                    <flux:table.cell>{{ $execution->started_at?->diffForHumans() }}</flux:table.cell>
+                    <flux:table.cell>
+                        @if ($execution->started_at === null)
+                            <span class="text-zinc-500 dark:text-zinc-400">{{ __('runs.queued_time', ['time' => $execution->created_at->diffForHumans()]) }}</span>
+                        @else
+                            {{ $execution->started_at?->diffForHumans() }}
+                        @endif
+                    </flux:table.cell>
                     <flux:table.cell>{{ $execution->durationForHumans() }}</flux:table.cell>
+                    @if ($this->canCancel)
+                        <flux:table.cell align="end">
+                            @if ($execution->isUnfinished())
+                                <flux:button size="sm" variant="ghost" icon="stop" wire:click="cancel('{{ $execution->id }}')" :aria-label="__('runs.show.cancel_run')" :tooltip="__('runs.show.cancel_run')" data-test="cancel-run-button" />
+                            @endif
+                        </flux:table.cell>
+                    @endif
                 </flux:table.row>
             @empty
                 <flux:table.row>
-                    <flux:table.cell colspan="6" class="text-center text-zinc-500">{{ __('runs.index.no_runs_yet') }}</flux:table.cell>
+                    <flux:table.cell :colspan="$this->canCancel ? 7 : 6" class="text-center text-zinc-500">{{ __('runs.index.no_runs_yet') }}</flux:table.cell>
                 </flux:table.row>
             @endforelse
         </flux:table.rows>

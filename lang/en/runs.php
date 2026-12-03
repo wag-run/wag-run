@@ -31,6 +31,7 @@ return [
         'no_steps_yet' => 'No steps yet.',
         'not_reached_yet' => 'Not reached yet',
         'open_workflow' => 'Open workflow',
+        'queued_behind_run_limit' => 'Queued: this workflow has started as many runs as its runs per minute allow. This run starts once the limit frees up, after the runs queued before it.',
         'resumes_time' => 'Resumes :time',
         'run_cancelled' => 'Run cancelled.',
         'run_output' => 'Run output',
@@ -53,6 +54,7 @@ return [
         'api' => 'API',
         'event' => 'Another app',
     ],
+    'queued_time' => 'Queued :time',
     'test' => 'Test',
     'test_run' => 'Test run',
 ];

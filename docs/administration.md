@@ -278,7 +278,7 @@ Disabling a package asks you to confirm first when workflows use it. Each change
 | **Let people answer approvals and tasks from the email** | When on, the buttons in approval and task emails open a short form that works without signing in, for 7 days. Anyone who holds the email can answer as the person it was sent to, and sign-in rules such as two-factor authentication don't apply to those answers; each one is recorded in the audit log. When off, the email links to the request in the Inbox, which needs a sign-in, and buttons already sent stop working. On by default. See [Answering from the email](people.md#answering-from-the-email). |
 | **Default run log retention** | How many days run logs are kept, unless a workspace or workflow sets its own. 30 days by default. Turn on **Keep run logs forever** to never remove them. |
 | **Maximum chain depth** | How many runs deep a chain of workflows starting other workflows can go. A run past it is cancelled, which stops workflows that start each other in a loop. 10 by default. |
-| **Maximum runs per minute** | How many runs one workflow can start in a minute, unless the workflow sets its own limit. Runs past it are cancelled, which slows down loops through other apps, such as a workflow that fires its own trigger. 60 by default. |
+| **Maximum runs per minute** | How many runs one workflow can start in a minute, unless the workflow sets its own limit. Runs past it are queued and start as the limit frees up, which slows down loops through other apps, such as a workflow that fires its own trigger. 60 by default. |
 
 ## Audit log
 

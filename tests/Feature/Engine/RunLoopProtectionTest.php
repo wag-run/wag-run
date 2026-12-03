@@ -2,7 +2,6 @@
 
 namespace Tests\Feature\Engine;
 
-use App\Engine\Engine;
 use App\Enums\ExecutionStatus;
 use App\Models\Execution;
 use App\Models\Organization;
@@ -34,25 +33,7 @@ class RunLoopProtectionTest extends TestCase
         return $workflow->refresh();
     }
 
-    public function test_runs_past_the_workflows_limit_are_cancelled_until_the_minute_is_over(): void
-    {
-        $workflow = $this->publishedWorkflow($this->graph(['start' => 'core.manual_trigger']));
-        $workflow->update(['max_runs_per_minute' => 2]);
-
-        $runs = [$this->runWorkflow($workflow), $this->runWorkflow($workflow), $this->runWorkflow($workflow)];
-
-        $this->assertSame(ExecutionStatus::Complete, $runs[1]->status);
-        $this->assertSame(ExecutionStatus::Cancelled, $runs[2]->status);
-        $this->assertSame(Engine::RUN_LIMIT_REACHED, $runs[2]->error['code']);
-        $this->assertStringContainsString('already started 2 runs in the last minute', $runs[2]->error['message']);
-        $this->assertSame(0, $runs[2]->steps()->count());
-
-        $this->travel(61)->seconds();
-
-        $this->assertSame(ExecutionStatus::Complete, $this->runWorkflow($workflow)->status);
-    }
-
-    public function test_the_organization_default_applies_and_test_runs_do_not_count(): void
+    public function test_the_organization_default_applies_and_test_runs_are_never_queued(): void
     {
         Organization::factory()->create(['max_runs_per_minute' => 1]);
         $user = User::factory()->create();
@@ -66,19 +47,21 @@ class RunLoopProtectionTest extends TestCase
 
         $this->assertSame(ExecutionStatus::Complete, $test->refresh()->status);
         $this->assertSame(ExecutionStatus::Complete, $first->status);
-        $this->assertSame(ExecutionStatus::Cancelled, $second->status);
+        $this->assertSame(ExecutionStatus::Queued, $second->status);
         $this->assertSame(ExecutionStatus::Complete, $anotherTest->refresh()->status);
     }
 
-    public function test_a_webhook_past_the_limit_answers_too_many_requests(): void
+    public function test_a_webhook_past_the_limit_is_queued_and_past_a_full_queue_answers_too_many_requests(): void
     {
+        config(['workflows.runs.max_queued' => 1]);
         $workflow = $this->webhookWorkflow(maxRunsPerMinute: 1);
         $url = route('webhooks.receive', $workflow->triggers()->sole()->key);
 
         $this->postJson($url)->assertAccepted();
+        $this->postJson($url)->assertAccepted()->assertJsonPath('status', 'queued');
         $this->postJson($url)->assertTooManyRequests()->assertHeader('Retry-After', '60');
 
-        $this->assertSame([ExecutionStatus::Complete, ExecutionStatus::Cancelled], Execution::query()->orderBy('id')->get()->pluck('status')->all());
+        $this->assertSame([ExecutionStatus::Complete, ExecutionStatus::Queued, ExecutionStatus::Cancelled], Execution::query()->orderBy('id')->get()->pluck('status')->all());
     }
 
     public function test_a_webhook_called_by_one_of_this_installs_runs_continues_its_chain(): void

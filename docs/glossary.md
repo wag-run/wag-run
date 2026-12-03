@@ -396,7 +396,7 @@ The page for one run, which draws it on the workflow's [canvas](#canvas) with ea
 
 ### Runs per minute
 
-The most runs one workflow can start in a minute, 60 by default, which keeps a workflow that fires its own trigger from running away. Runs past it are recorded as **Cancelled**. Test runs don't count.
+The most runs one workflow can start in a minute, 60 by default, which keeps a workflow that fires its own trigger from running away. Runs past it are recorded as **Queued** and start, oldest first, as the limit frees up. Test runs don't count.
 
 **Used in:** [Runs › Runs per minute](runs.md#runs-per-minute) · [Organization administration › General settings](administration.md#general-settings) · [The workflow editor › Workflow settings](editor.md#workflow-settings)
 
@@ -424,11 +424,12 @@ An OpenID Connect service, such as Okta, Microsoft Entra ID, Google Workspace, K
 
 Where a [run](#run) stands:
 
+- **Queued**: waiting to start, because its workflow already started as many [runs per minute](#runs-per-minute) as it may.
 - **Running**: steps are being worked on.
 - **Waiting**: paused on a Wait, an approval, a task, or another workflow.
 - **Complete**: finished.
 - **Failed**: a step failed and nothing handled it, or a Terminate node ended it as failed.
-- **Cancelled**: someone cancelled it, a newer run replaced it, a Terminate node ended it, or it went past a limit such as [chain depth](#chain-depth) or [runs per minute](#runs-per-minute).
+- **Cancelled**: someone cancelled it, a newer run replaced it, a Terminate node ended it, or it went past a limit such as [chain depth](#chain-depth) or the queue behind [runs per minute](#runs-per-minute).
 - **Skipped**: never started, because the workflow runs one at a time and another run was going.
 
 **Used in:** [Runs › Statuses](runs.md#statuses) · [Overview › Run](README.md#run) · [API and MCP server › Listing runs](api.md#listing-runs)

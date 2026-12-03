@@ -75,6 +75,7 @@ One time a workflow runs, from its trigger to its last step. A run has a status:
 
 | Status | Meaning |
 |---|---|
+| **Queued** | Waiting to start, because the workflow already started as many runs that minute as it may |
 | **Running** | Steps are being worked on |
 | **Waiting** | Paused on a Wait, an approval, a task, or another workflow |
 | **Complete** | Finished |

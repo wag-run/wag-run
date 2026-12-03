@@ -265,6 +265,45 @@ class ExecutionPagesTest extends TestCase
         $this->assertSame(StepStatus::Cancelled, $this->stepFor($execution, 'nap')->status);
     }
 
+    public function test_editors_can_cancel_a_queued_run_from_the_runs_list_and_viewers_cannot(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+        $workflow = $this->branchingWorkflow($workspace);
+        $workflow->update(['max_runs_per_minute' => 1]);
+        $finished = $this->runWorkflow($workflow);
+        $queued = $this->runWorkflow($workflow);
+
+        Livewire::actingAs($viewer)->test('pages::executions.index', ['workspace' => $workspace])
+            ->assertSee('Queued')
+            ->assertDontSeeHtml('data-test="cancel-run-button"')
+            ->call('cancel', $queued->id)
+            ->assertForbidden();
+
+        Livewire::actingAs($editor)->test('pages::executions.index', ['workspace' => $workspace])
+            ->assertSeeHtml("cancel('{$queued->id}')")
+            ->assertDontSeeHtml("cancel('{$finished->id}')")
+            ->call('cancel', $queued->id);
+
+        $queued->refresh();
+        $this->assertSame(ExecutionStatus::Cancelled, $queued->status);
+        $this->assertSame($editor->id, $queued->cancelled_by);
+    }
+
+    public function test_a_run_from_another_workspace_cannot_be_cancelled_from_the_runs_list(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+        $foreign = $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'start', 'nap' => 'pause'], ['start->nap'])));
+
+        Livewire::actingAs($editor)->test('pages::executions.index', ['workspace' => $workspace])
+            ->call('cancel', $foreign->id)
+            ->assertNotFound();
+
+        $this->assertSame(ExecutionStatus::Waiting, $foreign->refresh()->status);
+    }
+
     public function test_a_dot_travels_along_the_connection_into_an_active_step_until_it_finishes(): void
     {
         $workspace = Workspace::factory()->create();
