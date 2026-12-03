@@ -87,6 +87,18 @@ class LiveUpdatesTest extends TestCase
         $menu->call('$refresh')->assertDontSee('data-test="inbox-count"', false);
     }
 
+    public function test_the_inbox_page_listens_for_inbox_changes_and_shows_new_items(): void
+    {
+        $inbox = Livewire::actingAs($this->user)->test('pages::inbox.index')
+            ->assertDontSee('Deploy finished');
+
+        $this->assertSame(['echo-private:users.'.$this->user->id.',.inbox.changed' => '$refresh'], $inbox->instance()->getListeners());
+
+        $this->notifyUser();
+
+        $inbox->call('$refresh')->assertSee('Deploy finished');
+    }
+
     public function test_people_can_only_join_their_own_channel(): void
     {
         $this->useReverb();

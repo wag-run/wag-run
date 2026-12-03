@@ -21,6 +21,17 @@ new class extends Component {
     use WithPagination;
 
     /**
+     * Refresh the list when an item lands in the inbox or is read on
+     * another page.
+     *
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        return ['echo-private:users.'.Auth::id().',.inbox.changed' => '$refresh'];
+    }
+
+    /**
      * @return LengthAwarePaginator<int, DatabaseNotification>
      */
     #[Computed]
