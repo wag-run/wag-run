@@ -6,7 +6,7 @@ A node package is a Composer package that adds nodes, triggers, and credential t
 
 ## How a package reaches an install
 
-| Route | How | On the [Third-party nodes](administration.md#third-party-nodes) screen |
+| Route | How | On the [Available nodes](administration.md#available-nodes) screen |
 |---|---|---|
 | Approved | wag.run's own `composer.json` requires it, so it ships in every image | Disabled until an admin enables it |
 | Installed by a self-hoster | Listed in [`WAG_CUSTOM_NODES`](self-hosting.md#installing-node-packages) | **Manually installed**, always enabled |
@@ -17,7 +17,7 @@ The hosted version of wag.run offers only approved packages.
 ## What every package needs
 
 - **The package type.** `"type": "wag-node-package"` in its `composer.json`. `WAG_CUSTOM_NODES` refuses a package without it.
-- **A service provider that extends `App\Engine\NodePackage`**, named under `extra.laravel.providers`. Its `name()` is the package's Composer name, and its `label()` and `description()` are what the Third-party nodes screen shows.
+- **A service provider that extends `App\Engine\NodePackage`**, named under `extra.laravel.providers`. Its `name()` is the package's Composer name, and its `label()` and `description()` are what the Available nodes screen shows.
 - **Its own language strings**, loaded in the provider's `boot()` under a namespace of its own, such as `__('acme::nodes.create_ticket')`, before `parent::boot()`.
 - **Tests** in its `tests` folder. They run inside a wag.run checkout, against wag.run's own `Tests\TestCase`. An approved package is disabled until enabled, so a test enables it first:
 
@@ -52,6 +52,6 @@ Then the approval is one pull request to wag.run:
 
 1. Require the package in `composer.json` at an exact version, such as `"acme/wag-nodes": "1.2.0"`. wag.run keeps no lock file, so each image build takes the newest version a constraint allows; an exact version means each new release is reviewed before it ships.
 2. Run its tests in that checkout.
-3. Mention it in the [Third-party nodes](administration.md#third-party-nodes) docs, linking to its README.
+3. Mention it in the [Available nodes](administration.md#available-nodes) docs, linking to its README.
 
 Updating an approved package is the same pull request with the new version, after the same checks on what changed.

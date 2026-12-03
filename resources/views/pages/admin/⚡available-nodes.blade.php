@@ -175,7 +175,7 @@ new class extends Component {
         }
 
         unset($this->all, $this->packages);
-        Flux::toast(variant: 'success', text: __($enabled ? 'admin.third_party_nodes.package_enabled' : 'admin.third_party_nodes.package_disabled', ['package' => $packages->all()[$name]->label()]));
+        Flux::toast(variant: 'success', text: __($enabled ? 'admin.available_nodes.package_enabled' : 'admin.available_nodes.package_disabled', ['package' => $packages->all()[$name]->label()]));
     }
 
     /**
@@ -341,7 +341,7 @@ new class extends Component {
 
         if (! is_string($document)) {
             $this->resetImport();
-            throw ValidationException::withMessages(['importFile' => __('admin.third_party_nodes.read_the_file_again')]);
+            throw ValidationException::withMessages(['importFile' => __('admin.available_nodes.read_the_file_again')]);
         }
 
         $import = $apis->import(Organization::current(), $document, $this->apiName, $this->apiBaseUrl, $this->apiActions, $this->offeredTriggers())['import'];
@@ -349,7 +349,7 @@ new class extends Component {
         Audit::record('api_import.imported', $import, metadata: ['actions' => count($this->apiActions), 'triggers' => count($this->offeredTriggers())], label: $import->name);
 
         Flux::modal('import-api')->close();
-        Flux::toast(variant: 'success', text: __('admin.third_party_nodes.api_imported', ['name' => $import->name]));
+        Flux::toast(variant: 'success', text: __('admin.available_nodes.api_imported', ['name' => $import->name]));
         $this->resetImport();
         unset($this->imports);
     }
@@ -441,7 +441,7 @@ new class extends Component {
 
             if (! is_string($document)) {
                 $this->importKey = null;
-                throw ValidationException::withMessages(['importFile' => __('admin.third_party_nodes.read_the_file_again')]);
+                throw ValidationException::withMessages(['importFile' => __('admin.available_nodes.read_the_file_again')]);
             }
 
             $changes = $apis->reimport($import, $document);
@@ -459,7 +459,7 @@ new class extends Component {
         ], label: $import->name);
 
         Flux::modal('import-api')->close();
-        Flux::toast(variant: 'success', text: __('admin.third_party_nodes.api_updated', ['name' => $import->name]));
+        Flux::toast(variant: 'success', text: __('admin.available_nodes.api_updated', ['name' => $import->name]));
         $this->resetImport();
         unset($this->imports);
     }
@@ -472,16 +472,16 @@ new class extends Component {
         Audit::record('api_import.deleted', $import, label: $import->name);
         $import->delete();
 
-        Flux::toast(text: __('admin.third_party_nodes.api_deleted', ['name' => $import->name]));
+        Flux::toast(text: __('admin.available_nodes.api_deleted', ['name' => $import->name]));
         unset($this->imports);
     }
 
     protected function authLabel(?string $credentialType): ?string
     {
         return match ($credentialType) {
-            'api_token' => __('admin.third_party_nodes.auth_api_token'),
-            'http_basic' => __('admin.third_party_nodes.auth_http_basic'),
-            'oauth2' => __('admin.third_party_nodes.auth_oauth2'),
+            'api_token' => __('admin.available_nodes.auth_api_token'),
+            'http_basic' => __('admin.available_nodes.auth_http_basic'),
+            'oauth2' => __('admin.available_nodes.auth_oauth2'),
             default => null,
         };
     }
@@ -497,12 +497,12 @@ new class extends Component {
             'apiTriggers.*.offered' => ['boolean'],
             'apiTriggers.*.list_path' => ['nullable', 'string', 'max:200'],
             'apiTriggers.*.id_path' => ['nullable', 'string', 'max:200', 'required_if_accepted:apiTriggers.*.offered'],
-        ], ['apiTriggers.*.id_path.required_if_accepted' => __('admin.third_party_nodes.trigger_needs_item_id')], ['apiTriggers.*.id_path' => __('admin.third_party_nodes.trigger_item_id'), 'apiTriggers.*.list_path' => __('admin.third_party_nodes.trigger_list')]);
+        ], ['apiTriggers.*.id_path.required_if_accepted' => __('admin.available_nodes.trigger_needs_item_id')], ['apiTriggers.*.id_path' => __('admin.available_nodes.trigger_item_id'), 'apiTriggers.*.list_path' => __('admin.available_nodes.trigger_list')]);
 
         $getActions = array_column(array_filter($this->importPreview['actions'] ?? [], fn (array $action) => $action['method'] === 'GET'), 'key');
 
         if (array_diff(array_keys($this->apiTriggers), $getActions) !== []) {
-            throw ValidationException::withMessages(['apiTriggers' => __('admin.third_party_nodes.only_get_triggers')]);
+            throw ValidationException::withMessages(['apiTriggers' => __('admin.available_nodes.only_get_triggers')]);
         }
     }
 
@@ -514,35 +514,35 @@ new class extends Component {
 
     public function render()
     {
-        return $this->view()->title(__('admin.third_party_nodes.title'));
+        return $this->view()->title(__('admin.available_nodes.title'));
     }
 }; ?>
 
 <section class="w-full">
-    <x-pages::admin.layout :heading="__('admin.third_party_nodes.title')" :subheading="__('admin.third_party_nodes.subheading')">
+    <x-pages::admin.layout :heading="__('admin.available_nodes.title')" :subheading="__('admin.available_nodes.subheading')">
         <div class="mb-4 flex flex-wrap items-center gap-2">
             <flux:input wire:model.live.debounce.300ms="search" size="sm" icon="magnifying-glass" clearable class="max-w-64"
-                :placeholder="__('admin.third_party_nodes.search_packages')" :aria-label="__('admin.third_party_nodes.search_packages')" data-test="package-search" />
+                :placeholder="__('admin.available_nodes.search_packages')" :aria-label="__('admin.available_nodes.search_packages')" data-test="package-search" />
             <flux:select wire:model.live="status" size="sm" class="max-w-52" :aria-label="__('common.status')" data-test="status-filter">
-                <flux:select.option value="">{{ __('admin.third_party_nodes.enabled_or_disabled') }}</flux:select.option>
-                <flux:select.option value="enabled">{{ __('admin.third_party_nodes.enabled') }}</flux:select.option>
-                <flux:select.option value="disabled">{{ __('admin.third_party_nodes.disabled') }}</flux:select.option>
+                <flux:select.option value="">{{ __('admin.available_nodes.enabled_or_disabled') }}</flux:select.option>
+                <flux:select.option value="enabled">{{ __('admin.available_nodes.enabled') }}</flux:select.option>
+                <flux:select.option value="disabled">{{ __('admin.available_nodes.disabled') }}</flux:select.option>
             </flux:select>
-            <flux:select wire:model.live="source" size="sm" class="max-w-52" :aria-label="__('admin.third_party_nodes.any_source')" data-test="source-filter">
-                <flux:select.option value="">{{ __('admin.third_party_nodes.any_source') }}</flux:select.option>
-                <flux:select.option value="approved">{{ __('admin.third_party_nodes.approved') }}</flux:select.option>
-                <flux:select.option value="manual">{{ __('admin.third_party_nodes.manually_installed') }}</flux:select.option>
-                <flux:select.option value="development">{{ __('admin.third_party_nodes.in_development') }}</flux:select.option>
+            <flux:select wire:model.live="source" size="sm" class="max-w-52" :aria-label="__('admin.available_nodes.any_source')" data-test="source-filter">
+                <flux:select.option value="">{{ __('admin.available_nodes.any_source') }}</flux:select.option>
+                <flux:select.option value="approved">{{ __('admin.available_nodes.approved') }}</flux:select.option>
+                <flux:select.option value="manual">{{ __('admin.available_nodes.manually_installed') }}</flux:select.option>
+                <flux:select.option value="development">{{ __('admin.available_nodes.in_development') }}</flux:select.option>
             </flux:select>
         </div>
 
         <flux:table :paginate="$this->packages" data-test="packages">
             <flux:table.columns>
-                <flux:table.column sortable :sorted="$sortBy === 'label'" :direction="$sortDirection" wire:click="sort('label')">{{ __('admin.third_party_nodes.package') }}</flux:table.column>
-                <flux:table.column sortable :sorted="$sortBy === 'version'" :direction="$sortDirection" wire:click="sort('version')">{{ __('admin.third_party_nodes.version') }}</flux:table.column>
-                <flux:table.column>{{ __('admin.third_party_nodes.adds') }}</flux:table.column>
-                <flux:table.column sortable :sorted="$sortBy === 'workflows'" :direction="$sortDirection" wire:click="sort('workflows')">{{ __('admin.third_party_nodes.used_by') }}</flux:table.column>
-                <flux:table.column align="end">{{ __('admin.third_party_nodes.enabled') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'label'" :direction="$sortDirection" wire:click="sort('label')">{{ __('admin.available_nodes.package') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'version'" :direction="$sortDirection" wire:click="sort('version')">{{ __('admin.available_nodes.version') }}</flux:table.column>
+                <flux:table.column>{{ __('admin.available_nodes.adds') }}</flux:table.column>
+                <flux:table.column sortable :sorted="$sortBy === 'workflows'" :direction="$sortDirection" wire:click="sort('workflows')">{{ __('admin.available_nodes.used_by') }}</flux:table.column>
+                <flux:table.column align="end">{{ __('admin.available_nodes.enabled') }}</flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
                 @forelse ($this->packages as $package)
@@ -551,12 +551,12 @@ new class extends Component {
                             <div class="flex flex-wrap items-center gap-2">
                                 <span class="font-medium text-zinc-800 dark:text-white">{{ $package['label'] }}</span>
                                 @if ($package['development'])
-                                    <flux:tooltip :content="__($package['manual'] ? 'admin.third_party_nodes.in_development_help' : 'admin.third_party_nodes.in_development_approved_help')">
-                                        <flux:badge size="sm" data-test="in-development">{{ __('admin.third_party_nodes.in_development') }}</flux:badge>
+                                    <flux:tooltip :content="__($package['manual'] ? 'admin.available_nodes.in_development_help' : 'admin.available_nodes.in_development_approved_help')">
+                                        <flux:badge size="sm" data-test="in-development">{{ __('admin.available_nodes.in_development') }}</flux:badge>
                                     </flux:tooltip>
                                 @elseif ($package['manual'])
-                                    <flux:tooltip :content="__('admin.third_party_nodes.manually_installed_help')">
-                                        <flux:badge size="sm" data-test="manually-installed">{{ __('admin.third_party_nodes.manually_installed') }}</flux:badge>
+                                    <flux:tooltip :content="__('admin.available_nodes.manually_installed_help')">
+                                        <flux:badge size="sm" data-test="manually-installed">{{ __('admin.available_nodes.manually_installed') }}</flux:badge>
                                     </flux:tooltip>
                                 @endif
                             </div>
@@ -574,7 +574,7 @@ new class extends Component {
                                 @endforeach
                                 @if ($more !== [])
                                     <flux:tooltip interactive>
-                                        <button type="button" class="cursor-default text-xs text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400" data-test="package-adds-more">{{ __('admin.third_party_nodes.and_more', ['count' => count($more)]) }}</button>
+                                        <button type="button" class="cursor-default text-xs text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400" data-test="package-adds-more">{{ __('admin.available_nodes.and_more', ['count' => count($more)]) }}</button>
                                         <flux:tooltip.content class="max-w-xs">
                                             <ul class="space-y-0.5">
                                                 @foreach ($more as $added)
@@ -588,10 +588,10 @@ new class extends Component {
                         </flux:table.cell>
                         <flux:table.cell data-test="package-usage">
                             @if ($package['workflows'] === 0)
-                                <flux:badge size="sm" color="zinc">{{ __('admin.third_party_nodes.unused') }}</flux:badge>
+                                <flux:badge size="sm" color="zinc">{{ __('admin.available_nodes.unused') }}</flux:badge>
                             @else
                                 <flux:tooltip interactive>
-                                    <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.third_party_nodes.workflow_count', $package['workflows'], ['count' => $package['workflows']]) }}</flux:badge>
+                                    <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.available_nodes.workflow_count', $package['workflows'], ['count' => $package['workflows']]) }}</flux:badge>
                                     <flux:tooltip.content class="max-w-xs">
                                         <ul class="space-y-0.5">
                                             @foreach ($this->workflowsByPackage[$package['name']] as $workflow)
@@ -605,7 +605,7 @@ new class extends Component {
                             @endif
                         </flux:table.cell>
                         <flux:table.cell align="end">
-                            @php($label = __('admin.third_party_nodes.package_is_enabled', ['package' => $package['label']]))
+                            @php($label = __('admin.available_nodes.package_is_enabled', ['package' => $package['label']]))
                             {{-- The key changes with the state, so a switch the browser flipped is drawn again from what was saved. --}}
                             <div wire:key="switch-{{ $package['name'] }}-{{ $package['enabled'] ? 'on' : 'off' }}">
                             @if ($package['manual'])
@@ -617,14 +617,14 @@ new class extends Component {
                             @else
                                 {{-- Goes back to enabled when the confirmation is cancelled. --}}
                                 <flux:switch checked :aria-label="$label" data-test="package-switch"
-                                    x-on:click.prevent="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.third_party_nodes.disable_package', ['package' => $package['label']]), 'message' => trans_choice('admin.third_party_nodes.disable_message', $package['workflows'], ['count' => $package['workflows']]), 'confirm' => __('admin.third_party_nodes.disable'), 'danger' => true]) }}).then((ok) => ok ? $wire.turnOff({{ \Illuminate\Support\Js::from($package['name']) }}) : ($el.checked = true))" />
+                                    x-on:click.prevent="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.available_nodes.disable_package', ['package' => $package['label']]), 'message' => trans_choice('admin.available_nodes.disable_message', $package['workflows'], ['count' => $package['workflows']]), 'confirm' => __('admin.available_nodes.disable'), 'danger' => true]) }}).then((ok) => ok ? $wire.turnOff({{ \Illuminate\Support\Js::from($package['name']) }}) : ($el.checked = true))" />
                             @endif
                             </div>
                         </flux:table.cell>
                     </flux:table.row>
                 @empty
                     <flux:table.row>
-                        <flux:table.cell colspan="5" class="text-center text-zinc-500">{{ __($this->all === [] ? 'admin.third_party_nodes.no_packages_yet' : 'admin.third_party_nodes.no_matching_packages') }}</flux:table.cell>
+                        <flux:table.cell colspan="5" class="text-center text-zinc-500">{{ __($this->all === [] ? 'admin.available_nodes.no_packages_yet' : 'admin.available_nodes.no_matching_packages') }}</flux:table.cell>
                     </flux:table.row>
                 @endforelse
             </flux:table.rows>
@@ -633,17 +633,17 @@ new class extends Component {
         <div class="mt-12 space-y-4" data-test="imported-apis">
             <div class="flex flex-wrap items-start justify-between gap-4">
                 <div>
-                    <flux:heading size="lg" level="2">{{ __('admin.third_party_nodes.imported_apis') }}</flux:heading>
-                    <flux:subheading>{{ __('admin.third_party_nodes.imported_apis_help') }}</flux:subheading>
+                    <flux:heading size="lg" level="2">{{ __('admin.available_nodes.imported_apis') }}</flux:heading>
+                    <flux:subheading>{{ __('admin.available_nodes.imported_apis_help') }}</flux:subheading>
                 </div>
-                <flux:button variant="primary" icon="arrow-up-tray" wire:click="startImport" data-test="import-api">{{ __('admin.third_party_nodes.import_an_api') }}</flux:button>
+                <flux:button variant="primary" icon="arrow-up-tray" wire:click="startImport" data-test="import-api">{{ __('admin.available_nodes.import_an_api') }}</flux:button>
             </div>
 
             <flux:table>
                 <flux:table.columns>
-                    <flux:table.column>{{ __('admin.third_party_nodes.api') }}</flux:table.column>
-                    <flux:table.column>{{ __('admin.third_party_nodes.offered_as_nodes') }}</flux:table.column>
-                    <flux:table.column>{{ __('admin.third_party_nodes.used_by') }}</flux:table.column>
+                    <flux:table.column>{{ __('admin.available_nodes.api') }}</flux:table.column>
+                    <flux:table.column>{{ __('admin.available_nodes.offered_as_nodes') }}</flux:table.column>
+                    <flux:table.column>{{ __('admin.available_nodes.used_by') }}</flux:table.column>
                     <flux:table.column></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
@@ -659,11 +659,11 @@ new class extends Component {
                                     @forelse (array_slice($api['offered'], 0, self::ADDS_SHOWN) as $label)
                                         <flux:badge size="sm">{{ $label }}</flux:badge>
                                     @empty
-                                        <flux:text class="text-xs">{{ __('admin.third_party_nodes.no_actions_offered') }}</flux:text>
+                                        <flux:text class="text-xs">{{ __('admin.available_nodes.no_actions_offered') }}</flux:text>
                                     @endforelse
                                     @if ($more !== [])
                                         <flux:tooltip interactive>
-                                            <button type="button" class="cursor-default text-xs text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400">{{ __('admin.third_party_nodes.and_more', ['count' => count($more)]) }}</button>
+                                            <button type="button" class="cursor-default text-xs text-zinc-500 underline decoration-dotted underline-offset-2 dark:text-zinc-400">{{ __('admin.available_nodes.and_more', ['count' => count($more)]) }}</button>
                                             <flux:tooltip.content class="max-w-xs">
                                                 <ul class="space-y-0.5">
                                                     @foreach ($more as $label)
@@ -674,14 +674,14 @@ new class extends Component {
                                         </flux:tooltip>
                                     @endif
                                 </div>
-                                <flux:text class="mt-1 text-xs">{{ __('admin.third_party_nodes.offered_of', ['offered' => $api['actions'], 'total' => $api['total']]) }}@if ($api['triggers'] > 0) · {{ trans_choice('admin.third_party_nodes.trigger_count', $api['triggers'], ['count' => $api['triggers']]) }}@endif</flux:text>
+                                <flux:text class="mt-1 text-xs">{{ __('admin.available_nodes.offered_of', ['offered' => $api['actions'], 'total' => $api['total']]) }}@if ($api['triggers'] > 0) · {{ trans_choice('admin.available_nodes.trigger_count', $api['triggers'], ['count' => $api['triggers']]) }}@endif</flux:text>
                             </flux:table.cell>
                             <flux:table.cell>
                                 @if ($api['workflows'] === [])
-                                    <flux:badge size="sm" color="zinc">{{ __('admin.third_party_nodes.unused') }}</flux:badge>
+                                    <flux:badge size="sm" color="zinc">{{ __('admin.available_nodes.unused') }}</flux:badge>
                                 @else
                                     <flux:tooltip interactive>
-                                        <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.third_party_nodes.workflow_count', count($api['workflows']), ['count' => count($api['workflows'])]) }}</flux:badge>
+                                        <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.available_nodes.workflow_count', count($api['workflows']), ['count' => count($api['workflows'])]) }}</flux:badge>
                                         <flux:tooltip.content class="max-w-xs">
                                             <ul class="space-y-0.5">
                                                 @foreach ($api['workflows'] as $workflow)
@@ -697,12 +697,12 @@ new class extends Component {
                             <flux:table.cell align="end">
                                 <flux:button size="sm" variant="ghost" icon="pencil-square" wire:click="editImport({{ $api['id'] }})" :aria-label="__('common.edit')" data-test="edit-import" />
                                 <flux:button size="sm" variant="ghost" icon="trash" :aria-label="__('common.delete')" data-test="delete-import"
-                                    x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.third_party_nodes.delete_api', ['name' => $api['name']]), 'message' => $api['workflows'] === [] ? __('admin.third_party_nodes.delete_api_unused') : trans_choice('admin.third_party_nodes.delete_api_used', count($api['workflows']), ['count' => count($api['workflows'])]), 'confirm' => __('common.delete')]) }}).then((ok) => ok && $wire.deleteImport({{ $api['id'] }}))" />
+                                    x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.available_nodes.delete_api', ['name' => $api['name']]), 'message' => $api['workflows'] === [] ? __('admin.available_nodes.delete_api_unused') : trans_choice('admin.available_nodes.delete_api_used', count($api['workflows']), ['count' => count($api['workflows'])]), 'confirm' => __('common.delete')]) }}).then((ok) => ok && $wire.deleteImport({{ $api['id'] }}))" />
                             </flux:table.cell>
                         </flux:table.row>
                     @empty
                         <flux:table.row>
-                            <flux:table.cell colspan="4" class="text-center text-zinc-500">{{ __('admin.third_party_nodes.no_imported_apis') }}</flux:table.cell>
+                            <flux:table.cell colspan="4" class="text-center text-zinc-500">{{ __('admin.available_nodes.no_imported_apis') }}</flux:table.cell>
                         </flux:table.row>
                     @endforelse
                 </flux:table.rows>
@@ -713,12 +713,12 @@ new class extends Component {
             @if ($importPreview === [])
                 <div class="space-y-6">
                     <div>
-                        <flux:heading size="lg">{{ __('admin.third_party_nodes.import_an_api') }}</flux:heading>
-                        <flux:text class="mt-1">{{ __('admin.third_party_nodes.import_help') }}</flux:text>
+                        <flux:heading size="lg">{{ __('admin.available_nodes.import_an_api') }}</flux:heading>
+                        <flux:text class="mt-1">{{ __('admin.available_nodes.import_help') }}</flux:text>
                     </div>
                     <div class="space-y-2">
-                        <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
-                        <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.third_party_nodes.reading_file') }}</flux:text>
+                        <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.available_nodes.openapi_file')" data-test="import-file" />
+                        <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.available_nodes.reading_file') }}</flux:text>
                     </div>
                     <div class="flex justify-end gap-2">
                         <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
@@ -726,10 +726,10 @@ new class extends Component {
                 </div>
             @else
                 <form wire:submit="{{ $editingImport ? 'saveEdit' : 'saveImport' }}" class="space-y-6">
-                    <flux:heading size="lg" class="pe-8">{{ $editingImport ? __('admin.third_party_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+                    <flux:heading size="lg" class="pe-8">{{ $editingImport ? __('admin.available_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.available_nodes.import_an_api') }}</flux:heading>
                     @if ($editingImport && $importKey !== null)
                         <flux:callout icon="information-circle" data-test="newer-file-read">
-                            <flux:callout.text>{{ __('admin.third_party_nodes.newer_file_read') }}</flux:callout.text>
+                            <flux:callout.text>{{ __('admin.available_nodes.newer_file_read') }}</flux:callout.text>
                         </flux:callout>
                     @endif
 
@@ -746,10 +746,10 @@ new class extends Component {
                     @endif
 
                     <flux:input wire:model="apiName" :label="__('common.name')" required />
-                    <flux:input wire:model="apiBaseUrl" type="url" class="font-mono" :label="__('admin.third_party_nodes.base_url')" :description="__('admin.third_party_nodes.base_url_help')" required />
+                    <flux:input wire:model="apiBaseUrl" type="url" class="font-mono" :label="__('admin.available_nodes.base_url')" :description="__('admin.available_nodes.base_url_help')" required />
                     <div>
-                        <flux:heading size="sm">{{ __('admin.third_party_nodes.signs_in_with') }}</flux:heading>
-                        <flux:text class="text-sm">{{ $importPreview['auth'] ?? __('admin.third_party_nodes.no_sign_in') }}</flux:text>
+                        <flux:heading size="sm">{{ __('admin.available_nodes.signs_in_with') }}</flux:heading>
+                        <flux:text class="text-sm">{{ $importPreview['auth'] ?? __('admin.available_nodes.no_sign_in') }}</flux:text>
                     </div>
 
                     {{-- Actions, triggers, and the API's file are tabs; a tab with a problem opens when the dialog is sent --}}
@@ -759,11 +759,11 @@ new class extends Component {
                         $editingImport && $errors->has('importFile') => 'file',
                         default => null,
                     })
-                    @php($tabLabels = ['actions' => __('admin.third_party_nodes.actions'), 'triggers' => __('admin.third_party_nodes.triggers'), 'file' => __('admin.third_party_nodes.openapi_file')])
+                    @php($tabLabels = ['actions' => __('admin.available_nodes.actions'), 'triggers' => __('admin.available_nodes.triggers'), 'file' => __('admin.available_nodes.openapi_file')])
                     <div wire:key="import-tabs-{{ $editingImport ?? 'new' }}-{{ $importKey ?? 'saved' }}" x-data="{ importTab: 'actions' }">
                         @if (count($importTabs) > 1)
                             <div class="mb-4 border-b border-zinc-200 dark:border-zinc-700">
-                                <flux:navbar class="-mb-px" role="tablist" :aria-label="__('admin.third_party_nodes.import_tabs')" data-test="import-tabs">
+                                <flux:navbar class="-mb-px" role="tablist" :aria-label="__('admin.available_nodes.import_tabs')" data-test="import-tabs">
                                     @foreach ($importTabs as $tab)
                                         <flux:navbar.item role="tab" id="import-tab-{{ $tab }}" aria-controls="import-panel-{{ $tab }}" x-on:click="importTab = '{{ $tab }}'"
                                             x-bind:data-current="importTab === '{{ $tab }}'" x-bind:aria-selected="importTab === '{{ $tab }}' ? 'true' : 'false'" data-test="import-tab-{{ $tab }}">
@@ -784,13 +784,13 @@ new class extends Component {
                             <div class="flex items-end justify-between gap-2">
                                 <div>
                                     @if (count($importTabs) === 1)
-                                        <flux:heading size="sm">{{ __('admin.third_party_nodes.actions') }}</flux:heading>
+                                        <flux:heading size="sm">{{ __('admin.available_nodes.actions') }}</flux:heading>
                                     @endif
-                                    <flux:text class="text-xs">{{ __('admin.third_party_nodes.actions_help') }}</flux:text>
+                                    <flux:text class="text-xs">{{ __('admin.available_nodes.actions_help') }}</flux:text>
                                 </div>
                                 <div class="flex gap-1">
-                                    <flux:button size="xs" variant="subtle" wire:click="$set('apiActions', {{ \Illuminate\Support\Js::from(array_column($importPreview['actions'], 'key')) }})">{{ __('admin.third_party_nodes.select_all') }}</flux:button>
-                                    <flux:button size="xs" variant="subtle" wire:click="$set('apiActions', [])">{{ __('admin.third_party_nodes.select_none') }}</flux:button>
+                                    <flux:button size="xs" variant="subtle" wire:click="$set('apiActions', {{ \Illuminate\Support\Js::from(array_column($importPreview['actions'], 'key')) }})">{{ __('admin.available_nodes.select_all') }}</flux:button>
+                                    <flux:button size="xs" variant="subtle" wire:click="$set('apiActions', [])">{{ __('admin.available_nodes.select_none') }}</flux:button>
                                 </div>
                             </div>
                             <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-actions">
@@ -801,10 +801,10 @@ new class extends Component {
                                             <span class="flex flex-wrap items-center gap-1.5 text-sm text-zinc-800 dark:text-white">
                                                 {{ $action['label'] }}
                                                 @if (($action['status'] ?? '') === 'new')
-                                                    <flux:badge size="sm" data-test="action-new">{{ __('admin.third_party_nodes.action_new') }}</flux:badge>
+                                                    <flux:badge size="sm" data-test="action-new">{{ __('admin.available_nodes.action_new') }}</flux:badge>
                                                 @elseif (($action['status'] ?? '') === 'removed')
-                                                    <flux:tooltip :content="__('admin.third_party_nodes.action_removed_help')">
-                                                        <flux:badge size="sm" color="amber" data-test="action-removed">{{ __('admin.third_party_nodes.action_removed') }}</flux:badge>
+                                                    <flux:tooltip :content="__('admin.available_nodes.action_removed_help')">
+                                                        <flux:badge size="sm" color="amber" data-test="action-removed">{{ __('admin.available_nodes.action_removed') }}</flux:badge>
                                                     </flux:tooltip>
                                                 @endif
                                             </span>
@@ -818,7 +818,7 @@ new class extends Component {
 
                         @if ($apiTriggers !== [])
                             <div id="import-panel-triggers" role="tabpanel" aria-labelledby="import-tab-triggers" x-show="importTab === 'triggers'" x-cloak class="space-y-2" data-test="import-panel-triggers">
-                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.triggers_help') }}</flux:text>
+                                <flux:text class="text-xs">{{ __('admin.available_nodes.triggers_help') }}</flux:text>
                                 <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-triggers">
                                     @foreach (collect($importPreview['actions'])->whereIn('key', array_keys($apiTriggers)) as $action)
                                         <div wire:key="trigger-{{ $action['key'] }}" class="rounded-md px-2 py-1.5">
@@ -831,8 +831,8 @@ new class extends Component {
                                             </label>
                                             @if ($apiTriggers[$action['key']]['offered'] ?? false)
                                                 <div class="mt-2 grid grid-cols-2 gap-2 ps-7">
-                                                    <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $action['key'] }}.list_path" :label="__('admin.third_party_nodes.trigger_list')" :placeholder="__('admin.third_party_nodes.trigger_list_placeholder')" />
-                                                    <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $action['key'] }}.id_path" :label="__('admin.third_party_nodes.trigger_item_id')" placeholder="id" />
+                                                    <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $action['key'] }}.list_path" :label="__('admin.available_nodes.trigger_list')" :placeholder="__('admin.available_nodes.trigger_list_placeholder')" />
+                                                    <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $action['key'] }}.id_path" :label="__('admin.available_nodes.trigger_item_id')" placeholder="id" />
                                                 </div>
                                             @endif
                                         </div>
@@ -844,10 +844,10 @@ new class extends Component {
 
                         @if ($editingImport)
                             <div id="import-panel-file" role="tabpanel" aria-labelledby="import-tab-file" x-show="importTab === 'file'" x-cloak class="space-y-4" data-test="import-panel-file">
-                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.update_help') }}</flux:text>
+                                <flux:text class="text-xs">{{ __('admin.available_nodes.update_help') }}</flux:text>
                                 <div class="space-y-2">
-                                    <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.updated_file')" data-test="import-file" />
-                                    <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.third_party_nodes.reading_file') }}</flux:text>
+                                    <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.available_nodes.updated_file')" data-test="import-file" />
+                                    <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.available_nodes.reading_file') }}</flux:text>
                                 </div>
                             </div>
                         @endif
@@ -855,7 +855,7 @@ new class extends Component {
 
                     <div class="flex justify-end gap-2">
                         <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
-                        <flux:button type="submit" variant="primary" data-test="save-import">{{ $editingImport ? __('common.save') : __('admin.third_party_nodes.import') }}</flux:button>
+                        <flux:button type="submit" variant="primary" data-test="save-import">{{ $editingImport ? __('common.save') : __('admin.available_nodes.import') }}</flux:button>
                     </div>
                 </form>
             @endif

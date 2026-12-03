@@ -4,7 +4,7 @@ Import an API's OpenAPI file and each request it describes becomes an action, wi
 
 ## Importing a file
 
-1. Open **Org settings → Third-party nodes** and choose **Import an API** under **Imported APIs**.
+1. Open **Org settings → Available nodes** and choose **Import an API** under **Imported APIs**.
 2. Upload the file: OpenAPI 3.0 or 3.1, in JSON or YAML. To import a file published at an address, download it first.
 3. wag.run reads it as soon as it's chosen and shows what it found:
     - **Name**: the API's title from the file. It names the API's group in the editor's palette.
@@ -97,7 +97,7 @@ Add the credential under each workspace's [Credentials](workspaces.md#credential
 
 ## Changing an imported API
 
-On **Third-party nodes**, each imported API lists the actions and triggers it offers and the workflows that use them.
+On **Available nodes**, each imported API lists the actions and triggers it offers and the workflows that use them.
 
 - **Edit** changes the name, the base URL, which actions are offered, and which triggers are offered, with their **List** and **Item ID**. A workflow that uses an action you stop offering can't be published, and its step fails, until you offer it again. One that uses a trigger you stop offering can't be published, and the trigger stops checking.
 - The **OpenAPI file** tab, in the Edit dialog, takes an updated version of the API's OpenAPI file, which is read as soon as it's chosen. Review the changes on the **Actions** and **Triggers** tabs, then save:

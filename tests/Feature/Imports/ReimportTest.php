@@ -113,7 +113,7 @@ class ReimportTest extends TestCase
     public function test_an_org_admin_updates_an_api_from_a_newer_file_in_the_edit_dialog(): void
     {
         $page = Livewire::actingAs(User::factory()->orgAdmin()->create())
-            ->test('pages::admin.third-party-nodes')
+            ->test('pages::admin.available-nodes')
             ->call('editImport', $this->import->id)
             ->assertSeeHtml('data-test="import-tab-file"')
             ->set('importFile', UploadedFile::fake()->createWithContent('old.json', $this->fixture('swagger-2.json')))

@@ -84,7 +84,7 @@ Until email is set up, outgoing mail isn't sent, and at the default `LOG_LEVEL` 
 
 ## Connecting GitHub and Google
 
-Workspaces connect GitHub and Google accounts through OAuth, for the [GitHub and Google nodes](https://github.com/wag-run/managed-nodes), which ship with wag.run and are enabled under [Third-party nodes](administration.md#third-party-nodes). An OAuth app is tied to one install, because the provider sends people back to that install's address. Google needs one before anyone can connect: until it's set up, the **Add credential** form and the Google nodes say which settings are missing instead of showing a **Connect** button. For GitHub, it's optional (see below).
+Workspaces connect GitHub and Google accounts through OAuth, for the [GitHub and Google nodes](https://github.com/wag-run/managed-nodes), which ship with wag.run and are enabled under [Available nodes](administration.md#available-nodes). An OAuth app is tied to one install, because the provider sends people back to that install's address. Google needs one before anyone can connect: until it's set up, the **Add credential** form and the Google nodes say which settings are missing instead of showing a **Connect** button. For GitHub, it's optional (see below).
 
 The provider only sends people's browsers back to wag.run, so connecting works even when the install isn't reachable from the internet, such as on a private network.
 
@@ -355,7 +355,7 @@ Each entry is one of two things:
 | A package name on [Packagist](https://packagist.org) | `acme/wag-nodes` | `acme/wag-nodes:^1.0` |
 | The https address of a Git repository | `https://github.com/other/nodes` | `https://github.com/other/nodes#^1.0` |
 
-Leave the version out to take the newest release. A repository with no tagged release needs its branch, such as `#dev-main`. When the app starts, it downloads the packages into the storage volume and loads them. They appear under [Third-party nodes](administration.md#third-party-nodes) in Org settings, marked **Manually installed**, and are always enabled.
+Leave the version out to take the newest release. A repository with no tagged release needs its branch, such as `#dev-main`. When the app starts, it downloads the packages into the storage volume and loads them. They appear under [Available nodes](administration.md#available-nodes) in Org settings, marked **Manually installed**, and are always enabled.
 
 - **Only install packages you trust.** A node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
 - **Only node packages can be installed.** Each package you list must declare the type `wag-node-package` in its `composer.json`. Anything else is refused, and the packages you had stay as they were. The check is on what you list, not on what those packages depend on.

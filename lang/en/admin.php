@@ -40,8 +40,8 @@ return [
         'title' => 'General',
         'workflow_chains' => 'Workflow chains',
     ],
-    'third_party_nodes' => [
-        'title' => 'Third-party nodes',
+    'available_nodes' => [
+        'title' => 'Available nodes',
         'subheading' => 'Nodes, triggers, and credential types that come from packages, not from the app itself.',
         'search_packages' => 'Search packages',
         'enabled_or_disabled' => 'Enabled or disabled',
