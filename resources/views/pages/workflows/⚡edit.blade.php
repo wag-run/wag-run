@@ -41,6 +41,7 @@ use App\Services\DataStore;
 use App\Services\ManualRuns;
 use App\Services\McpServers;
 use App\Services\OAuthConnections;
+use App\Services\WorkflowInstalls;
 use App\Services\Workflows;
 use App\Support\Audit;
 use ArtisanFlow\WireFlow\Concerns\WithWireFlow;
@@ -228,6 +229,13 @@ new class extends Component {
     public bool $canRedo = false;
 
     /**
+     * Whether this workflow was just installed from another site, so the
+     * editor asks to keep it or cancel the install.
+     */
+    #[Locked]
+    public bool $pendingInstall = false;
+
+    /**
      * Draft states to step back to and forward again, newest last.
      */
     public const HISTORY_LIMIT = 50;
@@ -240,6 +248,7 @@ new class extends Component {
         $this->hasClipboard = session()->has(self::CLIPBOARD_KEY);
         $this->seenRevision = $this->workflow->draft_revision;
         $this->reloadSettings();
+        $this->pendingInstall = app(WorkflowInstalls::class)->isPending($this->workflow);
 
         if (session()->has('oauth_status') || session()->has('oauth_error')) {
             $this->connectionResult = session()->has('oauth_error')
@@ -1696,6 +1705,34 @@ new class extends Component {
      * Put the draft back to the published version. The discarded draft goes
      * on the undo history, so Undo brings it back.
      */
+    /**
+     * Keep a workflow that was just installed, and stop asking.
+     */
+    public function keepInstall(WorkflowInstalls $installs): void
+    {
+        $installs->forget($this->workflow);
+        $this->pendingInstall = false;
+        Flux::toast(variant: 'success', text: __('workflows.install.workflow_kept'));
+    }
+
+    /**
+     * Cancel the install of a workflow that was just installed, by deleting it.
+     */
+    public function cancelInstall(Workflows $workflows, WorkflowInstalls $installs): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        if (! $this->pendingInstall) {
+            return;
+        }
+
+        $installs->forget($this->workflow);
+        $workflows->delete($this->workflow);
+        Flux::toast(text: __('workflows.install.install_cancelled'));
+
+        $this->redirectRoute('workspaces.workflows', $this->workspace, navigate: true);
+    }
+
     public function discardDraft(Workflows $workflows): void
     {
         $this->authorize('edit-workflows', $this->workspace);
@@ -2048,6 +2085,16 @@ new class extends Component {
         @endif
     </div>
     <flux:error name="run" class="mx-4 mt-2" />
+
+    @if ($pendingInstall)
+        <flux:callout variant="warning" icon="arrow-down-tray" class="m-3" :heading="__('workflows.install.keep_this_workflow')" data-test="pending-install">
+            <flux:callout.text>{{ __('workflows.install.this_workflow_was_just_installed', ['workspace' => $workspace->name]) }}</flux:callout.text>
+            <x-slot name="actions">
+                <flux:button size="sm" variant="primary" wire:click="keepInstall" data-test="keep-install">{{ __('workflows.install.keep_workflow') }}</flux:button>
+                <flux:button size="sm" variant="ghost" wire:click="cancelInstall" data-test="cancel-install">{{ __('workflows.install.cancel_install') }}</flux:button>
+            </x-slot>
+        </flux:callout>
+    @endif
 
     @if ($testErrors)
         <flux:callout variant="danger" icon="exclamation-triangle" class="m-3" :heading="__('workflows.edit.fix_these_before_testing')" data-test="test-errors">

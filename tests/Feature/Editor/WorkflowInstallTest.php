@@ -1,0 +1,197 @@
+<?php
+
+namespace Tests\Feature\Editor;
+
+use App\Engine\Editor\WorkflowExport;
+use App\Enums\WorkspaceRole;
+use App\Models\User;
+use App\Models\Workflow;
+use App\Models\Workspace;
+use App\Services\WorkflowInstalls;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\Concerns\RunsWorkflows;
+use Tests\TestCase;
+
+class WorkflowInstallTest extends TestCase
+{
+    use RefreshDatabase, RunsWorkflows;
+
+    public function test_a_posted_workflow_installs_as_a_draft_after_sign_in(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+
+        $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])
+            ->assertStatus(303)
+            ->headers->get('Location');
+
+        $this->get($installUrl)->assertRedirect(route('login'));
+        $this->assertSame(0, Workflow::count());
+
+        $this->actingAs($editor)->get($installUrl)
+            ->assertRedirect(route('workspaces.workflows.edit', [$workspace, $workflow = Workflow::sole()]));
+
+        $this->assertTrue($workflow->workspace->is($workspace));
+        $this->assertSame('Welcome email', $workflow->name);
+        $this->assertSame($editor->id, $workflow->owner_id);
+        $this->assertNull($workflow->published_version_id);
+        $this->assertSame(['start', 'call'], array_keys($workflow->draft()->nodes));
+
+        $this->actingAs($editor)->get($installUrl)
+            ->assertOk()
+            ->assertSee(__('workflows.install.install_link_unavailable'));
+        $this->assertSame(1, Workflow::count(), 'an install link installs once');
+    }
+
+    public function test_users_with_several_workspaces_choose_one_starting_from_the_current_one(): void
+    {
+        $alpha = Workspace::factory()->create(['name' => 'Alpha']);
+        $beta = Workspace::factory()->for($alpha->organization)->create(['name' => 'Beta']);
+        $viewOnly = Workspace::factory()->for($alpha->organization)->create(['name' => 'Gamma']);
+        $editor = User::factory()
+            ->memberOf($alpha, WorkspaceRole::Editor)
+            ->memberOf($beta, WorkspaceRole::Editor)
+            ->memberOf($viewOnly, WorkspaceRole::Viewer)
+            ->create(['current_workspace_id' => $beta->id]);
+
+        $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])->headers->get('Location');
+
+        $this->actingAs($editor)->get($installUrl)
+            ->assertOk()
+            ->assertSee(__('workflows.install.install_name', ['name' => 'Welcome email']))
+            ->assertSeeInOrder(['Beta', 'Alpha'])
+            ->assertDontSee('Gamma');
+        $this->assertSame(0, Workflow::count(), 'nothing installs until a workspace is chosen');
+
+        $token = basename($installUrl);
+
+        Livewire::actingAs($editor)->test('pages::workflows.install', ['token' => $token])
+            ->assertSet('workspaceId', (string) $beta->id)
+            ->set('workspaceId', (string) $viewOnly->id)
+            ->call('install')
+            ->assertForbidden();
+
+        Livewire::actingAs($editor)->test('pages::workflows.install', ['token' => $token])
+            ->set('workspaceId', (string) $alpha->id)
+            ->call('install')
+            ->assertRedirect(route('workspaces.workflows.edit', [$alpha, $workflow = Workflow::sole()]));
+
+        $this->assertTrue($workflow->workspace->is($alpha));
+    }
+
+    public function test_a_definition_posted_as_fields_installs_too(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+
+        $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => $this->definition()])->headers->get('Location');
+        $this->actingAs($editor)->get($installUrl);
+
+        $this->assertSame('Welcome email', Workflow::sole()->name);
+    }
+
+    public function test_a_definition_posted_as_the_request_body_installs_too(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+
+        $json = json_encode($this->definition());
+
+        foreach (['application/json', 'text/plain'] as $contentType) {
+            $installUrl = $this->call('POST', route('workflow-installs.store'), server: ['CONTENT_TYPE' => $contentType], content: $json)
+                ->assertStatus(303)
+                ->headers->get('Location');
+            $this->actingAs($editor)->get($installUrl);
+        }
+
+        $this->assertSame(['Welcome email', 'Welcome email'], Workflow::pluck('name')->all());
+    }
+
+    public function test_posts_without_a_workflow_definition_are_refused(): void
+    {
+        $this->post(route('workflow-installs.store'))->assertStatus(422);
+        $this->post(route('workflow-installs.store'), ['workflow' => '{"name": "Not an export"}'])->assertStatus(422);
+        $this->post(route('workflow-installs.store'), ['workflow' => str_repeat('x', WorkflowInstalls::MAX_BYTES + 1)])->assertStatus(413);
+    }
+
+    public function test_users_who_cannot_edit_workflows_cannot_install_one(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+
+        $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])->headers->get('Location');
+
+        $this->actingAs($viewer)->get($installUrl)->assertForbidden();
+        $this->assertSame(0, Workflow::count());
+    }
+
+    public function test_the_editor_asks_to_keep_an_installed_workflow_until_kept(): void
+    {
+        [$editor, $workspace, $workflow] = $this->install();
+
+        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
+            ->assertSet('pendingInstall', true)
+            ->assertSee(__('workflows.install.keep_this_workflow'))
+            ->call('keepInstall')
+            ->assertSet('pendingInstall', false);
+
+        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
+            ->assertSet('pendingInstall', false)
+            ->assertDontSee(__('workflows.install.keep_this_workflow'));
+
+        $this->assertModelExists($workflow);
+    }
+
+    public function test_cancelling_an_install_deletes_the_workflow(): void
+    {
+        [$editor, $workspace, $workflow] = $this->install();
+
+        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
+            ->call('cancelInstall')
+            ->assertRedirect(route('workspaces.workflows', $workspace));
+
+        $this->assertModelMissing($workflow);
+    }
+
+    public function test_workflows_that_were_not_just_installed_cannot_be_cancelled(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+        $workflow = Workflow::factory()->for($workspace)->create();
+
+        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
+            ->assertSet('pendingInstall', false)
+            ->call('cancelInstall')
+            ->assertNoRedirect();
+
+        $this->assertModelExists($workflow);
+    }
+
+    /**
+     * @return array{User, Workspace, Workflow}
+     */
+    protected function install(): array
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+
+        $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])->headers->get('Location');
+        $this->actingAs($editor)->get($installUrl);
+
+        return [$editor, $workspace, Workflow::sole()];
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function definition(): array
+    {
+        return [
+            'format' => WorkflowExport::FORMAT,
+            'version' => WorkflowExport::VERSION,
+            'name' => 'Welcome email',
+            'graph' => $this->graph(['start' => 'core.manual_trigger', 'call' => ['core.http_request', ['url' => 'https://x.test']]], ['start->call']),
+        ];
+    }
+}

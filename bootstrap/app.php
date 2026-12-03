@@ -31,7 +31,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUserIsActive::class,
         ]);
 
-        $middleware->validateCsrfTokens(except: ['hooks/*', 'integrations/events/*']);
+        $middleware->validateCsrfTokens(except: ['hooks/*', 'integrations/events/*', 'workflows/install']);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         $exceptions->shouldRenderJsonWhen(

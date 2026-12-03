@@ -10,6 +10,7 @@ use App\Http\Controllers\SwitchOrganizationController;
 use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\WorkflowExportController;
 use App\Http\Controllers\WorkflowFileController;
+use App\Http\Controllers\WorkflowInstallController;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -25,6 +26,10 @@ Route::any('hooks/{key}', WebhookController::class)
 Route::post('integrations/events/{key}', EventWebhookController::class)
     ->middleware('throttle:120,1')
     ->name('integrations.events');
+
+Route::post('workflows/install', WorkflowInstallController::class)
+    ->middleware('throttle:20,1')
+    ->name('workflow-installs.store');
 
 Route::livewire('forms/{key}', 'pages::forms.show')->name('forms.show');
 
@@ -55,6 +60,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('integrations/oauth/{type}/callback', [OAuthConnectionController::class, 'callback'])
         ->middleware('throttle:30,1')->name('integrations.oauth.callback');
     Route::livewire('inbox', 'pages::inbox.index')->name('inbox');
+    Route::livewire('workflows/install/{token}', 'pages::workflows.install')
+        ->middleware('throttle:30,1')->name('workflow-installs.show');
     Route::get('notifications', fn () => redirect()->route('inbox'))->name('notifications');
 
     Route::prefix('w/{workspace}')
