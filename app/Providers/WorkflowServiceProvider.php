@@ -37,6 +37,7 @@ class WorkflowServiceProvider extends ServiceProvider
         Triggers\WebhookTrigger::class,
         Triggers\ScheduleTrigger::class,
         Triggers\FormTrigger::class,
+        Triggers\FeedTrigger::class,
         Actions\HttpRequest::class,
         Actions\Conditional::class,
         Actions\SwitchNode::class,
