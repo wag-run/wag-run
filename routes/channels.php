@@ -2,9 +2,20 @@
 
 use App\Models\User;
 use App\Models\Workflow;
+use App\Models\Workspace;
 use Illuminate\Support\Facades\Broadcast;
 
 Broadcast::channel('users.{id}', fn (User $user, string $id): bool => $user->id === $id);
+
+/*
+ * Everyone with a workspace's Runs list open. Keyed by the workspace's id,
+ * not the slug in its URL, so renaming a workspace doesn't move it.
+ */
+Broadcast::channel('workspaces.{id}.executions', function (User $user, int $id): bool {
+    $workspace = Workspace::query()->find($id);
+
+    return $workspace !== null && $user->can('view-executions', $workspace);
+});
 
 /*
  * Everyone who has a workflow open in the editor. People who can only view

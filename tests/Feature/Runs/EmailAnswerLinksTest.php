@@ -51,6 +51,7 @@ class EmailAnswerLinksTest extends TestCase
 
     public function test_the_approval_email_has_approve_and_reject_buttons_that_need_no_sign_in(): void
     {
+        $this->freezeTime();
         $approver = User::factory()->orgMember()->create();
         $assignment = $this->startApproval($approver);
 
