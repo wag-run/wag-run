@@ -222,12 +222,6 @@ new class extends Component {
     public ?int $editingImport = null;
 
     /**
-     * Whether the import being edited is being updated from a newer file,
-     * and the file is still to be chosen.
-     */
-    public bool $choosingNewerFile = false;
-
-    /**
      * The organization's imported APIs, with how many workflows use each.
      *
      * @return list<array{id: int, name: string, base_url: string, offered: list<string>, operations: int, actions: int, triggers: int, workflows: list<Workflow>}>
@@ -259,6 +253,16 @@ new class extends Component {
         $this->authorize('org-admin');
         $this->resetImport();
         Flux::modal('import-api')->show();
+    }
+
+    /**
+     * Read a file as soon as it is chosen.
+     */
+    public function updatedImportFile(): void
+    {
+        if ($this->importFile !== null) {
+            $this->readImport(app(OpenApiReader::class));
+        }
     }
 
     /**
@@ -352,8 +356,8 @@ new class extends Component {
 
     /**
      * Show what a newer file changes: operations still in it take their new
-     * definition and keep whether they are offered, new ones are added
-     * unchecked, and ones it no longer has are kept and marked.
+     * definition and keep whether they are checked in the dialog, new ones
+     * are added unchecked, and ones it no longer has are kept and marked.
      *
      * @param  array{auth: array<string, mixed>|null, warnings: list<string>, operations: list<array{key: string, method: string, path: string, label: string}>}  $api
      */
@@ -373,8 +377,10 @@ new class extends Component {
             ];
 
             if ($operation['method'] === 'GET') {
-                $current = $existing->get($operation['key']);
-                $triggers[$operation['key']] = $this->triggerChoice($current?->canBeTrigger() ? $current->trigger : $operation['trigger'], offered: (bool) $current?->trigger_enabled);
+                $chosen = $existing->has($operation['key']) ? ($this->apiTriggers[$operation['key']] ?? null) : null;
+                $triggers[$operation['key']] = $chosen !== null && trim($chosen['id_path']) !== ''
+                    ? $chosen
+                    : $this->triggerChoice($operation['trigger'], offered: (bool) ($chosen['offered'] ?? false));
             }
         }
 
@@ -383,29 +389,19 @@ new class extends Component {
             $operations[] = [...$operation->only(['key', 'method', 'path', 'label']), 'status' => 'removed'];
 
             if ($operation->method === 'GET') {
-                $triggers[$operation->key] = $this->triggerChoice($operation->trigger, offered: $operation->trigger_enabled);
+                $triggers[$operation->key] = $this->apiTriggers[$operation->key] ?? $this->triggerChoice($operation->trigger, offered: $operation->trigger_enabled);
             }
         }
 
-        $this->choosingNewerFile = false;
         $this->importPreview = [
             'name' => $import->name,
             'auth' => $this->authLabel($api['auth']['credential_type'] ?? null),
             'warnings' => $api['warnings'],
             'operations' => $operations,
         ];
-        $this->apiOperations = $import->operations->sortBy('id')->where('enabled', true)->pluck('key')->values()->all();
+        $this->apiOperations = array_values(array_intersect(array_column($operations, 'key'), $this->apiOperations));
         $this->apiTriggers = $triggers;
-    }
-
-    /**
-     * Switch the edit dialog to choosing a newer version of the API's file.
-     */
-    public function chooseNewerFile(): void
-    {
-        $this->authorize('org-admin');
-        $this->choosingNewerFile = true;
-        $this->resetValidation();
+        $this->importFile = null;
     }
 
     public function editImport(int $id): void
@@ -445,7 +441,6 @@ new class extends Component {
 
             if (! is_string($document)) {
                 $this->importKey = null;
-                $this->choosingNewerFile = true;
                 throw ValidationException::withMessages(['importFile' => __('admin.third_party_nodes.read_the_file_again')]);
             }
 
@@ -502,7 +497,7 @@ new class extends Component {
             'apiTriggers.*.offered' => ['boolean'],
             'apiTriggers.*.list_path' => ['nullable', 'string', 'max:200'],
             'apiTriggers.*.id_path' => ['nullable', 'string', 'max:200', 'required_if_accepted:apiTriggers.*.offered'],
-        ], attributes: ['apiTriggers.*.id_path' => __('admin.third_party_nodes.trigger_item_id'), 'apiTriggers.*.list_path' => __('admin.third_party_nodes.trigger_list')]);
+        ], ['apiTriggers.*.id_path.required_if_accepted' => __('admin.third_party_nodes.trigger_needs_item_id')], ['apiTriggers.*.id_path' => __('admin.third_party_nodes.trigger_item_id'), 'apiTriggers.*.list_path' => __('admin.third_party_nodes.trigger_list')]);
 
         $getOperations = array_column(array_filter($this->importPreview['operations'] ?? [], fn (array $operation) => $operation['method'] === 'GET'), 'key');
 
@@ -513,7 +508,7 @@ new class extends Component {
 
     protected function resetImport(): void
     {
-        $this->reset(['importFile', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'apiTriggers', 'editingImport', 'choosingNewerFile']);
+        $this->reset(['importFile', 'importKey', 'importPreview', 'apiName', 'apiBaseUrl', 'apiOperations', 'apiTriggers', 'editingImport']);
         $this->resetValidation();
     }
 
@@ -715,30 +710,23 @@ new class extends Component {
         </div>
 
         <flux:modal name="import-api" class="md:w-xl" data-test="import-api-modal">
-            @if ($importPreview === [] || $choosingNewerFile)
-                <form wire:submit="readImport" class="space-y-6">
+            @if ($importPreview === [])
+                <div class="space-y-6">
                     <div>
-                        <flux:heading size="lg">{{ $choosingNewerFile ? __('admin.third_party_nodes.update_from_newer_file') : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
-                        <flux:text class="mt-1">{{ $choosingNewerFile ? __('admin.third_party_nodes.update_help') : __('admin.third_party_nodes.import_help') }}</flux:text>
+                        <flux:heading size="lg">{{ __('admin.third_party_nodes.import_an_api') }}</flux:heading>
+                        <flux:text class="mt-1">{{ __('admin.third_party_nodes.import_help') }}</flux:text>
                     </div>
-                    <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
+                    <div class="space-y-2">
+                        <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.openapi_file')" data-test="import-file" />
+                        <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.third_party_nodes.reading_file') }}</flux:text>
+                    </div>
                     <div class="flex justify-end gap-2">
-                        @if ($choosingNewerFile)
-                            <flux:button variant="ghost" wire:click="$set('choosingNewerFile', false)">{{ __('common.back') }}</flux:button>
-                        @else
-                            <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
-                        @endif
-                        <flux:button type="submit" variant="primary" data-test="read-import">{{ __('admin.third_party_nodes.read_file') }}</flux:button>
+                        <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
                     </div>
-                </form>
+                </div>
             @else
                 <form wire:submit="{{ $editingImport ? 'saveEdit' : 'saveImport' }}" class="space-y-6">
-                    <div class="flex flex-wrap items-start justify-between gap-2 pe-8">
-                        <flux:heading size="lg">{{ $editingImport ? __('admin.third_party_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
-                        @if ($editingImport && $importKey === null)
-                            <flux:button size="sm" variant="subtle" icon="arrow-path" wire:click="chooseNewerFile" data-test="choose-newer-file">{{ __('admin.third_party_nodes.update_from_newer_file') }}</flux:button>
-                        @endif
-                    </div>
+                    <flux:heading size="lg" class="pe-8">{{ $editingImport ? __('admin.third_party_nodes.edit_api', ['name' => $importPreview['name']]) : __('admin.third_party_nodes.import_an_api') }}</flux:heading>
                     @if ($editingImport && $importKey !== null)
                         <flux:callout icon="information-circle" data-test="newer-file-read">
                             <flux:callout.text>{{ __('admin.third_party_nodes.newer_file_read') }}</flux:callout.text>
@@ -764,68 +752,106 @@ new class extends Component {
                         <flux:text class="text-sm">{{ $importPreview['auth'] ?? __('admin.third_party_nodes.no_sign_in') }}</flux:text>
                     </div>
 
-                    <div class="space-y-2">
-                        <div class="flex items-end justify-between gap-2">
-                            <div>
-                                <flux:heading size="sm">{{ __('admin.third_party_nodes.operations') }}</flux:heading>
-                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.operations_help') }}</flux:text>
-                            </div>
-                            <div class="flex gap-1">
-                                <flux:button size="xs" variant="subtle" wire:click="$set('apiOperations', {{ \Illuminate\Support\Js::from(array_column($importPreview['operations'], 'key')) }})">{{ __('admin.third_party_nodes.select_all') }}</flux:button>
-                                <flux:button size="xs" variant="subtle" wire:click="$set('apiOperations', [])">{{ __('admin.third_party_nodes.select_none') }}</flux:button>
-                            </div>
-                        </div>
-                        <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-operations">
-                            @foreach ($importPreview['operations'] as $operation)
-                                <label wire:key="operation-{{ $operation['key'] }}" class="flex cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800">
-                                    <flux:checkbox wire:model="apiOperations" :value="$operation['key']" class="mt-0.5" />
-                                    <span class="min-w-0">
-                                        <span class="flex flex-wrap items-center gap-1.5 text-sm text-zinc-800 dark:text-white">
-                                            {{ $operation['label'] }}
-                                            @if (($operation['status'] ?? '') === 'new')
-                                                <flux:badge size="sm" data-test="operation-new">{{ __('admin.third_party_nodes.operation_new') }}</flux:badge>
-                                            @elseif (($operation['status'] ?? '') === 'removed')
-                                                <flux:tooltip :content="__('admin.third_party_nodes.operation_removed_help')">
-                                                    <flux:badge size="sm" color="amber" data-test="operation-removed">{{ __('admin.third_party_nodes.operation_removed') }}</flux:badge>
-                                                </flux:tooltip>
+                    {{-- Actions, triggers, and the API's file are tabs; a tab with a problem opens when the dialog is sent --}}
+                    @php($importTabs = ['actions', ...($apiTriggers === [] ? [] : ['triggers']), ...($editingImport ? ['file'] : [])])
+                    @php($invalidTab = match (true) {
+                        $errors->has('apiTriggers') || $errors->has('apiTriggers.*') => 'triggers',
+                        $editingImport && $errors->has('importFile') => 'file',
+                        default => null,
+                    })
+                    @php($tabLabels = ['actions' => __('admin.third_party_nodes.actions'), 'triggers' => __('admin.third_party_nodes.triggers'), 'file' => __('admin.third_party_nodes.openapi_file')])
+                    <div wire:key="import-tabs-{{ $editingImport ?? 'new' }}-{{ $importKey ?? 'saved' }}" x-data="{ importTab: 'actions' }">
+                        @if (count($importTabs) > 1)
+                            <div class="mb-4 border-b border-zinc-200 dark:border-zinc-700">
+                                <flux:navbar class="-mb-px" role="tablist" :aria-label="__('admin.third_party_nodes.import_tabs')" data-test="import-tabs">
+                                    @foreach ($importTabs as $tab)
+                                        <flux:navbar.item role="tab" id="import-tab-{{ $tab }}" aria-controls="import-panel-{{ $tab }}" x-on:click="importTab = '{{ $tab }}'"
+                                            x-bind:data-current="importTab === '{{ $tab }}'" x-bind:aria-selected="importTab === '{{ $tab }}' ? 'true' : 'false'" data-test="import-tab-{{ $tab }}">
+                                            {{ $tabLabels[$tab] }}
+                                            @if ($tab === $invalidTab)
+                                                <flux:icon.exclamation-circle variant="micro" class="ms-1 inline text-red-500 dark:text-red-400" />
                                             @endif
-                                        </span>
-                                        <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
-                                    </span>
-                                </label>
-                            @endforeach
-                        </div>
-                        <flux:error name="apiOperations" />
-                    </div>
-
-                    @if ($apiTriggers !== [])
-                        <div class="space-y-2">
-                            <div>
-                                <flux:heading size="sm">{{ __('admin.third_party_nodes.triggers') }}</flux:heading>
-                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.triggers_help') }}</flux:text>
+                                        </flux:navbar.item>
+                                    @endforeach
+                                </flux:navbar>
                             </div>
-                            <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-triggers">
-                                @foreach (collect($importPreview['operations'])->whereIn('key', array_keys($apiTriggers)) as $operation)
-                                    <div wire:key="trigger-{{ $operation['key'] }}" class="rounded-md px-2 py-1.5">
-                                        <label class="flex cursor-pointer items-start gap-3">
-                                            <flux:checkbox wire:model.live="apiTriggers.{{ $operation['key'] }}.offered" class="mt-0.5" data-test="trigger-{{ $operation['key'] }}" />
-                                            <span class="min-w-0">
-                                                <span class="block text-sm text-zinc-800 dark:text-white">{{ __('imports.trigger.label', ['operation' => $operation['label']]) }}</span>
-                                                <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
+                        @endif
+                        @if ($invalidTab !== null)
+                            <span hidden x-init="importTab = '{{ $invalidTab }}'" data-test="open-{{ $invalidTab }}-tab"></span>
+                        @endif
+
+                        <div id="import-panel-actions" role="tabpanel" aria-labelledby="import-tab-actions" x-show="importTab === 'actions'" class="space-y-2" data-test="import-panel-actions">
+                            <div class="flex items-end justify-between gap-2">
+                                <div>
+                                    @if (count($importTabs) === 1)
+                                        <flux:heading size="sm">{{ __('admin.third_party_nodes.actions') }}</flux:heading>
+                                    @endif
+                                    <flux:text class="text-xs">{{ __('admin.third_party_nodes.actions_help') }}</flux:text>
+                                </div>
+                                <div class="flex gap-1">
+                                    <flux:button size="xs" variant="subtle" wire:click="$set('apiOperations', {{ \Illuminate\Support\Js::from(array_column($importPreview['operations'], 'key')) }})">{{ __('admin.third_party_nodes.select_all') }}</flux:button>
+                                    <flux:button size="xs" variant="subtle" wire:click="$set('apiOperations', [])">{{ __('admin.third_party_nodes.select_none') }}</flux:button>
+                                </div>
+                            </div>
+                            <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-operations">
+                                @foreach ($importPreview['operations'] as $operation)
+                                    <label wire:key="operation-{{ $operation['key'] }}" class="flex cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800">
+                                        <flux:checkbox wire:model="apiOperations" :value="$operation['key']" class="mt-0.5" />
+                                        <span class="min-w-0">
+                                            <span class="flex flex-wrap items-center gap-1.5 text-sm text-zinc-800 dark:text-white">
+                                                {{ $operation['label'] }}
+                                                @if (($operation['status'] ?? '') === 'new')
+                                                    <flux:badge size="sm" data-test="operation-new">{{ __('admin.third_party_nodes.operation_new') }}</flux:badge>
+                                                @elseif (($operation['status'] ?? '') === 'removed')
+                                                    <flux:tooltip :content="__('admin.third_party_nodes.operation_removed_help')">
+                                                        <flux:badge size="sm" color="amber" data-test="operation-removed">{{ __('admin.third_party_nodes.operation_removed') }}</flux:badge>
+                                                    </flux:tooltip>
+                                                @endif
                                             </span>
-                                        </label>
-                                        @if ($apiTriggers[$operation['key']]['offered'] ?? false)
-                                            <div class="mt-2 grid grid-cols-2 gap-2 ps-7">
-                                                <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $operation['key'] }}.list_path" :label="__('admin.third_party_nodes.trigger_list')" :placeholder="__('admin.third_party_nodes.trigger_list_placeholder')" />
-                                                <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $operation['key'] }}.id_path" :label="__('admin.third_party_nodes.trigger_item_id')" placeholder="id" />
-                                            </div>
-                                        @endif
-                                    </div>
+                                            <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
+                                        </span>
+                                    </label>
                                 @endforeach
                             </div>
-                            <flux:error name="apiTriggers" />
+                            <flux:error name="apiOperations" />
                         </div>
-                    @endif
+
+                        @if ($apiTriggers !== [])
+                            <div id="import-panel-triggers" role="tabpanel" aria-labelledby="import-tab-triggers" x-show="importTab === 'triggers'" x-cloak class="space-y-2" data-test="import-panel-triggers">
+                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.triggers_help') }}</flux:text>
+                                <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-triggers">
+                                    @foreach (collect($importPreview['operations'])->whereIn('key', array_keys($apiTriggers)) as $operation)
+                                        <div wire:key="trigger-{{ $operation['key'] }}" class="rounded-md px-2 py-1.5">
+                                            <label class="flex cursor-pointer items-start gap-3">
+                                                <flux:checkbox wire:model.live="apiTriggers.{{ $operation['key'] }}.offered" class="mt-0.5" data-test="trigger-{{ $operation['key'] }}" />
+                                                <span class="min-w-0">
+                                                    <span class="block text-sm text-zinc-800 dark:text-white">{{ __('imports.trigger.label', ['operation' => $operation['label']]) }}</span>
+                                                    <span class="block truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $operation['method'] }} {{ $operation['path'] }}</span>
+                                                </span>
+                                            </label>
+                                            @if ($apiTriggers[$operation['key']]['offered'] ?? false)
+                                                <div class="mt-2 grid grid-cols-2 gap-2 ps-7">
+                                                    <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $operation['key'] }}.list_path" :label="__('admin.third_party_nodes.trigger_list')" :placeholder="__('admin.third_party_nodes.trigger_list_placeholder')" />
+                                                    <flux:input size="sm" class="font-mono" wire:model="apiTriggers.{{ $operation['key'] }}.id_path" :label="__('admin.third_party_nodes.trigger_item_id')" placeholder="id" />
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <flux:error name="apiTriggers" :deep="false" />
+                            </div>
+                        @endif
+
+                        @if ($editingImport)
+                            <div id="import-panel-file" role="tabpanel" aria-labelledby="import-tab-file" x-show="importTab === 'file'" x-cloak class="space-y-4" data-test="import-panel-file">
+                                <flux:text class="text-xs">{{ __('admin.third_party_nodes.update_help') }}</flux:text>
+                                <div class="space-y-2">
+                                    <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.third_party_nodes.updated_file')" data-test="import-file" />
+                                    <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.third_party_nodes.reading_file') }}</flux:text>
+                                </div>
+                            </div>
+                        @endif
+                    </div>
 
                     <div class="flex justify-end gap-2">
                         <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>

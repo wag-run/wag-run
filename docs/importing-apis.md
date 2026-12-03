@@ -6,12 +6,12 @@ Import an API's OpenAPI file and its operations become action nodes, with a fiel
 
 1. Open **Org settings → Third-party nodes** and choose **Import an API** under **Imported APIs**.
 2. Upload the file: OpenAPI 3.0 or 3.1, in JSON or YAML. To import a file published at an address, download it first.
-3. Choose **Read file**. wag.run shows what it found:
+3. wag.run reads it as soon as it's chosen and shows what it found:
     - **Name**: the API's title from the file. It names the API's group in the editor's palette.
     - **Base URL**: where requests go, from the file's first server. Each operation's path is added to it. Give it yourself if the file has none.
     - **Signs in with**: the kind of credential the nodes take (below).
-    - **Operations**: every operation in the file. Check the ones to offer as nodes.
-    - **Triggers**: every GET operation, to offer as a [trigger](#triggers-from-list-operations). The ones that look like lists are checked, with **List** and **Item ID** filled in from the file.
+    - **Actions**, a tab: every operation in the file. Check the ones to offer as action nodes.
+    - **Triggers**, a tab: every GET operation, to offer as a [trigger](#triggers-from-list-operations). The ones that look like lists are checked, with **List** and **Item ID** filled in from the file.
 4. Choose **Import**.
 
 If the file holds something wag.run leaves out, such as a cookie parameter, a note above the name says so.
@@ -100,8 +100,8 @@ Add the credential under each workspace's [Credentials](workspaces.md#credential
 On **Third-party nodes**, each imported API lists the operations it offers and the workflows that use them.
 
 - **Edit** changes the name, the base URL, which operations are offered, and which triggers are offered, with their **List** and **Item ID**. A workflow that uses an operation you stop offering can't be published, and its step fails, until you offer it again. One that uses a trigger you stop offering can't be published, and the trigger stops checking.
-- **Update from a newer file**, in the Edit dialog, loads a newer version of the API's OpenAPI file. Review the changes, then save:
-    - An operation still in the file takes its new definition, such as a new path or fields, and stays offered or not as before. So does its trigger, which keeps its **List** and **Item ID**.
+- The **OpenAPI file** tab, in the Edit dialog, takes an updated version of the API's OpenAPI file, which is read as soon as it's chosen. Review the changes on the **Actions** and **Triggers** tabs, then save:
+    - An operation still in the file takes its new definition, such as a new path or fields, and stays checked or not as it was in the dialog. So does its trigger, which keeps its **List** and **Item ID**.
     - A new operation is marked **New** and isn't offered, as an action or a trigger, until you check it.
     - An operation the file no longer has is marked **Not in the file**. It's kept, so workflows that use it keep their settings, but the API may no longer answer it.
     - The name and base URL stay as you set them.

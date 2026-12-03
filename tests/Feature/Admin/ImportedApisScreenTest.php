@@ -45,7 +45,6 @@ class ImportedApisScreenTest extends TestCase
         $page = $this->page()
             ->call('startImport')
             ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk.yaml', $this->helpdesk()))
-            ->call('readImport')
             ->assertHasNoErrors()
             ->assertSet('apiName', 'Acme Helpdesk')
             ->assertSet('apiBaseUrl', 'https://eu.helpdesk.example.com/api')
@@ -68,7 +67,6 @@ class ImportedApisScreenTest extends TestCase
     {
         $this->page()
             ->set('importFile', UploadedFile::fake()->createWithContent('old.json', (string) file_get_contents(base_path('tests/Fixtures/OpenApi/swagger-2.json'))))
-            ->call('readImport')
             ->assertHasErrors(['importFile']);
 
         $this->assertSame(0, ApiImport::count());
@@ -136,14 +134,16 @@ class ImportedApisScreenTest extends TestCase
         $this->page()
             ->call('startImport')
             ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk.yaml', $this->helpdesk()))
-            ->call('readImport')
             ->assertSet('apiTriggers', [
                 'list_tickets' => ['offered' => true, 'list_path' => '', 'id_path' => 'id'],
                 'get_ticket' => ['offered' => false, 'list_path' => '', 'id_path' => ''],
             ])
+            ->assertSeeHtml('data-test="import-tab-triggers"')
+            ->assertDontSeeHtml('data-test="open-triggers-tab"')
             ->set('apiTriggers.get_ticket.offered', true)
             ->call('saveImport')
-            ->assertHasErrors(['apiTriggers.get_ticket.id_path'])
+            ->assertHasErrors(['apiTriggers.get_ticket.id_path' => __('admin.third_party_nodes.trigger_needs_item_id')])
+            ->assertSeeHtml('data-test="open-triggers-tab"')
             ->set('apiTriggers.get_ticket.offered', false)
             ->set('apiTriggers.list_tickets.id_path', 'subject')
             ->call('saveImport')
