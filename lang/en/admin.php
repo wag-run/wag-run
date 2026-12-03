@@ -28,7 +28,7 @@ return [
         'how_many_runs_deep_a' => 'How many runs deep a chain of workflows starting other workflows can go. A run past it is cancelled, which stops workflows that start each other in a loop.',
         'maximum_chain_depth' => 'Maximum chain depth',
         'maximum_runs_per_minute' => 'Maximum runs per minute',
-        'how_many_runs_one_workflow' => 'How many runs one workflow can start in a minute, unless the workflow sets its own limit. Runs past it are cancelled, which slows down a workflow that keeps firing its own trigger through another app.',
+        'how_many_runs_one_workflow' => 'How many runs one workflow can start in a minute, unless the workflow sets its own limit. Runs past it are queued and start as the limit frees up, which slows down a workflow that keeps firing its own trigger through another app.',
         'accounts' => 'Accounts',
         'approvals_and_tasks' => 'Approvals and tasks',
         'let_people_answer_from_the_email' => 'Let people answer approvals and tasks from the email',
