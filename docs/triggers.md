@@ -6,7 +6,7 @@ Triggers only fire for the **published** version. Webhook and form addresses, an
 
 A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
-An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](importing-apis.md#triggers-from-list-actions).
+**New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](importing-apis.md#triggers-from-list-actions).
 
 ## Manual
 
@@ -159,3 +159,48 @@ What the run receives:
 
 Form answers and a manual trigger's inputs are both under `trigger.values`. When another workflow starts this one with [Trigger other workflow](actions.md#trigger-other-workflow) and the form is the workflow's first trigger, it must give an answer for every **Required** field, the same as for a [manual trigger](#manual).
 
+## New item in a feed or list
+
+The run starts for each new item in an RSS or Atom feed, or in a list a JSON API returns, for blogs, changelogs, status pages, and APIs that send no webhooks. It checks the address every few minutes.
+
+| Setting | What it does |
+|---|---|
+| **URL** | The feed's or API's address |
+| **Format** | **RSS or Atom feed**, or **List in a JSON answer** |
+| **Authentication** | Optional. A **Basic auth** or **API token** credential. |
+| **Headers** | Optional headers to send, such as an API key |
+| **List** | For JSON: where the list is in the answer, in dot notation, such as `data.items`. Leave it empty when the answer is the list. |
+| **Item ID** | For JSON: which field of an item identifies it, such as `id`. Pick one that never changes, or the item starts a run again. |
+| **Newest item is listed first** | For JSON: on by default. Turn it off if the API lists the oldest item first, so runs still start oldest first. |
+| **Check every (minutes)** | How often to check. Defaults to 15. |
+
+The URL and headers are filled in at each check, before any run exists, so their placeholders can read only the [data store](data-and-placeholders.md) and secrets, such as `{{ store.feed_url }}` or `{{ secrets.api_key }}`. A placeholder that reads anything else, such as `trigger` or `nodes`, stops the workflow from publishing. The authentication and headers go only to the URL's own host: a redirect to another host, or from HTTPS to plain HTTP, gets neither.
+
+**Check now**, in the trigger's settings, fetches the address with the settings in the panel, saved or not, and shows how many items it found and the newest three, as a run would receive them. It points out items without an ID. It starts no runs. When test runs of the draft start at this trigger, **Use as test sample** makes an item the sample data for [Test draft](runs.md#test-runs).
+
+What the run receives from a feed:
+
+| Placeholder | What it holds |
+|---|---|
+| `trigger.id` | The entry's `guid` or `id`, or its link when it has neither |
+| `trigger.title` | The entry's title |
+| `trigger.link` | The entry's link |
+| `trigger.summary` | Its summary or content as plain text, up to 10,000 characters |
+| `trigger.author` | Its author |
+| `trigger.published_at` | When it was published or updated, in ISO 8601 |
+
+From a JSON list:
+
+| Placeholder | What it holds |
+|---|---|
+| `trigger.id` | The item's ID, as text |
+| `trigger.item` | The whole item, as the API listed it, such as `{{ trigger.item.title }}` |
+
+How it behaves:
+
+- The first check after publishing only notes the items already there, so publishing starts nothing.
+- Each later check starts one run per item it hasn't seen, oldest first.
+- When a placeholder in the URL now reads another value, such as a data store entry pointing at another feed, the next check is a first check again: the items already in the new feed start nothing.
+- Only what one request returns is read, so a JSON API's later pages aren't.
+- Answers over 5 MB are refused. Like an [HTTP call](actions.md#http-call), it can't reach a private, loopback, or link-local address unless a workspace admin lists it in the [internal-address allowlist](workspaces.md#workspace-settings).
+- A feed that declares entities of its own is refused.
