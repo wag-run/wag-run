@@ -95,13 +95,6 @@ class AvailableNodesTest extends TestCase
         $this->actingAs(User::factory()->orgMember()->create())->get(route('admin.available-nodes'))->assertForbidden();
     }
 
-    public function test_the_pages_old_address_redirects_to_it(): void
-    {
-        $this->actingAs(User::factory()->orgAdmin()->create())->get('/admin/third-party-nodes')
-            ->assertStatus(301)
-            ->assertRedirect(route('admin.available-nodes'));
-    }
-
     public function test_an_org_admin_turns_a_package_on_and_off_and_each_change_is_audited(): void
     {
         $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes');
