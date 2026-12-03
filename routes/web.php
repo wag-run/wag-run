@@ -109,7 +109,6 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::livewire('email', 'pages::admin.email')->name('email');
             Route::livewire('masking', 'pages::admin.masking')->name('masking');
             Route::livewire('available-nodes', 'pages::admin.available-nodes')->name('available-nodes');
-            Route::permanentRedirect('third-party-nodes', '/admin/available-nodes');
             Route::get('audit', function (Request $request) {
                 $workspaces = $request->user()->accessibleWorkspaces();
                 $workspace = $workspaces->firstWhere('id', $request->user()->current_workspace_id) ?? $workspaces->first();
