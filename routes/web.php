@@ -28,6 +28,7 @@ Route::post('integrations/events/{key}', EventWebhookController::class)
     ->name('integrations.events');
 
 Route::post('workflows/install', WorkflowInstallController::class)
+    ->withoutMiddleware('web')
     ->middleware('throttle:20,1')
     ->name('workflow-installs.store');
 
