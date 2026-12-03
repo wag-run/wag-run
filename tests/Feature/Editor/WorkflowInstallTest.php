@@ -91,6 +91,23 @@ class WorkflowInstallTest extends TestCase
         $this->assertSame('Welcome email', Workflow::sole()->name);
     }
 
+    public function test_a_definition_posted_as_the_request_body_installs_too(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+
+        $json = json_encode($this->definition());
+
+        foreach (['application/json', 'text/plain'] as $contentType) {
+            $installUrl = $this->call('POST', route('workflow-installs.store'), server: ['CONTENT_TYPE' => $contentType], content: $json)
+                ->assertStatus(303)
+                ->headers->get('Location');
+            $this->actingAs($editor)->get($installUrl);
+        }
+
+        $this->assertSame(['Welcome email', 'Welcome email'], Workflow::pluck('name')->all());
+    }
+
     public function test_posts_without_a_workflow_definition_are_refused(): void
     {
         $this->post(route('workflow-installs.store'))->assertStatus(422);

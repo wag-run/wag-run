@@ -10,13 +10,15 @@ use Illuminate\Validation\ValidationException;
 /**
  * Receives a workflow posted from another site for one-click install, see
  * {@see WorkflowInstalls}. Nobody is signed in yet at this point, so it only
- * holds the definition and sends the browser on to install it.
+ * holds the definition and sends the browser on to install it. A form posts
+ * the definition as its `workflow` field; other clients can post the
+ * definition itself as the request body.
  */
 class WorkflowInstallController extends Controller
 {
     public function __invoke(Request $request, WorkflowInstalls $installs): RedirectResponse
     {
-        $workflow = $request->input('workflow');
+        $workflow = $request->input('workflow') ?? $request->getContent();
         $json = is_array($workflow) ? json_encode($workflow) : $workflow;
 
         abort_unless(is_string($json) && $json !== '', 422, __('workflows.install.no_workflow_was_sent'));
