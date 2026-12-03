@@ -82,6 +82,14 @@ class WebhookController extends Controller
             return $this->accepted($execution);
         }
 
+        // A queued run starts a minute or more from now, well past the
+        // wait, so the caller gets the 202 now and the run answers no one.
+        if ($execution->status === ExecutionStatus::Queued) {
+            $responses->close($execution);
+
+            return $this->accepted($execution);
+        }
+
         // The slot is taken only now, so its lock outlasts the whole wait
         // however long starting the run took.
         $slot = $responses->claimSlot();

@@ -51,9 +51,10 @@ class WebhookResponses
     public const KEEP_MINUTES = 10;
 
     /**
-     * How long after a run starts a caller can still be waiting for it.
-     * Past this a node sends nothing without looking at the key, which may
-     * have expired. Well past the wait, well inside KEEP_MINUTES.
+     * How long after a run is created, when its request came in, a caller
+     * can still be waiting for it. Past this a node sends nothing without
+     * looking at the key, which may have expired, as it may for a run that
+     * was queued a while. Well past the wait, well inside KEEP_MINUTES.
      */
     public const CALLER_WINDOW_MINUTES = 5;
 
@@ -129,7 +130,7 @@ class WebhookResponses
      */
     public function respond(Execution $execution, array $response): ?string
     {
-        if ($execution->started_at?->lt(now()->subMinutes(self::CALLER_WINDOW_MINUTES))) {
+        if ($execution->created_at?->lt(now()->subMinutes(self::CALLER_WINDOW_MINUTES))) {
             return self::NOT_WAITING;
         }
 

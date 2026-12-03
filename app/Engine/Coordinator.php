@@ -118,7 +118,7 @@ class Coordinator
         foreach ($open as $openStep) {
             $openStep->forceFill(['status' => StepStatus::Cancelled, 'finished_at' => now(), 'claim_token' => null])->save();
 
-            foreach ($openStep->childExecutions()->whereIn('status', ExecutionStatus::inProgress())->get() as $child) {
+            foreach ($openStep->childExecutions()->whereIn('status', ExecutionStatus::unfinished())->get() as $child) {
                 $this->locked($child->id, fn (Execution $lockedChild) => $this->finish($lockedChild, ExecutionStatus::Cancelled, cancelledBy: $cancelledBy));
             }
         }

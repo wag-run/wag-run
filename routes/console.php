@@ -11,5 +11,6 @@ Artisan::command('inspire', function () {
 Schedule::command('workflows:sweep')->everyMinute()->withoutOverlapping();
 Schedule::command('workflows:run-schedules')->everyMinute()->withoutOverlapping();
 Schedule::command('workflows:poll-triggers')->everyMinute()->withoutOverlapping();
+Schedule::command('workflows:start-queued-runs')->everyMinute()->withoutOverlapping();
 Schedule::command('workflows:purge-executions')->hourly()->withoutOverlapping();
 Schedule::command('oidc:check-domains')->daily()->withoutOverlapping();

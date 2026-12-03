@@ -361,14 +361,15 @@ class WorkflowApi
     }
 
     /**
-     * Cancel a run in progress. A run that already finished is left as it is.
+     * Cancel a run that hasn't finished. A run that already finished is left
+     * as it is.
      */
     public function cancelRun(User $user, Workspace $workspace, string $id): Execution
     {
         $this->authorize($user, self::SCOPE_RUNS_WRITE, WorkspacePermission::CancelExecutions, $workspace);
         $execution = $workspace->executions()->findOrFail($this->uuid($id, Execution::class));
 
-        if ($execution->isInProgress()) {
+        if ($execution->isUnfinished()) {
             $this->engine->cancel($execution, $user);
         }
 

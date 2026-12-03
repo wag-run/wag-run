@@ -4,6 +4,7 @@ namespace Tests\Feature\Imports;
 
 use App\Engine\ImportedApis;
 use App\Engine\NodeRegistry;
+use App\Enums\ExecutionStatus;
 use App\Enums\ValueType;
 use App\Enums\WorkspaceRole;
 use App\Jobs\PollTrigger;
@@ -130,6 +131,27 @@ class ImportedTriggerTest extends TestCase
             && $request->url() === 'https://eu.helpdesk.example.com/api/tickets?status=open'
             && $request->header('Authorization') === ['Bearer secret-token']
             && $request->header('X-Request-Id') === ['abc']);
+    }
+
+    public function test_items_past_the_workflows_runs_per_minute_are_queued_and_all_run_in_order(): void
+    {
+        Http::fake(['eu.helpdesk.example.com/*' => Http::sequence()
+            ->push([])
+            ->push([['id' => 3, 'subject' => 'C'], ['id' => 2, 'subject' => 'B'], ['id' => 1, 'subject' => 'A']])]);
+        $workflow = $this->publishWith($this->triggerType($this->helpdesk, 'list_tickets'), ['credential' => $this->settingId('helpdesk'), 'status' => 'open']);
+        $workflow->update(['max_runs_per_minute' => 1]);
+        $this->poll($workflow);
+
+        $this->poll($workflow);
+
+        $this->assertSame([ExecutionStatus::Complete, ExecutionStatus::Queued, ExecutionStatus::Queued], $workflow->executions()->orderBy('id')->pluck('status')->all());
+
+        foreach ([1, 2] as $minute) {
+            $this->travel(61)->seconds();
+            $this->artisan('workflows:start-queued-runs')->assertSuccessful();
+        }
+
+        $this->assertSame(['1', '2', '3'], $workflow->executions()->where('status', ExecutionStatus::Complete)->orderBy('started_at')->get()->map(fn (Execution $execution) => $execution->input['id'])->all());
     }
 
     public function test_a_store_value_that_points_the_trigger_at_another_list_starts_no_runs_for_what_is_in_it(): void

@@ -14,6 +14,7 @@ return [
         'one_at_a_time_skip' => 'One at a time, skip new runs',
     ],
     'execution_status' => [
+        'queued' => 'Queued',
         'skipped' => 'Skipped',
     ],
     'org_role' => [

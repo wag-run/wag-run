@@ -77,6 +77,23 @@ class WebhookResponseTest extends TestCase
         return $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'start', 'later' => ['pause', ['minutes' => 60]]], ['start->later'])));
     }
 
+    public function test_a_run_queued_behind_the_run_limit_answers_202_at_once_and_its_respond_node_later_answers_no_one(): void
+    {
+        $url = $this->hook(['reply' => $this->respond()], ['hook->reply']);
+        Workflow::query()->sole()->update(['max_runs_per_minute' => 1]);
+        $this->postJson($url)->assertOk();
+
+        $this->postJson($url)->assertAccepted()->assertJsonPath('status', 'queued');
+
+        $queued = Execution::query()->where('status', ExecutionStatus::Queued)->sole();
+        $this->assertSame(['state' => WebhookResponses::CLOSED], $this->keyFor($queued));
+
+        $this->travel(61)->seconds();
+        $this->artisan('workflows:start-queued-runs')->assertSuccessful();
+
+        $this->assertSame(WebhookResponses::NOT_WAITING, $this->stepFor($queued, 'reply')->output['reason']);
+    }
+
     public function test_the_caller_gets_the_respond_nodes_answer_and_the_run_carries_on(): void
     {
         $url = $this->hook(
@@ -326,9 +343,10 @@ class WebhookResponseTest extends TestCase
         $this->getJson($url)->assertStatus(405);
         $this->postJson($verified)->assertForbidden();
 
+        config(['workflows.runs.max_queued' => 0]);
         Workflow::query()->update(['max_runs_per_minute' => 1]);
         $this->postJson($url)->assertOk();
-        $this->postJson($url)->assertStatus(429);
+        $this->postJson($url)->assertTooManyRequests();
 
         Workflow::query()->update(['is_enabled' => false]);
         $this->postJson($url)->assertStatus(409);

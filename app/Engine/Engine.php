@@ -3,6 +3,7 @@
 namespace App\Engine;
 
 use App\Engine\Events\ExecutionFinished;
+use App\Engine\Graph\WorkflowGraph;
 use App\Engine\Masking\MaskedValues;
 use App\Engine\Masking\MaskRules;
 use App\Enums\ConcurrencyPolicy;
@@ -34,8 +35,8 @@ class Engine
     public const DEFAULT_MAX_RUNS_PER_MINUTE = 60;
 
     /**
-     * The error code on a run cancelled because its workflow started too
-     * many runs in the last minute.
+     * The error code on a run cancelled because its workflow already had
+     * as many runs queued behind its runs per minute as it may.
      */
     public const RUN_LIMIT_REACHED = 'run_limit_reached';
 
@@ -74,9 +75,13 @@ class Engine
      * loops such as A starting B starting A.
      *
      * A workflow may also start only so many runs a minute (its own limit, or
-     * the organization's). Runs past it are created already cancelled too,
-     * which slows down loops the chain cannot see, such as a workflow whose
-     * action fires its own trigger in another app. Test runs do not count.
+     * the organization's), which slows down loops the chain cannot see, such
+     * as a workflow whose action fires its own trigger in another app. Runs
+     * past it are created Queued, and startQueued() starts them, oldest
+     * first, as the limit frees up. While a workflow has queued runs, new
+     * ones join the queue behind them, so runs start in the order they came.
+     * Past max_queued runs waiting, a new run is created already cancelled.
+     * Test runs are never limited or queued.
      *
      * @param  array<string, mixed>  $input
      */
@@ -107,7 +112,6 @@ class Engine
         $execution = DB::transaction(function () use ($workflow, $version, $graph, $isTest, $input, $user, $triggerType, $triggerNodeId, $parentStep, $chainDepth) {
             Workflow::query()->lockForUpdate()->find($workflow->id);
 
-            $inProgress = $workflow->executions()->where('is_test', false)->whereIn('status', ExecutionStatus::inProgress())->get();
             $redactor = Redactor::forWorkspace($workflow->workspace);
             [$maskedInput, $realInput] = $redactor->split($input, MaskRules::for($graph->node($triggerNodeId)));
 
@@ -123,11 +127,9 @@ class Engine
                 'parent_step_id' => $parentStep?->id,
                 'chain_depth' => $chainDepth,
                 'is_test' => $isTest,
-                'started_at' => now(),
             ];
 
-            $organization = $workflow->workspace->organization;
-            $maxDepth = $organization->max_chain_depth ?? self::DEFAULT_MAX_CHAIN_DEPTH;
+            $maxDepth = $workflow->workspace->organization->max_chain_depth ?? self::DEFAULT_MAX_CHAIN_DEPTH;
 
             if ($chainDepth > $maxDepth) {
                 return $this->stop($attributes, ['message' => __('engine.chain_depth_limit_reached', ['max' => $maxDepth])]);
@@ -142,55 +144,160 @@ class Engine
                 ], ExecutionStatus::Failed);
             }
 
-            $maxRuns = $workflow->max_runs_per_minute ?? $organization->max_runs_per_minute ?? self::DEFAULT_MAX_RUNS_PER_MINUTE;
-            $limiterKey = 'workflow-runs:'.$workflow->id;
+            if (! $isTest) {
+                $queued = $workflow->executions()->where('status', ExecutionStatus::Queued)->count();
 
-            if (! $isTest && RateLimiter::tooManyAttempts($limiterKey, $maxRuns)) {
-                return $this->stop($attributes, [
-                    'message' => __('engine.run_limit_reached', ['max' => $maxRuns]),
-                    'code' => self::RUN_LIMIT_REACHED,
-                ]);
-            }
-
-            if (! $isTest && $inProgress->isNotEmpty() && $workflow->concurrency === ConcurrencyPolicy::SkipIfRunning) {
-                $skipped = Execution::create([...$attributes, 'status' => ExecutionStatus::Skipped, 'finished_at' => now()]);
-
-                DB::afterCommit(fn () => event(new ExecutionFinished($skipped)));
-                $this->coordinator->notifyParent($skipped);
-
-                return $skipped;
-            }
-
-            if (! $isTest && $workflow->concurrency === ConcurrencyPolicy::CancelPrevious) {
-                foreach ($inProgress as $previous) {
-                    $this->coordinator->locked($previous->id, fn (Execution $locked) => $this->coordinator->finish($locked, ExecutionStatus::Cancelled));
+                if ($queued > 0 || RateLimiter::tooManyAttempts($this->limiterKey($workflow), $this->maxRunsPerMinute($workflow))) {
+                    return $this->queue($workflow, $attributes, $queued, $realInput);
                 }
             }
 
-            if (! $isTest) {
-                RateLimiter::hit($limiterKey, 60);
-            }
-
-            $execution = Execution::create([...$attributes, 'status' => ExecutionStatus::Running]);
-            $this->masked->keep($execution->id, null, MaskedSlot::Trigger, $realInput);
-            $this->files->claim($execution, $input);
-
-            try {
-                $this->variables->start($execution, $graph, $redactor);
-            } catch (RuntimeException $e) {
-                $this->coordinator->finish($execution, ExecutionStatus::Failed, error: ['message' => $e->getMessage(), 'code' => self::VARIABLE_COULD_NOT_START]);
-
-                return $execution;
-            }
-
-            $this->coordinator->startAt($execution, $triggerNodeId);
-
-            return $execution;
+            return $this->begin($workflow, new Execution($attributes), $graph, $redactor, $input, $realInput);
         });
 
         $this->files->claim($execution, $input);
 
         return $execution;
+    }
+
+    /**
+     * Start the workflow's queued runs, oldest first, as far as its runs per
+     * minute allow. Each starts as a new run would, so the workflow's
+     * concurrency setting applies now, not when the run was queued; its
+     * chain depth and inputs were checked when it was queued. A disabled
+     * workflow's queued runs are left waiting until it is enabled again.
+     *
+     * @return int how many runs left the queue, started or skipped
+     */
+    public function startQueued(Workflow $workflow): int
+    {
+        $count = 0;
+
+        while ($this->startNextQueued($workflow)) {
+            $count++;
+        }
+
+        return $count;
+    }
+
+    protected function startNextQueued(Workflow $workflow): bool
+    {
+        return DB::transaction(function () use ($workflow) {
+            $workflow = Workflow::query()->lockForUpdate()->find($workflow->id);
+
+            if (! $workflow?->is_enabled || RateLimiter::tooManyAttempts($this->limiterKey($workflow), $this->maxRunsPerMinute($workflow))) {
+                return false;
+            }
+
+            $execution = $workflow->executions()
+                ->where('status', ExecutionStatus::Queued)
+                ->oldest()
+                ->orderBy('id')
+                ->lockForUpdate()
+                ->first();
+
+            if ($execution === null) {
+                return false;
+            }
+
+            $this->begin($workflow, $execution, $this->coordinator->graphFor($execution), Redactor::forExecution($execution));
+
+            return true;
+        });
+    }
+
+    /**
+     * Start a run that is due to start, new or queued: apply the workflow's
+     * concurrency setting, count the run toward its runs per minute, and
+     * queue its first step. A new run is not saved yet; a queued one already
+     * kept its input's real values and claimed its files.
+     *
+     * @param  array<string, mixed>  $input  a new run's input
+     * @param  list<array{path: list<string|int>, value: mixed}>  $realInput  the real values a new run's input masks replaced
+     */
+    protected function begin(Workflow $workflow, Execution $execution, WorkflowGraph $graph, Redactor $redactor, array $input = [], array $realInput = []): Execution
+    {
+        $isNew = ! $execution->exists;
+        $execution->forceFill(['started_at' => now()]);
+
+        if (! $execution->is_test) {
+            $inProgress = $workflow->executions()->where('is_test', false)->whereIn('status', ExecutionStatus::inProgress())->get();
+
+            if ($inProgress->isNotEmpty() && $workflow->concurrency === ConcurrencyPolicy::SkipIfRunning) {
+                $execution->forceFill(['status' => ExecutionStatus::Skipped, 'finished_at' => now()])->save();
+
+                if (! $isNew) {
+                    $this->masked->forget($execution);
+                }
+
+                DB::afterCommit(fn () => event(new ExecutionFinished($execution)));
+                $this->coordinator->notifyParent($execution);
+
+                return $execution;
+            }
+
+            if ($workflow->concurrency === ConcurrencyPolicy::CancelPrevious) {
+                foreach ($inProgress as $previous) {
+                    $this->coordinator->locked($previous->id, fn (Execution $locked) => $this->coordinator->finish($locked, ExecutionStatus::Cancelled));
+                }
+            }
+
+            RateLimiter::hit($this->limiterKey($workflow), 60);
+        }
+
+        $execution->forceFill(['status' => ExecutionStatus::Running])->save();
+
+        if ($isNew) {
+            $this->masked->keep($execution->id, null, MaskedSlot::Trigger, $realInput);
+            $this->files->claim($execution, $input);
+        }
+
+        try {
+            $this->variables->start($execution, $graph, $redactor);
+        } catch (RuntimeException $e) {
+            $this->coordinator->finish($execution, ExecutionStatus::Failed, error: ['message' => $e->getMessage(), 'code' => self::VARIABLE_COULD_NOT_START]);
+
+            return $execution;
+        }
+
+        $this->coordinator->startAt($execution, $execution->trigger_node_id);
+
+        return $execution;
+    }
+
+    /**
+     * Create a run past the workflow's runs per minute as Queued, keeping its
+     * input's real values for when it starts. Past max_queued runs waiting,
+     * it is created already cancelled instead.
+     *
+     * @param  array<string, mixed>  $attributes
+     * @param  list<array{path: list<string|int>, value: mixed}>  $realInput
+     */
+    protected function queue(Workflow $workflow, array $attributes, int $queued, array $realInput): Execution
+    {
+        $maxQueued = (int) config('workflows.runs.max_queued');
+
+        if ($queued >= $maxQueued) {
+            return $this->stop($attributes, [
+                'message' => __('engine.run_queue_full', ['max' => number_format($maxQueued), 'limit' => $this->maxRunsPerMinute($workflow)]),
+                'code' => self::RUN_LIMIT_REACHED,
+            ]);
+        }
+
+        $execution = Execution::create([...$attributes, 'status' => ExecutionStatus::Queued]);
+        $this->masked->keep($execution->id, null, MaskedSlot::Trigger, $realInput);
+
+        return $execution;
+    }
+
+    protected function maxRunsPerMinute(Workflow $workflow): int
+    {
+        return $workflow->max_runs_per_minute ?? $workflow->workspace->organization->max_runs_per_minute ?? self::DEFAULT_MAX_RUNS_PER_MINUTE;
+    }
+
+    protected function limiterKey(Workflow $workflow): string
+    {
+        return 'workflow-runs:'.$workflow->id;
     }
 
     /**
@@ -214,7 +321,7 @@ class Engine
      */
     protected function stop(array $attributes, array $error, ExecutionStatus $status = ExecutionStatus::Cancelled): Execution
     {
-        $stopped = Execution::create([...$attributes, 'status' => $status, 'finished_at' => now(), 'error' => $error]);
+        $stopped = Execution::create([...$attributes, 'status' => $status, 'started_at' => now(), 'finished_at' => now(), 'error' => $error]);
 
         DB::afterCommit(fn () => event(new ExecutionFinished($stopped)));
         $this->coordinator->notifyParent($stopped);

@@ -12,7 +12,7 @@ use Laravel\Mcp\Server\Attributes\Description;
 use Laravel\Mcp\Server\Tools\Annotations\IsDestructive;
 
 #[IsDestructive]
-#[Description('Cancel a run that is still running or waiting. A finished run is left as it is.')]
+#[Description('Cancel a run that is still queued, running, or waiting. A finished run is left as it is.')]
 class CancelRun extends WorkflowApiTool
 {
     public function schema(JsonSchema $schema): array
