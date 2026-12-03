@@ -6,7 +6,7 @@ Triggers only fire for the **published** version. Webhook and form addresses, an
 
 A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
-An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list operations](importing-apis.md#triggers-from-list-operations).
+An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](importing-apis.md#triggers-from-list-actions).
 
 ## Manual
 

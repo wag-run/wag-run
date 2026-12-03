@@ -60,7 +60,7 @@ class ImportedApisScreenTest extends TestCase
         $this->assertSame(['Helpdesk', $this->organization()->id], [$import->name, $import->organization_id]);
         $this->assertSame(['list_tickets' => true, 'create_ticket' => false, 'get_ticket' => true], $import->operations()->orderBy('id')->pluck('enabled', 'key')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => 'api_import.imported']);
-        $page->assertSee('Helpdesk')->assertSee('2 of 3 operations');
+        $page->assertSee('Helpdesk')->assertSee('2 of 3 actions');
     }
 
     public function test_a_file_it_cannot_import_says_why_and_imports_nothing(): void
