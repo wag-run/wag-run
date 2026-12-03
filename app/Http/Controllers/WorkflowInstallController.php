@@ -10,7 +10,9 @@ use Illuminate\Validation\ValidationException;
 /**
  * Receives a workflow posted from another site for one-click install, see
  * {@see WorkflowInstalls}. Nobody is signed in yet at this point, so it only
- * holds the definition and sends the browser on to install it. A form posts
+ * holds the definition and sends the browser on to install it. It runs
+ * without the web middleware: a cross-site POST arrives without the session
+ * cookie, and starting a session here would replace it and sign the user out. A form posts
  * the definition as its `workflow` field; other clients can post the
  * definition itself as the request body.
  */
