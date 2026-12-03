@@ -163,7 +163,7 @@ One named, typed value in the [data store](#data-store), such as `api_base_url`.
 
 ### Execution
 
-The technical name for a [run](#run), used where developers see it: the `execution` placeholder (the run's ID, workflow, trigger, and start time), `execution_id` in webhook answers and in what [Trigger other workflow](actions.md#trigger-other-workflow) returns, `execution_ids` in app event webhook answers, and the `workflows:purge-executions` command. Everything else, such as **Run log retention**, says run.
+The technical name for a [run](#run), used where developers see it: the `execution` placeholder (the run's ID, workflow, trigger, and start time), `execution_id` in webhook answers and in what [Trigger other workflow](actions.md#trigger-other-workflow) returns, `execution_ids` in app event webhook answers, and the `workflows:purge-runs` command. Everything else, such as **Run log retention**, says run.
 
 **Used in:** [Data and placeholders › What placeholders can read](data-and-placeholders.md#what-placeholders-can-read) · [Triggers › Webhook](triggers.md#webhook) · [Actions › Trigger other workflow](actions.md#trigger-other-workflow)
 
