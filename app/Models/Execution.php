@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Enums\ExecutionStatus;
 use App\Enums\StepStatus;
+use App\Events\ExecutionsChanged;
 use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -42,6 +43,20 @@ use Illuminate\Support\Carbon;
 class Execution extends Model
 {
     use HasUuids;
+
+    /**
+     * Tell open Runs lists when a run is added or changes status.
+     */
+    protected static function booted(): void
+    {
+        static::created(fn (Execution $execution) => ExecutionsChanged::for($execution));
+
+        static::updated(function (Execution $execution): void {
+            if ($execution->wasChanged('status')) {
+                ExecutionsChanged::for($execution);
+            }
+        });
+    }
 
     protected function casts(): array
     {

@@ -23,6 +23,17 @@ new class extends Component {
     #[Url]
     public string $status = '';
 
+    /**
+     * Refresh the list when a run of this workspace starts, is queued, or
+     * changes status.
+     *
+     * @return array<string, string>
+     */
+    public function getListeners(): array
+    {
+        return ['echo-private:workspaces.'.$this->workspace->id.'.executions,.executions.changed' => '$refresh'];
+    }
+
     public function updatedWorkflow(): void
     {
         $this->resetPage();

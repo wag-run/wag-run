@@ -3,7 +3,9 @@
 namespace Tests\Feature;
 
 use App\Engine\Graph\WorkflowGraph;
+use App\Enums\ExecutionStatus;
 use App\Enums\WorkspaceRole;
+use App\Events\ExecutionsChanged;
 use App\Events\InboxChanged;
 use App\Events\WorkflowDraftChanged;
 use App\Models\User;
@@ -16,11 +18,12 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Livewire\Livewire;
+use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class LiveUpdatesTest extends TestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -150,6 +153,45 @@ class LiveUpdatesTest extends TestCase
         $viewing = json_decode($this->actingAs($viewer)->post('/broadcasting/auth', $join)->assertOk()->json('channel_data'), true);
         $this->assertSame(['id' => $viewer->id, 'name' => 'Riley Park', 'initials' => 'RP', 'view_only' => true], $viewing['user_info']);
 
+        $this->actingAs($outsider)->post('/broadcasting/auth', $join)->assertForbidden();
+    }
+
+    public function test_starting_a_run_and_each_status_change_is_announced_to_the_workspaces_runs_channel(): void
+    {
+        $this->registerFixtureNodes();
+        $workflow = $this->publishedWorkflow($this->graph(['start' => 'start', 'nap' => 'pause'], ['start->nap']), $this->workspace);
+
+        Event::fake([ExecutionsChanged::class]);
+
+        $execution = $this->runWorkflow($workflow);
+
+        Event::assertDispatched(fn (ExecutionsChanged $event) => $event->broadcastOn() == new PrivateChannel('workspaces.'.$this->workspace->id.'.executions')
+            && $event->broadcastAs() === 'executions.changed');
+        $announced = Event::dispatched(ExecutionsChanged::class)->count();
+
+        $execution->update(['output' => ['note' => 'unrelated']]);
+        Event::assertDispatchedTimes(ExecutionsChanged::class, $announced);
+
+        $execution->update(['status' => ExecutionStatus::Cancelled]);
+        Event::assertDispatchedTimes(ExecutionsChanged::class, $announced + 1);
+    }
+
+    public function test_the_runs_list_listens_for_its_workspaces_runs_changing(): void
+    {
+        $runs = Livewire::actingAs($this->user)->test('pages::executions.index', ['workspace' => $this->workspace]);
+
+        $this->assertSame(['echo-private:workspaces.'.$this->workspace->id.'.executions,.executions.changed' => '$refresh'], $runs->instance()->getListeners());
+    }
+
+    public function test_only_people_who_can_view_a_workspaces_runs_can_join_its_runs_channel(): void
+    {
+        $this->useReverb();
+        $guest = User::factory()->memberOf($this->workspace, WorkspaceRole::Guest)->create();
+        $outsider = User::factory()->memberOf(Workspace::factory()->create(), WorkspaceRole::Admin)->create();
+        $join = ['socket_id' => '1234.5678', 'channel_name' => 'private-workspaces.'.$this->workspace->id.'.executions'];
+
+        $this->actingAs($this->user)->post('/broadcasting/auth', $join)->assertOk();
+        $this->actingAs($guest)->post('/broadcasting/auth', $join)->assertForbidden();
         $this->actingAs($outsider)->post('/broadcasting/auth', $join)->assertForbidden();
     }
 }
