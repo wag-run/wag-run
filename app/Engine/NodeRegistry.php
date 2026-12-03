@@ -32,7 +32,7 @@ class NodeRegistry
 
     /**
      * Types that come from data rather than a class of their own, such as
-     * imported API operations, by the prefix their types start with.
+     * imported API actions and triggers, by the prefix their types start with.
      *
      * @var array<string, Closure(string): ?Node>
      */

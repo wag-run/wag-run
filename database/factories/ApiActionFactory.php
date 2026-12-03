@@ -2,14 +2,14 @@
 
 namespace Database\Factories;
 
+use App\Models\ApiAction;
 use App\Models\ApiImport;
-use App\Models\ApiOperation;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends Factory<ApiOperation>
+ * @extends Factory<ApiAction>
  */
-class ApiOperationFactory extends Factory
+class ApiActionFactory extends Factory
 {
     /**
      * @return array<string, mixed>

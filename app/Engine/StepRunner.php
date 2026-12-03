@@ -112,7 +112,7 @@ class StepRunner
         $unavailable = $this->importedApis->unavailableBecause($step->node_type, $execution->workspace->organization);
 
         if ($unavailable !== null) {
-            $message = $unavailable === 'disabled' ? __('engine.imported_operation_disabled') : __('engine.node_type_type_is_not', ['type' => $step->node_type]);
+            $message = $unavailable === 'disabled' ? __('engine.imported_action_disabled') : __('engine.node_type_type_is_not', ['type' => $step->node_type]);
             $this->coordinator->apply($step, $token, NodeResult::fail($message, retryable: false));
 
             return;

@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
-class ImportedOperationTest extends TestCase
+class ImportedActionTest extends TestCase
 {
     use RefreshDatabase, RunsWorkflows;
 
@@ -62,7 +62,7 @@ class ImportedOperationTest extends TestCase
      * @param  array<string, mixed>  $config
      * @param  array<string, mixed>|null  $retry
      */
-    private function runOperation(string $key, array $config, ?array $retry = null): mixed
+    private function runAction(string $key, array $config, ?array $retry = null): mixed
     {
         $workflow = $this->publishedWorkflow($this->graph(
             ['start' => 'core.manual_trigger', 'call' => [$this->type($key), ['credential' => $this->settingId('helpdesk'), ...$config], $retry]],
@@ -72,11 +72,11 @@ class ImportedOperationTest extends TestCase
         return $this->runWorkflow($workflow);
     }
 
-    public function test_importing_keeps_the_api_and_each_operation_under_a_type_of_its_own(): void
+    public function test_importing_keeps_the_api_and_each_action_under_a_type_of_its_own(): void
     {
         $this->assertSame('Acme Helpdesk', $this->import->name);
         $this->assertMatchesRegularExpression('/^acme-helpdesk-[a-z0-9]{4}$/', $this->import->slug);
-        $this->assertSame(['list_tickets', 'create_ticket', 'get_ticket'], $this->import->operations()->orderBy('id')->pluck('key')->all());
+        $this->assertSame(['list_tickets', 'create_ticket', 'get_ticket'], $this->import->actions()->orderBy('id')->pluck('key')->all());
 
         $node = app(NodeRegistry::class)->make($this->type('get_ticket'));
 
@@ -86,14 +86,14 @@ class ImportedOperationTest extends TestCase
         $this->assertSame(['api_token'], $node->inputs()[0]->credentialTypes);
         $this->assertSame($this->type('get_ticket'), $node->describe()['type']);
         $this->assertSame(['id', 'subject', 'requester'], array_map(fn ($output) => $output->name, $node->outputs()[2]->children));
-        $this->assertFalse(app(NodeRegistry::class)->has("api.{$this->import->slug}.no_such_operation"));
+        $this->assertFalse(app(NodeRegistry::class)->has("api.{$this->import->slug}.no_such_action"));
     }
 
-    public function test_an_operation_sends_its_path_query_headers_body_and_credential(): void
+    public function test_an_action_sends_its_path_query_headers_body_and_credential(): void
     {
         Http::fake(['eu.helpdesk.example.com/*' => Http::response(['id' => 7, 'subject' => 'Printer'], 201, ['Content-Type' => 'application/json'])]);
 
-        $execution = $this->runOperation('create_ticket', ['subject' => '{{ "Print" ~ "er" }}', 'priority' => '2', 'urgent' => true]);
+        $execution = $this->runAction('create_ticket', ['subject' => '{{ "Print" ~ "er" }}', 'priority' => '2', 'urgent' => true]);
 
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
         $output = $this->stepFor($execution, 'call')->output;
@@ -104,8 +104,8 @@ class ImportedOperationTest extends TestCase
             && $request->data() === ['subject' => 'Printer', 'priority' => '2', 'urgent' => true]);
 
         Http::fake(['eu.helpdesk.example.com/*' => Http::response([], 200, ['Content-Type' => 'application/json'])]);
-        $this->runOperation('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
-        $this->runOperation('get_ticket', ['id' => '12/34']);
+        $this->runAction('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
+        $this->runAction('get_ticket', ['id' => '12/34']);
 
         Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/tickets?status=open' && $request->header('X-Request-Id') === ['abc']);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/tickets/12%2F34');
@@ -124,7 +124,7 @@ class ImportedOperationTest extends TestCase
             'files.example.net/*' => Http::response([], 200, ['Content-Type' => 'application/json']),
         ]);
 
-        $execution = $this->runOperation('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
+        $execution = $this->runAction('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
 
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
         Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/tickets?status=open'
@@ -141,7 +141,7 @@ class ImportedOperationTest extends TestCase
             'eu.helpdesk.example.com/api/v2/*' => Http::response([], 200, ['Content-Type' => 'application/json']),
         ]);
 
-        $this->runOperation('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
+        $this->runAction('list_tickets', ['status' => 'open', 'x_request_id' => 'abc']);
 
         Http::assertSent(fn (Request $request) => $request->url() === 'https://eu.helpdesk.example.com/api/v2/tickets?status=open'
             && $request->header('X-Api-Key') === ['secret-key'] && $request->header('X-Request-Id') === ['abc']);
@@ -151,7 +151,7 @@ class ImportedOperationTest extends TestCase
     {
         Http::fake(['eu.helpdesk.example.com/*' => Http::response(['message' => 'No such ticket'], 404, ['Content-Type' => 'application/json'])]);
 
-        $execution = $this->runOperation('get_ticket', ['id' => '1'], ['max_retries' => 2, 'backoff_seconds' => 0]);
+        $execution = $this->runAction('get_ticket', ['id' => '1'], ['max_retries' => 2, 'backoff_seconds' => 0]);
 
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
         $this->assertSame(1, $execution->steps()->where('node_id', 'call')->count());
@@ -176,7 +176,7 @@ class ImportedOperationTest extends TestCase
         }
     }
 
-    public function test_another_organizations_imported_operation_is_unknown_to_it(): void
+    public function test_another_organizations_imported_action_is_unknown_to_it(): void
     {
         $other = Workspace::factory()->for(Organization::factory())->create();
         $workflow = Workflow::factory()->for($other)->create(['draft_graph' => $this->graph(
@@ -205,7 +205,7 @@ class ImportedOperationTest extends TestCase
     {
         $this->import->update(['base_url' => '']);
 
-        $execution = $this->runOperation('list_tickets', []);
+        $execution = $this->runAction('list_tickets', []);
 
         $this->assertSame(__('imports.no_base_url'), $this->stepFor($execution, 'call')->error['message']);
         Http::assertNothingSent();

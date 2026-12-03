@@ -29,14 +29,14 @@ use Throwable;
  *
  * @phpstan-type InputDefinition array{name: string, label: string, in: string, param: string, type: string, required: bool, options?: array<string, string>, description?: string}
  * @phpstan-type TriggerSettings array{list_path: string, id_path: string}
- * @phpstan-type OperationDefinition array{key: string, method: string, path: string, label: string, description: string|null, inputs: list<InputDefinition>, outputs: list<array<string, mixed>>, body: array{content_type: string, mode: string}|null, trigger: TriggerSettings|null}
- * @phpstan-type ReadApi array{name: string, base_url: string, auth: array<string, mixed>|null, operations: list<OperationDefinition>, warnings: list<string>}
+ * @phpstan-type ActionDefinition array{key: string, method: string, path: string, label: string, description: string|null, inputs: list<InputDefinition>, outputs: list<array<string, mixed>>, body: array{content_type: string, mode: string}|null, trigger: TriggerSettings|null}
+ * @phpstan-type ReadApi array{name: string, base_url: string, auth: array<string, mixed>|null, actions: list<ActionDefinition>, warnings: list<string>}
  */
 class OpenApiReader
 {
     public const MAX_BYTES = 2 * 1024 * 1024;
 
-    public const MAX_OPERATIONS = 500;
+    public const MAX_ACTIONS = 500;
 
     /**
      * How many levels of a response's properties become outputs the data
@@ -91,13 +91,13 @@ class OpenApiReader
             throw new InvalidArgumentException(__('imports.unreadable', ['message' => $e->getMessage()]), previous: $e);
         }
 
-        $operations = $this->operations($openApi);
+        $actions = $this->actions($openApi);
 
         return [
             'name' => Str::limit(trim((string) ($openApi->info->title ?? '')) ?: __('imports.untitled'), 200, ''),
             'base_url' => $this->baseUrl($openApi),
             'auth' => $this->auth($openApi, $data),
-            'operations' => $operations,
+            'actions' => $actions,
             'warnings' => $this->warnings,
         ];
     }
@@ -228,24 +228,24 @@ class OpenApiReader
     }
 
     /**
-     * @return list<OperationDefinition>
+     * @return list<ActionDefinition>
      */
-    protected function operations(OpenApi $openApi): array
+    protected function actions(OpenApi $openApi): array
     {
-        $operations = [];
+        $actions = [];
         $keys = [];
 
         foreach ($openApi->paths ?? [] as $path => $pathItem) {
             foreach ($pathItem->getOperations() as $method => $operation) {
-                if (count($operations) >= self::MAX_OPERATIONS) {
-                    throw new InvalidArgumentException(__('imports.too_many_operations', ['max' => self::MAX_OPERATIONS]));
+                if (count($actions) >= self::MAX_ACTIONS) {
+                    throw new InvalidArgumentException(__('imports.too_many_actions', ['max' => self::MAX_ACTIONS]));
                 }
 
                 $key = $this->uniqueKey($this->key($operation, $method, (string) $path), $keys);
                 $keys[] = $key;
                 [$inputs, $body] = $this->inputs([...($pathItem->parameters ?? []), ...($operation->parameters ?? [])], $operation, (string) $path);
 
-                $operations[] = [
+                $actions[] = [
                     'key' => $key,
                     'method' => strtoupper($method),
                     'path' => (string) $path,
@@ -259,7 +259,7 @@ class OpenApiReader
             }
         }
 
-        return $operations;
+        return $actions;
     }
 
     protected function key(Operation $operation, string $method, string $path): string

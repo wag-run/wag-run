@@ -12,7 +12,7 @@ use Illuminate\Support\Carbon;
 
 /**
  * An API an organization imported from an OpenAPI file. Each of its
- * operations can be a node. Its slug is part of those nodes' types, so it
+ * actions can be a node. Its slug is part of those nodes' types, so it
  * never changes.
  *
  * @property int $id
@@ -46,10 +46,10 @@ class ApiImport extends Model
     }
 
     /**
-     * @return HasMany<ApiOperation, $this>
+     * @return HasMany<ApiAction, $this>
      */
-    public function operations(): HasMany
+    public function actions(): HasMany
     {
-        return $this->hasMany(ApiOperation::class);
+        return $this->hasMany(ApiAction::class);
     }
 }

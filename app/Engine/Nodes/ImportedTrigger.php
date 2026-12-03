@@ -13,7 +13,7 @@ use App\Engine\NodeResult;
 use App\Engine\PreviewableTrigger;
 use App\Engine\TriggerTemplates;
 use App\Enums\NodeKind;
-use App\Models\ApiOperation;
+use App\Models\ApiAction;
 use App\Models\Workspace;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
@@ -22,23 +22,23 @@ use Illuminate\Support\Str;
 use RuntimeException;
 
 /**
- * A GET operation of an imported API that returns a list, as a trigger that
+ * A GET action of an imported API that returns a list, as a trigger that
  * starts the workflow for each new item in it. Every few minutes it sends
- * the operation's request, exactly as the operation's action would, finds
+ * the action's request, exactly as the action node would, finds
  * the list and each item's ID where the import says, and remembers the IDs
  * it has seen, so the first check only notes what is already there.
  *
- * Its fields are the operation's parameters, and they are filled in before
+ * Its fields are the action's parameters, and they are filled in before
  * a run exists, so their placeholders can read only the data store and
  * secrets. Only the first page of the list is read.
  */
 class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 {
-    public function __construct(public readonly ApiOperation $operation) {}
+    public function __construct(public readonly ApiAction $action) {}
 
     /**
-     * The type every imported operation's trigger shares as a class. A
-     * node's own type is {@see ApiOperation::triggerType()}.
+     * The type every imported action's trigger shares as a class. A
+     * node's own type is {@see ApiAction::triggerType()}.
      */
     public static function type(): string
     {
@@ -47,12 +47,12 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function label(): string
     {
-        return __('imports.trigger.label', ['operation' => $this->operation->label]);
+        return __('imports.trigger.label', ['action' => $this->action->label]);
     }
 
     public function description(): string
     {
-        return __('imports.trigger.description', ['operation' => $this->operation->label]);
+        return __('imports.trigger.description', ['action' => $this->action->label]);
     }
 
     public function kind(): NodeKind
@@ -62,12 +62,12 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function category(): string
     {
-        return $this->operation->import->name;
+        return $this->action->import->name;
     }
 
     public function paletteGroup(): array
     {
-        return [__('common.triggers'), $this->operation->import->name];
+        return [__('common.triggers'), $this->action->import->name];
     }
 
     public function icon(): string
@@ -78,7 +78,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     public function inputs(): array
     {
         return [
-            ...(new ImportedOperation($this->operation))->inputs(),
+            ...(new ImportedAction($this->action))->inputs(),
             new Field('newest_first', __('imports.trigger.newest_first'), Field::BOOLEAN, default: true, description: __('imports.trigger.newest_first_help')),
             new Field('poll_minutes', __('imports.trigger.check_every_minutes'), Field::NUMBER, default: 15),
         ];
@@ -93,7 +93,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     }
 
     /**
-     * The fields of an item, from the response's schema as the operation's
+     * The fields of an item, from the response's schema as the action's
      * outputs describe it: the body's own fields when the answer is the
      * list, or those of the list it wraps.
      *
@@ -101,7 +101,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
      */
     protected function itemOutputs(): array
     {
-        $body = collect((new ImportedOperation($this->operation))->outputs())->firstWhere('name', 'body');
+        $body = collect((new ImportedAction($this->action))->outputs())->firstWhere('name', 'body');
         $listPath = trim($this->settings()['list_path']);
 
         foreach ($listPath === '' ? [] : explode('.', $listPath) as $name) {
@@ -113,12 +113,12 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function describe(): array
     {
-        return [...parent::describe(), 'type' => $this->operation->triggerType()];
+        return [...parent::describe(), 'type' => $this->action->triggerType()];
     }
 
     public function configProblems(array $config): array
     {
-        $templated = collect($this->operation->inputs)
+        $templated = collect($this->action->inputs)
             ->filter(fn (array $input) => $input['type'] !== 'boolean' && $input['type'] !== 'select')
             ->map(fn (array $input) => $config[$input['name']] ?? null)
             ->all();
@@ -202,7 +202,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     }
 
     /**
-     * Send the operation's request with the trigger's settings, their
+     * Send the action's request with the trigger's settings, their
      * placeholders filled in, and return the decoded answer and what stands
      * for the list it asked for: a hash of the address and query, so a
      * placeholder that now reads another value is noticed, without keeping
@@ -218,18 +218,18 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
         $templates = app(TriggerTemplates::class);
         $values = [];
 
-        foreach ($this->operation->inputs as $input) {
+        foreach ($this->action->inputs as $input) {
             $value = $config[$input['name']] ?? null;
             $values[$input['name']] = is_string($value) && $input['type'] !== 'select' ? $templates->render($value, $workspace) : $value;
         }
 
         $credentialId = $config['credential'] ?? null;
-        $credential = $this->operation->import->auth && is_string($credentialId) && Str::isUuid($credentialId)
+        $credential = $this->action->import->auth && is_string($credentialId) && Str::isUuid($credentialId)
             ? $workspace->credentials()->whereKey($credentialId)->first()
             : null;
 
         try {
-            $response = app(ImportedRequest::class)->send($this->operation, $workspace, fn (string $name) => $values[$name] ?? null, $credential);
+            $response = app(ImportedRequest::class)->send($this->action, $workspace, fn (string $name) => $values[$name] ?? null, $credential);
         } catch (ConnectionException $e) {
             throw new RuntimeException(__('imports.connection_failed', ['message' => $e->getMessage()]), previous: $e);
         } catch (RequestException $e) {
@@ -246,12 +246,12 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
             throw new RuntimeException(__('imports.trigger.not_json'));
         }
 
-        $addressed = collect($this->operation->inputs)
+        $addressed = collect($this->action->inputs)
             ->filter(fn (array $input) => in_array($input['in'], ['path', 'query'], true))
             ->mapWithKeys(fn (array $input) => [$input['name'] => $values[$input['name']] ?? null])
             ->all();
 
-        return [$answer, hash('sha256', (string) json_encode([$this->operation->import->base_url, $this->operation->path, $addressed]))];
+        return [$answer, hash('sha256', (string) json_encode([$this->action->import->base_url, $this->action->path, $addressed]))];
     }
 
     /**
@@ -262,8 +262,8 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     protected function settings(): array
     {
         return [
-            'list_path' => (string) ($this->operation->trigger['list_path'] ?? ''),
-            'id_path' => (string) ($this->operation->trigger['id_path'] ?? ''),
+            'list_path' => (string) ($this->action->trigger['list_path'] ?? ''),
+            'id_path' => (string) ($this->action->trigger['id_path'] ?? ''),
         ];
     }
 }

@@ -130,7 +130,7 @@ class WorkflowApi
     }
 
     /**
-     * The node types a workflow in the workspace can use, the operations of
+     * The node types a workflow in the workspace can use, the actions and triggers of
      * the APIs its organization imported among them. Without $types,
      * a short entry for each; with them, everything about those types:
      * their settings, outputs and ports.

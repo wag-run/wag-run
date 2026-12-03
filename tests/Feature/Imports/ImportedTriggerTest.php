@@ -92,7 +92,7 @@ class ImportedTriggerTest extends TestCase
         return Execution::query()->where('workflow_id', $workflow->id)->orderBy('id')->get()->map(fn (Execution $execution) => $execution->input['id'])->all();
     }
 
-    public function test_a_list_operation_is_a_trigger_whose_item_has_the_fields_the_file_describes(): void
+    public function test_a_list_action_is_a_trigger_whose_item_has_the_fields_the_file_describes(): void
     {
         $node = app(NodeRegistry::class)->make($this->triggerType($this->helpdesk, 'list_tickets'));
 

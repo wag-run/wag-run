@@ -42,14 +42,14 @@ class ReimportTest extends TestCase
     /**
      * @return array<string, array{enabled: bool, removed_upstream: bool, path: string}>
      */
-    private function operations(): array
+    private function actions(): array
     {
-        return $this->import->operations()->orderBy('id')->get()
-            ->mapWithKeys(fn ($operation) => [$operation->key => ['enabled' => $operation->enabled, 'removed_upstream' => $operation->removed_upstream, 'path' => $operation->path]])
+        return $this->import->actions()->orderBy('id')->get()
+            ->mapWithKeys(fn ($action) => [$action->key => ['enabled' => $action->enabled, 'removed_upstream' => $action->removed_upstream, 'path' => $action->path]])
             ->all();
     }
 
-    public function test_a_newer_file_updates_operations_by_key_adds_new_ones_unoffered_and_keeps_removed_ones(): void
+    public function test_a_newer_file_updates_actions_by_key_adds_new_ones_unoffered_and_keeps_removed_ones(): void
     {
         $this->import->update(['name' => 'Our helpdesk', 'base_url' => 'https://us.helpdesk.example.com/api']);
 
@@ -61,8 +61,8 @@ class ReimportTest extends TestCase
             'create_ticket' => ['enabled' => false, 'removed_upstream' => false, 'path' => '/v2/tickets'],
             'get_ticket' => ['enabled' => true, 'removed_upstream' => true, 'path' => '/tickets/{id}'],
             'close_ticket' => ['enabled' => false, 'removed_upstream' => false, 'path' => '/tickets/{id}/close'],
-        ], $this->operations());
-        $this->assertContains('category', array_column($this->import->operations()->where('key', 'create_ticket')->sole()->inputs, 'param'));
+        ], $this->actions());
+        $this->assertContains('category', array_column($this->import->actions()->where('key', 'create_ticket')->sole()->inputs, 'param'));
 
         $this->import->refresh();
         $this->assertSame(['Our helpdesk', 'https://us.helpdesk.example.com/api'], [$this->import->name, $this->import->base_url], 'the name and address stay as the admin set them');
@@ -74,18 +74,18 @@ class ReimportTest extends TestCase
 
         app(ImportedApis::class)->reimport($this->import, $this->fixture('helpdesk-v2.yaml'));
 
-        $operation = $this->import->operations()->where('key', 'list_tickets')->sole();
-        $this->assertTrue($operation->trigger_enabled);
-        $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $operation->trigger);
+        $action = $this->import->actions()->where('key', 'list_tickets')->sole();
+        $this->assertTrue($action->trigger_enabled);
+        $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $action->trigger);
     }
 
-    public function test_an_operation_that_reappears_is_no_longer_marked_as_removed(): void
+    public function test_an_action_that_reappears_is_no_longer_marked_as_removed(): void
     {
         app(ImportedApis::class)->reimport($this->import, $this->fixture('helpdesk-v2.yaml'));
         app(ImportedApis::class)->reimport($this->import, $this->fixture('helpdesk.yaml'));
 
-        $this->assertFalse($this->operations()['get_ticket']['removed_upstream']);
-        $this->assertTrue($this->operations()['close_ticket']['removed_upstream']);
+        $this->assertFalse($this->actions()['get_ticket']['removed_upstream']);
+        $this->assertTrue($this->actions()['close_ticket']['removed_upstream']);
     }
 
     public function test_a_published_workflow_keeps_running_with_the_newer_definition(): void
@@ -119,24 +119,24 @@ class ReimportTest extends TestCase
             ->set('importFile', UploadedFile::fake()->createWithContent('old.json', $this->fixture('swagger-2.json')))
             ->assertHasErrors(['importFile'])
             ->assertSeeHtml('data-test="open-file-tab"')
-            ->set('apiOperations', ['list_tickets', 'create_ticket', 'get_ticket'])
+            ->set('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'])
             ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk-v2.yaml', $this->fixture('helpdesk-v2.yaml')))
             ->assertHasNoErrors()
-            ->assertSet('apiOperations', ['list_tickets', 'create_ticket', 'get_ticket'], 'what is checked in the dialog stays checked')
+            ->assertSet('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'], 'what is checked in the dialog stays checked')
             ->assertSeeHtml('data-test="newer-file-read"')
-            ->assertSeeHtmlInOrder(['Close a ticket', 'data-test="operation-new"'])
-            ->assertSeeHtml('data-test="operation-removed"');
+            ->assertSeeHtmlInOrder(['Close a ticket', 'data-test="action-new"'])
+            ->assertSeeHtml('data-test="action-removed"');
 
-        $preview = array_column($page->get('importPreview')['operations'], 'status', 'key');
+        $preview = array_column($page->get('importPreview')['actions'], 'status', 'key');
         $this->assertSame(['list_tickets' => '', 'create_ticket' => '', 'close_ticket' => 'new', 'get_ticket' => 'removed'], $preview);
 
-        $this->assertSame('/tickets', $this->import->operations()->where('key', 'list_tickets')->value('path'), 'nothing changes until it is saved');
+        $this->assertSame('/tickets', $this->import->actions()->where('key', 'list_tickets')->value('path'), 'nothing changes until it is saved');
 
-        $page->set('apiOperations', ['list_tickets', 'close_ticket'])->call('saveEdit')->assertHasNoErrors();
+        $page->set('apiActions', ['list_tickets', 'close_ticket'])->call('saveEdit')->assertHasNoErrors();
 
-        $operations = $this->operations();
-        $this->assertSame('/v2/tickets', $operations['list_tickets']['path']);
-        $this->assertSame([true, false, true], [$operations['close_ticket']['enabled'], $operations['get_ticket']['enabled'], $operations['get_ticket']['removed_upstream']]);
+        $actions = $this->actions();
+        $this->assertSame('/v2/tickets', $actions['list_tickets']['path']);
+        $this->assertSame([true, false, true], [$actions['close_ticket']['enabled'], $actions['get_ticket']['enabled'], $actions['get_ticket']['removed_upstream']]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'api_import.updated']);
     }
 }

@@ -2,10 +2,10 @@
 
 namespace App\Engine;
 
-use App\Engine\Nodes\ImportedOperation;
+use App\Engine\Nodes\ImportedAction;
 use App\Engine\Nodes\ImportedTrigger;
+use App\Models\ApiAction;
 use App\Models\ApiImport;
-use App\Models\ApiOperation;
 use App\Models\Organization;
 use App\Models\Workflow;
 use App\Support\OpenApi\OpenApiReader;
@@ -15,10 +15,10 @@ use InvalidArgumentException;
 
 /**
  * The APIs organizations imported from OpenAPI files, and the nodes their
- * operations become. An operation's node type is "api.<import>.<operation>",
+ * actions become. An action's node type is "api.<import>.<action>",
  * and it is offered only to the organization that imported it. A GET
- * operation that returns a list can also be a trigger that checks the list
- * for new items, of type "api.<import>.<operation>.new_item".
+ * action that returns a list can also be a trigger that checks the list
+ * for new items, of type "api.<import>.<action>.new_item".
  */
 class ImportedApis
 {
@@ -27,8 +27,8 @@ class ImportedApis
     /**
      * Import an OpenAPI file for an organization.
      *
-     * @param  list<string>|null  $enabled  the keys of the operations to offer as nodes, or null for all of them
-     * @param  array<string, array{list_path: string, id_path: string}>|null  $triggers  the operations to offer as triggers, by key, with where each one's list is and which field identifies an item; null for every one the file says or the reader could guess
+     * @param  list<string>|null  $enabled  the keys of the actions to offer as nodes, or null for all of them
+     * @param  array<string, array{list_path: string, id_path: string}>|null  $triggers  the actions to offer as triggers, by key, with where each one's list is and which field identifies an item; null for every one the file says or the reader could guess
      * @return array{import: ApiImport, warnings: list<string>}
      *
      * @throws InvalidArgumentException when the file can't be imported
@@ -47,14 +47,14 @@ class ImportedApis
                 'auth' => $api['auth'],
             ]);
 
-            foreach ($api['operations'] as $operation) {
-                $trigger = $operation['method'] === 'GET' ? ($triggers[$operation['key']] ?? $operation['trigger']) : null;
+            foreach ($api['actions'] as $action) {
+                $trigger = $action['method'] === 'GET' ? ($triggers[$action['key']] ?? $action['trigger']) : null;
 
-                $import->operations()->create([
-                    ...$operation,
-                    'enabled' => $enabled === null || in_array($operation['key'], $enabled, true),
+                $import->actions()->create([
+                    ...$action,
+                    'enabled' => $enabled === null || in_array($action['key'], $enabled, true),
                     'trigger' => $trigger,
-                    'trigger_enabled' => $trigger !== null && trim($trigger['id_path']) !== '' && ($triggers === null || isset($triggers[$operation['key']])),
+                    'trigger_enabled' => $trigger !== null && trim($trigger['id_path']) !== '' && ($triggers === null || isset($triggers[$action['key']])),
                 ]);
             }
 
@@ -65,7 +65,7 @@ class ImportedApis
     }
 
     /**
-     * Update an imported API from a newer version of its file. Operations are
+     * Update an imported API from a newer version of its file. Actions are
      * matched by key, so workflows keep working: one still in the file takes
      * its new definition and keeps whether it is offered, a new one is added
      * without being offered, and one the file no longer has is kept and
@@ -81,7 +81,7 @@ class ImportedApis
         $api = $this->reader->read($document);
 
         return DB::transaction(function () use ($import, $api) {
-            $existing = $import->operations()->get()->keyBy('key');
+            $existing = $import->actions()->get()->keyBy('key');
             $result = ['added' => [], 'updated' => [], 'removed' => [], 'warnings' => $api['warnings']];
 
             $import->update([
@@ -89,16 +89,16 @@ class ImportedApis
                 'base_url' => trim($import->base_url) === '' ? $api['base_url'] : $import->base_url,
             ]);
 
-            foreach ($api['operations'] as $operation) {
-                $current = $existing->pull($operation['key']);
+            foreach ($api['actions'] as $action) {
+                $current = $existing->pull($action['key']);
 
                 if ($current) {
-                    $kept = $current->canBeTrigger() ? $current->trigger : $operation['trigger'];
-                    $current->update([...$operation, 'trigger' => $operation['method'] === 'GET' ? $kept : null, 'removed_upstream' => false]);
-                    $result['updated'][] = $operation['key'];
+                    $kept = $current->canBeTrigger() ? $current->trigger : $action['trigger'];
+                    $current->update([...$action, 'trigger' => $action['method'] === 'GET' ? $kept : null, 'removed_upstream' => false]);
+                    $result['updated'][] = $action['key'];
                 } else {
-                    $import->operations()->create([...$operation, 'enabled' => false, 'trigger_enabled' => false]);
-                    $result['added'][] = $operation['key'];
+                    $import->actions()->create([...$action, 'enabled' => false, 'trigger_enabled' => false]);
+                    $result['added'][] = $action['key'];
                 }
             }
 
@@ -112,7 +112,7 @@ class ImportedApis
     }
 
     /**
-     * The organization's workflows that use each import's operations, in
+     * The organization's workflows that use each import's actions, in
      * their draft or their published version, by import ID.
      *
      * @return array<int, list<Workflow>>
@@ -138,7 +138,7 @@ class ImportedApis
             foreach (array_filter([$workflow->draft(), $workflow->publishedVersion?->toGraph()]) as $graph) {
                 foreach ($graph->nodes as $node) {
                     if ($this->isImportedType($node->type)) {
-                        $slug = explode('.', substr($node->type, strlen(ApiOperation::TYPE_PREFIX)), 2)[0];
+                        $slug = explode('.', substr($node->type, strlen(ApiAction::TYPE_PREFIX)), 2)[0];
 
                         if (isset($slugs[$slug])) {
                             $used[$slugs[$slug]] = true;
@@ -156,29 +156,29 @@ class ImportedApis
     }
 
     /**
-     * The nodes an organization's imported operations offer, by type: the
-     * operations offered as actions, and those offered as triggers.
+     * The nodes an organization's imported actions offer, by type: the
+     * actions offered as action nodes, and those offered as triggers.
      *
-     * @return array<string, ImportedOperation|ImportedTrigger>
+     * @return array<string, ImportedAction|ImportedTrigger>
      */
     public function nodesFor(Organization $organization): array
     {
         $nodes = [];
 
-        $operations = ApiOperation::query()
+        $actions = ApiAction::query()
             ->with('import')
             ->where(fn ($query) => $query->where('enabled', true)->orWhere('trigger_enabled', true))
             ->whereHas('import', fn ($query) => $query->where('organization_id', $organization->id))
             ->orderBy('id')
             ->get();
 
-        foreach ($operations as $operation) {
-            if ($operation->trigger_enabled && $operation->canBeTrigger()) {
-                $nodes[$operation->triggerType()] = new ImportedTrigger($operation);
+        foreach ($actions as $action) {
+            if ($action->trigger_enabled && $action->canBeTrigger()) {
+                $nodes[$action->triggerType()] = new ImportedTrigger($action);
             }
 
-            if ($operation->enabled) {
-                $nodes[$operation->nodeType()] = new ImportedOperation($operation);
+            if ($action->enabled) {
+                $nodes[$action->nodeType()] = new ImportedAction($action);
             }
         }
 
@@ -202,23 +202,23 @@ class ImportedApis
 
     public function isImportedType(string $type): bool
     {
-        return str_starts_with($type, ApiOperation::TYPE_PREFIX);
+        return str_starts_with($type, ApiAction::TYPE_PREFIX);
     }
 
     /**
-     * Offer these of an import's operations as triggers, with where each
+     * Offer these of an import's actions as triggers, with where each
      * one's list is and which field identifies an item, and no others.
-     * Operations left out keep their settings for when they are offered again.
+     * Actions left out keep their settings for when they are offered again.
      *
-     * @param  array<string, array{list_path: string, id_path: string}>  $triggers  by operation key
+     * @param  array<string, array{list_path: string, id_path: string}>  $triggers  by action key
      */
     public function offerTriggers(ApiImport $import, array $triggers): void
     {
         DB::transaction(function () use ($import, $triggers) {
-            foreach ($import->operations()->get() as $operation) {
-                $settings = $operation->method === 'GET' ? ($triggers[$operation->key] ?? null) : null;
+            foreach ($import->actions()->get() as $action) {
+                $settings = $action->method === 'GET' ? ($triggers[$action->key] ?? null) : null;
 
-                $operation->update($settings === null
+                $action->update($settings === null
                     ? ['trigger_enabled' => false]
                     : ['trigger' => $settings, 'trigger_enabled' => trim($settings['id_path']) !== '']);
             }
@@ -226,32 +226,32 @@ class ImportedApis
     }
 
     /**
-     * Whether a node type is an imported operation's trigger rather than
-     * the operation itself.
+     * Whether a node type is an imported action's trigger rather than
+     * the action itself.
      */
     public function isTriggerType(string $type): bool
     {
-        return $this->isImportedType($type) && str_ends_with($type, ApiOperation::TRIGGER_SUFFIX);
+        return $this->isImportedType($type) && str_ends_with($type, ApiAction::TRIGGER_SUFFIX);
     }
 
     /**
-     * The operation behind a node type, the operation's own or its
+     * The action behind a node type, the action's own or its
      * trigger's, or null when there is none.
      */
-    public function operation(string $type): ?ApiOperation
+    public function action(string $type): ?ApiAction
     {
         if (! $this->isImportedType($type)) {
             return null;
         }
 
-        $name = substr($type, strlen(ApiOperation::TYPE_PREFIX));
-        $parts = explode('.', $this->isTriggerType($type) ? substr($name, 0, -strlen(ApiOperation::TRIGGER_SUFFIX)) : $name, 2);
+        $name = substr($type, strlen(ApiAction::TYPE_PREFIX));
+        $parts = explode('.', $this->isTriggerType($type) ? substr($name, 0, -strlen(ApiAction::TRIGGER_SUFFIX)) : $name, 2);
 
         if (count($parts) !== 2) {
             return null;
         }
 
-        return ApiOperation::query()
+        return ApiAction::query()
             ->with('import')
             ->where('key', $parts[1])
             ->whereHas('import', fn ($query) => $query->where('slug', $parts[0]))
@@ -259,24 +259,24 @@ class ImportedApis
     }
 
     /**
-     * The node for an imported operation's type, or its trigger's, for the
-     * node registry. A trigger exists only for an operation that can be one.
+     * The node for an imported action's type, or its trigger's, for the
+     * node registry. A trigger exists only for an action that can be one.
      */
-    public function node(string $type): ImportedOperation|ImportedTrigger|null
+    public function node(string $type): ImportedAction|ImportedTrigger|null
     {
-        $operation = $this->operation($type);
+        $action = $this->action($type);
 
         return match (true) {
-            $operation === null => null,
-            ! $this->isTriggerType($type) => new ImportedOperation($operation),
-            $operation->canBeTrigger() => new ImportedTrigger($operation),
+            $action === null => null,
+            ! $this->isTriggerType($type) => new ImportedAction($action),
+            $action->canBeTrigger() => new ImportedTrigger($action),
             default => null,
         };
     }
 
     /**
      * Whether an organization may use a node type. Every type but an
-     * imported operation's is decided elsewhere.
+     * imported action's is decided elsewhere.
      */
     public function availableTo(string $type, Organization $organization): bool
     {
@@ -285,7 +285,7 @@ class ImportedApis
 
     /**
      * Why an organization may not use a node type: "unknown" when it isn't
-     * one of its imported operations, "disabled" when it is but isn't
+     * one of its imported actions, "disabled" when it is but isn't
      * offered, or null when it may.
      */
     public function unavailableBecause(string $type, Organization $organization): ?string
@@ -294,13 +294,13 @@ class ImportedApis
             return null;
         }
 
-        $operation = $this->operation($type);
+        $action = $this->action($type);
         $trigger = $this->isTriggerType($type);
 
         return match (true) {
-            $operation === null || $operation->import->organization_id !== $organization->id => 'unknown',
-            $trigger && ! $operation->canBeTrigger() => 'unknown',
-            $trigger ? ! $operation->trigger_enabled : ! $operation->enabled => 'disabled',
+            $action === null || $action->import->organization_id !== $organization->id => 'unknown',
+            $trigger && ! $action->canBeTrigger() => 'unknown',
+            $trigger ? ! $action->trigger_enabled : ! $action->enabled => 'disabled',
             default => null,
         };
     }

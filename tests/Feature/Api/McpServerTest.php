@@ -16,8 +16,8 @@ use App\Mcp\Tools\ListWorkspaces;
 use App\Mcp\Tools\StartRun;
 use App\Mcp\Tools\TestDraft;
 use App\Mcp\Tools\UpdateDraft;
+use App\Models\ApiAction;
 use App\Models\ApiImport;
-use App\Models\ApiOperation;
 use App\Models\AuditLog;
 use App\Models\Credential;
 use App\Models\Execution;
@@ -176,20 +176,20 @@ class McpServerTest extends TestCase
             ->assertHasErrors(['This workspace has no node type named: core.nope.']);
     }
 
-    public function test_the_catalog_includes_the_operations_and_triggers_of_apis_the_organization_imported(): void
+    public function test_the_catalog_includes_the_actions_and_triggers_of_apis_the_organization_imported(): void
     {
         $import = ApiImport::factory()->for($this->workspace->organization)->create(['slug' => 'helpdesk', 'name' => 'Helpdesk']);
-        ApiOperation::factory()->for($import, 'import')->create(['key' => 'create_ticket', 'label' => 'Create ticket', 'method' => 'POST', 'path' => '/tickets']);
-        ApiOperation::factory()->for($import, 'import')->create(['key' => 'list_tickets', 'label' => 'List tickets', 'enabled' => false, 'trigger_enabled' => true]);
-        ApiOperation::factory()->for($import, 'import')->create(['key' => 'close_ticket', 'label' => 'Close ticket', 'enabled' => false]);
-        ApiOperation::factory()->for(ApiImport::factory()->create(['slug' => 'elsewhere']), 'import')->create(['key' => 'theirs']);
+        ApiAction::factory()->for($import, 'import')->create(['key' => 'create_ticket', 'label' => 'Create ticket', 'method' => 'POST', 'path' => '/tickets']);
+        ApiAction::factory()->for($import, 'import')->create(['key' => 'list_tickets', 'label' => 'List tickets', 'enabled' => false, 'trigger_enabled' => true]);
+        ApiAction::factory()->for($import, 'import')->create(['key' => 'close_ticket', 'label' => 'Close ticket', 'enabled' => false]);
+        ApiAction::factory()->for(ApiImport::factory()->create(['slug' => 'elsewhere']), 'import')->create(['key' => 'theirs']);
         $server = WorkflowServer::actingAs($this->member(WorkspaceRole::Viewer));
 
         $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug])
             ->assertOk()->assertSee(['"type":"api.helpdesk.create_ticket"', '"label":"Create ticket"'])->assertDontSee(['close_ticket', 'api.elsewhere.theirs', '"type":"api.operation"', '"type":"api.trigger"', '"type":"api.helpdesk.list_tickets"'])
             ->assertSee(['"type":"api.helpdesk.list_tickets.new_item"', '"label":"New item in List tickets"', '"kind":"trigger"', '"group":"Triggers › Helpdesk"'], false);
         $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['api.helpdesk.create_ticket']])
-            ->assertOk()->assertSee(['"type":"api.helpdesk.create_ticket"', '"inputs":['])->assertDontSee('"type":"api.operation"');
+            ->assertOk()->assertSee(['"type":"api.helpdesk.create_ticket"', '"inputs":['])->assertDontSee('"type":"api.action"');
         $server->tool(GetNodeCatalog::class, ['workspace' => $this->workspace->slug, 'types' => ['api.helpdesk.close_ticket', 'api.elsewhere.theirs']])
             ->assertHasErrors(['This workspace has no node type named: api.helpdesk.close_ticket, api.elsewhere.theirs.']);
     }

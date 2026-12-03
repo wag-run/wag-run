@@ -10,40 +10,40 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
-use App\Models\ApiOperation;
+use App\Models\ApiAction;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
 use RuntimeException;
 
 /**
- * One operation of an API imported from an OpenAPI file, as an action: its
+ * One action of an API imported from an OpenAPI file, as a node: its
  * parameters are the node's fields, and it sends one request.
  *
- * Every imported operation is this one class, built from the operation's
+ * Every imported action is this one class, built from the action's
  * row, so its type, label, and fields come from that row, not from the class.
  */
-class ImportedOperation extends Node
+class ImportedAction extends Node
 {
-    public function __construct(public readonly ApiOperation $operation) {}
+    public function __construct(public readonly ApiAction $action) {}
 
     /**
-     * The type every imported operation shares as a class. A node's own type
-     * is {@see ApiOperation::nodeType()}.
+     * The type every imported action shares as a class. A node's own type
+     * is {@see ApiAction::nodeType()}.
      */
     public static function type(): string
     {
-        return 'api.operation';
+        return 'api.action';
     }
 
     public function label(): string
     {
-        return $this->operation->label;
+        return $this->action->label;
     }
 
     public function description(): string
     {
-        return (string) $this->operation->description;
+        return (string) $this->action->description;
     }
 
     public function kind(): NodeKind
@@ -53,7 +53,7 @@ class ImportedOperation extends Node
 
     public function category(): string
     {
-        return $this->operation->import->name;
+        return $this->action->import->name;
     }
 
     public function icon(): string
@@ -63,10 +63,10 @@ class ImportedOperation extends Node
 
     public function inputs(): array
     {
-        $auth = $this->operation->import->auth;
+        $auth = $this->action->import->auth;
         $fields = $auth ? [new Field('credential', __('imports.credential'), Field::CREDENTIAL, required: true, credentialTypes: [$auth['credential_type']], description: __('imports.credential_help'))] : [];
 
-        foreach ($this->operation->inputs as $input) {
+        foreach ($this->action->inputs as $input) {
             $fields[] = new Field(
                 $input['name'],
                 $input['label'],
@@ -89,7 +89,7 @@ class ImportedOperation extends Node
 
     public function outputs(array $config = []): array
     {
-        return array_map(fn (array $output) => $this->outputFrom($output), $this->operation->outputs);
+        return array_map(fn (array $output) => $this->outputFrom($output), $this->action->outputs);
     }
 
     /**
@@ -107,17 +107,17 @@ class ImportedOperation extends Node
 
     public function describe(): array
     {
-        return [...parent::describe(), 'type' => $this->operation->nodeType()];
+        return [...parent::describe(), 'type' => $this->action->nodeType()];
     }
 
     public function execute(NodeContext $context): NodeResult
     {
         try {
             $response = app(ImportedRequest::class)->send(
-                $this->operation,
+                $this->action,
                 $context->workspace(),
                 fn (string $name) => $context->input($name),
-                $this->operation->import->auth ? $context->credential($context->input('credential')) : null,
+                $this->action->import->auth ? $context->credential($context->input('credential')) : null,
             );
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('imports.connection_failed', ['message' => $e->getMessage()]));
