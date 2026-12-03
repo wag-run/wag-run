@@ -24,7 +24,7 @@ The assistant gets these tools:
 | `list-workspaces` | The workspaces you belong to |
 | `list-workflows` | A workspace's workflows, with the inputs each one takes |
 | `get-workflow` | One workflow, its inputs, and its definition |
-| `get-node-catalog` | The node types a workflow in the workspace can use, operations of imported APIs included, and the settings, outputs, and ports of the ones you name |
+| `get-node-catalog` | The node types a workflow in the workspace can use, actions and triggers of imported APIs included, and the settings, outputs, and ports of the ones you name |
 | `get-workspace-options` | The workspace's people, authentication settings, and secret names, for node settings to refer to. Never a secret or authentication value. |
 | `create-workflow` | Create a workflow from a definition, as an unpublished draft |
 | `update-draft` | Replace a workflow's draft |

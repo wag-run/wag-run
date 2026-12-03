@@ -4,7 +4,7 @@ You build workflows in the editor, which opens when you open a workflow from **W
 
 ## The layout
 
-- **Node palette** on the left, grouped into **Triggers**, **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Click a group to open it, and the back arrow to go up a level. Triggers on another app's events are under **Triggers › Other apps**, such as **Triggers › Other apps › GitHub**. [Third-party nodes](administration.md#third-party-nodes) an admin has enabled add groups of their own. Searching lists every match with the group it's in.
+- **Node palette** on the left, grouped into **Triggers**, **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Click a group to open it, and the back arrow to go up a level. Triggers on another app's events are under **Triggers**, in a group named for the app, such as **Triggers › GitHub**. [Third-party nodes](administration.md#available-nodes) an admin has enabled add groups of their own. Searching lists every match with the group it's in.
 - **Canvas** in the middle. Scroll or drag the background to move around, and use the minimap in the corner to jump to a part of a large workflow. You can hide the minimap.
 - **Settings panel** on the right. It shows the selected node's settings, or the workflow's settings when nothing is selected. Hide it with the panel button in the toolbar to make more room for the canvas.
 - **Toolbar** along the top, with undo and redo, **Runs**, **Versions**, **Export**, **Run** or **Test draft**, and **Publish**.
@@ -35,7 +35,7 @@ Select a node to see its settings in the settings panel. Its **Name**, what the 
 
 Below them, the panel lists anything that would stop the workflow from publishing, such as a placeholder that reads a variable the workflow doesn't declare. The rest is split into tabs. The panel keeps the tab you chose as you click from node to node, and a tab a node doesn't need isn't shown.
 
-- **Settings**: the node's own fields. Fields marked as accepting placeholders have an **Insert data** button for picking values from earlier nodes. See [Data and placeholders](data-and-placeholders.md).
+- **Settings**: the node's own fields. Fields marked as accepting placeholders have an **Insert data** button for picking values from earlier nodes. See [Data and placeholders](data-and-placeholders.md). A trigger's fields are filled in before a run exists, so **Insert data** offers only the data store and secrets. A trigger that checks a list, such as one [from an imported API](importing-apis.md#triggers-from-list-actions), also has **Check now**, which shows what a check would find with the settings in the panel.
 - **Behavior**: what an action does when it fails or when several branches lead into it. Triggers don't have this tab.
   - **Retry on failure**, with **Retries** and **Backoff (s)**: how many times to try again if the node fails, and how long to wait before the first retry. Each retry waits twice as long as the one before.
   - **Add an "on error" output**: if the node still fails after its retries, the nodes connected to that output run instead of the run failing.

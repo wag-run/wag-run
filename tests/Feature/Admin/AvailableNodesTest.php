@@ -25,7 +25,7 @@ use Tests\Fixtures\Packages\GroupedPackage;
 use Tests\Fixtures\Packages\NamedPackage;
 use Tests\TestCase;
 
-class ThirdPartyNodesTest extends TestCase
+class AvailableNodesTest extends TestCase
 {
     use RefreshDatabase, RunsWorkflows;
 
@@ -85,19 +85,26 @@ class ThirdPartyNodesTest extends TestCase
 
     public function test_the_page_lists_an_approved_package_as_off_to_org_admins_only(): void
     {
-        $this->actingAs(User::factory()->orgAdmin()->create())->get(route('admin.third-party-nodes'))
+        $this->actingAs(User::factory()->orgAdmin()->create())->get(route('admin.available-nodes'))
             ->assertOk()
             ->assertSeeInOrder(['data-test="packages"', 'Acme helpdesk', self::PACKAGE, 'Nodes for the Acme helpdesk.', 'Ping', 'Tick', 'Acme account', 'data-test="package-switch"'], false)
             ->assertDontSee('data-test="manually-installed"', false);
 
-        $this->assertFalse(Livewire::test('pages::admin.third-party-nodes')->instance()->packages()->items()[0]['enabled']);
+        $this->assertFalse(Livewire::test('pages::admin.available-nodes')->instance()->packages()->items()[0]['enabled']);
 
-        $this->actingAs(User::factory()->orgMember()->create())->get(route('admin.third-party-nodes'))->assertForbidden();
+        $this->actingAs(User::factory()->orgMember()->create())->get(route('admin.available-nodes'))->assertForbidden();
+    }
+
+    public function test_the_pages_old_address_redirects_to_it(): void
+    {
+        $this->actingAs(User::factory()->orgAdmin()->create())->get('/admin/third-party-nodes')
+            ->assertStatus(301)
+            ->assertRedirect(route('admin.available-nodes'));
     }
 
     public function test_an_org_admin_turns_a_package_on_and_off_and_each_change_is_audited(): void
     {
-        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes');
+        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes');
 
         $page->call('turnOn', self::PACKAGE);
         $this->assertTrue($page->instance()->packages()->items()[0]['enabled']);
@@ -118,7 +125,7 @@ class ThirdPartyNodesTest extends TestCase
 
         $admin = User::factory()->orgAdmin()->create();
 
-        $this->actingAs($admin)->get(route('admin.third-party-nodes'))
+        $this->actingAs($admin)->get(route('admin.available-nodes'))
             ->assertOk()
             ->assertSeeInOrder(['data-test="package-usage"', '1 workflow', route('workspaces.workflows.edit', [$this->workspace, $using]), 'Close stale tickets'], false)
             ->assertDontSee('Unrelated');
@@ -156,7 +163,7 @@ class ThirdPartyNodesTest extends TestCase
             approved: ['a/alpha', 'b/bravo', 'c/charlie'],
         );
         $this->organization()->update(['enabled_node_packages' => ['c/charlie']]);
-        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes');
+        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes');
         $labels = fn () => array_column($page->instance()->packages()->items(), 'label');
 
         $this->assertSame(['Charlie', 'Delta', 'Alpha', 'Bravo'], $labels());
@@ -173,7 +180,7 @@ class ThirdPartyNodesTest extends TestCase
             approved: ['a/alpha', 'b/bravo'],
         );
         $this->organization()->update(['enabled_node_packages' => ['b/bravo']]);
-        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes');
+        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes');
         $labels = fn () => array_column($page->instance()->packages()->items(), 'label');
 
         $this->assertSame(['Bravo'], $labels($page->set('search', 'b/BRA')));
@@ -181,7 +188,7 @@ class ThirdPartyNodesTest extends TestCase
         $this->assertSame(['Alpha'], $labels($page->set('status', 'disabled')));
         $this->assertSame(['Delta'], $labels($page->set('status', '')->set('source', 'manual')));
         $this->assertSame(['Bravo', 'Alpha'], $labels($page->set('source', 'approved')));
-        $page->set('search', 'nothing like this')->assertSee(__('admin.third_party_nodes.no_matching_packages'));
+        $page->set('search', 'nothing like this')->assertSee(__('admin.available_nodes.no_matching_packages'));
     }
 
     public function test_the_list_is_paginated(): void
@@ -191,7 +198,7 @@ class ThirdPartyNodesTest extends TestCase
             $labels[sprintf('acme/package-%02d', $number)] = sprintf('Package %02d', $number);
         }
         $this->installNamedPackages($labels, approved: array_keys($labels));
-        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes');
+        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes');
 
         $this->assertCount(15, $page->instance()->packages()->items());
         $this->assertSame(17, $page->instance()->packages()->total());
@@ -285,12 +292,12 @@ class ThirdPartyNodesTest extends TestCase
         $this->installPackage(approved: false);
         $admin = User::factory()->orgAdmin()->create();
 
-        $this->actingAs($admin)->get(route('admin.third-party-nodes'))
+        $this->actingAs($admin)->get(route('admin.available-nodes'))
             ->assertOk()
             ->assertSeeInOrder(['Acme helpdesk', 'data-test="manually-installed"', 'disabled'], false);
 
         $this->assertTrue($this->app->make(NodePackages::class)->offersNode('acme.ping', $this->organization()));
-        Livewire::actingAs($admin)->test('pages::admin.third-party-nodes')->call('turnOff', self::PACKAGE)->assertNotFound();
+        Livewire::actingAs($admin)->test('pages::admin.available-nodes')->call('turnOff', self::PACKAGE)->assertNotFound();
     }
 
     public function test_a_package_installed_from_a_local_folder_is_badged_as_in_development(): void
@@ -298,12 +305,12 @@ class ThirdPartyNodesTest extends TestCase
         $this->installPackage(approved: false, inDevelopment: true);
         $admin = User::factory()->orgAdmin()->create();
 
-        $this->actingAs($admin)->get(route('admin.third-party-nodes'))
+        $this->actingAs($admin)->get(route('admin.available-nodes'))
             ->assertOk()
             ->assertSeeInOrder(['Acme helpdesk', 'data-test="in-development"', 'disabled'], false)
             ->assertDontSee('data-test="manually-installed"', false);
 
-        $page = Livewire::actingAs($admin)->test('pages::admin.third-party-nodes');
+        $page = Livewire::actingAs($admin)->test('pages::admin.available-nodes');
         $this->assertCount(1, $page->set('source', 'development')->instance()->packages()->items());
         $this->assertCount(0, $page->set('source', 'manual')->instance()->packages()->items());
     }
@@ -330,7 +337,7 @@ class ThirdPartyNodesTest extends TestCase
 
         $this->assertSame(['acme/suite/tickets', 'acme/suite/billing'], array_keys($packages->approved()));
 
-        $page = Livewire::actingAs($admin)->test('pages::admin.third-party-nodes')->call('turnOn', 'acme/suite/tickets');
+        $page = Livewire::actingAs($admin)->test('pages::admin.available-nodes')->call('turnOn', 'acme/suite/tickets');
 
         $this->assertSame(['acme/suite/tickets'], $this->organization()->enabled_node_packages);
         $rows = array_column($page->instance()->packages()->items(), null, 'label');
@@ -343,7 +350,7 @@ class ThirdPartyNodesTest extends TestCase
     public function test_the_adds_column_names_five_and_counts_the_rest(): void
     {
         $this->installNamedPackages(['a/alpha' => 'Alpha'], approved: ['a/alpha']);
-        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes');
+        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes');
 
         // The fixture Acme package adds three things: Ping, Tick, and the Acme account.
         $page->assertDontSeeHtml('data-test="package-adds-more"');
@@ -384,7 +391,7 @@ class ThirdPartyNodesTest extends TestCase
             }
         });
 
-        Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.third-party-nodes')
+        Livewire::actingAs(User::factory()->orgAdmin()->create())->test('pages::admin.available-nodes')
             ->assertSeeInOrder(['Bravo one', 'Bravo five', 'and 2 more…', 'Bravo six', 'Bravo seven'])
             ->assertSeeHtml('data-test="package-adds-more"');
     }

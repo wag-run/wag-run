@@ -20,6 +20,7 @@ use App\Engine\Node;
 use App\Engine\ImportedApis;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
+use App\Engine\PreviewableTrigger;
 use App\Engine\Nodes\Triggers\FormTrigger;
 use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Engine\Redactor;
@@ -66,6 +67,14 @@ new class extends Component {
     public Workflow $workflow;
 
     public ?string $selected = null;
+
+    /**
+     * What Check now found for the selected trigger with the settings in the
+     * panel, or the reason it couldn't check.
+     *
+     * @var array{total?: int, skipped?: int, events?: list<array<string, mixed>>, warning?: string|null, error?: string}|null
+     */
+    public ?array $triggerCheck = null;
 
     /**
      * The draft revision the canvas shows. Behind the saved one, someone
@@ -1022,8 +1031,56 @@ new class extends Component {
         $this->editingNodeId = false;
         $this->newNodeId = $nodeId;
         $this->newMaskPath = ['always' => '', 'never' => ''];
+        $this->triggerCheck = $focusMoved ? null : $this->triggerCheck;
         $this->mcpTools = ($this->mcpTools['node'] ?? null) === $nodeId ? $this->mcpTools : [];
         $this->resetValidation();
+    }
+
+    /**
+     * Ask what the selected trigger listens to, with the settings in the
+     * panel, saved or not, and show what a check would find. It starts no
+     * runs and changes nothing.
+     */
+    public function checkTrigger(): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        if (! $this->selectedNode() || ! $this->definition instanceof PreviewableTrigger) {
+            return;
+        }
+
+        try {
+            $this->triggerCheck = $this->definition->preview(ConfigForm::toConfig($this->definition, $this->form), $this->workspace);
+        } catch (\RuntimeException $e) {
+            $this->triggerCheck = ['error' => $e->getMessage()];
+        }
+    }
+
+    /**
+     * Whether a test run of the draft starts at the selected trigger, so an
+     * item Check now found can be its sample data.
+     */
+    #[Computed]
+    public function checkFillsTestSample(): bool
+    {
+        return $this->selected !== null && app(ManualRuns::class)->testTrigger($this->workflow)?->id === $this->selected;
+    }
+
+    /**
+     * Make an item Check now found the sample data test runs start with.
+     */
+    public function useCheckedItemAsTestSample(int $index): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        $event = $this->triggerCheck['events'][$index] ?? null;
+
+        if (! is_array($event) || ! $this->checkFillsTestSample) {
+            return;
+        }
+
+        $this->testPayload = (string) json_encode($event, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+        Flux::toast(variant: 'success', text: __('workflows.edit.test_sample_set'));
     }
 
     /**
@@ -2346,6 +2403,39 @@ new class extends Component {
                                     </div>
                                 @endforeach
                             </fieldset>
+
+                            @if ($definition instanceof PreviewableTrigger && $this->canEdit)
+                                <flux:separator class="my-4" />
+                                <div class="flex items-center justify-between gap-2">
+                                    <flux:heading size="sm">{{ __('workflows.edit.what_a_check_finds') }}</flux:heading>
+                                    <flux:button size="sm" icon="arrow-path" wire:click="checkTrigger" wire:loading.attr="disabled" wire:target="checkTrigger" data-test="check-now">{{ __('workflows.edit.check_now') }}</flux:button>
+                                </div>
+                                <flux:text class="mt-1 text-xs">{{ __('workflows.edit.check_now_help') }}</flux:text>
+                                <div wire:loading wire:target="checkTrigger" class="mt-2"><flux:text class="text-xs">{{ __('workflows.edit.checking') }}</flux:text></div>
+                                @if ($triggerCheck)
+                                    <div wire:loading.remove wire:target="checkTrigger" data-test="check-result">
+                                        @if (isset($triggerCheck['error']))
+                                            <flux:callout class="mt-3" variant="danger" icon="exclamation-triangle" :heading="$triggerCheck['error']" data-test="check-error" />
+                                        @else
+                                            <flux:text class="mt-3 text-xs" data-test="check-summary">{{ trans_choice('workflows.edit.check_found_items', $triggerCheck['total'], ['count' => number_format($triggerCheck['total'])]) }}</flux:text>
+                                            @if ($triggerCheck['warning'])
+                                                <flux:callout class="mt-2" variant="warning" icon="exclamation-triangle" :heading="$triggerCheck['warning']" data-test="check-warning" />
+                                            @endif
+                                            @foreach ($triggerCheck['events'] as $index => $event)
+                                                <div class="mt-3" wire:key="check-item-{{ $index }}">
+                                                    <div class="flex items-center justify-between gap-2">
+                                                        <flux:text class="text-xs">{{ $index === 0 ? __('workflows.edit.newest_item_as_trigger') : __('workflows.edit.item_n_as_trigger', ['n' => $index + 1]) }}</flux:text>
+                                                        @if ($this->checkFillsTestSample)
+                                                            <flux:button size="xs" variant="subtle" icon="beaker" wire:click="useCheckedItemAsTestSample({{ $index }})" data-test="use-as-test-sample">{{ __('workflows.edit.use_as_test_sample') }}</flux:button>
+                                                        @endif
+                                                    </div>
+                                                    <pre class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 font-mono text-xs dark:bg-zinc-800" data-test="check-item">{{ json_encode($event, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                                                </div>
+                                            @endforeach
+                                        @endif
+                                    </div>
+                                @endif
+                            @endif
                         </div>
                     @endif
 

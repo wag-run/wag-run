@@ -53,7 +53,7 @@ abstract class Node
 
     /**
      * Where the node sits in the editor's palette: its group, then any
-     * groups nested inside it, such as Triggers › Other apps › GitHub.
+     * groups nested inside it, such as Triggers › GitHub.
      *
      * @return non-empty-list<string>
      */

@@ -4,6 +4,7 @@ namespace App\Jobs;
 
 use App\Engine\Engine;
 use App\Engine\EventTrigger;
+use App\Engine\ImportedApis;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Models\WorkflowTrigger;
@@ -16,7 +17,9 @@ use Throwable;
  * for each. A failed poll is noted on the trigger, for the editor to show,
  * and tried again at the next interval. A disabled workflow is still polled,
  * so what it remembers stays current, but its events start no runs: they are
- * dropped rather than started all at once when it is enabled again.
+ * dropped rather than started all at once when it is enabled again. A
+ * trigger whose node is no longer offered, such as an imported API's that was
+ * turned off or deleted, isn't polled.
  */
 class PollTrigger implements ShouldQueue
 {
@@ -28,7 +31,7 @@ class PollTrigger implements ShouldQueue
 
     public function __construct(public int $triggerId) {}
 
-    public function handle(NodeRegistry $registry, Engine $engine, NodePackages $packages): void
+    public function handle(NodeRegistry $registry, Engine $engine, NodePackages $packages, ImportedApis $importedApis): void
     {
         $trigger = WorkflowTrigger::query()->with('workflow.publishedVersion', 'workflow.workspace')->find($this->triggerId);
 
@@ -37,11 +40,11 @@ class PollTrigger implements ShouldQueue
         }
 
         $graph = $trigger->workflow->publishedVersion->toGraph();
-        $node = $graph->has($trigger->node_id) && $registry->has($graph->node($trigger->node_id)->type)
-            ? $registry->make($graph->node($trigger->node_id)->type)
-            : null;
+        $type = $graph->has($trigger->node_id) ? $graph->node($trigger->node_id)->type : '';
+        $organization = $trigger->workflow->workspace->organization;
+        $node = $type !== '' && $registry->has($type) ? $registry->make($type) : null;
 
-        if (! $node instanceof EventTrigger || ! $packages->offersNode($node::type(), $trigger->workflow->workspace->organization)) {
+        if (! $node instanceof EventTrigger || ! $packages->offersNode($node::type(), $organization) || ! $importedApis->availableTo($type, $organization)) {
             return;
         }
 

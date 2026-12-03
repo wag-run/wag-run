@@ -353,7 +353,7 @@ Complete with the number of iterations as `count`, and the app adds `results` an
 |---|---|---|
 | `defaultRetryPolicy()` | No retries | Retry by default: `new RetryPolicy(maxRetries: 3, backoffSeconds: 30)`. People can still change it on the node. |
 | `timeout()` | 300 seconds | Allow a longer attempt before the app treats the worker as dead. Call `$context->heartbeat()` during long work. |
-| `paletteGroup()` | The node's category | Nest the node in the palette, such as `['Triggers', 'Other apps', 'Acme']` |
+| `paletteGroup()` | The node's category | Nest the node in the palette, such as `['Triggers', 'Acme']` for a trigger on Acme's events |
 | `joinsBranches()` | `false` | Wait for every incoming branch before running, as Merge does |
 | `labelFor(array $config)` | `label()` | Change the node's label with its settings, as a While loop that checks after each iteration reads "Do while loop". A node still called by its label is renamed with it. |
 | `fieldHelp(Field $field, array $config)` | The field's description | Change the help text under a field with the node's other settings |
@@ -416,7 +416,7 @@ class NewTicket extends Node implements EventTrigger
 
     public function paletteGroup(): array
     {
-        return [__('common.triggers'), __('common.other_apps'), 'Acme'];
+        return [__('common.triggers'), 'Acme'];
     }
 
     public function inputs(): array

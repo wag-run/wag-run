@@ -172,7 +172,11 @@ class DataPicker
         $entries = $this->storeEntries($workspace);
         $secrets = $workspace->secrets()->orderBy('key')->pluck('key')->map(fn (string $key) => ['label' => $key, 'path' => "secrets.{$key}", 'type' => 'string'])->values()->all();
 
-        $variables = array_values(array_map(
+        // A trigger's own fields are filled in before a run exists, so they
+        // can read only the data store and secrets (TriggerTemplates::ROOTS).
+        $isTrigger = $this->registry->has($graph->node($nodeId)->type) && $this->registry->make($graph->node($nodeId)->type)->kind() === NodeKind::Trigger;
+
+        $variables = $isTrigger ? [] : array_values(array_map(
             fn (GraphVariable $variable) => ['label' => $variable->name, 'path' => "vars.{$variable->name}", 'type' => $variable->valueType()?->pickerType() ?? 'any'],
             $graph->variables,
         ));
@@ -189,7 +193,9 @@ class DataPicker
             $groups[] = ['label' => __('common.secrets'), 'items' => $secrets];
         }
 
-        $groups[] = $this->executionGroup();
+        if (! $isTrigger) {
+            $groups[] = $this->executionGroup();
+        }
 
         return $groups;
     }

@@ -15,12 +15,12 @@ class OpenApiReaderTest extends TestCase
     }
 
     /**
-     * @param  list<array<string, mixed>>  $operations
+     * @param  list<array<string, mixed>>  $actions
      * @return array<string, mixed>
      */
-    private function operation(array $operations, string $key): array
+    private function action(array $actions, string $key): array
     {
-        return collect($operations)->firstWhere('key', $key) ?? $this->fail("No operation [{$key}].");
+        return collect($actions)->firstWhere('key', $key) ?? $this->fail("No action [{$key}].");
     }
 
     public function test_it_reads_an_openapi_3_0_yaml_file(): void
@@ -30,34 +30,34 @@ class OpenApiReaderTest extends TestCase
         $this->assertSame('Acme Helpdesk', $api['name']);
         $this->assertSame('https://eu.helpdesk.example.com/api', $api['base_url']);
         $this->assertSame(['credential_type' => 'api_token', 'header' => 'Authorization', 'prefix' => 'Bearer'], $api['auth']);
-        $this->assertSame(['list_tickets', 'create_ticket', 'get_ticket'], array_column($api['operations'], 'key'));
-        $this->assertSame(['GET', 'POST', 'GET'], array_column($api['operations'], 'method'));
-        $this->assertSame(['List tickets', 'Create a ticket', 'Get ticket'], array_column($api['operations'], 'label'));
+        $this->assertSame(['list_tickets', 'create_ticket', 'get_ticket'], array_column($api['actions'], 'key'));
+        $this->assertSame(['GET', 'POST', 'GET'], array_column($api['actions'], 'method'));
+        $this->assertSame(['List tickets', 'Create a ticket', 'Get ticket'], array_column($api['actions'], 'label'));
     }
 
     public function test_parameters_become_inputs_and_a_flat_json_body_one_input_per_property(): void
     {
-        $operations = $this->read('helpdesk.yaml')['operations'];
+        $actions = $this->read('helpdesk.yaml')['actions'];
 
-        $list = $this->operation($operations, 'list_tickets');
+        $list = $this->action($actions, 'list_tickets');
         $this->assertSame([
             ['name' => 'status', 'label' => 'Status', 'in' => 'query', 'param' => 'status', 'type' => 'select', 'required' => false, 'options' => ['open' => 'open', 'closed' => 'closed']],
             ['name' => 'x_request_id', 'label' => 'X-Request-Id', 'in' => 'header', 'param' => 'X-Request-Id', 'type' => 'text', 'required' => false],
         ], $list['inputs']);
         $this->assertNull($list['body']);
 
-        $create = $this->operation($operations, 'create_ticket');
+        $create = $this->action($actions, 'create_ticket');
         $this->assertSame(['content_type' => 'application/json', 'mode' => 'fields'], $create['body']);
         $this->assertSame([['subject', 'text', true], ['priority', 'text', false], ['urgent', 'boolean', false]], array_map(fn (array $input) => [$input['param'], $input['type'], $input['required']], $create['inputs']));
         $this->assertSame('What the ticket is about', $create['inputs'][0]['description']);
 
-        $get = $this->operation($operations, 'get_ticket');
+        $get = $this->action($actions, 'get_ticket');
         $this->assertSame([['id', 'path', true]], array_map(fn (array $input) => [$input['param'], $input['in'], $input['required']], $get['inputs']));
     }
 
     public function test_the_response_schema_becomes_outputs_with_references_followed(): void
     {
-        $outputs = $this->operation($this->read('helpdesk.yaml')['operations'], 'get_ticket')['outputs'];
+        $outputs = $this->action($this->read('helpdesk.yaml')['actions'], 'get_ticket')['outputs'];
 
         $this->assertSame(['status', 'headers', 'body'], array_column($outputs, 'name'));
         $body = $outputs[2];
@@ -65,9 +65,22 @@ class OpenApiReaderTest extends TestCase
         $this->assertSame(['id', 'subject', 'requester'], array_column($body['children'], 'name'));
         $this->assertSame(['email'], array_column($body['children'][2]['children'], 'name'));
 
-        $list = $this->operation($this->read('helpdesk.yaml')['operations'], 'list_tickets')['outputs'][2];
+        $list = $this->action($this->read('helpdesk.yaml')['actions'], 'list_tickets')['outputs'][2];
         $this->assertSame('array', $list['type']);
         $this->assertSame(['id', 'subject', 'requester'], array_column($list['children'], 'name'));
+    }
+
+    public function test_a_get_action_that_lists_items_says_where_its_list_and_item_ids_are(): void
+    {
+        $actions = $this->read('shop.yaml')['actions'];
+        $triggers = array_column($actions, 'trigger', 'key');
+
+        $this->assertSame(['list_path' => 'data', 'id_path' => 'id'], $triggers['list_orders'], 'a list wrapped in an object');
+        $this->assertSame(['list_path' => 'results.page', 'id_path' => 'attributes.number'], $triggers['list_customers'], 'the file says, with x-wag-trigger');
+        $this->assertSame(['list_path' => '', 'id_path' => ''], $triggers['list_refunds'], 'a list whose items have no ID-like field');
+        $this->assertNull($triggers['get_order'], 'a single item, though it holds a list of lines');
+        $this->assertNull($triggers['create_refund'], 'not a GET');
+        $this->assertSame(['list_path' => '', 'id_path' => 'id'], $this->action($this->read('helpdesk.yaml')['actions'], 'list_tickets')['trigger'], 'the answer is the list');
     }
 
     public function test_it_reads_an_openapi_3_1_json_file(): void
@@ -75,9 +88,9 @@ class OpenApiReaderTest extends TestCase
         $api = $this->read('inventory-3.1.json');
 
         $this->assertSame(['credential_type' => 'api_token', 'header' => 'X-Api-Key', 'prefix' => ''], $api['auth']);
-        $this->assertSame(['put_items_sku', 'delete_items_sku'], array_column($api['operations'], 'key'));
+        $this->assertSame(['put_items_sku', 'delete_items_sku'], array_column($api['actions'], 'key'));
 
-        $replace = $this->operation($api['operations'], 'put_items_sku');
+        $replace = $this->action($api['actions'], 'put_items_sku');
         $this->assertSame(['content_type' => 'application/json', 'mode' => 'raw'], $replace['body'], 'an array property makes the body one JSON field');
         $this->assertSame([['sku', 'path', 'text'], ['body', 'body', 'json']], array_map(fn (array $input) => [$input['name'], $input['in'], $input['type']], $replace['inputs']));
     }
@@ -121,14 +134,14 @@ class OpenApiReaderTest extends TestCase
         ];
     }
 
-    public function test_a_file_with_too_many_operations_is_refused(): void
+    public function test_a_file_with_too_many_actions_is_refused(): void
     {
         $paths = [];
-        foreach (range(1, OpenApiReader::MAX_OPERATIONS + 1) as $n) {
+        foreach (range(1, OpenApiReader::MAX_ACTIONS + 1) as $n) {
             $paths["/things/{$n}"] = ['get' => ['responses' => ['200' => ['description' => 'ok']]]];
         }
 
-        $this->expectExceptionMessage((string) OpenApiReader::MAX_OPERATIONS);
+        $this->expectExceptionMessage((string) OpenApiReader::MAX_ACTIONS);
 
         app(OpenApiReader::class)->read((string) json_encode(['openapi' => '3.0.0', 'info' => ['title' => 'x', 'version' => '1'], 'paths' => $paths]));
     }

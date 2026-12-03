@@ -121,7 +121,7 @@ class Organization extends Model
     }
 
     /**
-     * The APIs imported from OpenAPI files, whose operations are nodes here.
+     * The APIs imported from OpenAPI files, whose actions and triggers are nodes here.
      *
      * @return HasMany<ApiImport, $this>
      */

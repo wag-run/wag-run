@@ -18,7 +18,7 @@ return new class extends Migration
             $table->timestamps();
         });
 
-        Schema::create('api_operations', function (Blueprint $table) {
+        Schema::create('api_actions', function (Blueprint $table) {
             $table->id();
             $table->foreignId('api_import_id')->constrained()->cascadeOnDelete();
             $table->string('key', 100);
@@ -31,6 +31,8 @@ return new class extends Migration
             $table->json('inputs');
             $table->json('outputs');
             $table->json('body')->nullable();
+            $table->json('trigger')->nullable();
+            $table->boolean('trigger_enabled')->default(false);
             $table->timestamps();
 
             $table->unique(['api_import_id', 'key']);
@@ -39,7 +41,7 @@ return new class extends Migration
 
     public function down(): void
     {
-        Schema::dropIfExists('api_operations');
+        Schema::dropIfExists('api_actions');
         Schema::dropIfExists('api_imports');
     }
 };

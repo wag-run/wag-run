@@ -28,14 +28,15 @@ use Throwable;
  * another file or address.
  *
  * @phpstan-type InputDefinition array{name: string, label: string, in: string, param: string, type: string, required: bool, options?: array<string, string>, description?: string}
- * @phpstan-type OperationDefinition array{key: string, method: string, path: string, label: string, description: string|null, inputs: list<InputDefinition>, outputs: list<array<string, mixed>>, body: array{content_type: string, mode: string}|null}
- * @phpstan-type ReadApi array{name: string, base_url: string, auth: array<string, mixed>|null, operations: list<OperationDefinition>, warnings: list<string>}
+ * @phpstan-type TriggerSettings array{list_path: string, id_path: string}
+ * @phpstan-type ActionDefinition array{key: string, method: string, path: string, label: string, description: string|null, inputs: list<InputDefinition>, outputs: list<array<string, mixed>>, body: array{content_type: string, mode: string}|null, trigger: TriggerSettings|null}
+ * @phpstan-type ReadApi array{name: string, base_url: string, auth: array<string, mixed>|null, actions: list<ActionDefinition>, warnings: list<string>}
  */
 class OpenApiReader
 {
     public const MAX_BYTES = 2 * 1024 * 1024;
 
-    public const MAX_OPERATIONS = 500;
+    public const MAX_ACTIONS = 500;
 
     /**
      * How many levels of a response's properties become outputs the data
@@ -46,7 +47,18 @@ class OpenApiReader
     /**
      * Inputs an operation's own parameters can't take, because the node uses them.
      */
-    protected const RESERVED_INPUTS = ['credential'];
+    protected const RESERVED_INPUTS = ['credential', 'newest_first', 'poll_minutes'];
+
+    /**
+     * Fields that usually identify an item in a list, in the order they are tried.
+     */
+    protected const ID_FIELDS = ['id', 'uuid', 'guid', 'key'];
+
+    /**
+     * Properties that usually hold the list in an answer that wraps it, in
+     * the order they are tried when it has more than one list.
+     */
+    protected const LIST_FIELDS = ['data', 'items', 'results', 'records', 'entries'];
 
     /**
      * @var list<string>
@@ -79,13 +91,13 @@ class OpenApiReader
             throw new InvalidArgumentException(__('imports.unreadable', ['message' => $e->getMessage()]), previous: $e);
         }
 
-        $operations = $this->operations($openApi);
+        $actions = $this->actions($openApi);
 
         return [
             'name' => Str::limit(trim((string) ($openApi->info->title ?? '')) ?: __('imports.untitled'), 200, ''),
             'base_url' => $this->baseUrl($openApi),
             'auth' => $this->auth($openApi, $data),
-            'operations' => $operations,
+            'actions' => $actions,
             'warnings' => $this->warnings,
         ];
     }
@@ -216,24 +228,24 @@ class OpenApiReader
     }
 
     /**
-     * @return list<OperationDefinition>
+     * @return list<ActionDefinition>
      */
-    protected function operations(OpenApi $openApi): array
+    protected function actions(OpenApi $openApi): array
     {
-        $operations = [];
+        $actions = [];
         $keys = [];
 
         foreach ($openApi->paths ?? [] as $path => $pathItem) {
             foreach ($pathItem->getOperations() as $method => $operation) {
-                if (count($operations) >= self::MAX_OPERATIONS) {
-                    throw new InvalidArgumentException(__('imports.too_many_operations', ['max' => self::MAX_OPERATIONS]));
+                if (count($actions) >= self::MAX_ACTIONS) {
+                    throw new InvalidArgumentException(__('imports.too_many_actions', ['max' => self::MAX_ACTIONS]));
                 }
 
                 $key = $this->uniqueKey($this->key($operation, $method, (string) $path), $keys);
                 $keys[] = $key;
                 [$inputs, $body] = $this->inputs([...($pathItem->parameters ?? []), ...($operation->parameters ?? [])], $operation, (string) $path);
 
-                $operations[] = [
+                $actions[] = [
                     'key' => $key,
                     'method' => strtoupper($method),
                     'path' => (string) $path,
@@ -242,11 +254,12 @@ class OpenApiReader
                     'inputs' => $inputs,
                     'outputs' => $this->outputs($operation),
                     'body' => $body,
+                    'trigger' => strtolower($method) === 'get' ? $this->trigger($operation) : null,
                 ];
             }
         }
 
-        return $operations;
+        return $actions;
     }
 
     protected function key(Operation $operation, string $method, string $path): string
@@ -457,16 +470,7 @@ class OpenApiReader
      */
     protected function outputs(Operation $operation): array
     {
-        $schema = null;
-
-        foreach ($operation->responses ?? [] as $status => $response) {
-            if ((preg_match('/^2(\d\d|XX)$/i', (string) $status) || $status === 'default') && ($response->content ?? []) !== []) {
-                [, $media] = $this->preferredContent($response->content);
-                $schema = $media?->schema instanceof Schema ? $media->schema : null;
-
-                break;
-            }
-        }
+        $schema = $this->responseSchema($operation);
 
         return [
             (new Output('status', __('imports.status'), 'number'))->toArray(),
@@ -497,5 +501,83 @@ class OpenApiReader
         }
 
         return new Output($name, $label, $type, $schema?->description ? Str::limit((string) $schema->description, 300) : null, $children);
+    }
+
+    /**
+     * The schema of the first successful response's body, if it has one.
+     */
+    protected function responseSchema(Operation $operation): ?Schema
+    {
+        foreach ($operation->responses ?? [] as $status => $response) {
+            if ((preg_match('/^2(\d\d|XX)$/i', (string) $status) || $status === 'default') && ($response->content ?? []) !== []) {
+                [, $media] = $this->preferredContent($response->content);
+
+                return $media?->schema instanceof Schema ? $media->schema : null;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Where the list is in a GET operation's answer and which field
+     * identifies an item, for a trigger that checks it for new items: from
+     * the file's x-wag-trigger extension ({"list": "data", "id": "id"}), or
+     * guessed from the response's schema. The ID is empty when no field
+     * looks like one. Null when the answer doesn't look like a list.
+     *
+     * @return array{list_path: string, id_path: string}|null
+     */
+    protected function trigger(Operation $operation): ?array
+    {
+        $extension = $operation->getExtensions()['x-wag-trigger'] ?? null;
+
+        if (is_array($extension) && is_string($extension['id'] ?? null) && trim($extension['id']) !== '') {
+            return [
+                'list_path' => Str::limit(trim(is_string($extension['list'] ?? null) ? $extension['list'] : ''), 200, ''),
+                'id_path' => Str::limit(trim($extension['id']), 200, ''),
+            ];
+        }
+
+        $schema = $this->responseSchema($operation);
+        [$listPath, $items] = match ($this->schemaType($schema)) {
+            'array' => ['', $schema?->items instanceof Schema ? $schema->items : null],
+            'object' => $this->wrappedList($schema),
+            default => [null, null],
+        };
+
+        if ($listPath === null) {
+            return null;
+        }
+
+        $properties = $items instanceof Schema ? array_keys($items->properties ?? []) : [];
+        $id = array_values(array_intersect(self::ID_FIELDS, array_map('strval', $properties)))[0] ?? '';
+
+        return ['list_path' => $listPath, 'id_path' => $id];
+    }
+
+    /**
+     * The property of an object answer that holds its list of objects, and
+     * the schema of the list's items: the first with one of the usual names,
+     * or else the only one, unless the object has an ID of its own. An object
+     * with an ID is a single item, such as a pet with a list of tags.
+     *
+     * @return array{0: string|null, 1: Schema|null}
+     */
+    protected function wrappedList(?Schema $schema): array
+    {
+        $lists = [];
+
+        foreach ($schema->properties ?? [] as $name => $property) {
+            if ($property instanceof Schema && $this->schemaType($property) === 'array' && $property->items instanceof Schema && $this->schemaType($property->items) === 'object') {
+                $lists[(string) $name] = $property->items;
+            }
+        }
+
+        $hasOwnId = array_intersect(self::ID_FIELDS, array_map('strval', array_keys($schema->properties ?? []))) !== [];
+        $name = array_values(array_intersect(self::LIST_FIELDS, array_keys($lists)))[0]
+            ?? (count($lists) === 1 && ! $hasOwnId ? array_key_first($lists) : null);
+
+        return $name === null ? [null, null] : [$name, $lists[$name]];
     }
 }

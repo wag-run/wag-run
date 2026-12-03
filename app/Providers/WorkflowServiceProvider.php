@@ -15,7 +15,7 @@ use App\Engine\Nodes\Variables;
 use App\Engine\Nodes\WagRun;
 use App\Engine\Templates\ExpressionTemplateEngine;
 use App\Engine\Templates\TemplateEngine;
-use App\Models\ApiOperation;
+use App\Models\ApiAction;
 use App\Services\Assignments;
 use App\Services\RunNotifications;
 use App\Support\InstalledNodePackages;
@@ -75,7 +75,7 @@ class WorkflowServiceProvider extends ServiceProvider
                 $registry->register($node);
             }
 
-            $registry->resolveWith(ApiOperation::TYPE_PREFIX, fn (string $type) => $app->make(ImportedApis::class)->node($type));
+            $registry->resolveWith(ApiAction::TYPE_PREFIX, fn (string $type) => $app->make(ImportedApis::class)->node($type));
 
             return $registry;
         });

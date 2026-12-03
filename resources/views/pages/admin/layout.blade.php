@@ -14,7 +14,7 @@
             <flux:navbar.item :href="route('admin.users')" :current="$pageUrl === route('admin.users')" wire:navigate>{{ __('common.users') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.sign-in-providers')" :current="$pageUrl === route('admin.sign-in-providers')" wire:navigate>{{ __('admin.sign_in_providers.title') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.email')" :current="$pageUrl === route('admin.email')" wire:navigate>{{ __('admin.email.title') }}</flux:navbar.item>
-            <flux:navbar.item :href="route('admin.third-party-nodes')" :current="$pageUrl === route('admin.third-party-nodes')" wire:navigate>{{ __('admin.third_party_nodes.title') }}</flux:navbar.item>
+            <flux:navbar.item :href="route('admin.available-nodes')" :current="$pageUrl === route('admin.available-nodes')" wire:navigate>{{ __('admin.available_nodes.title') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.masking')" :current="$pageUrl === route('admin.masking')" wire:navigate>{{ __('admin.masking.title') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.settings')" :current="$pageUrl === route('admin.settings')" wire:navigate>{{ __('admin.settings.title') }}</flux:navbar.item>
 
