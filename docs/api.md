@@ -32,7 +32,7 @@ The assistant gets these tools:
 | `start-run` | Start a run of a workflow's published version |
 | `list-runs` | A workspace's runs, newest first, optionally for one workflow or one status |
 | `get-run` | One run with its input, output, error, the current values of its workflow variables, and every step |
-| `cancel-run` | Cancel a run that's still going |
+| `cancel-run` | Cancel a run that's queued or still going |
 
 ### Building workflows with an assistant
 
@@ -80,7 +80,7 @@ Every path below starts with `/api/v1`. A workspace is named by its slug, the pa
 | `POST /workspaces/{workspace}/workflows/{id}/runs` | Start a run | `runs:write` |
 | `GET /workspaces/{workspace}/runs` | List runs, newest first | `runs:read` |
 | `GET /workspaces/{workspace}/runs/{id}` | Show a run, its steps, and its `variables`: the current value of each [workflow variable](editor.md#variables), by name | `runs:read` |
-| `POST /workspaces/{workspace}/runs/{id}/cancel` | Cancel a run in progress | `runs:write` |
+| `POST /workspaces/{workspace}/runs/{id}/cancel` | Cancel a run that's queued or in progress | `runs:write` |
 
 ### Workflow definitions
 
@@ -108,7 +108,7 @@ curl -X POST https://wag.example.com/api/v1/workspaces/ops/workflows/$WORKFLOW_I
 
 The answer is `201` with the new run. A workflow without a Manual trigger starts at its first trigger with no input. A workflow whose `enabled` is `false` has been [turned off](editor.md#workflow-settings) and can't be started over the API. The run shows **API** as its trigger, and you as the person who started it.
 
-The request returns as soon as the run starts. To follow it, get the run until its `status` is `complete`, `failed`, `cancelled`, or `skipped`. A run that waits for an approval can stay `waiting` for a long time.
+The request returns as soon as the run starts. To follow it, get the run until its `status` is `complete`, `failed`, `cancelled`, or `skipped`. A run that waits for an approval can stay `waiting` for a long time, and a run past the workflow's [runs per minute](runs.md#runs-per-minute) starts as `queued`.
 
 ### Loops in a run's steps
 
@@ -125,7 +125,7 @@ A run that ends with a loop still has the loop's `results` in the run's own `out
 | Parameter | What it does |
 |---|---|
 | `workflow` | Only runs of this workflow id |
-| `status` | Only runs with this status: `running`, `waiting`, `complete`, `failed`, `cancelled`, or `skipped` |
+| `status` | Only runs with this status: `queued`, `running`, `waiting`, `complete`, `failed`, `cancelled`, or `skipped` |
 | `per_page` | Runs per page, 1 to 100. 25 by default. |
 | `page` | The page, from 1 |
 
