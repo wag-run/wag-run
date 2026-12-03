@@ -122,7 +122,7 @@ new class extends Component {
     #[Computed]
     public function canCancel(): bool
     {
-        return $this->execution->isInProgress() && Auth::user()->can('cancel-executions', $this->workspace);
+        return $this->execution->isUnfinished() && Auth::user()->can('cancel-executions', $this->workspace);
     }
 
     /**
@@ -259,7 +259,7 @@ new class extends Component {
     {
         $this->authorize('cancel-executions', $this->workspace);
 
-        if ($this->execution->refresh()->isInProgress()) {
+        if ($this->execution->refresh()->isUnfinished()) {
             $engine->cancel($this->execution, Auth::user());
             Flux::toast(text: __('runs.show.run_cancelled'));
         }
@@ -356,7 +356,7 @@ new class extends Component {
     }
 }; ?>
 
-<div class="-m-6 flex h-screen flex-col lg:-m-8" @if ($execution->isInProgress()) wire:poll.2s="refreshRun" @endif>
+<div class="-m-6 flex h-screen flex-col lg:-m-8" @if ($execution->isUnfinished()) wire:poll.2s="refreshRun" @endif>
     {{-- Top bar --}}
     <div class="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:button size="sm" variant="ghost" icon="arrow-left" :href="route('workspaces.executions', [$workspace, 'workflow' => $execution->workflow_id])" wire:navigate :aria-label="__('runs.show.back_to_runs')" />
@@ -366,7 +366,7 @@ new class extends Component {
                 {{ $execution->version->label() }}
                 · {{ __('runs.trigger_types.'.$execution->trigger_type) }}
                 @if ($execution->triggeredBy) · {{ __('runs.show.by_name', ['name' => $execution->triggeredBy->name]) }} @endif
-                · {{ $execution->started_at?->toDayDateTimeString() }}
+                · {{ $execution->started_at?->toDayDateTimeString() ?? __('runs.queued_time', ['time' => $execution->created_at->toDayDateTimeString()]) }}
                 @if ($execution->durationForHumans()) · {{ $execution->durationForHumans() }} @endif
             </flux:text>
         </div>
@@ -560,12 +560,16 @@ new class extends Component {
                             <flux:badge size="sm" :color="$step->status->color()">{{ $step->status->label() }}</flux:badge>
                         </button>
                     @empty
-                        <div class="p-6 text-center text-sm text-zinc-500">{{ $execution->status === \App\Enums\ExecutionStatus::Skipped ? __('runs.show.skipped_because_another_run_was') : __('runs.show.no_steps_yet') }}</div>
+                        <div class="p-6 text-center text-sm text-zinc-500">{{ match ($execution->status) {
+                            \App\Enums\ExecutionStatus::Skipped => __('runs.show.skipped_because_another_run_was'),
+                            \App\Enums\ExecutionStatus::Queued => __('runs.show.queued_behind_run_limit'),
+                            default => __('runs.show.no_steps_yet'),
+                        } }}</div>
                     @endforelse
                 </div>
 
                 @if ($this->notRun)
-                    <flux:heading size="sm" class="mt-6 mb-1">{{ $execution->isInProgress() ? __('runs.show.not_reached_yet') : __('common.not_run') }}</flux:heading>
+                    <flux:heading size="sm" class="mt-6 mb-1">{{ $execution->isUnfinished() ? __('runs.show.not_reached_yet') : __('common.not_run') }}</flux:heading>
                     <flux:text class="text-sm" data-test="not-run">{{ collect($this->notRun)->map(fn ($id) => $this->nodeNames[$id])->join(', ') }}</flux:text>
                 @endif
 
