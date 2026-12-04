@@ -22,7 +22,7 @@ The workspace [role](#role) that can do everything an [Editor](#editor) can, and
 
 ### API token
 
-A token you create under **Preferences → API tokens** so scripts and other apps can use the REST API as you, limited to the scopes you choose: `workflows:read`, `runs:read`, and `runs:write`. It's shown only once and expires after a year.
+A token you create under **Preferences → API tokens** so scripts and other apps can use the REST API as you, limited to the scopes you choose: `workflows:read`, `workflows:write`, `runs:read`, and `runs:write`. It's shown only once and expires after a year.
 
 **Used in:** [API and MCP server › API tokens](api.md#api-tokens) · [Actions › wag.run](actions.md#wagrun)
 

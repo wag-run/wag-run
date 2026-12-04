@@ -14,6 +14,7 @@ A file reference has a `name`, a `mime` (its type, such as `image/png`), and a `
 | A **File upload** field on a [Task](people.md) | `nodes.<id>.output.values.<key>` |
 | [HTTP call](actions.md#http-call) with **Save the response as a file** on, or a response that isn't text | `nodes.<id>.output.file` |
 | [Create file](actions.md#create-file) | `nodes.<id>.output.file` |
+| [MCP tool call](actions.md#mcp-tool-call), for each image or audio part of the tool's answer | `nodes.<id>.output.files`, a list |
 
 ## What nodes do with files
 
