@@ -135,6 +135,7 @@ return [
         'from_a_terminal' => 'From a terminal',
         'in_a_config_file' => 'In a client\'s config file',
         'mcp_server_url' => 'Server URL',
+        'tab_with_count' => ':tab · :count',
         'mcp_server_url_help' => 'Stays the same each time you publish.',
         'mcp_servers_are_turned_off' => 'MCP servers are turned off on this install (MCP_SERVER_ENABLED), so this trigger has no address.',
         'gets_its_url_when_published' => 'Gets its URL when the workflow is published.',
