@@ -760,27 +760,9 @@ new class extends Component {
                         default => null,
                     })
                     @php($tabLabels = ['actions' => __('admin.available_nodes.actions'), 'triggers' => __('admin.available_nodes.triggers'), 'file' => __('admin.available_nodes.openapi_file')])
-                    <div wire:key="import-tabs-{{ $editingImport ?? 'new' }}-{{ $importKey ?? 'saved' }}" x-data="{ importTab: 'actions' }">
-                        @if (count($importTabs) > 1)
-                            <div class="mb-4 border-b border-zinc-200 dark:border-zinc-700">
-                                <flux:navbar class="-mb-px" role="tablist" :aria-label="__('admin.available_nodes.import_tabs')" data-test="import-tabs">
-                                    @foreach ($importTabs as $tab)
-                                        <flux:navbar.item role="tab" id="import-tab-{{ $tab }}" aria-controls="import-panel-{{ $tab }}" x-on:click="importTab = '{{ $tab }}'"
-                                            x-bind:data-current="importTab === '{{ $tab }}'" x-bind:aria-selected="importTab === '{{ $tab }}' ? 'true' : 'false'" data-test="import-tab-{{ $tab }}">
-                                            {{ $tabLabels[$tab] }}
-                                            @if ($tab === $invalidTab)
-                                                <flux:icon.exclamation-circle variant="micro" class="ms-1 inline text-red-500 dark:text-red-400" />
-                                            @endif
-                                        </flux:navbar.item>
-                                    @endforeach
-                                </flux:navbar>
-                            </div>
-                        @endif
-                        @if ($invalidTab !== null)
-                            <span hidden x-init="importTab = '{{ $invalidTab }}'" data-test="open-{{ $invalidTab }}-tab"></span>
-                        @endif
-
-                        <div id="import-panel-actions" role="tabpanel" aria-labelledby="import-tab-actions" x-show="importTab === 'actions'" class="space-y-2" data-test="import-panel-actions">
+                    <x-tabs :tabs="array_intersect_key($tabLabels, array_flip($importTabs))" :invalid="array_filter([$invalidTab])" :label="__('admin.available_nodes.import_tabs')"
+                        wire:key="import-tabs-{{ $editingImport ?? 'new' }}-{{ $importKey ?? 'saved' }}" data-test="import-tabs">
+                        <x-tabs.panel name="actions" class="space-y-2" data-test="import-panel-actions">
                             <div class="flex items-end justify-between gap-2">
                                 <div>
                                     @if (count($importTabs) === 1)
@@ -814,10 +796,10 @@ new class extends Component {
                                 @endforeach
                             </div>
                             <flux:error name="apiActions" />
-                        </div>
+                        </x-tabs.panel>
 
                         @if ($apiTriggers !== [])
-                            <div id="import-panel-triggers" role="tabpanel" aria-labelledby="import-tab-triggers" x-show="importTab === 'triggers'" x-cloak class="space-y-2" data-test="import-panel-triggers">
+                            <x-tabs.panel name="triggers" class="space-y-2" data-test="import-panel-triggers">
                                 <flux:text class="text-xs">{{ __('admin.available_nodes.triggers_help') }}</flux:text>
                                 <div class="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-triggers">
                                     @foreach (collect($importPreview['actions'])->whereIn('key', array_keys($apiTriggers)) as $action)
@@ -839,19 +821,19 @@ new class extends Component {
                                     @endforeach
                                 </div>
                                 <flux:error name="apiTriggers" :deep="false" />
-                            </div>
+                            </x-tabs.panel>
                         @endif
 
                         @if ($editingImport)
-                            <div id="import-panel-file" role="tabpanel" aria-labelledby="import-tab-file" x-show="importTab === 'file'" x-cloak class="space-y-4" data-test="import-panel-file">
+                            <x-tabs.panel name="file" class="space-y-4" data-test="import-panel-file">
                                 <flux:text class="text-xs">{{ __('admin.available_nodes.update_help') }}</flux:text>
                                 <div class="space-y-2">
                                     <flux:input type="file" wire:model="importFile" accept=".json,.yaml,.yml,application/json,application/yaml" :label="__('admin.available_nodes.updated_file')" data-test="import-file" />
                                     <flux:text wire:loading wire:target="importFile" class="text-xs">{{ __('admin.available_nodes.reading_file') }}</flux:text>
                                 </div>
-                            </div>
+                            </x-tabs.panel>
                         @endif
-                    </div>
+                    </x-tabs>
 
                     <div class="flex justify-end gap-2">
                         <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>

@@ -138,12 +138,12 @@ class ImportedApisScreenTest extends TestCase
                 'list_tickets' => ['offered' => true, 'list_path' => '', 'id_path' => 'id'],
                 'get_ticket' => ['offered' => false, 'list_path' => '', 'id_path' => ''],
             ])
-            ->assertSeeHtml('data-test="import-tab-triggers"')
-            ->assertDontSeeHtml('data-test="open-triggers-tab"')
+            ->assertSeeHtml('data-tab="triggers"')
+            ->assertDontSeeHtml('data-tabs-opens="triggers"')
             ->set('apiTriggers.get_ticket.offered', true)
             ->call('saveImport')
             ->assertHasErrors(['apiTriggers.get_ticket.id_path' => __('admin.available_nodes.trigger_needs_item_id')])
-            ->assertSeeHtml('data-test="open-triggers-tab"')
+            ->assertSeeHtml('data-tabs-opens="triggers"')
             ->set('apiTriggers.get_ticket.offered', false)
             ->set('apiTriggers.list_tickets.id_path', 'subject')
             ->call('saveImport')

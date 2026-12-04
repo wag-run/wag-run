@@ -724,7 +724,7 @@ class WorkflowEditorTest extends TestCase
             ->call('selectNode', 'fetch')
             ->assertSeeHtmlInOrder([
                 'wire:model.live.debounce.600ms="nodeName"', 'nodes.fetch.output', 'data-test="node-id-edit"',
-                'data-test="inspector-tab-settings"', 'data-test="inspector-tab-behavior"', 'data-test="inspector-tab-outputs"',
+                'data-tab="settings"', 'data-tab="behavior"', 'data-tab="outputs"',
                 'data-test="inspector-panel-settings"', 'name="form.url"',
                 'data-test="inspector-panel-behavior"', 'data-test="retry-toggle"', 'data-test="error-path-checkbox"', 'data-test="wait-for-all-checkbox"',
                 'data-test="inspector-panel-outputs"', 'data-test="node-outputs"', '<code>status</code>',
@@ -741,16 +741,16 @@ class WorkflowEditorTest extends TestCase
 
         $editor->call('selectNode', 'start')
             ->assertSet('inspectorTabs', ['settings', 'outputs', 'masking'])
-            ->assertDontSeeHtml('data-test="inspector-tab-behavior"')
+            ->assertDontSeeHtml('data-tab="behavior"')
             ->assertSeeHtmlInOrder(['data-test="trigger-reference"', 'data-test="inspector-tabs"']);
 
         $editor->call('selectNode', 'merge')
             ->assertSet('inspectorTabs', ['behavior', 'outputs', 'masking'])
-            ->assertDontSeeHtml('data-test="inspector-tab-settings"');
+            ->assertDontSeeHtml('data-tab="settings"');
 
         $editor->call('selectNode', 'stop')
             ->assertSet('inspectorTabs', ['settings', 'behavior', 'outputs'])
-            ->assertDontSeeHtml('data-test="inspector-tab-masking"');
+            ->assertDontSeeHtml('data-tab="masking"');
     }
 
     public function test_node_problems_show_above_the_tabs(): void
