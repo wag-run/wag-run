@@ -1,10 +1,10 @@
 # Actions
 
-Actions are the nodes that do the work after a trigger. They're grouped in the palette as **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Node packages an admin has enabled on [Available nodes](administration.md#available-nodes), such as GitHub and Google, add groups of their own and are documented with their package. So do [imported APIs](importing-apis.md), whose actions come from an OpenAPI file.
+Actions are the nodes that do the work after a trigger. They're grouped in the palette as **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Node packages an admin has enabled on [Available nodes](../04-administration/02-administration.md#available-nodes), such as GitHub and Google, add groups of their own and are documented with their package. So do [imported APIs](../06-integrating-and-extending/02-importing-apis.md), whose actions come from an OpenAPI file.
 
-Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](data-and-placeholders.md).
+Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](04-data-and-placeholders.md).
 
-Every action also has **Retries**, **Backoff (s)**, and **Add an "on error" output** in its settings. See [Retries and error outputs](runs.md#retries-and-error-outputs).
+Every action also has **Retries**, **Backoff (s)**, and **Add an "on error" output** in its settings. See [Retries and error outputs](../03-running-workflows/01-runs.md#retries-and-error-outputs).
 
 ## Flow
 
@@ -54,7 +54,7 @@ Inside the loop, nodes can read:
 
 Outputs, on **done**:
 
-- `results`: a list with one entry per iteration. Each entry holds every node that ran in that iteration, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results).
+- `results`: a list with one entry per iteration. Each entry holds every node that ran in that iteration, keyed by node id, in the [same shape as `nodes.<id>`](04-data-and-placeholders.md#nodes-inside-results).
 - `count`: how many iterations ran.
 - `last`: the final iteration on its own, like one entry of `results`. Empty if the list had no items.
 
@@ -85,7 +85,7 @@ Connect the steps to repeat to the **each iteration** output. When the condition
 
 Turning **Check condition after each iteration** on or off never changes what the condition means, only when it is first checked. Publishing is refused if the condition isn't a single placeholder.
 
-If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](runs.md#retries-and-error-outputs) if it has one, or fails the run. A loop never stops quietly at its limit.
+If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](../03-running-workflows/01-runs.md#retries-and-error-outputs) if it has one, or fails the run. A loop never stops quietly at its limit.
 
 #### What the condition reads
 
@@ -100,11 +100,11 @@ Nodes in an iteration can read the nodes before them in the same iteration as `n
 | Placeholder | What it holds |
 |---|---|
 | `loop.index` | The iteration's position, starting at 0 |
-| `loop.previous` | Every node of the iteration before this one, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). Empty on the first iteration. |
+| `loop.previous` | Every node of the iteration before this one, keyed by node id, in the [same shape as `nodes.<id>`](04-data-and-placeholders.md#nodes-inside-results). Empty on the first iteration. |
 
 `loop.previous` is how one iteration hands data to the next. An HTTP call `fetch` asks for the next page with the cursor the previous iteration got: `https://api.example.com/issues?cursor={{ url_encode(loop.previous.fetch.output.body.next_cursor) }}`. On the first iteration the cursor is empty, so it gets the first page.
 
-An iteration can read only the iteration before it. To keep something across more iterations, such as a running total or everything collected so far, use a [workflow variable](editor.md#variables) and an [Update variable](#update-variable) node.
+An iteration can read only the iteration before it. To keep something across more iterations, such as a running total or everything collected so far, use a [workflow variable](01-editor.md#variables) and an [Update variable](#update-variable) node.
 
 A While loop inside a [For loop](#for-loop) can still read the For loop's `item`.
 
@@ -112,7 +112,7 @@ A While loop inside a [For loop](#for-loop) can still read the For loop's `item`
 
 On **done**, the same three as a [For loop](#for-loop):
 
-- `results`: a list with one entry per iteration. Each entry holds every node that ran in that iteration, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results).
+- `results`: a list with one entry per iteration. Each entry holds every node that ran in that iteration, keyed by node id, in the [same shape as `nodes.<id>`](04-data-and-placeholders.md#nodes-inside-results).
 - `count`: how many iterations ran.
 - `last`: the final iteration on its own, like one entry of `results`. Empty if no iteration ran.
 
@@ -142,9 +142,9 @@ Waits for parallel branches to finish, then continues once.
 
 It waits for every branch that can still reach it. A branch that was never taken, such as the unused side of a condition, isn't waited for.
 
-Any other node can wait the same way: turn on **Wait for all incoming branches** in its [settings](editor.md#configuring-a-node). Use **Merge** when you also want the branches' outputs gathered in one place.
+Any other node can wait the same way: turn on **Wait for all incoming branches** in its [settings](01-editor.md#configuring-a-node). Use **Merge** when you also want the branches' outputs gathered in one place.
 
-Output: `branches`, the last node on each branch, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). For a branch that ends in a node `fetch`, `{{ nodes.join.output.branches.fetch.output.body }}` is that node's body.
+Output: `branches`, the last node on each branch, keyed by node id, in the [same shape as `nodes.<id>`](04-data-and-placeholders.md#nodes-inside-results). For a branch that ends in a node `fetch`, `{{ nodes.join.output.branches.fetch.output.body }}` is that node's body.
 
 ### Wait
 
@@ -166,16 +166,16 @@ Starts another workflow in the same workspace.
 
 | Setting | What it does |
 |---|---|
-| **Workflow** | The workflow to start. It must be published and [enabled](editor.md#workflow-settings), and can't be this workflow. |
+| **Workflow** | The workflow to start. It must be published and [enabled](01-editor.md#workflow-settings), and can't be this workflow. |
 | **Mode** | **Wait for it to finish**, or **Start it and move on** |
 | **Input** | Keys and values passed to the other workflow, which it reads as `trigger.values.<key>`, the same as a manual trigger's inputs or a form's answers. If the other workflow's first trigger is a Manual or Form trigger with **Required** inputs, give each one, or the other run and this step fail. |
 
 Outputs:
 
-- **Wait for it to finish**: `results`, the last node on each path of the other workflow, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results). For a workflow that ends in a node `reply`, `{{ nodes.call.output.results.reply.output.value }}` is that node's value. Also `execution_id`, the ID of the other run. If the other run fails or is cancelled, this step fails.
+- **Wait for it to finish**: `results`, the last node on each path of the other workflow, keyed by node id, in the [same shape as `nodes.<id>`](04-data-and-placeholders.md#nodes-inside-results). For a workflow that ends in a node `reply`, `{{ nodes.call.output.results.reply.output.value }}` is that node's value. Also `execution_id`, the ID of the other run. If the other run fails or is cancelled, this step fails.
 - **Start it and move on**: `execution_id` and `status` of the run it started.
 
-See [What a run returns](runs.md#what-a-run-returns) for which nodes of the other workflow that includes, and how the other workflow can return a value it chooses.
+See [What a run returns](../03-running-workflows/01-runs.md#what-a-run-returns) for which nodes of the other workflow that includes, and how the other workflow can return a value it chooses.
 
 The other run shows **Another workflow** as its trigger and links back to this run. Chains of workflows starting workflows stop at the organization's **Maximum chain depth** (10 by default), so workflows that start each other can't loop forever. The same goes for an **HTTP call** to one of this install's own webhook URLs: the run it starts counts as one level deeper in the chain.
 
@@ -186,13 +186,13 @@ Ends the run here.
 | Setting | What it does |
 |---|---|
 | **End as** | **Complete**, **Failed**, or **Cancelled** |
-| **Output** | Optional. Becomes [what the run returns](runs.md#what-a-run-returns), in place of the last node on each path. |
+| **Output** | Optional. Becomes [what the run returns](../03-running-workflows/01-runs.md#what-a-run-returns), in place of the last node on each path. |
 
 Other branches still going are stopped too.
 
 ### Respond to webhook
 
-Answers the request that started the run, when its [Webhook trigger](triggers.md#webhook) has **Respond** set to **Using a Respond to webhook node**. The run carries on after this node, so a workflow can answer quickly and then do the slow work.
+Answers the request that started the run, when its [Webhook trigger](02-triggers.md#webhook) has **Respond** set to **Using a Respond to webhook node**. The run carries on after this node, so a workflow can answer quickly and then do the slow work.
 
 | Setting | What it does |
 |---|---|
@@ -201,7 +201,7 @@ Answers the request that started the run, when its [Webhook trigger](triggers.md
 | **Body** | **None**, **JSON** (the default), **Text**, or **HTML**. Sets the `Content-Type` header, unless you set one yourself. |
 | **Body content** | The body, with placeholders. A JSON body must be valid JSON once the placeholders are filled in. Up to 1 MB. |
 
-Placeholders are filled in with real values, [secrets](workspaces.md#secrets) included, just as in an [HTTP call](#http-call). Whatever the body holds goes to whoever called the webhook, so check what you send, especially if the trigger verifies requests by **Nothing**. The step's input in the run still shows secrets masked.
+Placeholders are filled in with real values, [secrets](../04-administration/01-workspaces.md#secrets) included, just as in an [HTTP call](#http-call). Whatever the body holds goes to whoever called the webhook, so check what you send, especially if the trigger verifies requests by **Nothing**. The step's input in the run still shows secrets masked.
 
 Only the first answer is sent. The node never fails because nothing was sent; its output says what happened:
 
@@ -249,7 +249,7 @@ Outputs: `items` (the ones that match), `count` (how many match), and `removed` 
 
 ### Create file
 
-Makes a file from text, or from base64, such as an encoded image an API sent back. Use it to give a node that takes a file, such as [Upload to S3](#upload-to-s3), a [Send email](#send-email) attachment, or an [HTTP call](#http-call) upload, something to send. See [Files](files.md).
+Makes a file from text, or from base64, such as an encoded image an API sent back. Use it to give a node that takes a file, such as [Upload to S3](#upload-to-s3), a [Send email](#send-email) attachment, or an [HTTP call](#http-call) upload, something to send. See [Files](04-data-and-placeholders.md#files).
 
 | Setting | What it does |
 |---|---|
@@ -262,7 +262,7 @@ Output: `file`.
 
 ### Update data store
 
-Changes an entry of the workspace's [data store](workspaces.md#data-store), which keeps typed values between runs: the time of the last fetch, tickets already handled, a count of failures in a row. A later run, or another workflow, can read what this one saved.
+Changes an entry of the workspace's [data store](../04-administration/01-workspaces.md#data-store), which keeps typed values between runs: the time of the last fetch, tickets already handled, a count of failures in a row. A later run, or another workflow, can read what this one saved.
 
 There's no node to read the store. Read an entry with a placeholder, `{{ store.cursor }}`, or one item of a collection with `{{ store.seen_tickets[trigger.body.id] }}`. A placeholder reads the value as it is when its step runs, so a step sees what earlier steps of the same run wrote.
 
@@ -284,7 +284,7 @@ In a collection, Append and Increment on an item that isn't there yet start from
 
 Outputs: `entry`, `item_key`, `operation`, `before` (the value before this step, or empty for a new item), and `after`.
 
-The value has to fit the entry's type. [Exact conversions](workspaces.md#values-and-types) happen for you, such as the text `42` to a Number. Anything else fails the step, and so does:
+The value has to fit the entry's type. [Exact conversions](../04-administration/01-workspaces.md#values-and-types) happen for you, such as the text `42` to a Number. Anything else fails the step, and so does:
 
 - An entry that doesn't exist, or one that is **Read-only**. The editor shows both in the node's settings, and they block publishing.
 - A collection with no **Item key**.
@@ -299,7 +299,7 @@ A few things to know:
 
 ### Update variable
 
-Changes one of the workflow's [variables](editor.md#variables) for the rest of the run. Variables are typed values that last for one run, declared under **Variables** in the workflow settings.
+Changes one of the workflow's [variables](01-editor.md#variables) for the rest of the run. Variables are typed values that last for one run, declared under **Variables** in the workflow settings.
 
 There's no node to read a variable. Read it with a placeholder, `{{ vars.total }}`, which gives its value as it is when the step runs, so a step sees what earlier steps of the same run wrote.
 
@@ -312,7 +312,7 @@ There's no node to read a variable. Read it with a placeholder, `{{ vars.total }
 
 Outputs: `variable`, `operation`, `before`, and `after`.
 
-The value has to fit the variable's type. [Exact conversions](workspaces.md#values-and-types) happen for you. Anything else fails the step, and so does a value over 64 KB.
+The value has to fit the variable's type. [Exact conversions](../04-administration/01-workspaces.md#values-and-types) happen for you. Anything else fails the step, and so does a value over 64 KB.
 
 How variables behave across a run:
 
@@ -320,7 +320,7 @@ How variables behave across a run:
 - **Loops.** A variable belongs to the run, not to a loop item or iteration. One changed inside a [For loop](#for-loop) or a [While loop](#while-loop) keeps its value for the next item and after the loop, which makes a variable the way to total or collect across items.
 - **Retries.** A change is saved together with its step, so a step that fails and is retried never applies its change twice.
 - **Other workflows.** A workflow started by [Trigger other workflow](#trigger-other-workflow) has its own variables and doesn't see the caller's. Pass values through its inputs and read its output.
-- **Secrets.** A secret, or a token a step received, is masked in the variable as it shows in the run's steps and on the run page. Later steps in the same run still read the real value, so a token saved to a variable can be used until the run ends. See [Secrets in logs](data-and-placeholders.md#secrets-in-logs).
+- **Secrets.** A secret, or a token a step received, is masked in the variable as it shows in the run's steps and on the run page. Later steps in the same run still read the real value, so a token saved to a variable can be used until the run ends. See [Secrets in logs](04-data-and-placeholders.md#secrets-in-logs).
 
 #### How parallel changes were checked
 
@@ -344,7 +344,7 @@ Makes an HTTP request.
 |---|---|
 | **Method** | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, or `OPTIONS` |
 | **URL** | The address, with placeholders if needed, such as `https://api.example.com/orders/{{ trigger.order_id }}` |
-| **Authentication** | Optional. An **HTTP Basic** or **API token** setting from the workspace's [credentials](workspaces.md#credentials). |
+| **Authentication** | Optional. An **HTTP Basic** or **API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). |
 | **Query parameters** and **Headers** | Keys and values to send |
 | **Body** | **None**, **JSON**, **Form fields**, **Raw text**, or **A file** |
 | **File** | For **A file**: one placeholder for a file, such as `{{ nodes.make.output.file }}`. It's sent as the body, with the file's content type unless you set a `Content-Type` header. |
@@ -355,11 +355,11 @@ Makes an HTTP request.
 | **Fail on an error status (4xx or 5xx)** | On by default. Turn it off to handle error responses yourself, for example with a condition on `status`. |
 | **Allow insecure connections** | Off by default. Skips checking the server's TLS certificate, for an internal server with a self-signed certificate or one that doesn't match its address. See the warning below. |
 
-Outputs: `status` (the status code), `ok` (true for a 2xx status), `headers`, `body`, which is decoded JSON when the response is JSON, or else text, and `file`, the response as a [file](files.md), when it was saved as one or isn't text. A body over 1 MB is cut short unless the response is saved as a file.
+Outputs: `status` (the status code), `ok` (true for a 2xx status), `headers`, `body`, which is decoded JSON when the response is JSON, or else text, and `file`, the response as a [file](04-data-and-placeholders.md#files), when it was saved as one or isn't text. A body over 1 MB is cut short unless the response is saved as a file.
 
 With **Form fields**, a value that is a file, such as `{{ nodes.make.output.file }}`, is uploaded as a file (multipart).
 
-HTTP calls can't reach private, loopback, or link-local addresses, such as `10.0.0.5` or `localhost`, unless a workspace admin lists them in the [internal-address allowlist](workspaces.md#workspace-settings).
+HTTP calls can't reach private, loopback, or link-local addresses, such as `10.0.0.5` or `localhost`, unless a workspace admin lists them in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings).
 
 > **Warning:** With **Allow insecure connections** on, the connection is still encrypted, but wag.run no longer checks who it's talking to. Anyone between wag.run and the server could read or change the request and the response, including any token or password sent with it. Use it only for internal servers you control. Where you can, give the server a valid certificate instead.
 
@@ -371,7 +371,7 @@ Writes a file to a bucket on Amazon S3 or an S3-compatible service, such as MinI
 
 | Setting | What it does |
 |---|---|
-| **Storage** | An **S3-compatible storage** setting from the workspace's [credentials](workspaces.md#credentials). It holds the region, endpoint, and access keys, and works for every bucket those keys can write to. |
+| **Storage** | An **S3-compatible storage** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). It holds the region, endpoint, and access keys, and works for every bucket those keys can write to. |
 | **Bucket** | The bucket's name, such as `backups` |
 | **Key** | The file's path in the bucket, such as `backups/config-{{ date(now(), 'Y-m-d') }}.xml` |
 | **Content** | Text, such as `{{ nodes.fetch.output.body }}`, or a file from an earlier node, such as `{{ nodes.fetch.output.file }}` from an HTTP call that saves its response as a file. Files are uploaded byte for byte. A list or object is saved as JSON. |
@@ -380,13 +380,13 @@ Writes a file to a bucket on Amazon S3 or an S3-compatible service, such as MinI
 
 Outputs: `bucket`, `key`, `url` (the file's address), and `size` (in bytes).
 
-Like HTTP calls, an upload can't reach a storage endpoint on a private, loopback, or link-local address, such as a MinIO server at `10.0.0.5`, unless a workspace admin lists it in the [internal-address allowlist](workspaces.md#workspace-settings).
+Like HTTP calls, an upload can't reach a storage endpoint on a private, loopback, or link-local address, such as a MinIO server at `10.0.0.5`, unless a workspace admin lists it in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings).
 
 If the storage service refuses the upload, the step fails with its status and message. Server errors, rate limits, request timeouts, and connection problems are retried; other refusals, such as wrong keys or a missing bucket, are not. A bucket name that isn't 3 to 63 lowercase letters, numbers, dots, and hyphens fails the step before anything is sent.
 
 ## wag.run
 
-These nodes read from wag.run's own [REST API](api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](workspaces.md#credentials), which holds a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
+These nodes read from wag.run's own [REST API](../06-integrating-and-extending/01-api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), which holds a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
 
 If the API refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
@@ -398,7 +398,7 @@ Outputs: `workspaces`, each with its `slug`, `name`, and `url`, and `count`.
 
 ### List workflows
 
-Lists the workflows in **Workspace**, given by its slug, such as `{{ item.slug }}` inside a [For loop](#for-loop) over workspaces. Turn on **Include definitions** to get each workflow's `definition` too: its draft, in the format workflows [export and import](editor.md#export-and-import) in.
+Lists the workflows in **Workspace**, given by its slug, such as `{{ item.slug }}` inside a [For loop](#for-loop) over workspaces. Turn on **Include definitions** to get each workflow's `definition` too: its draft, in the format workflows [export and import](01-editor.md#export-and-import) in.
 
 Outputs: `workflows`, each with its `id`, `name`, `description`, `enabled`, `published_version`, `inputs`, and `url`; `count`; and `workspace`, the slug you gave, so steps inside a loop over the workflows can still tell which workspace they came from.
 
@@ -410,9 +410,9 @@ Outputs: `workflow` and `workspace`.
 
 ### Example: backing up every workflow
 
-This saves every workflow to an S3 bucket each week, one file per workflow, in a folder named for the day, such as `2026-11-27 wag-run workflows`. Each file can be [imported](editor.md#export-and-import) as it is.
+This saves every workflow to an S3 bucket each week, one file per workflow, in a folder named for the day, such as `2026-11-27 wag-run workflows`. Each file can be [imported](01-editor.md#export-and-import) as it is.
 
-1. A [Schedule](triggers.md#schedule) trigger on the cron schedule `0 0 * * 5`: Fridays at midnight.
+1. A [Schedule](02-triggers.md#schedule) trigger on the cron schedule `0 0 * * 5`: Fridays at midnight.
 2. **List workspaces**.
 3. A **For loop** over `{{ nodes.workspaces.output.workspaces }}`.
 4. On its **each item** output, **List workflows** with **Workspace** `{{ item.slug }}` and **Include definitions** on.
@@ -433,11 +433,11 @@ Sends a prompt to a large language model and returns its answer.
 
 | Setting | What it does |
 |---|---|
-| **AI provider key** | An **AI provider** setting from the workspace's [credentials](workspaces.md#credentials) |
+| **AI provider key** | An **AI provider** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials) |
 | **Model** | The provider's model name, such as `claude-sonnet-5-5` |
 | **Instructions** | Optional. A system prompt that sets how the model should behave. |
 | **Prompt** | What to ask, with placeholders for data, such as `Summarize this ticket: {{ trigger.body.description }}` |
-| **Images and documents** | Optional. One placeholder for a [file](files.md) or a list of files for the model to read: images, PDFs, or text files. Any other kind of file fails the step. |
+| **Images and documents** | Optional. One placeholder for a [file](04-data-and-placeholders.md#files) or a list of files for the model to read: images, PDFs, or text files. Any other kind of file fails the step. |
 | **Response** | **Free text**, or **Structured data** |
 | **Structured fields** | For structured data: the fields the model must return. For each, a **Key**, a **Type** (**Text**, **Number**, **Whole number**, **Yes/no**, or **List of text**), a **Description** to guide the model, and whether it's **Required**. |
 | **Timeout (s)** | Defaults to 120 |
@@ -452,16 +452,16 @@ Structured data is the way to use an LLM's answer in logic: ask for a `category`
 
 Supported providers are Anthropic, OpenAI, Google Gemini, Mistral, Groq, xAI, DeepSeek, OpenRouter, Cohere, Ollama, and any OpenAI-compatible endpoint.
 
-A **Base URL** on a private, loopback, or link-local address, such as a self-hosted Ollama server, needs the workspace's [internal-address allowlist](workspaces.md#workspace-settings). So does Ollama with no base URL, which calls `localhost:11434`.
+A **Base URL** on a private, loopback, or link-local address, such as a self-hosted Ollama server, needs the workspace's [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). So does Ollama with no base URL, which calls `localhost:11434`.
 
 ### MCP tool call
 
-Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and returns its answer. Many services offer an MCP server, so this one node reaches them without an integration built for each. It's the other side of wag.run's own [MCP server](api.md).
+Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and returns its answer. Many services offer an MCP server, so this one node reaches them without an integration built for each. It's the other side of wag.run's own [MCP server](../06-integrating-and-extending/01-api.md).
 
 | Setting | What it does |
 |---|---|
 | **Server URL** | The server's streamable HTTP endpoint, such as `https://mcp.example.com/mcp`. Placeholders can be used. |
-| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](workspaces.md#credentials), sent with every request to the server. Most hosted MCP servers sign in with an [MCP server (OAuth)](workspaces.md#mcp-servers) setting, which needs only the server's URL. |
+| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), sent with every request to the server. Most hosted MCP servers sign in with an [MCP server (OAuth)](../04-administration/01-workspaces.md#mcp-servers) setting, which needs only the server's URL. |
 | **Tool** | The tool's name, such as `search_issues` |
 | **Arguments** | A JSON object of the tool's arguments, with placeholders for data, such as `{"query": "{{ trigger.values.query }}", "limit": 10}` |
 | **Fail when the tool reports an error** | On by default. Turn it off to carry on with the tool's error message as its output, with `is_error` true. |
@@ -474,12 +474,12 @@ Outputs:
 - `text`: the text the tool returned.
 - `data`: the tool's structured content, if it returns any, such as `{{ nodes.search.output.data.total }}`.
 - `is_error`: true when the tool said it failed.
-- `files`: images and audio the tool returned, as [files](files.md).
+- `files`: images and audio the tool returned, as [files](04-data-and-placeholders.md#files).
 - `content`: every part of the answer as the server sent it. An image or audio part has a `file` instead of its base64 `data`.
 
 A tool that reports an error, or a server that refuses the request or answers with an error, such as an unknown tool, fails the step without retrying. A server that times out or can't be reached is retried, if the node has **Retries**.
 
-Like an [HTTP call](#http-call), a server on a private, loopback, or link-local address needs the workspace's [internal-address allowlist](workspaces.md#workspace-settings). Redirects aren't followed, so the authentication only goes to the server URL. A run started through your own install's MCP server counts as one level deeper in the chain, like one started by [Trigger other workflow](#trigger-other-workflow), so workflows that start each other this way stop at the **Maximum chain depth**.
+Like an [HTTP call](#http-call), a server on a private, loopback, or link-local address needs the workspace's [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). Redirects aren't followed, so the authentication only goes to the server URL. A run started through your own install's MCP server counts as one level deeper in the chain, like one started by [Trigger other workflow](#trigger-other-workflow), so workflows that start each other this way stop at the **Maximum chain depth**.
 
 ## Messaging
 
@@ -492,14 +492,14 @@ Like an [HTTP call](#http-call), a server on a private, loopback, or link-local 
 | **Subject** | |
 | **Format** | **Plain text** or **HTML** |
 | **Body** | |
-| **Attachments** | Optional. One placeholder for a [file](files.md) or a list of files, such as `{{ nodes.fetch.output.file }}`. |
-| **SMTP server** | Optional. An **SMTP server** setting from the workspace's [credentials](workspaces.md#credentials). Leave it empty to send through the organization's [email settings](administration.md#email). |
+| **Attachments** | Optional. One placeholder for a [file](04-data-and-placeholders.md#files) or a list of files, such as `{{ nodes.fetch.output.file }}`. |
+| **SMTP server** | Optional. An **SMTP server** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). Leave it empty to send through the organization's [email settings](../04-administration/02-administration.md#email). |
 
 Outputs: `to` (the addresses it was sent to), `subject`, and `message_id`.
 
 ### Send notification
 
-Sends a message to people in wag.run. Each person receives it in their [Inbox](people.md#the-inbox), by email, or both, as they choose under **Preferences → Notifications**. To email someone no matter what they chose, or someone without an account, use **Send email**.
+Sends a message to people in wag.run. Each person receives it in their [Inbox](../03-running-workflows/02-people.md#the-inbox), by email, or both, as they choose under **Preferences → Notifications**. To email someone no matter what they chose, or someone without an account, use **Send email**.
 
 | Setting | What it does |
 |---|---|
@@ -512,16 +512,114 @@ Outputs: `recipients` (the user IDs notified) and `count`.
 
 ### Chat message
 
-Posts a message to a Slack, Microsoft Teams, Discord, or Google Chat channel, through an incoming webhook.
+Posts a message to a Slack, Mattermost, Microsoft Teams, Discord, or Google Chat channel, through an **incoming webhook**: a secret address the chat app gives you that posts to one channel.
 
 | Setting | What it does |
 |---|---|
-| **Chat webhook** | A **Chat webhook** setting from the workspace's [credentials](workspaces.md#credentials) |
+| **Chat webhook** | A **Chat webhook** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials) |
 | **Message** | The text to post |
 
 Outputs: `service` and `status` (the HTTP status the chat service answered with).
 
-To get a webhook address, add an incoming webhook to the channel in the chat app, then save it in wag.run as a chat webhook. [Chat webhooks](chat-webhooks.md) has the steps for each app.
+The sections below show how to get a webhook from each app and save it in wag.run.
+
+#### Setting up a chat webhook
+
+1. In the chat app, add an incoming webhook to the channel and copy its URL.
+2. In wag.run, open the workspace's **Credentials** page, choose **Add credential**, and pick the **Chat webhook** type.
+3. Give it a **Description**, such as `Slack #releases`, choose the **Service**, and paste the URL into **Webhook URL**.
+4. In a workflow, add a **Chat message** node, pick the credential under **Chat webhook**, and write the **Message**. Placeholders work, such as `Released {{ trigger.tag }}`.
+
+Each webhook posts to one channel. To post to several channels, add a webhook and a credential for each.
+
+Anyone who has a webhook URL can post to its channel, so wag.run keeps it encrypted like a secret, and only workspace admins can see it. If a URL leaks, delete the webhook in the chat app, create a new one, and paste it into the credential.
+
+| Service | Choose this **Service** |
+|---|---|
+| Slack | **Slack (or Mattermost)** |
+| Mattermost | **Slack (or Mattermost)** |
+| Microsoft Teams | **Microsoft Teams (Workflows webhook)** |
+| Discord | **Discord** |
+| Google Chat | **Google Chat** |
+
+The service decides the shape of the request. With the wrong service, the chat app usually refuses it and the step fails with its answer, though a Teams workflow may accept the request and then post nothing.
+
+#### Slack
+
+Incoming webhooks belong to a Slack app. You need permission to install apps in the workspace, or a Slack admin's approval.
+
+1. Go to [api.slack.com/apps](https://api.slack.com/apps) and choose **Create New App → From scratch**. Name it something people will recognize as the sender, such as `wag.run`, and pick the workspace.
+2. Under **Features → Incoming Webhooks**, turn on **Activate Incoming Webhooks**.
+3. Choose **Add New Webhook to Workspace** (or **Add New Webhook**), pick the channel, and choose **Allow**.
+4. Copy the URL under **Webhook URLs for Your Workspace**. It starts with `https://hooks.slack.com/services/`.
+
+The same app can have one webhook per channel. To post to a private channel, add the app to the channel first.
+
+Messages use Slack's formatting: `*bold*`, `_italic_`, `` `code` ``, and links written as `<https://example.com|the text>`.
+
+#### Mattermost
+
+Mattermost accepts the same request as Slack.
+
+1. In Mattermost, open the product menu and choose **Integrations → Incoming Webhooks → Add Incoming Webhook**.
+2. Give it a title, pick the channel, and save.
+3. Copy the URL. It looks like `https://mattermost.example.com/hooks/…`.
+
+If **Integrations** is missing, a system admin needs to turn on incoming webhooks under **System Console → Integrations → Integration Management**.
+
+Messages use Markdown: `**bold**`, `_italic_`, and `[the text](https://example.com)`.
+
+If your Mattermost server is on a private network, a workspace admin must add its address to the workspace's [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). Otherwise the step fails because the address is internal.
+
+#### Microsoft Teams
+
+Teams' original incoming webhooks (Office 365 connectors) are being retired. wag.run posts to a webhook made with Teams' **Workflows** app instead, and sends the message as an Adaptive Card, which is what that webhook expects.
+
+1. In Teams, open the channel, choose **⋯ → Workflows**, and pick the template **Send webhook alerts to a channel** (also called **Post to a channel when a webhook request is received**).
+2. Name the workflow, sign in if asked, and confirm the team and channel.
+3. Choose **Add workflow**, then copy the URL Teams shows. You can find it again later in the Workflows app, on the workflow's **When a Teams webhook request is received** step, as the **HTTP POST URL**.
+
+Keep the template's steps as they are: it loops over the cards in the request and posts each one, which is how wag.run's message arrives. If you build the workflow yourself instead, set **Who can trigger the flow** on the webhook step to **Anyone**. wag.run doesn't sign in to Microsoft.
+
+The workflow posts as **Workflows** on behalf of the person who created it, and runs under their Microsoft 365 account. If that person leaves, the workflow stops, so consider creating it with a shared account. Workflows can't post to private channels as the flow bot.
+
+Messages support a little Markdown: `**bold**`, `_italic_`, lists, and `[the text](https://example.com)`.
+
+#### Discord
+
+You need the **Manage Webhooks** permission on the server.
+
+1. Open **Server Settings → Integrations → Webhooks** and choose **New Webhook**.
+2. Name it, such as `wag.run`, pick the channel, and optionally set an avatar.
+3. Choose **Copy Webhook URL**. It starts with `https://discord.com/api/webhooks/`.
+
+Discord limits a message to 2,000 characters, so a longer one fails. Messages use Markdown: `**bold**`, `*italic*`, `` `code` ``, and `[the text](https://example.com)`.
+
+#### Google Chat
+
+Webhooks need a Google Workspace account. They can't be added from the Chat mobile app.
+
+1. In Google Chat on the web, open the space, click the arrow next to its name, and choose **Apps & integrations**.
+2. Choose **Add webhooks**, give it a name and an optional avatar URL, and choose **Save**.
+3. Copy the URL. It starts with `https://chat.googleapis.com/v1/spaces/`.
+
+If **Add webhooks** is missing, your Google Workspace administrator has turned off incoming webhooks for your organization.
+
+Messages use Google Chat's formatting: `*bold*`, `_italic_`, `~strikethrough~`, `` `code` ``, and links written as `<https://example.com|the text>`.
+
+#### Testing a chat webhook
+
+Add a **Chat message** node after a **Manual** trigger and use **Test draft**. The step's output shows `status`, the HTTP status the chat app answered with.
+
+If the step fails, its error includes the chat app's answer. Common causes:
+
+| Answer | Likely cause |
+|---|---|
+| `404` or `410` | The webhook was deleted, or the URL was copied incompletely |
+| `400` | The **Service** doesn't match the app the URL belongs to, or the message is too long |
+| `401` or `403` | Slack: the app was removed from the workspace or channel. Teams: the workflow isn't set so that **Anyone** can trigger it |
+| `429` | Too many messages. The step is retried if the node has [retries](../03-running-workflows/01-runs.md#retries-and-error-outputs). |
+| Internal address | The chat server is on a private network and isn't on the workspace's internal-address allowlist |
 
 ## People
 
@@ -533,4 +631,4 @@ Pauses the run until enough of the chosen approvers approve, or it's rejected. I
 
 Pauses the run until someone fills in a form, then continues with their answers.
 
-Both are covered in [Approvals, tasks, and the Inbox](people.md).
+Both are covered in [Approvals, tasks, and the Inbox](../03-running-workflows/02-people.md).

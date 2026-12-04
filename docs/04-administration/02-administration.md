@@ -8,7 +8,7 @@ The first account registered on a new install becomes an organization admin. Adm
 
 **Org settings → Workspaces** lists every workspace with how many members, data store entries, secrets, and credentials it has.
 
-- **New workspace** creates one. Add people to it from its **Members** page. See [Members and roles](workspaces.md#members-and-roles).
+- **New workspace** creates one. Add people to it from its **Members** page. See [Members and roles](01-workspaces.md#members-and-roles).
 - **Rename** changes its name, and its address with it, so links and API calls that use the old address stop working.
 - **Delete** removes it with all its workflows, run logs, data store, secrets, and credentials. This can't be undone.
 
@@ -93,7 +93,7 @@ The list shows how many people have linked their account to each provider. Chang
 
 The redirect URI is `APP_URL/auth/oidc/<id>/callback`, where `<id>` is the provider's ID, such as `https://wag.example.com/auth/oidc/9d3f1c2a-5b7e-4c1d-8f2a-6e4b3c2d1a0f/callback`. The form shows it as soon as you click **Add provider**, before you save, so copy it from there into the provider's settings. It never changes, even if you rename the provider.
 
-The address must match `APP_URL` exactly, including `https`. If wag.run sits behind a proxy, see [HTTPS](self-hosting.md#https).
+The address must match `APP_URL` exactly, including `https`. If wag.run sits behind a proxy, see [HTTPS](../05-self-hosting/01-self-hosting.md#https).
 
 #### Authentik
 
@@ -180,7 +180,7 @@ A few things to know:
 
 The **Internal** audience keeps other Google accounts out. Add your Workspace domains to the provider's [email domains](#email-domains) too, so wag.run turns them away as well. With **External** and no email domains, anyone with a Google account could sign in, and get an account if **Create accounts for new people** is on.
 
-This is a separate OAuth client from the one in [Connecting GitHub and Google](self-hosting.md#google), which lets workflows use Google APIs.
+This is a separate OAuth client from the one in [Connecting GitHub and Google](../05-self-hosting/01-self-hosting.md#google), which lets workflows use Google APIs.
 
 #### Other providers
 
@@ -223,32 +223,32 @@ Providers whose domains don't include the email are never offered. The email goe
 
 ## Email
 
-**Org settings → Email** sets the SMTP server wag.run sends through: for invitations, password reset links, email confirmations, approval and task emails, notification emails, and **Send email** nodes. Workspaces can add their own SMTP server for **Send email** nodes under [Credentials](workspaces.md#credentials).
+**Org settings → Email** sets the SMTP server wag.run sends through: for invitations, password reset links, email confirmations, approval and task emails, notification emails, and **Send email** nodes. Workspaces can add their own SMTP server for **Send email** nodes under [Credentials](01-workspaces.md#credentials).
 
 1. Turn on **Send through my SMTP server**.
 2. Enter the **Host**, **Port**, **Encryption** (**STARTTLS**, usually port 587, or **SSL/TLS**, usually port 465), **Username**, **Password**, **From address**, and **From name**.
 3. Click **Save settings**, then **Send test email**. The test goes to your own address, using the saved settings.
 
-When **Send through my SMTP server** is off, email uses the server's own mail configuration. On a fresh install, that writes email to the log instead of sending it. For a Docker install, you can also set email in `.env`; see [Self-hosting](self-hosting.md#settings).
+When **Send through my SMTP server** is off, email uses the server's own mail configuration. On a fresh install, that writes email to the log instead of sending it. For a Docker install, you can also set email in `.env`; see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings).
 
 ## Masking
 
-**Org settings → Masking** lists what runs mask in their logs, the API, and MCP, in every workspace. See [Secrets in logs](data-and-placeholders.md#secrets-in-logs) for how masking works.
+**Org settings → Masking** lists what runs mask in their logs, the API, and MCP, in every workspace. See [Secrets in logs](../02-building-workflows/04-data-and-placeholders.md#secrets-in-logs) for how masking works.
 
 - **Built-in rules**, collapsed until you open them, are on for every workspace and can't be removed. They come in two kinds:
     - **By name**, such as **Authorization**, `token`, and `*_secret`. The value of any key with one of these names is masked wherever it appears: in headers, bodies, queries, or forms. A name can be a false alarm, such as `next_page_token`, so a node can let one value through (below).
     - **By value**, such as a JWT, `Bearer …`, or a `ghp_` key. A value with that shape is masked whatever its key is called. A shape can be a false alarm too, such as an example token in documentation, so a node can let one value through (below).
 - **Your organization's names** are names to mask on top of the built-in ones, such as `X-Tenant-Key`, and work the same way. Type one and click **Add name**, or click × on one to remove it. Each change saves right away. A name uses letters, numbers, dashes, underscores, and dots. Matching ignores case, dashes, and underscores, and a `*` at the start or end stands for any prefix or suffix, as in `*_key`. Names only: patterns aren't supported.
 
-Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike, and the value then stays unmasked for the rest of that run. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
+Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](../02-building-workflows/01-editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike, and the value then stays unmasked for the rest of that run. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
 
 ## Available nodes
 
 **Org settings → Available nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, which workflows use it, and an **Enabled** switch. Hover the workflow count to see them and open one.
 
 - **Approved packages** ship with wag.run. Each one is disabled until you enable it. Approved so far: GitHub and Google, from [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes), each enabled on its own, and [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions; its own page documents them.
-- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
-- **In development** packages, marked with their own badge, are installed from a folder on the machine, which is how a package is worked on (see [Developing a package locally](development.md#developing-a-package-locally)). One that isn't approved is always enabled.
+- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
+- **In development** packages, marked with their own badge, are installed from a folder on the machine, which is how a package is worked on (see [Developing a package locally](../06-integrating-and-extending/03-custom-nodes.md#developing-a-package-locally)). One that isn't approved is always enabled.
 
 Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved, manually installed, or in development, and click a column heading to sort.
 
@@ -264,7 +264,7 @@ While a package is disabled:
 
 Disabling a package asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
 
-**Imported APIs**, below the packages, are APIs imported from an OpenAPI file. See [Importing APIs](importing-apis.md).
+**Imported APIs**, below the packages, are APIs imported from an OpenAPI file. See [Importing APIs](../06-integrating-and-extending/02-importing-apis.md).
 
 ## General settings
 
@@ -275,11 +275,11 @@ Disabling a package asks you to confirm first when workflows use it. Each change
 | **Organization name** | Your organization's name |
 | **Let people delete their own accounts** | When on, people can delete their own account from their profile settings. When off, the **Delete account** button is hidden and the action is refused. On by default. |
 | **Give new people their own workspace** | When on, someone who signs in for the first time without a workspace gets one named after their first name, such as "Ada's workspace", with them as its Admin. It happens once, at their first sign-in: someone who already has a workspace gets none, and someone later removed from every workspace doesn't get another. On by default. |
-| **Let people answer approvals and tasks from the email** | When on, the buttons in approval and task emails open a short form that works without signing in, for 7 days. Anyone who holds the email can answer as the person it was sent to, and sign-in rules such as two-factor authentication don't apply to those answers; each one is recorded in the audit log. When off, the email links to the request in the Inbox, which needs a sign-in, and buttons already sent stop working. On by default. See [Answering from the email](people.md#answering-from-the-email). |
+| **Let people answer approvals and tasks from the email** | When on, the buttons in approval and task emails open a short form that works without signing in, for 7 days. Anyone who holds the email can answer as the person it was sent to, and sign-in rules such as two-factor authentication don't apply to those answers; each one is recorded in the audit log. When off, the email links to the request in the Inbox, which needs a sign-in, and buttons already sent stop working. On by default. See [Answering from the email](../03-running-workflows/02-people.md#answering-from-the-email). |
 | **Default run log retention** | How many days run logs are kept, unless a workspace or workflow sets its own. 30 days by default. Turn on **Keep run logs forever** to never remove them. |
 | **Maximum chain depth** | How many runs deep a chain of workflows starting other workflows can go. A run past it is cancelled, which stops workflows that start each other in a loop. 10 by default. |
 | **Maximum runs per minute** | How many runs one workflow can start in a minute, unless the workflow sets its own limit. Runs past it are queued and start as the limit frees up, which slows down loops through other apps, such as a workflow that fires its own trigger. 60 by default. |
 
 ## Audit log
 
-**Workspace → Audit log** is also where organization admins read the whole organization's log. Open it from the **Audit log** link in **Org settings**, or pick **Org-wide** in the dropdown at the top of a workspace's audit log, to see every audited change across the organization, newest first: workflows, data store entries, secrets, and credentials in every workspace, secret reveals, workspace and membership changes, invitations, sign-ins, user changes, sign-in provider changes, and organization and email settings. Filter it by action. See [Audit log](workspaces.md#audit-log).
+Organization admins read the whole organization's log from the **Audit log** link in **Org settings**. See [Audit log](01-workspaces.md#audit-log).

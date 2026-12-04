@@ -4,7 +4,7 @@ You build workflows in the editor, which opens when you open a workflow from **W
 
 ## The layout
 
-- **Node palette** on the left, grouped into **Triggers**, **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Click a group to open it, and the back arrow to go up a level. Triggers on another app's events, and an [imported API's](importing-apis.md) triggers, are under **Triggers**, in a group named for the app, such as **Triggers › GitHub**. Node packages an admin has enabled on [Available nodes](administration.md#available-nodes) add groups of their own, and so does each imported API, named for the API. Searching lists every match with the group it's in.
+- **Node palette** on the left, grouped into **Triggers**, **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Click a group to open it, and the back arrow to go up a level. Triggers on another app's events, and an [imported API's](../06-integrating-and-extending/02-importing-apis.md) triggers, are under **Triggers**, in a group named for the app, such as **Triggers › GitHub**. Node packages an admin has enabled on [Available nodes](../04-administration/02-administration.md#available-nodes) add groups of their own, and so does each imported API, named for the API. Searching lists every match with the group it's in.
 - **Canvas** in the middle. Scroll or drag the background to move around, and use the minimap in the corner to jump to a part of a large workflow. You can hide the minimap.
 - **Settings panel** on the right. It shows the selected node's settings, or the workflow's settings when nothing is selected. Hide it with the panel button in the toolbar to make more room for the canvas.
 - **Toolbar** along the top, with undo and redo, **Runs**, **Versions**, **Export**, **Run** or **Test draft**, and **Publish**.
@@ -35,7 +35,7 @@ Select a node to see its settings in the settings panel. Its **Name**, what the 
 
 Below them, the panel lists anything that would stop the workflow from publishing, such as a placeholder that reads a variable the workflow doesn't declare. The rest is split into tabs. The panel keeps the tab you chose as you click from node to node, and a tab a node doesn't need isn't shown.
 
-- **Settings**: the node's own fields. Fields marked as accepting placeholders have an **Insert data** button for picking values from earlier nodes. See [Data and placeholders](data-and-placeholders.md). A trigger's fields are filled in before a run exists, so **Insert data** offers only the data store and secrets. A trigger that checks a list, such as one [from an imported API](importing-apis.md#triggers-from-list-actions), also has **Check now**, which shows what a check would find with the settings in the panel.
+- **Settings**: the node's own fields. Fields marked as accepting placeholders have an **Insert data** button for picking values from earlier nodes. See [Data and placeholders](04-data-and-placeholders.md). A trigger's fields are filled in before a run exists, so **Insert data** offers only the data store and secrets. A trigger that checks a list, such as one [from an imported API](../06-integrating-and-extending/02-importing-apis.md#triggers-from-list-actions), also has **Check now**, which shows what a check would find with the settings in the panel.
 - **Behavior**: what an action does when it fails or when several branches lead into it. Triggers don't have this tab.
   - **Retry on failure**, with **Retries** and **Backoff (s)**: how many times to try again if the node fails, and how long to wait before the first retry. Each retry waits twice as long as the one before.
   - **Add an "on error" output**: if the node still fails after its retries, the nodes connected to that output run instead of the run failing.
@@ -47,14 +47,14 @@ Changes save to the draft as you type.
 
 ### Masking
 
-Values a node receives or sends that are secret, such as tokens, cookies, and keys, are masked in run logs, the API, and MCP, while later steps in the run can still use them. See [Secrets in logs](data-and-placeholders.md#secrets-in-logs) for what's masked and why. The **Masking** tab adjusts it for one node, and its label counts the values masked the last time the node ran, as in **Masking · 2**:
+Values a node receives or sends that are secret, such as tokens, cookies, and keys, are masked in run logs, the API, and MCP, while later steps in the run can still use them. See [Secrets in logs](04-data-and-placeholders.md#secrets-in-logs) for what's masked and why. The **Masking** tab adjusts it for one node, and its label counts the values masked the last time the node ran, as in **Masking · 2**:
 
 - **Masked in the last run** lists each place in the node's output that was masked, with the reason: a built-in header or name, a name your organization added (also inside JSON text, such as a request body), **Always mask**, a value that looks like a secret, or a secret the run already knew. Places in a list show as `[*]`. For a trigger, the places are in the run's trigger data, as in `body.token`.
 - **Don't mask** beside a row adds its place to **Never mask**. The row stays until the node runs again. Rows from **Always mask** don't have it (remove the path from **Always mask** instead), and neither do secrets the run already knew.
 - **Always mask** takes places to mask whatever they hold, such as `body.data[*].license_key`. Join keys with dots, write `[*]` for every item of a list, and put a key with a dot in it in quotes, as in `body["a.b"]`.
 - **Never mask** takes places that look secret but aren't, by name, such as `body.next_page_token`, or by value, such as a sample `Bearer …` string in a workflow definition. The path names one place on this node, and what it lets through stays unmasked for the rest of that run: in later nodes' inputs and outputs, and in the items a loop goes through. To mask it on a later node, add its place there to **Always mask**. A workspace secret, a credential, or a value the run masked somewhere else is masked anyway.
 
-The paths are saved with the node, so they show in version history and in exports. Adding or removing one is recorded in the workspace's [audit log](workspaces.md#audit-log).
+The paths are saved with the node, so they show in version history and in exports. Adding or removing one is recorded in the workspace's [audit log](../04-administration/01-workspaces.md#audit-log).
 
 ## Selecting, copying, and deleting
 
@@ -83,7 +83,7 @@ Add one by right-clicking the canvas and choosing **Add sticky note**. Select it
 
 Every change you make goes into the workflow's **draft**. The toolbar shows when the draft was last saved, and **Unpublished draft** when it differs from the published version.
 
-The draft doesn't run on its own. Webhooks, forms, schedules, and **Run** always use the **published version**. To try a draft without publishing, use **Test draft** (see [Runs](runs.md#test-runs)).
+The draft doesn't run on its own. Webhooks, forms, schedules, and **Run** always use the **published version**. To try a draft without publishing, use **Test draft** (see [Runs](../03-running-workflows/01-runs.md#test-runs)).
 
 When you click **Publish**, the editor checks the workflow first. If something needs fixing, such as a required setting left empty or a condition without `{{ }}`, it lists the problems under **Fix these before publishing**. Otherwise the draft becomes a new numbered version, and new runs use it straight away. Runs already going stay on the version they started with.
 
@@ -113,7 +113,7 @@ Click an empty part of the canvas, or right-click it and choose **Workflow setti
 
 - **Enabled**: turn it off to stop the workflow from starting runs without deleting or unpublishing it. While it's off:
   - Its webhook answers `409`, its forms say they aren't accepting responses, and its schedules and triggers on other apps' events, such as GitHub's, start nothing. What they miss isn't run later when you turn it back on.
-  - The [API](api.md), the MCP server, and [Trigger other workflow](actions.md#trigger-other-workflow) can't start it.
+  - The [API](../06-integrating-and-extending/01-api.md), the MCP server, and [Trigger other workflow](03-actions.md#trigger-other-workflow) can't start it.
   - **Run** and **Test draft** in the editor still work, so you can fix it before turning it back on. Runs already going carry on.
 
   The **Workflows** list shows it as **Disabled**. Only people who can publish workflows can change it, and publishing doesn't change it.
@@ -123,13 +123,13 @@ Click an empty part of the canvas, or right-click it and choose **Workflow setti
   - **One at a time, skip new runs**: the new run is recorded as **Skipped** and doesn't start.
   - **One at a time, new run cancels the previous**: the running one is cancelled and the new one starts.
 - **Override log retention**: keep this workflow's run logs for a different number of days than the workspace default.
-- **Override run limit**: let this workflow start a different number of runs a minute than the organization default (60). See [Runs per minute](runs.md#runs-per-minute).
+- **Override run limit**: let this workflow start a different number of runs a minute than the organization default (60). See [Runs per minute](../03-running-workflows/01-runs.md#runs-per-minute).
 
 Click **Save settings** to apply them. These settings take effect immediately and aren't part of the draft. **Variables**, in the same panel, are the exception.
 
 ### Variables
 
-A workflow variable is a typed value that lasts for one run: a running total, a list you build up in a loop, a flag one branch sets and a later node checks. To keep a value for the next run, use the workspace's [data store](workspaces.md#data-store) instead.
+A workflow variable is a typed value that lasts for one run: a running total, a list you build up in a loop, a flag one branch sets and a later node checks. To keep a value for the next run, use the workspace's [data store](../04-administration/01-workspaces.md#data-store) instead.
 
 Under **Variables** in the workflow settings, click **Add variable** and give it:
 
@@ -137,7 +137,7 @@ Under **Variables** in the workflow settings, click **Add variable** and give it
 - A **Type**: String, Number, Boolean, Object, Array, or Date & time.
 - A **Starting value**, worked out once when a run starts. It can be plain, such as `0`, or use placeholders that read the trigger, the data store, or the run, such as `{{ trigger.values.customer }}` or `{{ store.cursor }}`. It can't read other variables, node outputs, or secrets. **Insert data** under the field lists what it can read, along with the helper functions. While you type a placeholder, a **Preview** under it shows what the variable would start as, already converted to its type, using the latest run's trigger input and the data store as it is now. If the starting value would stop a run from starting, the preview shows why. Left empty, or when it reads something that isn't there, the variable starts as empty text, 0, false, an empty object or array, or no date.
 
-Change a variable during a run with the [Update variable](actions.md#update-variable) node.
+Change a variable during a run with the [Update variable](03-actions.md#update-variable) node.
 
 Variables are **part of the draft**, unlike the settings above: adding, editing, or deleting one is saved with the draft, can be undone, and takes effect when you publish. A run uses the variables of the version it started with. A workflow can declare up to 50 variables, and each value can be up to 64 KB.
 
@@ -150,6 +150,8 @@ If a starting value can't be worked out when a run starts, for example because a
 Click **Export** in the toolbar, or **Export JSON** on the **Workflows** list, to download the workflow as a `.workflow.json` file. The file contains the nodes and connections. It contains no secret values: only the names of the secrets the workflow uses, and the IDs of its credentials.
 
 To bring a workflow in, click **Import** on the **Workflows** list and choose the file. It's created as a new workflow with an unpublished draft. Any secrets it refers to must exist in the workspace, under the same names, before it can run. Credentials only carry over when you import into the workspace the workflow came from; elsewhere, nodes that used one are left empty, so choose the setting again in each before publishing.
+
+A site can also offer a workflow for one-click install, such as an example on a web page. Choosing it opens an **Install** page on your install, after you sign in. If you can edit workflows in only one workspace, the workflow is installed there straight away. Otherwise, choose the workspace first. It arrives as an unpublished draft, the same as an import, and the editor asks whether to **Keep workflow** or **Cancel install**, which deletes it. The install link expires after an hour.
 
 ## Deleting a workflow
 

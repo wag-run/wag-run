@@ -37,7 +37,7 @@ yarn-error.log
 .DS_Store
 /.docs/
 
-# Local Composer packages, such as custom nodes (see docs/development.md).
+# Local Composer packages, such as custom nodes (see "Creating nodes" in docs/).
 /composer.local.json
 composer.lock
 /storage/packages

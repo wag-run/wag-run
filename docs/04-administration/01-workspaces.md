@@ -2,7 +2,7 @@
 
 A workspace holds a team's workflows and runs, the people who work on them, and the values and sign-in details those workflows share. Each workspace is separate: a workflow can only use the data store, secrets, and credentials of its own workspace, and can only start workflows in its own workspace.
 
-Switch workspaces with the menu at the top of the sidebar. If you're in more than one organization, the menu groups workspaces by organization, and opening one moves you into its organization. Organization admins create, rename, and delete workspaces. See [Organization administration](administration.md#workspaces).
+Switch workspaces with the menu at the top of the sidebar. If you're in more than one organization, the menu groups workspaces by organization, and opening one moves you into its organization. Organization admins create, rename, and delete workspaces. See [Organization administration](02-administration.md#workspaces).
 
 ## Overview
 
@@ -39,9 +39,9 @@ To change someone's role, pick a new one next to their name. To take away their 
 
 The data store keeps typed values for the whole workspace between runs. Use it for settings people type in, such as a base URL or a threshold, and for data workflows write, such as the time of the last fetch, tickets already handled, or a count of failures in a row.
 
-For a value that only matters during one run, such as a running total, use a [workflow variable](editor.md#variables) instead.
+For a value that only matters during one run, such as a running total, use a [workflow variable](../02-building-workflows/01-editor.md#variables) instead.
 
-Each value lives in an **entry** that you declare on the **Data store** page. Workflows read an entry with a placeholder and change it with the [Update data store](actions.md#update-data-store) node:
+Each value lives in an **entry** that you declare on the **Data store** page. Workflows read an entry with a placeholder and change it with the [Update data store](../02-building-workflows/03-actions.md#update-data-store) node:
 
 ```text
 {{ store.api_base_url }}/orders/{{ trigger.order_id }}
@@ -107,7 +107,7 @@ Read one in a placeholder as `{{ secrets.<key> }}`, for example in an HTTP call 
 Authorization: Bearer {{ secrets.billing_api_token }}
 ```
 
-Webhook triggers also use secrets for their [shared token or signing secret](triggers.md#verifying-requests).
+Webhook triggers also use secrets for their [shared token or signing secret](../02-building-workflows/02-triggers.md#verifying-requests).
 
 Admins add and edit secrets. When editing, leave the value empty to keep the current one. Viewers and Editors see only secret names, so they can tell which secrets a workflow uses. Admins can reveal a secret's value, and each reveal is recorded in the audit log.
 
@@ -125,13 +125,13 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 | **API token** | HTTP call, MCP tool call | **Header name** (defaults to `Authorization`), **Value prefix** (defaults to `Bearer`; leave it empty to send the token alone) and **Token** |
 | **AI provider** | LLM call | **Provider**, **API key** (not needed for a local Ollama server), and **Base URL** (optional, but needed for an OpenAI-compatible endpoint) |
 | **SMTP server** | Send email | **Host**, **Port**, **Encryption**, **Username**, **Password**, **From address**, and **From name**. Lets a workspace send email through its own server instead of the organization's. |
-| **Chat webhook** | Chat message | **Service** (Slack or Mattermost, Microsoft Teams, Discord, or Google Chat) and **Webhook URL**. See [Chat webhooks](chat-webhooks.md) for getting one from each app. |
+| **Chat webhook** | Chat message | **Service** (Slack or Mattermost, Microsoft Teams, Discord, or Google Chat) and **Webhook URL**. See [Chat webhooks](../02-building-workflows/03-actions.md#setting-up-a-chat-webhook) for getting one from each app. |
 | **S3-compatible storage** | Upload to S3 | **Access key ID**, **Secret access key**, **Region** (defaults to `us-east-1`; Cloudflare R2 uses `auto`), **Endpoint** (leave empty for Amazon S3), and **Address style**: **Virtual-hosted** (the default, usual for Amazon S3) or **Path-style** (usual for MinIO) |
-| **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](api.md#api-tokens) with the `workflows:read` scope |
+| **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope |
 | **OAuth 2.0** | HTTP call, MCP tool call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
 | **MCP server (OAuth)** | MCP tool call | **Server URL**, and optionally **Scopes**, **Client ID**, and **Client secret**. See [MCP servers](#mcp-servers). |
 
-Node packages on [Available nodes](administration.md#available-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
+Node packages on [Available nodes](02-administration.md#available-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
 
 The **Used by** column shows how many of the workspace's workflows use each credential, in their draft or their published version. Hover over the count to see which workflows, and click one to open it. A credential no workflow uses is marked **Unused**, which helps before deleting it.
 
@@ -150,11 +150,11 @@ Either way, you approve the connection at the provider, and wag.run describes th
 
 The connection acts as the account that approved it, so use an account with access to everything the workflows need, such as a bot account. wag.run refreshes the access token on its own when the provider gives it a refresh token, as Google does. An HTTP call that uses one of these settings sends its access token as a bearer token.
 
-For GitHub and Google, an administrator sets up the install's OAuth apps (see [Connecting GitHub and Google](self-hosting.md#connecting-github-and-google)), and their package's docs cover the rest. For an OAuth 2.0 setting, register an app with the provider using the **Callback URL** shown in the form. Its token URL follows the same [internal-address rules](#workspace-settings) as an HTTP call.
+For GitHub and Google, an administrator sets up the install's OAuth apps (see [Connecting GitHub and Google](../05-self-hosting/01-self-hosting.md#connecting-github-and-google)), and their package's docs cover the rest. For an OAuth 2.0 setting, register an app with the provider using the **Callback URL** shown in the form. Its token URL follows the same [internal-address rules](#workspace-settings) as an HTTP call.
 
 ### MCP servers
 
-An **MCP server (OAuth)** setting signs in to a remote MCP server for [MCP tool call](actions.md#mcp-tool-call) nodes, the way the MCP specification describes. Most servers need only the **Server URL**, such as `https://mcp.example.com/mcp`. When you save it, wag.run:
+An **MCP server (OAuth)** setting signs in to a remote MCP server for [MCP tool call](../02-building-workflows/03-actions.md#mcp-tool-call) nodes, the way the MCP specification describes. Most servers need only the **Server URL**, such as `https://mcp.example.com/mcp`. When you save it, wag.run:
 
 1. Asks the server where to sign in.
 2. Registers itself there as an app, unless the setting has a **Client ID**.
@@ -170,11 +170,11 @@ Servers that take an API key instead, sent as a header, use an **API token** set
 
 Admins can change these under **Settings**:
 
-- **Run log retention**: how long this workspace's run logs are kept. Turn on **Use a workspace-specific retention period** to set your own number of days. Otherwise, the organization default applies. A workflow can override this too. See [How long runs are kept](runs.md#how-long-runs-are-kept).
+- **Run log retention**: how long this workspace's run logs are kept. Turn on **Use a workspace-specific retention period** to set your own number of days. Otherwise, the organization default applies. A workflow can override this too. See [How long runs are kept](../03-running-workflows/01-runs.md#how-long-runs-are-kept).
 - **Internal-address allowlist**: by default, HTTP call nodes can't reach private, loopback, or link-local addresses, so a workflow can't be used to probe your internal network. List the internal hosts this workspace's workflows may call, one per line: a hostname, a wildcard such as `*.corp.internal`, an IP address, or a CIDR range such as `10.0.0.0/8`.
 
 ## Audit log
 
-**Audit log** lists changes to this workspace: workflows created, imported, published, rolled back, or deleted; paths added to or removed from a node's [masking](editor.md#masking); data store entries and items added, changed, or deleted by people; secrets and credentials created, changed, deleted, or revealed; members added, removed, or given a new role; invitations; and approvals and tasks answered from their email. Each entry shows who did it and when.
+**Audit log** lists changes to this workspace: workflows created, imported, published, rolled back, or deleted; paths added to or removed from a node's [masking](../02-building-workflows/01-editor.md#masking); data store entries and items added, changed, or deleted by people; secrets and credentials created, changed, deleted, or revealed; members added, removed, or given a new role; invitations; and approvals and tasks answered from their email. Each entry shows who did it and when.
 
 Admins can read it. The dropdown at the top switches between the workspaces whose log you can read, and the action filter narrows entries by type. Organization admins also see **Org-wide**: every entry in the organization, including those that belong to no workspace, such as sign-ins (with how each person signed in), users promoted or deactivated, single sign-on, organization settings, and deleted workspaces.

@@ -31,7 +31,7 @@ Each offered action is in the editor's palette, under the API's name. Its fields
 | A JSON body whose properties are plain values | A field for each property |
 | Any other body | One field for the whole body, as JSON or text |
 
-Fields take [placeholders](data-and-placeholders.md) like any other node's.
+Fields take [placeholders](../02-building-workflows/04-data-and-placeholders.md) like any other node's.
 
 Every imported node outputs `status`, `headers`, and `body`. When the file describes the successful response, the data picker offers its properties, such as `{{ nodes.get_ticket.output.body.subject }}`.
 
@@ -39,7 +39,7 @@ An answer with an error status fails the step. Only server errors, rate limits, 
 
 ## Triggers from list actions
 
-A GET action that returns a list, such as "List tickets", can be a trigger: **New item in List tickets** starts a run for each new ticket. It checks the list every few minutes, so it works with APIs that send no webhooks. For an API that does send them, use a [Webhook trigger](triggers.md#webhook) instead.
+A GET action that returns a list, such as "List tickets", can be a trigger: **New item in List tickets** starts a run for each new ticket. It checks the list every few minutes, so it works with APIs that send no webhooks. For an API that does send them, use a [Webhook trigger](../02-building-workflows/02-triggers.md#webhook) instead.
 
 The file describes requests, not events, so each trigger needs two settings, which an organization admin checks when importing:
 
@@ -63,9 +63,9 @@ In the editor the trigger is under **Triggers**, in a group named for the API, s
 | **Newest item is listed first** | On by default. Turn it off if the API lists the oldest item first, so runs still start oldest first. |
 | **Check every (minutes)** | How often to check. Defaults to 15. |
 
-Its fields are filled in at each check, before any run exists, so their placeholders can read only the [data store](data-and-placeholders.md) and secrets, such as `{{ store.region }}` or `{{ secrets.api_key }}`. A placeholder that reads anything else, such as `trigger` or `nodes`, stops the workflow from publishing.
+Its fields are filled in at each check, before any run exists, so their placeholders can read only the [data store](../02-building-workflows/04-data-and-placeholders.md) and secrets, such as `{{ store.region }}` or `{{ secrets.api_key }}`. A placeholder that reads anything else, such as `trigger` or `nodes`, stops the workflow from publishing.
 
-**Check now**, in the trigger's settings, sends the request with the settings in the panel, saved or not, and shows how many items it found and the newest three, as a run would receive them. It points out items without an ID. It starts no runs. When test runs of the draft start at this trigger, **Use as test sample** makes an item the sample data for [Test draft](runs.md#test-runs).
+**Check now**, in the trigger's settings, sends the request with the settings in the panel, saved or not, and shows how many items it found and the newest three, as a run would receive them. It points out items without an ID. It starts no runs. When test runs of the draft start at this trigger, **Use as test sample** makes an item the sample data for [Test draft](../03-running-workflows/01-runs.md#test-runs).
 
 What the run receives:
 
@@ -80,7 +80,7 @@ How it behaves:
 - Each later check starts one run per item it hasn't seen, oldest first.
 - When a placeholder in the address or query reads a different value, such as a data store entry pointed at another account, the next check is treated as a first check, so the items already in that list start nothing. A value only in a header, such as a token, doesn't count.
 - Only the first page of the list is read. If the API lists the oldest items first, set its sort parameter, if it has one, so the newest are on the first page; otherwise new items are never seen.
-- A check that finds more new items than the workflow's [runs per minute](runs.md#runs-per-minute) queues the extra runs, which start over the next minutes, oldest first.
+- A check that finds more new items than the workflow's [runs per minute](../03-running-workflows/01-runs.md#runs-per-minute) queues the extra runs, which start over the next minutes, oldest first.
 - A trigger that's no longer offered, or whose API was deleted, stops checking.
 
 ### Credentials
@@ -93,7 +93,7 @@ wag.run reads how the API signs in from the file and asks for a credential of th
 | HTTP Basic | An **HTTP Basic** credential |
 | OAuth 2.0 with an authorization code | An **OAuth 2.0** credential, with the authorization and token URLs from the API's docs |
 
-Add the credential under each workspace's [Credentials](workspaces.md#credentials). Any other way of signing in, such as an API key in the query string, isn't supported yet, and the nodes send no credentials.
+Add the credential under each workspace's [Credentials](../04-administration/01-workspaces.md#credentials). Any other way of signing in, such as an API key in the query string, isn't supported yet, and the nodes send no credentials.
 
 ## Changing an imported API
 

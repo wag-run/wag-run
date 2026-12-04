@@ -9,7 +9,7 @@ You need an account on a wag.run install and the **Editor** or **Admin** role in
 Open your wag.run address, enter your email, and choose **Continue**. Then sign in with your password, or with a sign-in provider button such as **Sign in with Okta** if your install has one set up. If you're in more than one organization, you first choose which to sign in to. **Not you?** takes you back to change the email.
 
 - **Invited by email?** Open the invitation link to create your account and join. If your install has a sign-in provider, you can also just sign in with it: that accepts the invitation too. If you weren't invited to a workspace, you get one of your own when you first sign in, unless your organization has turned that off. Invitations expire, so ask for a new one if yours no longer works.
-- **First person on a new install?** Register an account, and give your organization a name, or leave it blank to name it after you, such as "Ada's organization". The first account becomes the organization admin, gets a workspace named after it, such as "Ada's workspace", and its email address counts as confirmed. To set up an install, see [Self-hosting](self-hosting.md).
+- **First person on a new install?** Register an account, and give your organization a name, or leave it blank to name it after you, such as "Ada's organization". The first account becomes the organization admin, gets a workspace named after it, such as "Ada's workspace", and its email address counts as confirmed. To set up an install, see [Self-hosting](../05-self-hosting/01-self-hosting.md).
 
 Once you're in, open **Preferences** from the account menu at the bottom of the sidebar to turn on two-factor authentication. If your organization requires it, you're asked to set it up the first time you sign in with a password.
 
@@ -141,8 +141,67 @@ The run's status changes to **Waiting**. Open **Inbox** from the account menu, o
 
 Right-click a node or the canvas for the same actions.
 
+## Key concepts
+
+The ideas below come up on every page. For a quick definition of any term, see the [Glossary](../07-reference/01-glossary.md).
+
+### Organization
+
+The top level: one per wag.run install. Organization admins manage users, workspaces, sign-in options, email settings, and organization-wide defaults. Everyone else is a **Member**, and their access comes from the workspaces they belong to.
+
+### Workspace
+
+Where the work happens. Each workspace has its own workflows, runs, data store, secrets, credentials, and members. People are added to a workspace with one of four roles: **Admin**, **Editor**, **Viewer**, or **Guest**. See [Members and roles](../04-administration/01-workspaces.md#members-and-roles) for what each can do.
+
+Organization admins act as Admin in every workspace.
+
+Switch between workspaces with the workspace menu at the top of the sidebar.
+
+### Workflow
+
+A graph of connected nodes. It starts at a **trigger** and moves along the connections to **actions**. Some nodes have more than one output, such as **Conditional logic** (true and false) or **Approval** (approved and rejected), and only the connections from the output that was taken run. Connecting one output to several nodes runs them in parallel.
+
+Connections can't loop back on themselves. To repeat steps, use a **For loop** or a **While loop** node.
+
+### Draft and version
+
+Changes you make in the editor save automatically to a **draft**. The draft does nothing until you **publish** it, which creates a new numbered version. Webhooks, forms, schedules, and manual runs always use the published version. A run stays on the version it started with, even if you publish again while it is going.
+
+### Run
+
+One time a workflow runs, from its trigger to its last step. A run has a status: **Queued**, **Running**, **Waiting**, **Complete**, **Failed**, **Cancelled**, or **Skipped**. See [Statuses](../03-running-workflows/01-runs.md#statuses) for what each means.
+
+A **test run** works like a real run but uses the draft instead of the published version, so you can try changes before publishing.
+
+### Data and placeholders
+
+Every node can use data from the trigger and from the nodes before it. Fields that accept data show an **Insert data** picker, or you can type a placeholder yourself:
+
+```text
+Order {{ trigger.order_id }} shipped to {{ nodes.lookup.output.body.name }}
+```
+
+A placeholder can read the `trigger`, the outputs of earlier nodes, variables, the data store, secrets, and details of the run. See [What placeholders can read](../02-building-workflows/04-data-and-placeholders.md#what-placeholders-can-read) for the full list.
+
+Placeholders can also do arithmetic, comparisons, and simple transformations, such as `{{ upper(trigger.values.name) }}` or `{{ trigger.values.price * trigger.values.quantity }}`. A field that holds only one placeholder keeps the value's type, so `{{ nodes.fetch.output.body.items }}` stays a list instead of turning into text.
+
+A path to data that doesn't exist, such as the output of a branch that didn't run, reads as empty rather than failing the run.
+
+### People in the loop
+
+**Approval** and **Task** nodes pause a run and create a request for a named person. The request appears in their **Inbox** and arrives by email too, unless they've turned email off under **Preferences → Notifications**. When they respond, the run carries on. If nobody responds before the node's timeout (48 hours by default), the step fails.
+
+The **Inbox**, in the account menu at the bottom of the sidebar, is where everything for you lands, across all your workspaces: approvals and tasks, failed runs of workflows you own, and messages that workflows send you. A red dot on your avatar means something in it is unread.
+
+### The data store, secrets, and credentials
+
+A workspace keeps shared values its workflows use:
+
+- **Data store**: typed values that last between runs, such as a base URL people set or a counter workflows update. Any workflow can read an entry, and the Update data store node changes one. For a value that only matters during one run, a workflow declares its own **variables** in its settings.
+- **Secrets**: sensitive values, encrypted at rest and masked in run logs, while workflows still use the real values.
+- **Credentials**: reusable sign-in details for other systems, such as HTTP Basic, an API token, an AI provider key, an SMTP server, or a chat webhook, which nodes pick from a list.
+
 ## Next steps
 
-- Read the [overview](README.md) for the concepts behind workspaces, versions, runs, and placeholders.
-- Learn the rest of [the editor](editor.md), then browse the [triggers](triggers.md) and [actions](actions.md) you can build with.
+- Learn the rest of [the editor](../02-building-workflows/01-editor.md), then browse the [triggers](../02-building-workflows/02-triggers.md) and [actions](../02-building-workflows/03-actions.md) you can build with.
 - Open the demo workflows to see webhooks, forms, schedules, loops, tasks, variables, and error handling working together.

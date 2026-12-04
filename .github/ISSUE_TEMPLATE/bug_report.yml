@@ -7,7 +7,7 @@ body:
       value: |
         Thanks for taking the time to report this! A clear report with steps to reproduce is the fastest way to get it fixed.
 
-        Self-hosting? Settings, logs and upgrades are covered in the [self-hosting guide](https://github.com/wag-run/wag-run/blob/main/docs/self-hosting.md).
+        Self-hosting? Settings, logs and upgrades are covered in the [self-hosting guide](https://github.com/wag-run/wag-run/blob/main/docs/05-self-hosting/01-self-hosting.md).
 
   - type: checkboxes
     id: preflight

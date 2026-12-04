@@ -16,7 +16,7 @@ Match the testing effort to what changed in the exposed interface (public APIs, 
 Always run the affected tests before finishing, even when no new tests were needed.
 
 ## Consider README and docs updates for new features
-This is an open source project (AGPL-3.0). For new or changed user-facing features, consider whether `README.md` or any files within `docs/` need updating (for example `docs/actions.md` for a new node, `docs/triggers.md` for a new trigger, `docs/editor.md` for editor changes). If unsure, stop and ask the user before proceeding.
+This is an open source project (AGPL-3.0). For new or changed user-facing features, consider whether `README.md` or any files within `docs/` need updating (for example `docs/02-building-workflows/03-actions.md` for a new node, `02-triggers.md` in the same folder for a new trigger, `01-editor.md` for editor changes). If unsure, stop and ask the user before proceeding.
 
 ## Always use the Oxford comma
 Strictly enforce the Oxford (serial) comma in docs and in UI text strings: write "nodes, triggers, and credentials", never "nodes, triggers and credentials". Fix any list of three or more items that lacks it in text you touch.
