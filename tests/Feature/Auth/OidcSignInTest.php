@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Enums\OrgRole;
 use App\Enums\WorkspaceRole;
 use App\Models\AuditLog;
+use App\Models\Credential;
 use App\Models\Invitation;
 use App\Models\OidcDomain;
 use App\Models\OidcIdentity;
@@ -47,6 +48,11 @@ class OidcSignInTest extends TestCase
      */
     private array $userInfo = ['sub' => 'user-1', 'name' => 'From Userinfo'];
 
+    /**
+     * The refresh token the fake provider issues with the next sign-in, if any.
+     */
+    private ?string $refreshToken = null;
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -75,7 +81,7 @@ class OidcSignInTest extends TestCase
                 'token_endpoint' => self::ISSUER.'/token',
                 'userinfo_endpoint' => self::ISSUER.'/userinfo',
             ]),
-            self::ISSUER.'/token' => fn () => Http::response(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'token_type' => 'Bearer']),
+            self::ISSUER.'/token' => fn () => Http::response(array_filter(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'token_type' => 'Bearer', 'refresh_token' => $this->refreshToken])),
             self::ISSUER.'/userinfo' => fn () => Http::response($this->userInfo),
         ]);
     }
@@ -163,6 +169,19 @@ class OidcSignInTest extends TestCase
             && $request['code'] === 'code-xyz'
             && $request['code_verifier'] !== null
             && $request->hasHeader('Authorization'));
+    }
+
+    public function test_the_providers_refresh_token_is_kept_for_a_credential_that_exchanges_the_sign_in(): void
+    {
+        $workspace = Workspace::factory()->for($this->provider->organization)->create();
+        $user = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create(['email' => 'ada@example.com']);
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+        Credential::factory()->for($workspace)->create(['type' => 'oidc_exchange', 'config' => ['provider' => $this->provider->id]]);
+        $this->refreshToken = 'refresh-from-provider';
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertSame('refresh-from-provider', OidcIdentity::sole()->refresh_token);
     }
 
     public function test_a_verified_email_links_the_sign_in_to_the_existing_account(): void

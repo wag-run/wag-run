@@ -88,6 +88,24 @@ abstract class CredentialType
     }
 
     /**
+     * Whether a setting of this type can be one each person connects for
+     * themselves, so runs use the account of the person who started them.
+     */
+    public function supportsPerPerson(): bool
+    {
+        return false;
+    }
+
+    /**
+     * Whether a setting of this type always acts as the person who started
+     * the run, with nothing shared to fall back on.
+     */
+    public function alwaysPerPerson(): bool
+    {
+        return false;
+    }
+
+    /**
      * Config values the settings form doesn't edit, kept when someone saves
      * the setting, such as the tokens an OAuth connection got.
      *

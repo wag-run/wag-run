@@ -149,6 +149,11 @@ abstract class OAuthCredentialType extends CredentialType implements HttpAuthent
         return [];
     }
 
+    public function supportsPerPerson(): bool
+    {
+        return true;
+    }
+
     public function callbackUrl(): string
     {
         return route('integrations.oauth.callback', $this->key());

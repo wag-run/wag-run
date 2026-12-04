@@ -4,6 +4,7 @@ namespace App\Engine\Nodes\Actions;
 
 use App\Credentials\HttpAuthenticator;
 use App\Credentials\OAuthCredentialType;
+use App\Credentials\Types\OidcExchange;
 use App\Engine\Definitions\Field;
 use App\Engine\Definitions\Output;
 use App\Engine\Node;
@@ -81,7 +82,7 @@ class HttpRequest extends Node
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
             )),
             new Field('url', __('nodes.http_request.url'), Field::TEXT, required: true, templated: true),
-            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token']),
+            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token', 'oauth2', OidcExchange::KEY]),
             new Field('query', __('common.query_parameters'), Field::KEY_VALUE, templated: true),
             new Field('headers', __('common.headers'), Field::KEY_VALUE, templated: true),
             new Field('body_type', __('common.body'), Field::SELECT, default: 'none', options: [

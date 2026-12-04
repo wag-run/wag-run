@@ -9,6 +9,7 @@ use App\Credentials\Types\ChatWebhook;
 use App\Credentials\Types\GenericOAuth;
 use App\Credentials\Types\HttpBasic;
 use App\Credentials\Types\McpOAuth;
+use App\Credentials\Types\OidcExchange;
 use App\Credentials\Types\S3Storage;
 use App\Credentials\Types\Smtp;
 use App\Credentials\Types\WagRunApi;
@@ -54,6 +55,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new S3Storage);
             $registry->register(new GenericOAuth);
             $registry->register(new McpOAuth);
+            $registry->register(new OidcExchange);
             $registry->register(new WagRunApi);
 
             return $registry;

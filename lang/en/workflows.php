@@ -189,6 +189,7 @@ return [
         'valid_json' => 'Valid JSON',
         'add_a_trigger_to_start' => 'Add a trigger to start the workflow.',
         'add_one_under_credentials_first' => 'Add one under Credentials first.',
+        'each_persons_own_account' => ':name · each person\'s own account',
         'ask_an_admin_to_connect' => 'Ask a workspace admin to connect a :provider account.',
         'connect_another_provider_account' => 'Connect another :provider account',
         'connect_provider' => 'Connect :provider',

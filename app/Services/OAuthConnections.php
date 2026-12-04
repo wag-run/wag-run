@@ -6,6 +6,7 @@ use App\Credentials\OAuthCredentialType;
 use App\Engine\Graph\GraphNode;
 use App\Enums\WorkspacePermission;
 use App\Models\Credential;
+use App\Models\PersonalConnection;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -28,6 +29,10 @@ use Throwable;
  * field in the editor. A new account's setting is created only once the
  * provider approves, described by the account, such as "GitHub (octocat)",
  * and, from a node, filled into that node.
+ *
+ * A setting each person connects for themselves is connected the same way,
+ * from Preferences › Connections, by anyone in its workspace. Their tokens
+ * go on their own {@see PersonalConnection}, never on the setting.
  *
  * The session only holds the attempt: who started it, where, and the PKCE
  * verifier. Client secrets never leave the setting or the environment.
@@ -53,6 +58,25 @@ class OAuthConnections
         $type->prepareConnection($credential);
 
         return $this->start($type, $credential->workspace, $user, $credential->config, ['credential_id' => $credential->id]);
+    }
+
+    /**
+     * Start connecting a person's own account to a setting each person
+     * connects for themselves. On success their tokens are kept for them
+     * alone, and they go back to Preferences › Connections.
+     *
+     * @throws RuntimeException when the setting is not one people connect themselves
+     */
+    public function beginForPerson(Credential $credential, User $user): string
+    {
+        if (! $credential->per_person) {
+            throw new RuntimeException(__('connections.not_a_personal_setting', ['name' => $credential->description]));
+        }
+
+        $type = $this->typeOf($credential);
+        $type->prepareConnection($credential);
+
+        return $this->start($type, $credential->workspace, $user, $credential->config, ['credential_id' => $credential->id, 'personal' => true]);
     }
 
     /**
@@ -91,6 +115,10 @@ class OAuthConnections
             return route('dashboard');
         }
 
+        if ($pending['personal'] ?? false) {
+            return route('connections.edit');
+        }
+
         $workflow = isset($pending['workflow_id']) ? $workspace->workflows()->whereKey($pending['workflow_id'])->first() : null;
 
         return $workflow
@@ -115,12 +143,18 @@ class OAuthConnections
             throw new RuntimeException(__('oauth.connection_attempt_expired'));
         }
 
-        if (! $user->hasWorkspacePermission($workspace, WorkspacePermission::ManageCredentials)) {
+        $personal = (bool) ($pending['personal'] ?? false);
+
+        if ($personal ? $user->roleIn($workspace) === null : ! $user->hasWorkspacePermission($workspace, WorkspacePermission::ManageCredentials)) {
             throw new RuntimeException(__('oauth.not_allowed_to_connect'));
         }
 
         if (filled($request->query('error'))) {
             throw new RuntimeException(__('oauth.provider_declined', ['message' => (string) ($request->query('error_description') ?: $request->query('error'))]));
+        }
+
+        if ($personal) {
+            return $this->completeForPerson($workspace, $pending, $typeKey, $request, $user);
         }
 
         $credential = isset($pending['credential_id'])
@@ -164,6 +198,46 @@ class OAuthConnections
         if (isset($pending['workflow_id'])) {
             $this->fillIntoNode($workspace, $pending, $credential);
         }
+
+        return $credential;
+    }
+
+    /**
+     * Finish connecting a person's own account: swap the code for tokens
+     * and keep them on that person's connection to the setting.
+     *
+     * @param  array<string, mixed>  $pending
+     *
+     * @throws RuntimeException
+     */
+    protected function completeForPerson(Workspace $workspace, array $pending, string $typeKey, Request $request, User $user): Credential
+    {
+        $credential = $workspace->credentials()->whereKey($pending['credential_id'] ?? '')->first();
+
+        if (! $credential || $credential->type !== $typeKey || ! $credential->per_person) {
+            throw new RuntimeException(__('oauth.connection_attempt_expired'));
+        }
+
+        $type = $this->typeOf($credential);
+        $tokens = $this->requestTokens($credential, [
+            'grant_type' => 'authorization_code',
+            'code' => (string) $request->query('code', ''),
+            'redirect_uri' => $type->callbackUrl(),
+            'code_verifier' => $pending['verifier'],
+        ]);
+
+        try {
+            $account = $type->accountName($tokens['access_token']);
+        } catch (Throwable) {
+            $account = null;
+        }
+
+        PersonalConnection::query()->updateOrCreate(
+            ['credential_id' => $credential->id, 'user_id' => $user->id],
+            ['config' => [...$this->connection($tokens, null), 'account' => $account]],
+        );
+
+        Audit::record('credential.person_connected', $credential, $workspace, ['type' => $credential->type, 'account' => $account]);
 
         return $credential;
     }
@@ -248,6 +322,10 @@ class OAuthConnections
      */
     public function accessToken(Credential $credential): string
     {
+        if ($credential->person !== null) {
+            return (string) $this->freshen($credential, $credential->person)->config['access_token'];
+        }
+
         if (! OAuthCredentialType::isConnected($credential)) {
             throw new RuntimeException(__('oauth.not_connected', ['name' => $credential->description]));
         }
@@ -271,10 +349,44 @@ class OAuthConnections
         return (string) $credential->config['access_token'];
     }
 
+    /**
+     * A person's connection to a setting with a working access token,
+     * refreshed first when it has expired or is about to.
+     *
+     * @throws RuntimeException when the connection has no token or the refresh fails
+     */
+    public function freshen(Credential $credential, PersonalConnection $connection): PersonalConnection
+    {
+        if (blank($connection->config['access_token'] ?? null)) {
+            throw new RuntimeException(__('oauth.not_connected', ['name' => $credential->description]));
+        }
+
+        if ($this->expiringAt($connection->config['expires_at'] ?? null) && filled($connection->config['refresh_token'] ?? null)) {
+            Cache::lock('oauth-refresh:personal:'.$connection->id, 30)->block(15, function () use ($credential, $connection) {
+                $connection->refresh();
+
+                if ($this->expiringAt($connection->config['expires_at'] ?? null)) {
+                    $tokens = $this->requestTokens($credential, [
+                        'grant_type' => 'refresh_token',
+                        'refresh_token' => $connection->config['refresh_token'],
+                    ]);
+
+                    $connection->config = [...$connection->config, ...$this->connection($tokens, $connection->config['refresh_token'])];
+                    $connection->save();
+                }
+            });
+        }
+
+        return $connection;
+    }
+
     protected function expiring(Credential $credential): bool
     {
-        $expiresAt = $credential->config['expires_at'] ?? null;
+        return $this->expiringAt($credential->config['expires_at'] ?? null);
+    }
 
+    protected function expiringAt(mixed $expiresAt): bool
+    {
         return is_int($expiresAt) && $expiresAt - self::EXPIRY_MARGIN <= now()->getTimestamp();
     }
 

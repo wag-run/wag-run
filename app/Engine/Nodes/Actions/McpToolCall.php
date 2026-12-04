@@ -2,6 +2,7 @@
 
 namespace App\Engine\Nodes\Actions;
 
+use App\Credentials\Types\OidcExchange;
 use App\Engine\Definitions\Field;
 use App\Engine\Definitions\Output;
 use App\Engine\Node;
@@ -70,7 +71,7 @@ class McpToolCall extends Node
     {
         return [
             new Field('server_url', __('nodes.mcp_tool.server_url'), Field::TEXT, required: true, templated: true, description: __('nodes.mcp_tool.server_url_help')),
-            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['mcp_oauth', 'api_token', 'http_basic', 'oauth2']),
+            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['mcp_oauth', 'api_token', 'http_basic', 'oauth2', OidcExchange::KEY]),
             new Field('tool', __('nodes.mcp_tool.tool'), Field::MCP_TOOL, required: true),
             new Field('arguments', __('nodes.mcp_tool.arguments'), Field::JSON, templated: true, description: __('nodes.mcp_tool.arguments_help')),
             new Field('fail_on_tool_error', __('nodes.mcp_tool.fail_on_tool_error'), Field::BOOLEAN, default: true, description: __('nodes.mcp_tool.fail_on_tool_error_help')),

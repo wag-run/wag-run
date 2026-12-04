@@ -8,6 +8,7 @@
             <flux:navlist.item :href="route('appearance.edit')" wire:navigate>{{ __('common.appearance') }}</flux:navlist.item>
             <flux:navlist.item :href="route('notifications.edit')" wire:navigate>{{ __('settings.layout.notifications') }}</flux:navlist.item>
             <flux:navlist.item :href="route('api-tokens.edit')" wire:navigate>{{ __('settings.layout.api_tokens') }}</flux:navlist.item>
+            <flux:navlist.item :href="route('connections.edit')" wire:navigate>{{ __('connections.title') }}</flux:navlist.item>
         </flux:navlist>
     </div>
 

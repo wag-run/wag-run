@@ -459,6 +459,11 @@ new class extends Component {
         $credential = $credentialId === '' ? null : $this->workspace->credentials()->find($credentialId);
 
         try {
+            // A credential each person connects lists the tools the editor's own account can see.
+            if ($credential?->isPerPerson()) {
+                $credential = $credential->actingWith(app(\App\Services\PersonalConnections::class)->connection($credential, Auth::user()));
+            }
+
             $tools = $servers->tools($this->workspace, $url, $credential);
         } catch (\RuntimeException $e) {
             $this->mcpTools['error'] = $e->getMessage();
@@ -817,10 +822,13 @@ new class extends Component {
     #[Computed]
     public function choices(): array
     {
-        $credentials = $this->workspace->credentials()->orderBy('description')->get(['id', 'type', 'description']);
+        $credentials = $this->workspace->credentials()->orderBy('description')->get(['id', 'type', 'description', 'per_person']);
 
         return [
-            'credentials' => $credentials->mapWithKeys(fn ($credential) => [$credential->id => ['type' => $credential->type, 'label' => $credential->description]])->all(),
+            'credentials' => $credentials->mapWithKeys(fn ($credential) => [$credential->id => [
+                'type' => $credential->type,
+                'label' => $credential->isPerPerson() ? __('workflows.editor.each_persons_own_account', ['name' => $credential->description]) : $credential->description,
+            ]])->all(),
             'secrets' => $this->workspace->secrets()->orderBy('key')->pluck('key', 'key')->all(),
             'storeEntries' => FieldFacts::storeEntries($this->workspace),
             'workflows' => $this->workspace->workflows()->whereKeyNot($this->workflow->id)->orderBy('name')->pluck('name', 'id')->all(),

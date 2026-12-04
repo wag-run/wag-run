@@ -1,0 +1,70 @@
+<?php
+
+namespace App\Models;
+
+use Database\Factories\PersonalConnectionFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+
+/**
+ * One person's own connection to a credential that each person connects for
+ * themselves: the tokens the provider gave them, encrypted at rest. A run
+ * uses the connection of the person it acts as, and nobody else's.
+ *
+ * The config holds what an OAuth connection holds on a shared setting:
+ * access_token, refresh_token, expires_at (a Unix time), scopes and account.
+ *
+ * @property string $id a UUID
+ * @property string $credential_id
+ * @property string $user_id
+ * @property array<string, mixed> $config
+ * @property-read Credential $credential
+ * @property-read User $user
+ */
+#[Fillable(['credential_id', 'user_id', 'config'])]
+#[Hidden(['config'])]
+class PersonalConnection extends Model
+{
+    /** @use HasFactory<PersonalConnectionFactory> */
+    use HasFactory, HasUuids;
+
+    protected function casts(): array
+    {
+        return [
+            'config' => 'encrypted:array',
+        ];
+    }
+
+    /**
+     * The tokens in the config, for redaction.
+     *
+     * @return list<string>
+     */
+    public function secretValues(): array
+    {
+        return array_values(array_filter(
+            [$this->config['access_token'] ?? null, $this->config['refresh_token'] ?? null],
+            fn (mixed $value) => is_string($value) && $value !== '',
+        ));
+    }
+
+    /**
+     * @return BelongsTo<Credential, $this>
+     */
+    public function credential(): BelongsTo
+    {
+        return $this->belongsTo(Credential::class);
+    }
+
+    /**
+     * @return BelongsTo<User, $this>
+     */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
+}
