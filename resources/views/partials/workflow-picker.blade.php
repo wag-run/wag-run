@@ -1,8 +1,9 @@
 {{-- Data picker: inserts a reference to an earlier output or workspace value,
      or a call to a helper function, at the cursor of the sibling
      x-ref="input" field. Inside an existing {{ }} placeholder they go in
-     bare. $inRow: the button sits in a row of buttons, so it takes no space
-     above it. --}}
+     bare. A code editor beside it reads the items' data attributes to
+     suggest the same things as the person types. $inRow: the button sits
+     in a row of buttons, so it takes no space above it. --}}
 @php
     $wrap = fn (string $path): string => implode('', ['{', '{ ', $path, ' }', '}']);
 @endphp
@@ -15,6 +16,8 @@
                     <flux:menu.item
                         data-token="{{ $wrap($item['path']) }}"
                         data-path="{{ $item['path'] }}"
+                        data-label="{{ $item['label'] }}"
+                        data-type="{{ $item['type'] }}"
                         x-on:click="insertReference($el.dataset.path)"
                     >
                         <span class="truncate">{{ $item['label'] }}</span>
@@ -32,6 +35,8 @@
                         <flux:menu.item
                             class="max-w-80"
                             data-function="{{ $function['name'] }}"
+                            data-signature="{{ $function['signature'] }}"
+                            data-description="{{ $function['description'] }}"
                             data-takes-arguments="{{ str_ends_with($function['signature'], '()') ? 'false' : 'true' }}"
                             x-on:click="insertFunction($el.dataset.function, $el.dataset.takesArguments === 'true')"
                         >

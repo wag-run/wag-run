@@ -1,5 +1,5 @@
 {{-- What a field with placeholders would become, shown while it has focus.
-     Goes inside an x-data="wagInsert" or "wagJsonEditor" element, which
+     Goes inside an x-data="wagCode" element, which
      fills it in. Livewire leaves it alone, so updates do not reset it. --}}
 <div wire:ignore>
     <div x-ref="preview" x-show="focused && (preview || previewLoading)" style="display: none"

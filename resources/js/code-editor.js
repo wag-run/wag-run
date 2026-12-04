@@ -1,0 +1,478 @@
+/**
+ * The CodeMirror side of the code editors and viewers (partials/code-field,
+ * partials/json-viewer). It is a chunk of its own, loaded the first time a
+ * page shows one, so pages without code never pay for it.
+ *
+ * The editors are styled from resources/css/app.css (the wag-code classes),
+ * so they follow the app's colours and dark mode with no theme of their own.
+ * JSON is checked by the app (app.js), which knows about {{ }}
+ * placeholders, and reports what is wrong through setProblems().
+ */
+import { acceptCompletion, autocompletion, closeBrackets, closeBracketsKeymap, pickedCompletion } from '@codemirror/autocomplete';
+import { defaultKeymap, history, historyKeymap } from '@codemirror/commands';
+import { bracketMatching, foldGutter, foldKeymap, foldService, HighlightStyle, indentOnInput, indentUnit, StreamLanguage, syntaxHighlighting } from '@codemirror/language';
+import { setDiagnostics } from '@codemirror/lint';
+import { search, searchKeymap } from '@codemirror/search';
+import { Compartment, EditorState } from '@codemirror/state';
+import { Decoration, EditorView, keymap, lineNumbers, placeholder as placeholderText, ViewPlugin } from '@codemirror/view';
+import { tags } from '@lezer/highlight';
+import { closingBraces, expressionParts, placeholderRanges } from './placeholders';
+
+/**
+ * Reads on through a {{ }} placeholder to the "}}" that closes it, minding
+ * quotes and braces the way closingBraces() does. The placeholder may run
+ * over several lines.
+ */
+function readPlaceholder(stream, state) {
+    while (! stream.eol()) {
+        const char = stream.next();
+
+        if (state.quote !== null) {
+            if (char === '\\') {
+                stream.next();
+            } else if (char === state.quote) {
+                state.quote = null;
+            }
+        } else if (char === '"' || char === "'") {
+            state.quote = char;
+        } else if (char === '{') {
+            state.braces++;
+        } else if (char === '}') {
+            if (state.braces === 0 && stream.peek() === '}') {
+                stream.next();
+                state.placeholder = false;
+
+                return;
+            }
+
+            state.braces = Math.max(0, state.braces - 1);
+        }
+    }
+}
+
+/**
+ * JSON as the app's fields take it: with $templated, a {{ }} placeholder
+ * may stand for a value or sit inside a string. CodeMirror's own JSON
+ * grammar reads a placeholder as broken JSON and loses its place, so this
+ * one steps over them. It names each part for jsonClasses, and keeps the
+ * bracket depth so a new line indents itself.
+ */
+function jsonLanguage(templated) {
+    const opensPlaceholder = (stream, state) => {
+        if (! templated || ! stream.match('{{')) {
+            return false;
+        }
+
+        Object.assign(state, { placeholder: true, quote: null, braces: 0 });
+
+        return true;
+    };
+
+    return StreamLanguage.define({
+        name: templated ? 'json-template' : 'json',
+
+        startState: () => ({ depth: 0, string: null, placeholder: false, quote: null, braces: 0 }),
+
+        token(stream, state) {
+            if (state.placeholder) {
+                readPlaceholder(stream, state);
+
+                return null;
+            }
+
+            if (state.string !== null) {
+                if (opensPlaceholder(stream, state)) {
+                    return null;
+                }
+
+                while (! stream.eol() && ! (templated && stream.match('{{', false))) {
+                    const char = stream.next();
+
+                    if (char === '\\') {
+                        stream.next();
+                    } else if (char === '"') {
+                        const name = state.string;
+                        state.string = null;
+
+                        return name;
+                    }
+                }
+
+                return state.string;
+            }
+
+            if (stream.eatSpace() || opensPlaceholder(stream, state)) {
+                return null;
+            }
+
+            const char = stream.next();
+
+            if (char === '"') {
+                state.string = stream.match(/^(?:[^"\\]|\\.)*"\s*:/, false) ? 'propertyName' : 'string';
+
+                return state.string;
+            }
+
+            if (char === '{' || char === '[') {
+                state.depth++;
+
+                return char === '{' ? 'brace' : 'squareBracket';
+            }
+
+            if (char === '}' || char === ']') {
+                state.depth = Math.max(0, state.depth - 1);
+
+                return char === '}' ? 'brace' : 'squareBracket';
+            }
+
+            if (char === ',' || char === ':') {
+                return 'separator';
+            }
+
+            if (/[-\d]/.test(char)) {
+                stream.match(/^\d*(?:\.\d+)?(?:[eE][+-]?\d+)?/);
+
+                return 'number';
+            }
+
+            if (/[a-z]/.test(char)) {
+                stream.match(/^[a-z]*/);
+
+                return { true: 'bool', false: 'bool', null: 'null' }[stream.current()] ?? null;
+            }
+
+            return null;
+        },
+
+        indent(state, textAfter, context) {
+            if (state.string !== null || state.placeholder) {
+                return null;
+            }
+
+            return Math.max(0, state.depth - (/^\s*[}\]]/.test(textAfter) ? 1 : 0)) * context.unit;
+        },
+
+        languageData: {
+            closeBrackets: { brackets: ['[', '{', '"'] },
+            indentOnInput: /^\s*[}\]]$/,
+        },
+    });
+}
+
+/**
+ * Lets a line that ends by opening an object or array fold down to its
+ * closing bracket. Strings and placeholders are stepped over. A bracket
+ * that doesn't close within $reach characters doesn't fold, so a very long
+ * document stays quick.
+ */
+const foldsBrackets = foldService.of((state, lineStart, lineEnd) => {
+    const reach = 200000;
+    const line = state.doc.sliceString(lineStart, lineEnd);
+    const opens = /[{[]\s*$/.exec(line);
+
+    if (! opens || line.slice(0, opens.index).endsWith('{')) {
+        return null;
+    }
+
+    const from = lineStart + opens.index + 1;
+    const text = state.doc.sliceString(from, Math.min(state.doc.length, from + reach));
+    let depth = 0;
+
+    for (let i = 0; i < text.length; i++) {
+        const char = text[i];
+
+        if (char === '"') {
+            for (i++; i < text.length && text[i] !== '"'; i++) {
+                if (text[i] === '\\') {
+                    i++;
+                } else if (text[i] === '{' && text[i + 1] === '{' && closingBraces(text, i + 2) !== -1) {
+                    i = closingBraces(text, i + 2) + 1;
+                }
+            }
+        } else if (char === '{' && text[i + 1] === '{') {
+            const close = closingBraces(text, i + 2);
+
+            if (close === -1) {
+                return null;
+            }
+
+            i = close + 1;
+        } else if (char === '{' || char === '[') {
+            depth++;
+        } else if (char === '}' || char === ']') {
+            if (depth === 0) {
+                return state.doc.lineAt(from + i).number > state.doc.lineAt(from).number ? { from, to: from + i } : null;
+            }
+
+            depth--;
+        }
+    }
+
+    return null;
+});
+
+/**
+ * JSON's parts by class, so the stylesheet can set them apart by shade and
+ * weight: colour is kept for placeholders, as in the rest of the app.
+ */
+const jsonClasses = HighlightStyle.define([
+    { tag: tags.propertyName, class: 'wag-code-key' },
+    { tag: tags.string, class: 'wag-code-string' },
+    { tag: tags.number, class: 'wag-code-number' },
+    { tag: [tags.bool, tags.null], class: 'wag-code-word' },
+    { tag: [tags.separator, tags.squareBracket, tags.brace], class: 'wag-code-mark' },
+]);
+
+/**
+ * Marks each {{ }} placeholder, and the braces, function names and quoted
+ * text inside it, with the wag-x classes.
+ */
+function markPlaceholders(text) {
+    const marks = [];
+    const mark = (name, from, to) => marks.push(Decoration.mark({ class: name }).range(from, to));
+
+    for (const [start, end] of placeholderRanges(text).closed) {
+        mark('wag-x', start, end);
+        mark('wag-x-brace', start, start + 2);
+        mark('wag-x-brace', end - 2, end);
+
+        for (const part of expressionParts(text.slice(start + 2, end - 2))) {
+            mark(`wag-x-${part.kind}`, start + 2 + part.from, start + 2 + part.to);
+        }
+    }
+
+    return Decoration.set(marks, true);
+}
+
+const placeholderMarks = ViewPlugin.fromClass(class {
+    constructor(view) {
+        this.decorations = markPlaceholders(view.state.doc.toString());
+    }
+
+    update(update) {
+        if (update.docChanged) {
+            this.decorations = markPlaceholders(update.state.doc.toString());
+        }
+    }
+}, { decorations: (plugin) => plugin.decorations });
+
+/**
+ * Suggests data references and helper functions while the cursor is inside
+ * a placeholder. $read returns what to offer: { references: [{ path,
+ * label, type }], functions: [{ name, signature, description,
+ * takesArguments }] }. Picking one right after "{{" pads it with spaces,
+ * and closes the placeholder if nothing on the line does. A function that
+ * takes arguments leaves the cursor between its parentheses.
+ */
+function suggestions(read) {
+    const apply = (text, cursorBack = 0) => (view, completion, from, to) => {
+        const line = view.state.doc.lineAt(to);
+        const after = line.text.slice(to - line.from);
+        const lead = view.state.sliceDoc(Math.max(0, from - 2), from) === '{{' ? ' ' : '';
+        const trail = after.startsWith('}}') ? ' ' : (after.includes('}}') ? '' : ' }}');
+        const end = from + lead.length + text.length;
+
+        view.dispatch({
+            changes: { from, to, insert: lead + text + trail },
+            selection: { anchor: cursorBack > 0 ? end - cursorBack : end + (trail === ' }}' ? trail.length : 0) },
+            annotations: pickedCompletion.of(completion),
+            userEvent: 'input.complete',
+        });
+    };
+
+    return (context) => {
+        const before = context.state.sliceDoc(0, context.pos);
+        const open = before.lastIndexOf('{{');
+
+        if (open === -1 || before.indexOf('}}', open) !== -1) {
+            return null;
+        }
+
+        const typed = /[A-Za-z_][\w.]*$/.exec(before.slice(open + 2))?.[0] ?? '';
+
+        if (typed === '' && ! context.explicit && ! /(\{\{|[(,])\s*$/.test(before)) {
+            return null;
+        }
+
+        const offered = read();
+
+        return {
+            from: context.pos - typed.length,
+            validFor: /^[\w.]*$/,
+            options: [
+                ...offered.references.map((reference, index) => ({
+                    label: reference.path,
+                    detail: reference.type,
+                    info: reference.label || null,
+                    boost: Math.max(1, 99 - index),
+                    apply: apply(reference.path),
+                })),
+                ...offered.functions.map((helper, index) => ({
+                    label: helper.name,
+                    detail: helper.signature,
+                    info: helper.description || null,
+                    boost: Math.max(-99, -1 - index),
+                    apply: apply(`${helper.name}()`, helper.takesArguments ? 1 : 0),
+                })),
+            ],
+        };
+    };
+}
+
+/**
+ * What changes with the language: JSON is coloured, folds, numbers its
+ * lines and indents itself; text only closes the braces of a placeholder.
+ */
+function languageSupport(language, options) {
+    if (language !== 'json') {
+        return options.templated ? EditorState.languageData.of(() => [{ closeBrackets: { brackets: ['{'] } }]) : [];
+    }
+
+    return [
+        jsonLanguage(options.templated ?? false),
+        syntaxHighlighting(jsonClasses),
+        indentUnit.of('  '),
+        foldsBrackets,
+        options.readOnly ? [] : [lineNumbers(), bracketMatching(), indentOnInput()],
+        foldGutter(),
+    ];
+}
+
+/**
+ * Editors made in the same moment go into the page together. Each one put
+ * in on its own makes the browser lay the whole page out again, which is
+ * slow on a settings panel with a field per row; made off the page and
+ * added in one go, thirty cost about what one did.
+ */
+const waiting = [];
+
+function attach(host, view, handle) {
+    waiting.push([host, view, handle]);
+
+    if (waiting.length > 1) {
+        return;
+    }
+
+    setTimeout(() => {
+        for (const [host, view, handle] of waiting.splice(0)) {
+            if (! handle.destroyed && host.isConnected) {
+                host.append(view.dom);
+                host.dataset.ready = '';
+            }
+        }
+    }, 0);
+}
+
+/**
+ * An editor in $host, which is marked data-ready once the editor is in it.
+ * $options: value; language ('json' or 'text');
+ * templated (takes {{ }} placeholders); readOnly; single (one line, like an
+ * input); rows (the fewest lines shown) and maxHeight (pixels, after which
+ * it scrolls); label and placeholder; suggest (see suggestions());
+ * spellcheck; onChange (called when the text changes).
+ *
+ * Returns the handle the app works the editor through.
+ */
+export function create(host, options = {}) {
+    const language = new Compartment();
+    const single = options.single ?? false;
+    const readOnly = options.readOnly ?? false;
+
+    host.style.setProperty('--wag-code-rows', String(single ? 1 : (options.rows ?? 1)));
+    host.style.setProperty('--wag-code-max', `${options.maxHeight ?? 480}px`);
+
+    const view = new EditorView({
+        state: EditorState.create({
+            doc: options.value ?? '',
+            extensions: [
+                history(),
+                keymap.of([
+                    { key: 'Tab', run: acceptCompletion },
+                    ...closeBracketsKeymap,
+                    ...defaultKeymap,
+                    ...historyKeymap,
+                    ...(single ? [] : [...searchKeymap, ...foldKeymap]),
+                ]),
+                closeBrackets(),
+                EditorState.tabSize.of(2),
+                EditorView.contentAttributes.of({
+                    'aria-label': options.label ?? '',
+                    spellcheck: options.spellcheck ? 'true' : 'false',
+                    // A viewer can't be typed in, but it still takes focus, so it can be searched and scrolled by keyboard.
+                    ...(readOnly ? { tabindex: '0' } : {}),
+                }),
+                EditorView.updateListener.of((update) => update.docChanged && options.onChange?.()),
+                language.of(languageSupport(options.language, options)),
+                options.placeholder ? placeholderText(options.placeholder) : [],
+                readOnly ? [EditorState.readOnly.of(true), EditorView.editable.of(false)] : [],
+                single
+                    ? [
+                        EditorState.transactionFilter.of((transaction) => (transaction.newDoc.lines > 1 ? [] : transaction)),
+                        EditorView.clipboardInputFilter.of((text) => text.replace(/\s*[\r\n]+\s*/g, ' ')),
+                    ]
+                    : [EditorView.lineWrapping, search({ top: true })],
+                options.templated ? placeholderMarks : [],
+                options.suggest ? autocompletion({ override: [suggestions(options.suggest)], icons: false }) : [],
+            ],
+        }),
+    });
+
+    const handle = {
+        destroyed: false,
+
+        text: () => view.state.doc.toString(),
+
+        focus: () => view.focus(),
+
+        destroy() {
+            handle.destroyed = true;
+            view.destroy();
+        },
+
+        /**
+         * Replaces the text, or the part between two offsets, as one step
+         * undo can take back. The cursor lands after it.
+         */
+        replace(text, from = 0, to = view.state.doc.length) {
+            view.dispatch({ changes: { from, to, insert: text }, selection: { anchor: from + text.length }, scrollIntoView: view.hasFocus });
+        },
+
+        /**
+         * The selection, as offsets into the text.
+         */
+        selection() {
+            const range = view.state.selection.main;
+
+            return { start: range.from, end: range.to };
+        },
+
+        moveCursor(offset) {
+            view.dispatch({ selection: { anchor: offset } });
+        },
+
+        /**
+         * Underlines what is wrong with the text: [{ message, from, to }],
+         * as offsets into it. A problem with no place marks nothing.
+         */
+        setProblems(problems) {
+            const length = view.state.doc.length;
+
+            view.dispatch(setDiagnostics(view.state, problems.filter((problem) => problem.from !== null && length > 0).map((problem) => {
+                const from = Math.min(problem.from, length - 1);
+
+                return { from, to: Math.min(Math.max(problem.to ?? from + 1, from + 1), length), severity: 'error', message: problem.message };
+            })));
+        },
+
+        /**
+         * Switches between JSON and text.
+         */
+        setLanguage(name) {
+            view.dispatch({ effects: language.reconfigure(languageSupport(name, options)) });
+        },
+    };
+
+    attach(host, view, handle);
+
+    return handle;
+}

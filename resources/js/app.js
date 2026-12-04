@@ -1,5 +1,6 @@
 import AlpineFlow from '../../vendor/getartisanflow/wireflow/dist/alpineflow.bundle.esm.js';
 import './echo';
+import { insidePlaceholder, placeholderRanges } from './placeholders';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.plugin(AlpineFlow);
@@ -22,6 +23,24 @@ const insertsText = {
         return root?.matches('input, textarea') ? root : root?.querySelector('input, textarea');
     },
 
+    text() {
+        return this.field()?.value ?? '';
+    },
+
+    /**
+     * The selection, as offsets into the text.
+     */
+    caret() {
+        const field = this.field();
+        const end = field.value.length;
+
+        return { start: field.selectionStart ?? end, end: field.selectionEnd ?? end };
+    },
+
+    moveCaret(offset) {
+        this.field().setSelectionRange(offset, offset);
+    },
+
     insert(text, start = null, end = null) {
         const field = this.field();
 
@@ -29,32 +48,26 @@ const insertsText = {
             return;
         }
 
-        start ??= field.selectionStart ?? field.value.length;
-        end ??= field.selectionEnd ?? field.value.length;
+        const caret = this.caret();
 
         field.focus();
-        field.setSelectionRange(start, end);
+        field.setSelectionRange(start ?? caret.start, end ?? caret.end);
 
         if (document.execCommand?.('insertText', false, text)) {
             return;
         }
 
-        field.setRangeText(text, start, end, 'end');
+        field.setRangeText(text, start ?? caret.start, end ?? caret.end, 'end');
         field.dispatchEvent(new Event('input', { bubbles: true }));
     },
 
-    insideExpression(field) {
-        const before = field.value.slice(0, field.selectionStart ?? field.value.length);
-        const open = before.lastIndexOf('{{');
-
-        return open !== -1 && before.indexOf('}}', open) === -1;
+    insideExpression() {
+        return insidePlaceholder(this.text(), this.caret().start);
     },
 
     insertReference(path) {
-        const field = this.field();
-
-        if (field) {
-            this.insert(this.insideExpression(field) ? path : `{{ ${path} }}`);
+        if (this.field()) {
+            this.insert(this.insideExpression() ? path : `{{ ${path} }}`);
         }
     },
 
@@ -63,117 +76,28 @@ const insertsText = {
      * argument; otherwise the cursor lands between the parentheses.
      */
     insertFunction(name, takesArguments = true) {
-        const field = this.field();
-
-        if (! field) {
+        if (! this.field()) {
             return;
         }
 
-        const selected = field.value.slice(field.selectionStart, field.selectionEnd);
-        const inside = this.insideExpression(field);
+        const { start, end } = this.caret();
+        const selected = this.text().slice(start, end);
+        const inside = this.insideExpression();
         const call = `${name}(${selected})`;
 
         this.insert(inside ? call : `{{ ${call} }}`);
 
         if (takesArguments && selected === '') {
-            const cursor = field.selectionEnd - (inside ? 1 : 4);
-            field.setSelectionRange(cursor, cursor);
+            this.moveCaret(this.caret().end - (inside ? 1 : 4));
         }
     },
 };
 
-const escapeHtml = (text) => text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-
 /**
- * The position of the "}}" that closes a placeholder opened before $from,
- * minding quotes and braces the way the server does
- * (ExpressionTemplateEngine::closingBraces), or -1.
- */
-function closingBraces(text, from) {
-    let quote = null;
-    let depth = 0;
-
-    for (let i = from; i < text.length; i++) {
-        const char = text[i];
-
-        if (quote !== null) {
-            if (char === '\\') {
-                i++;
-            } else if (char === quote) {
-                quote = null;
-            }
-
-            continue;
-        }
-
-        if (char === '"' || char === "'") {
-            quote = char;
-        } else if (char === '{') {
-            depth++;
-        } else if (char === '}') {
-            if (depth === 0 && text[i + 1] === '}') {
-                return i;
-            }
-
-            depth = Math.max(0, depth - 1);
-        }
-    }
-
-    return -1;
-}
-
-/**
- * The inside of a placeholder as HTML: strings and function names get
- * their own colour.
- */
-function highlightExpression(expression) {
-    return expression.replace(
-        /("(?:\\.|[^"\\])*"?|'(?:\\.|[^'\\])*'?)|([A-Za-z_][A-Za-z0-9_]*)(?=\s*\()|([^"'A-Za-z_]+|[A-Za-z_][A-Za-z0-9_]*)/g,
-        (match, string, call, other) => {
-            if (string) {
-                return `<span class="wag-x-string">${escapeHtml(string)}</span>`;
-            }
-
-            if (call) {
-                return `<span class="wag-x-function">${escapeHtml(call)}</span>`;
-            }
-
-            return escapeHtml(other);
-        },
-    );
-}
-
-/**
- * Text with each {{ }} placeholder marked, as HTML. A placeholder that is
- * never closed is marked as a problem up to the end.
- */
-function highlightTemplate(text) {
-    let html = '';
-    let offset = 0;
-    let start;
-
-    while ((start = text.indexOf('{{', offset)) !== -1) {
-        html += escapeHtml(text.slice(offset, start));
-        const close = closingBraces(text, start + 2);
-
-        if (close === -1) {
-            return html + `<span class="wag-x-unclosed">${escapeHtml(text.slice(start))}</span>`;
-        }
-
-        html += `<span class="wag-x"><span class="wag-x-brace">{{</span>${highlightExpression(text.slice(start + 2, close))}<span class="wag-x-brace">}}</span></span>`;
-        offset = close + 2;
-    }
-
-    return html + escapeHtml(text.slice(offset));
-}
-
-/**
- * A field that takes placeholders: the text is drawn again, with the
- * placeholders coloured, in a layer (x-ref="highlight") laid exactly over
- * the field, whose own text turns transparent once the layer is ready. If
- * the field has a preview (x-ref="preview"), what it would become is
- * worked out on the server as the person types, while the field has focus.
- * previewWith names the Livewire method that works it out.
+ * A field that takes placeholders and has a preview (x-ref="preview"): what
+ * it would become is worked out on the server as the person types, while
+ * the field has focus. previewWith names the Livewire method that works it
+ * out.
  */
 const expressionField = {
     ...insertsText,
@@ -183,32 +107,11 @@ const expressionField = {
     previewRequest: 0,
     previewTimer: null,
 
-    setUpExpressionField() {
-        const field = this.field();
-        const layer = this.$refs.highlight;
-
-        if (! field || ! layer) {
-            return;
-        }
-
-        const refresh = () => this.drawHighlight(field, layer);
-        field.addEventListener('input', () => {
-            refresh();
-            this.schedulePreview(field);
-        });
-        field.addEventListener('scroll', () => this.followScroll(field, layer));
-        new ResizeObserver(() => this.placeHighlight(field, layer)).observe(field);
-        document.fonts?.ready.then(() => this.placeHighlight(field, layer));
-
-        const model = [...field.attributes].find((attribute) => attribute.name.startsWith('wire:model'))?.value;
-
-        if (model && this.$wire) {
-            this.$wire.$watch(model, () => this.$nextTick(() => {
-                refresh();
-                this.schedulePreview(field);
-            }));
-        }
-
+    /**
+     * The preview shows only while the field, or anything beside it in the
+     * root, has focus.
+     */
+    followFocus(field) {
         this.$root.addEventListener('focusin', () => {
             this.focused = true;
             this.schedulePreview(field);
@@ -216,64 +119,6 @@ const expressionField = {
         this.$root.addEventListener('focusout', (event) => {
             this.focused = this.$root.contains(event.relatedTarget);
         });
-
-        this.placeHighlight(field, layer);
-        layer.dataset.ready = '';
-    },
-
-    /**
-     * Where the field sits inside the root, in layout pixels. A modal scales
-     * as it opens, and everything measured on screen scales with it, so the
-     * distance on screen is divided by how much the root is scaled.
-     */
-    fieldOffset(field) {
-        const rootStyle = getComputedStyle(this.$root);
-        const rootBox = this.$root.getBoundingClientRect();
-        const fieldBox = field.getBoundingClientRect();
-        const scaleX = rootBox.width / parseFloat(rootStyle.width) || 1;
-        const scaleY = rootBox.height / parseFloat(rootStyle.height) || 1;
-
-        return {
-            top: (fieldBox.top - rootBox.top) / scaleY,
-            left: (fieldBox.left - rootBox.left) / scaleX,
-        };
-    },
-
-    placeHighlight(field, layer) {
-        const style = getComputedStyle(field);
-        const offset = this.fieldOffset(field);
-        const isInput = field.tagName === 'INPUT';
-        const borders = parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
-        const scrollbar = isInput ? 0 : Math.max(0, field.offsetWidth - field.clientWidth - borders);
-
-        for (const property of ['fontFamily', 'fontSize', 'fontWeight', 'fontStyle', 'letterSpacing', 'wordSpacing', 'textIndent', 'textTransform', 'tabSize',
-            'paddingTop', 'paddingLeft', 'paddingBottom', 'borderTopWidth', 'borderRightWidth', 'borderBottomWidth', 'borderLeftWidth', 'boxSizing', 'textAlign']) {
-            layer.style[property] = style[property];
-        }
-
-        Object.assign(layer.style, {
-            top: `${offset.top}px`,
-            left: `${offset.left}px`,
-            width: `${field.offsetWidth}px`,
-            height: `${field.offsetHeight}px`,
-            paddingRight: `${parseFloat(style.paddingRight) + scrollbar}px`,
-            whiteSpace: isInput ? 'pre' : 'pre-wrap',
-            overflowWrap: isInput ? 'normal' : 'break-word',
-            lineHeight: isInput ? `${field.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)}px` : style.lineHeight,
-        });
-
-        this.drawHighlight(field, layer);
-    },
-
-    drawHighlight(field, layer) {
-        const value = field.value;
-        layer.innerHTML = highlightTemplate(value) + (field.tagName === 'TEXTAREA' && value.endsWith('\n') ? ' ' : '');
-        this.followScroll(field, layer);
-    },
-
-    followScroll(field, layer) {
-        layer.scrollTop = field.scrollTop;
-        layer.scrollLeft = field.scrollLeft;
     },
 
     schedulePreview(field) {
@@ -373,24 +218,14 @@ document.addEventListener('alpine:init', () => {
     }));
 });
 
-document.addEventListener('alpine:init', () => {
-    window.Alpine.data('wagInsert', (previewWith = 'previewTemplate') => ({
-        ...expressionField,
-        previewWith,
-
-        init() {
-            this.$nextTick(() => this.setUpExpressionField());
-        },
-    }));
-});
-
 /**
  * Swaps each {{ }} placeholder in JSON text for a stand-in that parses: a
  * placeholder inside a string becomes plain text, one in place of a value
  * becomes a string. restore() puts the placeholders back into text made
- * from the masked JSON.
+ * from the masked JSON. With $sameLength, each stand-in is as long as its
+ * placeholder, so a place in the masked text is the same place in the text.
  */
-function maskPlaceholders(text) {
+function maskPlaceholders(text, sameLength = false) {
     const placeholders = [];
     let masked = '';
     let inString = false;
@@ -403,7 +238,14 @@ function maskPlaceholders(text) {
 
             if (close !== -1) {
                 const id = placeholders.push(text.slice(i, close + 2)) - 1;
-                masked += inString ? `__wagp${id}__` : `"__wagb${id}__"`;
+                const length = close + 2 - i;
+
+                if (sameLength) {
+                    masked += inString ? 'x'.repeat(length) : `"${'x'.repeat(length - 2)}"`;
+                } else {
+                    masked += inString ? `__wagp${id}__` : `"__wagb${id}__"`;
+                }
+
                 i = close + 1;
 
                 continue;
@@ -433,79 +275,368 @@ function maskPlaceholders(text) {
 }
 
 /**
- * A textarea for JSON (partials/json-editor): it checks the JSON as it
- * changes, keeps the line's indentation on Enter (one level more after an
- * opening bracket) and formats it on request. Formatting goes in as if
- * typed, so undo restores the text from before.
+ * Where in $text the browser's JSON error says the problem is, or null if
+ * it doesn't say: Chrome gives a position, Firefox a line and column, and
+ * Safari neither.
+ */
+function jsonErrorOffset(message, text) {
+    const last = Math.max(0, text.length - 1);
+    const position = /position (\d+)/.exec(message);
+
+    if (position) {
+        return Math.min(Number(position[1]), last);
+    }
+
+    const place = /line (\d+) column (\d+)/.exec(message);
+
+    if (place) {
+        const lines = text.split('\n').slice(0, Number(place[1]) - 1);
+
+        return Math.min(lines.reduce((offset, line) => offset + line.length + 1, 0) + Number(place[2]) - 1, last);
+    }
+
+    return /end of/i.test(message) ? last : null;
+}
+
+/**
+ * The editor's chunk (code-editor.js), fetched the first time an editor or
+ * viewer needs it. A failed fetch is tried again by the next one.
+ */
+let codeEditorChunk = null;
+
+function loadCodeEditor() {
+    codeEditorChunk ??= import('./code-editor').catch((error) => {
+        codeEditorChunk = null;
+
+        throw error;
+    });
+
+    return codeEditorChunk;
+}
+
+/**
+ * A field that becomes a code editor (partials/code-field): JSON or text,
+ * over one line or several, with {{ }} placeholders when it is templated.
+ * The input or textarea keeps the value for Livewire, and is the field
+ * itself until the editor has loaded, or if it never does. The editor
+ * colours placeholders, suggests data references and functions inside them,
+ * and underlines what is wrong.
+ *
+ * JSON is checked as it changes and formatted on request; a placeholder
+ * counts as a value, so a templated body can still be checked.
+ *
+ * The editor is kept out of Alpine's data on purpose: wrapped in a
+ * reactive proxy, it stops working.
  */
 document.addEventListener('alpine:init', () => {
-    window.Alpine.data('wagJsonEditor', () => ({
-        ...expressionField,
-        state: 'empty',
-        error: '',
+    window.Alpine.data('wagCode', (config = {}) => {
+        let editor = null;
+        let pulling = false;
+        let checking = null;
+        let stopWatching = null;
 
-        init() {
-            this.$nextTick(() => {
+        return {
+            ...expressionField,
+            previewWith: config.previewWith ?? 'previewTemplate',
+            language: config.language ?? 'text',
+            templated: config.templated ?? false,
+            state: 'empty',
+            error: '',
+
+            init() {
+                this.$nextTick(() => this.mount());
+            },
+
+            destroy() {
+                clearTimeout(checking);
+                typeof stopWatching === 'function' && stopWatching();
+                editor?.destroy();
+                editor = null;
+            },
+
+            async mount() {
+                const field = this.field();
+                const host = this.$refs.editor;
+                let code;
+
+                if (! field || ! host) {
+                    return;
+                }
+
+                field.addEventListener('input', () => this.changed());
+                this.followFocus(field);
                 this.check();
-                this.setUpExpressionField();
-            });
-        },
 
-        parse() {
-            const { masked, restore } = maskPlaceholders(this.field()?.value ?? '');
+                const model = [...field.attributes].find((attribute) => attribute.name.startsWith('wire:model'))?.value;
 
-            return { value: JSON.parse(masked), restore };
-        },
+                if (model && this.$wire) {
+                    stopWatching = this.$wire.$watch(model, () => this.$nextTick(() => this.pull()));
+                }
 
-        check() {
-            if ((this.field()?.value ?? '').trim() === '') {
-                this.state = 'empty';
+                try {
+                    code = await loadCodeEditor();
+                } catch {
+                    return;
+                }
 
-                return;
-            }
+                if (! this.$root.isConnected) {
+                    return;
+                }
 
-            try {
-                this.parse();
-                this.state = 'valid';
-            } catch (error) {
-                this.state = 'invalid';
-                this.error = error.message;
-            }
-        },
+                const single = field.tagName === 'INPUT';
 
-        format() {
-            const field = this.field();
+                editor = code.create(host, {
+                    value: field.value,
+                    language: this.language,
+                    templated: this.templated,
+                    single,
+                    readOnly: field.matches(':disabled'),
+                    rows: Number(field.getAttribute('rows')) || 4,
+                    label: config.label,
+                    placeholder: field.getAttribute('placeholder') ?? '',
+                    // Prose keeps the browser's spelling check; JSON and one-line values, such as URLs, don't want it.
+                    spellcheck: ! single && this.language !== 'json',
+                    suggest: this.templated ? () => this.suggestions() : null,
+                    onChange: () => this.push(),
+                });
+                this.$root.querySelector('[data-flux-label]')?.addEventListener('click', () => editor?.focus());
+                this.check();
+            },
 
-            try {
-                const { value, restore } = this.parse();
-                const formatted = restore(JSON.stringify(value, null, 2));
+            /**
+             * The editor's text goes to the field as if typed there, so
+             * Livewire sends it the way wire:model says.
+             */
+            push() {
+                const field = this.field();
 
-                if (formatted !== field.value) {
-                    this.insert(formatted, 0, field.value.length);
+                if (pulling || ! field || field.value === editor.text()) {
+                    return;
+                }
+
+                field.value = editor.text();
+                field.dispatchEvent(new Event('input', { bubbles: true }));
+            },
+
+            /**
+             * The server changed the value: the editor takes it.
+             */
+            pull() {
+                const field = this.field();
+
+                if (editor && field && field.value !== editor.text()) {
+                    pulling = true;
+                    editor.replace(field.value);
+                    pulling = false;
+                }
+
+                this.changed();
+            },
+
+            changed() {
+                clearTimeout(checking);
+                checking = setTimeout(() => this.check(), 200);
+                this.schedulePreview(this.field());
+            },
+
+            setLanguage(language) {
+                if (this.language === language) {
+                    return;
+                }
+
+                this.language = language;
+                editor?.setLanguage(language);
+                this.check();
+            },
+
+            text() {
+                return editor ? editor.text() : (this.field()?.value ?? '');
+            },
+
+            caret() {
+                return editor ? editor.selection() : insertsText.caret.call(this);
+            },
+
+            moveCaret(offset) {
+                return editor ? editor.moveCursor(offset) : insertsText.moveCaret.call(this, offset);
+            },
+
+            insert(text, start = null, end = null) {
+                if (! editor) {
+                    return insertsText.insert.call(this, text, start, end);
+                }
+
+                const caret = editor.selection();
+
+                editor.replace(text, start ?? caret.start, end ?? caret.end);
+                editor.focus();
+            },
+
+            /**
+             * What the data picker beside the field offers, for the editor
+             * to suggest as the person types inside a placeholder.
+             */
+            suggestions() {
+                return {
+                    references: [...this.$root.querySelectorAll('[data-path]')].map((item) => ({
+                        path: item.dataset.path,
+                        label: item.dataset.label ?? '',
+                        type: item.dataset.type ?? '',
+                    })),
+                    functions: [...this.$root.querySelectorAll('[data-function]')].map((item) => ({
+                        name: item.dataset.function,
+                        signature: item.dataset.signature ?? '',
+                        description: item.dataset.description ?? '',
+                        takesArguments: item.dataset.takesArguments === 'true',
+                    })),
+                };
+            },
+
+            parse(sameLength = false) {
+                const text = this.text();
+                const { masked, restore } = this.templated ? maskPlaceholders(text, sameLength) : { masked: text, restore: (json) => json };
+
+                return { value: JSON.parse(masked), restore };
+            },
+
+            /**
+             * Works out what is wrong with the text, a placeholder that
+             * never closes or JSON that doesn't parse, and has the editor
+             * underline it.
+             */
+            check() {
+                const text = this.text();
+                const problems = [];
+
+                if (this.templated) {
+                    const { unclosed } = placeholderRanges(text);
+
+                    if (unclosed !== null) {
+                        problems.push({ message: this.$root.dataset.unclosed ?? '', from: unclosed, to: text.length });
+                    }
+                }
+
+                if (this.language !== 'json' || text.trim() === '') {
+                    this.state = 'empty';
+                } else {
+                    try {
+                        this.parse(true);
+                        this.state = 'valid';
+                    } catch (error) {
+                        this.state = 'invalid';
+                        this.error = error.message;
+                        problems.push({ message: error.message, from: jsonErrorOffset(error.message, text) });
+                    }
+                }
+
+                editor?.setProblems(problems);
+            },
+
+            /**
+             * Formatting goes in as if typed, so undo restores the text
+             * from before.
+             */
+            format() {
+                const text = this.text();
+
+                try {
+                    const { value, restore } = this.parse();
+                    const formatted = restore(JSON.stringify(value, null, 2));
+
+                    if (formatted !== text) {
+                        this.insert(formatted, 0, text.length);
+                    }
+                } catch {
+                    // check() says what is wrong.
                 }
 
                 this.check();
-            } catch (error) {
-                this.state = 'invalid';
-                this.error = error.message;
-            }
-        },
+            },
 
-        newLine(event) {
-            const field = this.field();
+            /**
+             * Until the editor has loaded, Enter in the JSON textarea keeps
+             * the line's indentation, one level more after an opening
+             * bracket.
+             */
+            newLine(event) {
+                const field = this.field();
 
-            if (event.target !== field || event.shiftKey || event.isComposing) {
-                return;
-            }
+                if (editor || this.language !== 'json' || event.target !== field || event.shiftKey || event.isComposing) {
+                    return;
+                }
 
-            const before = field.value.slice(0, field.selectionStart);
-            const indent = before.slice(before.lastIndexOf('\n') + 1).match(/^\s*/)[0];
-            const opens = /[[{]\s*$/.test(before);
+                const before = field.value.slice(0, field.selectionStart);
+                const indent = before.slice(before.lastIndexOf('\n') + 1).match(/^\s*/)[0];
+                const opens = /[[{]\s*$/.test(before);
 
-            event.preventDefault();
-            this.insert('\n' + indent + (opens ? '  ' : ''));
-        },
-    }));
+                event.preventDefault();
+                this.insert('\n' + indent + (opens ? '  ' : ''));
+            },
+        };
+    });
+});
+
+/**
+ * JSON to read (partials/json-viewer): the pre becomes a read-only editor
+ * the first time it scrolls into view, so it folds and can be searched. The
+ * pre stays the source: when Livewire changes its text, the editor follows.
+ */
+document.addEventListener('alpine:init', () => {
+    window.Alpine.data('wagCodeViewer', (config = {}) => {
+        let editor = null;
+        let seen = null;
+        let changes = null;
+
+        return {
+            init() {
+                seen = new IntersectionObserver((entries) => {
+                    if (entries.some((entry) => entry.isIntersecting)) {
+                        seen.disconnect();
+                        this.mount();
+                    }
+                });
+                seen.observe(this.$root);
+            },
+
+            destroy() {
+                seen?.disconnect();
+                changes?.disconnect();
+                editor?.destroy();
+                editor = null;
+            },
+
+            async mount() {
+                const source = this.$refs.source;
+                const host = this.$refs.editor;
+                let code;
+
+                try {
+                    code = await loadCodeEditor();
+                } catch {
+                    return;
+                }
+
+                if (! this.$root.isConnected || ! source || ! host) {
+                    return;
+                }
+
+                editor = code.create(host, {
+                    value: source.textContent,
+                    language: 'json',
+                    readOnly: true,
+                    maxHeight: config.maxHeight ?? 320,
+                    label: config.label,
+                });
+
+                changes = new MutationObserver(() => {
+                    if (source.textContent !== editor.text()) {
+                        editor.replace(source.textContent);
+                    }
+                });
+                changes.observe(source, { childList: true, characterData: true, subtree: true });
+            },
+        };
+    });
 });
 
 /**
@@ -549,7 +680,7 @@ document.addEventListener('alpine:init', () => {
         },
 
         isTyping(target) {
-            return target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"])') !== null;
+            return target?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor') !== null;
         },
 
         onKeydown(event) {
