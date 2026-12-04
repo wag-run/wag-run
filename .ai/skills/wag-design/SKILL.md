@@ -93,6 +93,7 @@ If a new state doesn't fit a row above, use grey and ask before adding a colour.
 - **Flux first.** Buttons, inputs, selects, menus, modals, tables, badges and callouts come from Flux. Read the `fluxui-development` skill before reaching for raw HTML.
 - **Before adding a component**, look for one that already does the job: a Flux component, an `x-` component in `resources/views/components`, a partial in `resources/views/partials` or a `wag-` class in `resources/css/app.css`. Compose or extend it instead. Add a new one only when nothing existing can do the job without contortion, and say why in the change. When one is truly needed, build it from Flux parts and the existing colours, type and spacing, so it looks like it was always there.
 - **Page headings** use `x-page-heading`, with actions in its `actions` slot.
+- **Tabs** that switch between panels on one page are `x-tabs`, with an `x-tabs.panel` per tab: a grey track with a white marker that slides to the selected tab. Sections that are pages of their own, with their own URLs, are a `flux:navbar` instead, as on **Org settings**.
 - **Lists of records** are `flux:table`. An empty table shows one centred row in `zinc-500`, such as "No workflows yet."
 - **Confirmation** goes through the app's one dialog, `$confirm({ title, message, confirm, danger })` from Alpine. Never the browser's `confirm()`.
 - **Modals** are `flux:modal` at `md:w-md`, `md:w-lg` or `md:w-xl`, with a `flux:heading size="lg"` title and actions bottom-right: ghost Cancel, then the primary (or danger) action.
