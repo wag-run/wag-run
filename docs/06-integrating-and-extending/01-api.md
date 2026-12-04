@@ -9,7 +9,7 @@ Both act as you. They can only do what your role allows in each workspace: a Vie
 
 ## Connecting an AI assistant
 
-The MCP server is on unless the install's administrator turned it off with `MCP_SERVER_ENABLED=false` (see [Self-hosting](self-hosting.md#settings)). When it's off, **Preferences → API tokens** doesn't show its URL.
+The MCP server is on unless the install's administrator turned it off with `MCP_SERVER_ENABLED=false` (see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings)). When it's off, **Preferences → API tokens** doesn't show its URL.
 
 1. Open **Preferences → API tokens** and copy the **MCP server URL**. It's your install's address followed by `/mcp`, such as `https://wag.example.com/mcp`.
 2. In the assistant, add it as a custom connector or remote MCP server.
@@ -39,11 +39,11 @@ The assistant gets these tools:
 An assistant can build a workflow for you: it reads the node catalog, creates the workflow from a [definition](#workflow-definitions), changes its draft until it's right, and tests it. You need the **Editor** or **Admin** role in the workspace.
 
 - **It brings its own guide.** The server provides a skill, `wag-run-workflow-builder`, that an assistant supporting [skills over MCP](https://modelcontextprotocol.io/extensions/skills/overview) picks up when it connects. It has the assistant ask about your process, write it out as plain steps for you to correct, plan for what can go wrong, and then build and test. It comes with 21 example workflows to start from. Other assistants can read it as a resource.
-- **It can't publish.** `create-workflow` and `update-draft` only save a draft. Open the workflow in the [editor](editor.md) and choose **Publish** when you're happy with it.
+- **It can't publish.** `create-workflow` and `update-draft` only save a draft. Open the workflow in the [editor](../02-building-workflows/01-editor.md) and choose **Publish** when you're happy with it.
 - **It tells you what's wrong.** Both tools answer with the draft's `problems`: what would stop it from being published or tested, the same list the editor shows.
 - **It won't overwrite your edits.** `update-draft` takes the `draft_revision` the assistant last read. If you changed the draft in the editor since then, nothing is saved, and the assistant has to get the workflow again.
 - **A test run is real.** `test-draft` works like **Test draft** in the editor: it sends the emails and messages and calls the other systems, and its approvals and tasks land in people's inboxes. The assistant is told to say what a test will do and ask you first. It needs the `runs:write` scope when the assistant uses an API token.
-- **Authentication settings stay in their workspace.** A definition that names an authentication setting from another workspace has that setting left empty, as with an [import](editor.md#export-and-import).
+- **Authentication settings stay in their workspace.** A definition that names an authentication setting from another workspace has that setting left empty, as with an [import](../02-building-workflows/01-editor.md#export-and-import).
 
 An assistant that can't connect through OAuth can use an [API token](#api-tokens) instead, sent as a bearer token. It's limited to the token's scopes.
 
@@ -79,12 +79,12 @@ Every path below starts with `/api/v1`. A workspace is named by its slug, the pa
 | `GET /workspaces/{workspace}/workflows/{id}` | Show a workflow, its inputs, and its definition | `workflows:read` |
 | `POST /workspaces/{workspace}/workflows/{id}/runs` | Start a run | `runs:write` |
 | `GET /workspaces/{workspace}/runs` | List runs, newest first | `runs:read` |
-| `GET /workspaces/{workspace}/runs/{id}` | Show a run, its steps, and its `variables`: the current value of each [workflow variable](editor.md#variables), by name | `runs:read` |
+| `GET /workspaces/{workspace}/runs/{id}` | Show a run, its steps, and its `variables`: the current value of each [workflow variable](../02-building-workflows/01-editor.md#variables), by name | `runs:read` |
 | `POST /workspaces/{workspace}/runs/{id}/cancel` | Cancel a run that's queued or in progress | `runs:write` |
 
 ### Workflow definitions
 
-A workflow's `definition` is its draft: its nodes, connections, variables, and settings, in the format workflows [export and import](editor.md#export-and-import) in. It never holds secret or credential values. Showing one workflow always includes it. Listing workflows leaves it out unless you add `?include=definition`:
+A workflow's `definition` is its draft: its nodes, connections, variables, and settings, in the format workflows [export and import](../02-building-workflows/01-editor.md#export-and-import) in. It never holds secret or credential values. Showing one workflow always includes it. Listing workflows leaves it out unless you add `?include=definition`:
 
 ```bash
 curl "https://wag.example.com/api/v1/workspaces/ops/workflows?include=definition" \
@@ -93,11 +93,11 @@ curl "https://wag.example.com/api/v1/workspaces/ops/workflows?include=definition
 
 A workflow's `draft_revision` goes up by one each time its draft changes.
 
-A workflow can call these endpoints itself with the [wag.run nodes](actions.md#wagrun), such as to back every workflow up.
+A workflow can call these endpoints itself with the [wag.run nodes](../02-building-workflows/03-actions.md#wagrun), such as to back every workflow up.
 
 ### Starting a run
 
-A run starts from the workflow's [Manual trigger](triggers.md#manual), which lists the inputs it takes. They're also in the workflow's `inputs`. Send their values under `input`:
+A run starts from the workflow's [Manual trigger](../02-building-workflows/02-triggers.md#manual), which lists the inputs it takes. They're also in the workflow's `inputs`. Send their values under `input`:
 
 ```bash
 curl -X POST https://wag.example.com/api/v1/workspaces/ops/workflows/$WORKFLOW_ID/runs \
@@ -106,15 +106,15 @@ curl -X POST https://wag.example.com/api/v1/workspaces/ops/workflows/$WORKFLOW_I
   -d '{"input": {"order_id": 991}}'
 ```
 
-The answer is `201` with the new run. A workflow without a Manual trigger starts at its first trigger with no input. A workflow whose `enabled` is `false` has been [turned off](editor.md#workflow-settings) and can't be started over the API. The run shows **API** as its trigger, and you as the person who started it.
+The answer is `201` with the new run. A workflow without a Manual trigger starts at its first trigger with no input. A workflow whose `enabled` is `false` has been [turned off](../02-building-workflows/01-editor.md#workflow-settings) and can't be started over the API. The run shows **API** as its trigger, and you as the person who started it.
 
-The request returns as soon as the run starts. To follow it, get the run until its `status` is `complete`, `failed`, `cancelled`, or `skipped`. A run that waits for an approval can stay `waiting` for a long time, and a run past the workflow's [runs per minute](runs.md#runs-per-minute) starts as `queued`.
+The request returns as soon as the run starts. To follow it, get the run until its `status` is `complete`, `failed`, `cancelled`, or `skipped`. A run that waits for an approval can stay `waiting` for a long time, and a run past the workflow's [runs per minute](../03-running-workflows/01-runs.md#runs-per-minute) starts as `queued`.
 
 ### Loops in a run's steps
 
-A step that ran inside a [For loop](actions.md#for-loop) has an `iteration`, such as `L12.0`: the first iteration of the loop whose step `id` is 12. A step in a loop inside that one has `L12.0/L15.3`. A step outside every loop has `null`.
+A step that ran inside a [For loop](../02-building-workflows/03-actions.md#for-loop) has an `iteration`, such as `L12.0`: the first iteration of the loop whose step `id` is 12. A step in a loop inside that one has `L12.0/L15.3`. A step outside every loop has `null`.
 
-The loop's own step has only `count` in its `output`: how many iterations the [For loop](actions.md#for-loop) or [While loop](actions.md#while-loop) ran. What each iteration produced is in that iteration's steps, so the list holds every output once. To read a loop's results, group the steps by `iteration`.
+The loop's own step has only `count` in its `output`: how many iterations the [For loop](../02-building-workflows/03-actions.md#for-loop) or [While loop](../02-building-workflows/03-actions.md#while-loop) ran. What each iteration produced is in that iteration's steps, so the list holds every output once. To read a loop's results, group the steps by `iteration`.
 
 A run that ends with a loop still has the loop's `results` in the run's own `output`.
 

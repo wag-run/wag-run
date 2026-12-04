@@ -6,7 +6,7 @@ A run is one time a workflow runs, from its trigger to the last step. wag.run re
 
 Runs start when a workflow's trigger fires: a webhook call, a schedule, a form submission, another workflow, or someone clicking **Run**. Every run uses the workflow's **published** version and stays on that version until it finishes, even if a newer one is published while it's going.
 
-To run a workflow by hand, it needs a [Manual trigger](triggers.md#manual). Click **Run** in the editor, or **Run manually** on the **Workflows** list, fill in the inputs, and click **Start run**. You need the **Editor** or **Admin** role.
+To run a workflow by hand, it needs a [Manual trigger](../02-building-workflows/02-triggers.md#manual). Click **Run** in the editor, or **Run manually** on the **Workflows** list, fill in the inputs, and click **Start run**. You need the **Editor** or **Admin** role.
 
 ## Test runs
 
@@ -43,7 +43,7 @@ Click **Back to all steps** to return to the list.
 Also on the page:
 
 - **Trigger input**: what the trigger received.
-- **Variables**: the workflow's [variables](editor.md#variables) with their values in this run, kept up to date while the run is going. Each **Update variable** step also shows the value before and after in its output.
+- **Variables**: the workflow's [variables](../02-building-workflows/01-editor.md#variables) with their values in this run, kept up to date while the run is going. Each **Update variable** step also shows the value before and after in its output.
 - **Run output**: [what the run returns](#what-a-run-returns).
 - **Not reached yet** or **Not run**: nodes the run hasn't reached, or didn't take.
 - **Started by run …**: for a run started by another workflow, a link to the run that started it.
@@ -51,7 +51,7 @@ Also on the page:
 
 ### Loops
 
-Nodes inside a [For loop](actions.md#for-loop) run once per item, and nodes inside a [While loop](actions.md#while-loop) once per iteration. Select one, then use **Previous iteration** and **Next iteration** to step through them and see each one's input and output. A For loop's are labelled **Iteration 1 of 3**. A While loop's are labelled **Iteration 1**, with no total, since the loop doesn't know how many times it will run.
+Nodes inside a [For loop](../02-building-workflows/03-actions.md#for-loop) run once per item, and nodes inside a [While loop](../02-building-workflows/03-actions.md#while-loop) once per iteration. Select one, then use **Previous iteration** and **Next iteration** to step through them and see each one's input and output. A For loop's are labelled **Iteration 1 of 3**. A While loop's are labelled **Iteration 1**, with no total, since the loop doesn't know how many times it will run.
 
 ### Waiting runs
 
@@ -59,9 +59,9 @@ A waiting run shows what it's waiting for: **Resumes** with a time for a **Wait*
 
 ## What a run returns
 
-A run's output is what the workflow returns. A [Trigger other workflow](actions.md#trigger-other-workflow) node that waits for the run receives it, the [API and MCP server](api.md) return it as the run's `output`, and the run page shows it as **Run output**.
+A run's output is what the workflow returns. A [Trigger other workflow](../02-building-workflows/03-actions.md#trigger-other-workflow) node that waits for the run receives it, the [API and MCP server](../06-integrating-and-extending/01-api.md) return it as the run's `output`, and the run page shows it as **Run output**.
 
-Unless you choose otherwise, a run returns the last node on each path, keyed by node id, in the [same shape as `nodes.<id>`](data-and-placeholders.md#nodes-inside-results):
+Unless you choose otherwise, a run returns the last node on each path, keyed by node id, in the [same shape as `nodes.<id>`](../02-building-workflows/04-data-and-placeholders.md#nodes-inside-results):
 
 - A workflow with one path returns its last node.
 - A workflow that splits into several paths returns the last node of each.
@@ -79,7 +79,7 @@ For example, a workflow with one path that ends in a node `summary` and another 
 }
 ```
 
-Because this follows the shape of the workflow, adding a node to the end of a path changes what the run returns. To return a value you choose, end the run with a [Terminate](actions.md#terminate) node and set its **Output**. That value becomes the run's output, in place of the last node on each path.
+Because this follows the shape of the workflow, adding a node to the end of a path changes what the run returns. To return a value you choose, end the run with a [Terminate](../02-building-workflows/03-actions.md#terminate) node and set its **Output**. That value becomes the run's output, in place of the last node on each path.
 
 ## Statuses
 
@@ -93,7 +93,7 @@ Because this follows the shape of the workflow, adding a node to the end of a pa
 | **Cancelled** | Someone cancelled it, a newer run replaced it, a **Terminate** node ended it as cancelled, it was too many levels deep in a chain of workflows starting workflows, or its workflow already had 1,000 runs [queued](#runs-per-minute) |
 | **Skipped** | Never started, because the workflow runs one at a time and another run was going |
 
-When a run fails, the owner of the workflow gets an item in their [Inbox](people.md#the-inbox) and an email. They can turn either off under **Preferences → Notifications**.
+When a run fails, the owner of the workflow gets an item in their [Inbox](02-people.md#the-inbox) and an email. They can turn either off under **Preferences → Notifications**.
 
 ## Cancelling a run
 
@@ -124,7 +124,7 @@ For example, connect a **Send notification** to an HTTP call's **on error** outp
 
 ## Running one at a time
 
-By default, a workflow can have any number of runs going at once. To change that, open the [workflow settings](editor.md#workflow-settings) and set **Concurrent runs**:
+By default, a workflow can have any number of runs going at once. To change that, open the [workflow settings](../02-building-workflows/01-editor.md#workflow-settings) and set **Concurrent runs**:
 
 - **One at a time, skip new runs**: while a run is going, new ones are recorded as **Skipped**. Good for a schedule that mustn't overlap with itself.
 - **One at a time, new run cancels the previous**: a new run cancels the one that's going. Good when only the latest data matters.
@@ -145,7 +145,7 @@ A queued run starts like a new one:
 
 A workflow can have up to 1,000 runs queued. Past that, new runs are recorded as **Cancelled** with the reason. A queue that long usually means a loop.
 
-An organization admin sets the default under **Org settings → General → Maximum runs per minute**. To give one workflow a different limit, turn on **Override run limit** in its [workflow settings](editor.md#workflow-settings). Test runs are never limited or queued.
+An organization admin sets the default under **Org settings → General → Maximum runs per minute**. To give one workflow a different limit, turn on **Override run limit** in its [workflow settings](../02-building-workflows/01-editor.md#workflow-settings). Test runs are never limited or queued.
 
 ## How long runs are kept
 

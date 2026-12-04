@@ -42,7 +42,7 @@ wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (
 
 4. Open <http://localhost:8080> and **register**, naming your organization. The first account becomes the organization admin, so do this before anyone else can reach the install. You can rename the organization later under **Org settings → General**.
 
-5. As the admin, set up [email](administration.md#email) so invitations and approval requests reach people, then create a [workspace](administration.md#workspaces) and [invite your team](administration.md#users).
+5. As the admin, set up [email](../04-administration/02-administration.md#email) so invitations and approval requests reach people, then create a [workspace](../04-administration/02-administration.md#workspaces) and [invite your team](../04-administration/02-administration.md#users).
 
 ## Settings
 
@@ -62,14 +62,14 @@ docker compose up -d
 | `APP_PORT` | `8080` | The host port |
 | `TRUSTED_PROXIES` | empty | Your reverse proxy's IP addresses or CIDR ranges, comma-separated, or `*` if the app can only be reached through the proxy |
 | `SESSION_SECURE_COOKIE` | `false` | Set to `true` once the site is served over HTTPS |
-| `MCP_SERVER_ENABLED` | `true` | Set to `false` to turn off the [MCP server](api.md) for AI assistants, and the OAuth routes they use to connect. The REST API keeps working. |
+| `MCP_SERVER_ENABLED` | `true` | Set to `false` to turn off the [MCP server](../06-integrating-and-extending/01-api.md) for AI assistants, and the OAuth routes they use to connect. The REST API keeps working. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty | Optional. Your GitHub OAuth app, so people can connect GitHub accounts in one click. See [Connecting GitHub and Google](#connecting-github-and-google). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Your Google OAuth client, so workspaces can connect Google accounts |
 | `APP_NAME` | `wag.run` | The name shown in the app and in emails |
 | `WAG_CUSTOM_NODES` | empty | Node packages to install when the app starts. See [Installing node packages](#installing-node-packages). |
 | `QUEUE_WORKERS` | `2` | How many workers run workflow steps at once |
 | `WEB_WORKERS` | `20` | How many PHP processes answer web requests at once. Each busy one holds a database connection and some memory: a few MB for a webhook waiting on its workflow, more for a large upload. |
-| `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests can be held at once waiting for their [workflow's response](triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
+| `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests can be held at once waiting for their [workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
 | `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for the app and database containers |
@@ -84,7 +84,7 @@ Until email is set up, outgoing mail isn't sent, and at the default `LOG_LEVEL` 
 
 ## Connecting GitHub and Google
 
-Workspaces connect GitHub and Google accounts through OAuth, for the [GitHub and Google nodes](https://github.com/wag-run/managed-nodes), which ship with wag.run and are enabled under [Available nodes](administration.md#available-nodes). An OAuth app is tied to one install, because the provider sends people back to that install's address. Google needs one before anyone can connect: until it's set up, the **Add credential** form and the Google nodes say which settings are missing instead of showing a **Connect** button. For GitHub, it's optional (see below).
+Workspaces connect GitHub and Google accounts through OAuth, for the [GitHub and Google nodes](https://github.com/wag-run/managed-nodes), which ship with wag.run and are enabled under [Available nodes](../04-administration/02-administration.md#available-nodes). An OAuth app is tied to one install, because the provider sends people back to that install's address. Google needs one before anyone can connect: until it's set up, the **Add credential** form and the Google nodes say which settings are missing instead of showing a **Connect** button. For GitHub, it's optional (see below).
 
 The provider only sends people's browsers back to wag.run, so connecting works even when the install isn't reachable from the internet, such as on a private network.
 
@@ -112,7 +112,7 @@ Setting up an install-wide GitHub **OAuth App** lets anyone in a workspace conne
    ```
 
 5. Apply the settings with `docker compose up -d`.
-6. In a workspace, open **Credentials → Add credential**, choose **GitHub**, then **Connect GitHub**. Or select a GitHub node in the editor and choose **Connect GitHub** under its **GitHub connection** field. GitHub asks you to approve access to your repositories and their webhooks. Choose **Authorize**, and you're sent back to where you started. See [Connecting an account](workspaces.md#connecting-an-account).
+6. In a workspace, open **Credentials → Add credential**, choose **GitHub**, then **Connect GitHub**. Or select a GitHub node in the editor and choose **Connect GitHub** under its **GitHub connection** field. GitHub asks you to approve access to your repositories and their webhooks. Choose **Authorize**, and you're sent back to where you started. See [Connecting an account](../04-administration/01-workspaces.md#connecting-an-account).
 
 If your organization restricts which OAuth Apps can see its repositories, GitHub's consent page lists it under **Organization access**. Choose **Grant**, or **Request** to ask an organization owner. Otherwise the connection can't see the organization's repositories, and the GitHub nodes fail with `404`.
 
@@ -156,7 +156,7 @@ SESSION_SECURE_COOKIE=true
 
 Set `TRUSTED_PROXIES` to the address your proxy connects from. Without it, the app doesn't trust the proxy's forwarded headers and builds `http://` links.
 
-A webhook set to [wait for its workflow's response](triggers.md#waiting-for-the-workflows-response) can hold its request for up to 30 seconds. If your proxy times out reading from the app sooner, raise its timeout above 30 seconds, such as `proxy_read_timeout 60s;` in nginx, or callers will see the proxy's error instead of the answer.
+A webhook set to [wait for its workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response) can hold its request for up to 30 seconds. If your proxy times out reading from the app sooner, raise its timeout above 30 seconds, such as `proxy_read_timeout 60s;` in nginx, or callers will see the proxy's error instead of the answer.
 
 Requests to the app, such as webhook calls and form uploads, can be up to 55 MB, and each file in them up to 50 MB (see `WORKFLOW_FILES_MAX_MB`). If your proxy limits request size, as nginx does at 1 MB by default, raise its limit to match, such as `client_max_body_size 55m;`.
 
@@ -355,7 +355,7 @@ Each entry is one of two things:
 | A package name on [Packagist](https://packagist.org) | `acme/wag-nodes` | `acme/wag-nodes:^1.0` |
 | The https address of a Git repository | `https://github.com/other/nodes` | `https://github.com/other/nodes#^1.0` |
 
-Leave the version out to take the newest release. A repository with no tagged release needs its branch, such as `#dev-main`. When the app starts, it downloads the packages into the storage volume and loads them. They appear under [Available nodes](administration.md#available-nodes) in Org settings, marked **Manually installed**, and are always enabled.
+Leave the version out to take the newest release. A repository with no tagged release needs its branch, such as `#dev-main`. When the app starts, it downloads the packages into the storage volume and loads them. They appear under [Available nodes](../04-administration/02-administration.md#available-nodes) in Org settings, marked **Manually installed**, and are always enabled.
 
 - **Only install packages you trust.** A node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
 - **Only node packages can be installed.** Each package you list must declare the type `wag-node-package` in its `composer.json`. Anything else is refused, and the packages you had stay as they were. The check is on what you list, not on what those packages depend on.
@@ -365,7 +365,7 @@ Leave the version out to take the newest release. A repository with no tagged re
 - **To remove a package,** take it out of the list and restart. An empty list removes them all.
 - **A package must fit the versions wag.run ships.** If it needs a different version of something the app already includes, the install fails and says which.
 
-To write a package of your own, see [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages).
+To write a package of your own, see [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages).
 
 ## Building the image yourself
 

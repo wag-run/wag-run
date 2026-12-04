@@ -21,7 +21,7 @@ Pick a value to insert its placeholder at the cursor. If the cursor is already i
 
 Below the data, **Functions** lists the [helper functions](#helper-functions) by category, each with how it's called and what it does. Picking one inserts the call with the cursor between its parentheses; text you had selected becomes its argument.
 
-To see what an output really contains, run the workflow once (a [test run](runs.md#test-runs) will do) and open the step on the run page.
+To see what an output really contains, run the workflow once (a [test run](../03-running-workflows/01-runs.md#test-runs) will do) and open the step on the run page.
 
 ## Highlighting and preview
 
@@ -33,15 +33,15 @@ While such a field has focus, a **Preview** below it shows what the field would 
 
 | Name | What it holds |
 |---|---|
-| `trigger` | What the trigger received. See [Triggers](triggers.md) for each trigger's data. |
-| `nodes.<id>.output` | The output of an earlier node. The id is shown in the node's settings, under **Reference its output as**, where you can [change it](editor.md#configuring-a-node). |
-| `vars.<name>` | One of the workflow's [variables](editor.md#variables), as it is in this run when the step runs. One that isn't declared reads as empty. |
-| `store.<key>` | An entry of the workspace's [data store](workspaces.md#data-store), as it is when the step runs. `store.<key>[<item key>]` is one item of a collection, and `store.<key>` alone is the whole collection as an object. An entry or item that doesn't exist reads as empty. |
-| `secrets.<key>` | A workspace [secret](workspaces.md#secrets) |
+| `trigger` | What the trigger received. See [Triggers](02-triggers.md) for each trigger's data. |
+| `nodes.<id>.output` | The output of an earlier node. The id is shown in the node's settings, under **Reference its output as**, where you can [change it](01-editor.md#configuring-a-node). |
+| `vars.<name>` | One of the workflow's [variables](01-editor.md#variables), as it is in this run when the step runs. One that isn't declared reads as empty. |
+| `store.<key>` | An entry of the workspace's [data store](../04-administration/01-workspaces.md#data-store), as it is when the step runs. `store.<key>[<item key>]` is one item of a collection, and `store.<key>` alone is the whole collection as an object. An entry or item that doesn't exist reads as empty. |
+| `secrets.<key>` | A workspace [secret](../04-administration/01-workspaces.md#secrets) |
 | `execution.id`, `execution.workflow`, `execution.trigger_type`, `execution.started_at` | About the run itself |
 | `execution.trigger.id`, `execution.trigger.type`, `execution.trigger.config` | The trigger that started the run: its ID, its node type (such as `core.form_trigger` or `core.schedule_trigger`), and its settings as the run's version has them, such as `execution.trigger.config.title` for a form. Useful when a workflow has more than one trigger. Secret settings hold the secret's name, never its value. |
-| `item`, `loop.index`, `loop.count` | Inside a [For loop](actions.md#for-loop): the current item, its position from 0, and the number of items |
-| `loop.index`, `loop.previous` | Inside a [While loop](actions.md#while-loop): the iteration's position from 0, and every node of the iteration before |
+| `item`, `loop.index`, `loop.count` | Inside a [For loop](03-actions.md#for-loop): the current item, its position from 0, and the number of items |
+| `loop.index`, `loop.previous` | Inside a [While loop](03-actions.md#while-loop): the iteration's position from 0, and every node of the iteration before |
 | `error.message`, `error.attempt` | On a node reached through an **on error** connection: what went wrong, and on which attempt |
 
 Use dots to reach inside objects, and square brackets for list positions or keys with unusual characters:
@@ -56,7 +56,7 @@ A path to data that doesn't exist, such as a field the response didn't include o
 
 ### Nodes inside results
 
-Some outputs hold other nodes: a [For loop](actions.md#for-loop)'s `results` and `last`, a [While loop](actions.md#while-loop)'s `results` and `last` (and `loop.previous` inside it), a [Merge](actions.md#merge)'s `branches`, the `results` of [Trigger other workflow](actions.md#trigger-other-workflow), and a run's own output. Each node in them reads the same way as `nodes.<id>`:
+Some outputs hold other nodes: a [For loop](03-actions.md#for-loop)'s `results` and `last`, a [While loop](03-actions.md#while-loop)'s `results` and `last` (and `loop.previous` inside it), a [Merge](03-actions.md#merge)'s `branches`, the `results` of [Trigger other workflow](03-actions.md#trigger-other-workflow), and a run's own output. Each node in them reads the same way as `nodes.<id>`:
 
 | Path | What it holds |
 |---|---|
@@ -165,23 +165,64 @@ Date formats use [PHP's format letters](https://www.php.net/manual/en/datetime.f
 | `base64_encode(text)`, `base64_decode(text)` | Base64 |
 | `sha256(text)` | SHA-256 hash, in hex |
 
-### Files
+### Reading files
 
 | Function | What it does |
 |---|---|
-| `text(file)` | Reads a [file](files.md) as text. Fails if the file isn't text. |
+| `text(file)` | Reads a [file](#files) as text. Fails if the file isn't text. |
 | `base64(file)` | Reads a file's bytes as base64 text |
 
-Both read the file into the run's data, so they only work on files up to 1 MB.
+`{{ text(nodes.fetch.output.file) }}` is the file's text, and `{{ base64(nodes.fetch.output.file) }}` its bytes as base64. They read the file into the run's data, so they work only on files up to 1 MB, and `text()` fails on a file that isn't text.
+
+To go the other way, [Create file](03-actions.md#create-file) turns text or base64 into a file.
+
+## Files
+
+Runs can receive, make, and pass on files: an image posted to a webhook, a PDF someone uploads in a form, a backup an HTTP call downloads. A file travels through a run as a small reference, and nodes that take files, such as **Upload to S3** and **Send email**, read the bytes from it.
+
+A file reference has a `name`, a `mime` (its type, such as `image/png`), and a `size` in bytes. For a file in `nodes.fetch.output.file`, `{{ nodes.fetch.output.file.name }}` is its name.
+
+### Where files come from
+
+| Source | Where the file is |
+|---|---|
+| A [Webhook](02-triggers.md#webhook) request with uploaded files | `trigger.files`, by field name |
+| A webhook request whose body isn't text, such as an image posted as it is | `trigger.body`, as a file named `body` with an extension for its type |
+| A **File upload** input or field on a [Manual trigger](02-triggers.md#manual) or a [Form](02-triggers.md#form) | `trigger.values.<key>` |
+| A **File upload** field on a [Task](../03-running-workflows/02-people.md) | `nodes.<id>.output.values.<key>` |
+| [HTTP call](03-actions.md#http-call) with **Save the response as a file** on, or a response that isn't text | `nodes.<id>.output.file` |
+| [Create file](03-actions.md#create-file) | `nodes.<id>.output.file` |
+| [MCP tool call](03-actions.md#mcp-tool-call), for each image or audio part of the tool's answer | `nodes.<id>.output.files`, a list |
+
+### What nodes do with files
+
+Give these settings a file, or a list of files, as the whole value, such as `{{ nodes.fetch.output.file }}`:
+
+| Node | Setting | What happens |
+|---|---|---|
+| [Upload to S3](03-actions.md#upload-to-s3) | **Content** | The file is uploaded byte for byte |
+| [Send email](03-actions.md#send-email) | **Attachments** | The files are attached |
+| [HTTP call](03-actions.md#http-call) | **Body** set to **A file**, or a **Form fields** value | The file is sent as the body, or uploaded as part of a multipart form |
+| [LLM call](03-actions.md#llm-call) | **Images and documents** | The model reads images, PDFs, and text files |
+
+A file can't be part of text. `Report: {{ nodes.fetch.output.file }}` fails; use the file as the whole value, or read it with [`text()` or `base64()`](#reading-files).
+
+### Files on the run page
+
+Files in a run's trigger input, or in a step's input or output, are listed with a download link, their type, and their size. Downloads are always sent as attachments, never shown in the page.
+
+### Size and how long files are kept
+
+A file can be up to 50 MB. Self-hosters can lower this with `WORKFLOW_FILES_MAX_MB` (see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings)). A file is deleted with its run's logs, after the [retention period](../03-running-workflows/01-runs.md#how-long-runs-are-kept).
 
 ## Secrets in logs
 
-Secret values show as `********` in run logs: on the run page, in the [API](api.md), and through MCP. A value is masked when:
+Secret values show as `********` in run logs: on the run page, in the [API](../06-integrating-and-extending/01-api.md), and through MCP. A value is masked when:
 
-- **It's a known secret**: a workspace [secret](workspaces.md#secrets), or a credential's secret field.
-- **It sits under a name that sounds secret**, at any depth: headers such as **Authorization**, **Cookie**, **Set-Cookie**, and **X-Api-Key**, and fields such as `token`, `password`, `secret`, `api_key`, and `client_secret`, or ending in `_token`, `_secret`, or `_password`. Matching ignores case, dashes, and underscores, so `api-key`, `API_KEY`, and `apiKey` all match. The full list is under [**Org settings → Masking**](administration.md#masking), where you can add your own names.
+- **It's a known secret**: a workspace [secret](../04-administration/01-workspaces.md#secrets), or a credential's secret field.
+- **It sits under a name that sounds secret**, at any depth: headers such as **Authorization**, **Cookie**, **Set-Cookie**, and **X-Api-Key**, and fields such as `token`, `password`, `secret`, `api_key`, and `client_secret`, or ending in `_token`, `_secret`, or `_password`. Matching ignores case, dashes, and underscores, so `api-key`, `API_KEY`, and `apiKey` all match. The full list is under [**Org settings → Masking**](../04-administration/02-administration.md#masking), where you can add your own names.
 - **It looks like a secret**: a JWT, `Bearer …` or `Basic …` credentials, a PEM private key block, a key with a known prefix (GitHub `ghp_`, GitLab `glpat-`, OpenAI and Anthropic `sk-`, Stripe `sk_live_`, `rk_live_`, and `whsec_`, Slack `xoxb-`, `xoxp-`, and `xapp-`, AWS `AKIA`, Google `AIza`, SendGrid `SG.`, npm `npm_`, and others), a Slack or Discord webhook URL, or a password or token in a URL or connection string, such as `user:pass@host`, `?access_token=`, or `AccountKey=`.
-- **The node says so**, on its [**Masking**](editor.md#masking) tab.
+- **The node says so**, on its [**Masking**](01-editor.md#masking) tab.
 
 Once a run has masked a value, it masks it wherever else it shows up in that run: a token a login step received is masked in a later step's URL, in a message, or in an error.
 
@@ -192,8 +233,8 @@ Masking doesn't stop the workflow from using the values. While the run is going,
 Masking doesn't catch everything:
 
 - **Bodies that aren't JSON.** In XML, HTML, or plain text, only values that look like secrets and secrets the run already knows are masked, not values by name.
-- **Saved files.** [Files](files.md) a run saves aren't scanned.
+- **Saved files.** [Files](#files) a run saves aren't scanned.
 - **Changed values.** A token that has been changed, such as Base64-encoded or cut into parts, no longer matches the one the run knows.
-- **Another workflow's output.** A workflow started with [Trigger other workflow](actions.md#trigger-other-workflow) that the run waits for hands back its output masked, so the run can't use a secret from it.
+- **Another workflow's output.** A workflow started with [Trigger other workflow](03-actions.md#trigger-other-workflow) that the run waits for hands back its output masked, so the run can't use a secret from it.
 
 Even so, avoid sending secrets anywhere they could be read back, such as into an email body.

@@ -2,11 +2,11 @@
 
 A trigger is the node a workflow starts from. It decides how runs begin and what data they start with. That data is available to every later node as `trigger`.
 
-Triggers only fire for the **published** version. Webhook and form addresses, and schedules, are set up when you publish and updated each time you publish again. To try a trigger's data before publishing, use [Test draft](runs.md#test-runs) and give it sample data.
+Triggers only fire for the **published** version. Webhook and form addresses, and schedules, are set up when you publish and updated each time you publish again. To try a trigger's data before publishing, use [Test draft](../03-running-workflows/01-runs.md#test-runs) and give it sample data.
 
 A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
-**New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](importing-apis.md#triggers-from-list-actions).
+**New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](../06-integrating-and-extending/02-importing-apis.md#triggers-from-list-actions).
 
 ## Manual
 
@@ -22,17 +22,17 @@ Someone starts the run from inside wag.run: with **Run** in the editor, or **Run
 | **Required** | Whether it must be filled in |
 | **Choices** | For a **Choice** input, the options, one per line as `value=Label` |
 
-A **File upload** input gives the run a [file](files.md).
+A **File upload** input gives the run a [file](04-data-and-placeholders.md#files).
 
 The values are under `trigger.values`, as a form's answers are: an input with the key `amount` is `{{ trigger.values.amount }}`. Numbers arrive as numbers and checkboxes as true or false.
 
 A manual trigger with no inputs starts the run straight away.
 
-When another workflow starts this one with [Trigger other workflow](actions.md#trigger-other-workflow) and this is the workflow's first trigger, it must give every **Required** input under its key. A run missing one fails before its first step, with a message naming the missing inputs, and the step that started it fails too.
+When another workflow starts this one with [Trigger other workflow](03-actions.md#trigger-other-workflow) and this is the workflow's first trigger, it must give every **Required** input under its key. A run missing one fails before its first step, with a message naming the missing inputs, and the step that started it fails too.
 
 ## Webhook
 
-Another system starts the run by sending an HTTP request to the workflow's own address. After you publish, select the trigger and copy its **Webhook URL** from the [settings panel](editor.md#configuring-a-node). It looks like:
+Another system starts the run by sending an HTTP request to the workflow's own address. After you publish, select the trigger and copy its **Webhook URL** from the [settings panel](01-editor.md#configuring-a-node). It looks like:
 
 ```text
 https://wag.example.com/hooks/9f2c…
@@ -44,10 +44,10 @@ https://wag.example.com/hooks/9f2c…
 |---|---|
 | **Method** | The HTTP method to accept: **POST** (the default), **GET**, **PUT**, or **Any method** |
 | **Verify requests by** | How to check that a request really comes from the sender you expect. See below. |
-| **Token or signing secret** | For token, signature, and Slack checks: a [secret](workspaces.md#secrets) from this workspace |
+| **Token or signing secret** | For token, signature, and Slack checks: a [secret](../04-administration/01-workspaces.md#secrets) from this workspace |
 | **Header** | For token and signature checks: which header holds the token or signature. Defaults to `X-Webhook-Token` or `X-Signature`. |
 | **Allowed IPs** | For an IP allowlist: one IP address or CIDR range per line, such as `203.0.113.7` or `10.0.0.0/8` |
-| **Respond** | **Immediately** (the default) answers `202` as soon as the run starts. **Using a Respond to webhook node** holds the request until a [Respond to webhook](actions.md#respond-to-webhook) node answers it, for up to 30 seconds. See [Waiting for the workflow's response](#waiting-for-the-workflows-response). |
+| **Respond** | **Immediately** (the default) answers `202` as soon as the run starts. **Using a Respond to webhook node** holds the request until a [Respond to webhook](03-actions.md#respond-to-webhook) node answers it, for up to 30 seconds. See [Waiting for the workflow's response](#waiting-for-the-workflows-response). |
 
 ### Verifying requests
 
@@ -65,24 +65,24 @@ https://wag.example.com/hooks/9f2c…
 - **Slack signing secret**: checks Slack's [request signature](https://api.slack.com/authentication/verifying-requests-from-slack). Save the app's **Signing Secret** (under **Basic Information** in your Slack app's settings) as a workspace secret and choose it. Slack signs the timestamp and the body together; a request whose `X-Slack-Request-Timestamp` is more than 5 minutes from now is refused, so a captured request can't be replayed. When you set the address as an Events API **Request URL**, Slack sends a `url_verification` challenge first; the trigger answers it without starting a run.
 - **IP allowlist**: only requests from the listed addresses are accepted.
 
-To handle a Slack slash command, choose **Slack signing secret**, set **Respond** to **Using a Respond to webhook node**, and put a [Respond to webhook](actions.md#respond-to-webhook) node early in the workflow: Slack expects an answer within 3 seconds. The command's fields, such as `{{ trigger.body.text }}` and `{{ trigger.body.response_url }}`, are under `trigger.body`.
+To handle a Slack slash command, choose **Slack signing secret**, set **Respond** to **Using a Respond to webhook node**, and put a [Respond to webhook](03-actions.md#respond-to-webhook) node early in the workflow: Slack expects an answer within 3 seconds. The command's fields, such as `{{ trigger.body.text }}` and `{{ trigger.body.response_url }}`, are under `trigger.body`.
 
 ### What the sender gets back
 
 | Response | When |
 |---|---|
-| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going, or `queued` if the workflow has started as many [runs that minute](runs.md#runs-per-minute) as it may. With **Respond** set to **Using a Respond to webhook node**, the `202` comes only if the workflow doesn't answer in time; a queued run answers at once. |
+| `202` with `{"execution_id": "…", "status": "running"}` | The run was accepted. The status is `skipped` instead if the workflow runs one at a time and another run was going, or `queued` if the workflow has started as many [runs that minute](../03-running-workflows/01-runs.md#runs-per-minute) as it may. With **Respond** set to **Using a Respond to webhook node**, the `202` comes only if the workflow doesn't answer in time; a queued run answers at once. |
 | What the workflow sets | **Respond** is set to **Using a Respond to webhook node** and a Respond to webhook node answered in time |
 | `200` or `500` with `{"execution_id": "…", "status": "complete"}` | **Respond** is set to **Using a Respond to webhook node**, and the run ended before any Respond to webhook node answered: `200` if it completed, `500` if it failed or was cancelled |
 | `403` | The request failed verification |
 | `404` | The address doesn't exist, or the workflow has no published version |
 | `405` | The request used a method the trigger doesn't accept |
-| `409` | The workflow is [disabled](editor.md#workflow-settings). No run is recorded. |
-| `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can have only 1,000 runs queued behind its [runs per minute](runs.md#runs-per-minute). A run refused for a full queue is still recorded, as **Cancelled**. |
+| `409` | The workflow is [disabled](01-editor.md#workflow-settings). No run is recorded. |
+| `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can have only 1,000 runs queued behind its [runs per minute](../03-running-workflows/01-runs.md#runs-per-minute). A run refused for a full queue is still recorded, as **Cancelled**. |
 
 ### Waiting for the workflow's response
 
-By default the webhook answers as soon as the run starts. Set **Respond** to **Using a Respond to webhook node** to let the workflow choose the answer instead, with a [Respond to webhook](actions.md#respond-to-webhook) node. This makes a workflow work as a small API, a slash-command handler, or a form processor that replies with a result.
+By default the webhook answers as soon as the run starts. Set **Respond** to **Using a Respond to webhook node** to let the workflow choose the answer instead, with a [Respond to webhook](03-actions.md#respond-to-webhook) node. This makes a workflow work as a small API, a slash-command handler, or a form processor that replies with a result.
 
 The request is held until the first of these:
 
@@ -92,9 +92,9 @@ The request is held until the first of these:
 
 The steps run on the app's queue workers, which check for new work once a second, so a Respond to webhook node right after the trigger answers in about a second.
 
-If the run is waiting only on people (an [Approval](actions.md#approval) or a [Task](actions.md#task)), or on a [Wait](actions.md#wait) that ends after the 30 seconds, the caller gets the `202` at once instead of being held.
+If the run is waiting only on people (an [Approval](03-actions.md#approval) or a [Task](03-actions.md#task)), or on a [Wait](03-actions.md#wait) that ends after the 30 seconds, the caller gets the `202` at once instead of being held.
 
-Each held request keeps one of the app's web workers busy. Only 8 can be held at once by default; past that, callers get the `202` straight away. Self-hosters can change this with `WEBHOOK_MAX_WAITING` (see [Settings](self-hosting.md#settings)).
+Each held request keeps one of the app's web workers busy. Only 8 can be held at once by default; past that, callers get the `202` straight away. Self-hosters can change this with `WEBHOOK_MAX_WAITING` (see [Settings](../05-self-hosting/01-self-hosting.md#settings)).
 
 Every answer a workflow sets is sent with `Content-Security-Policy: sandbox` and `X-Content-Type-Options: nosniff`, because hook addresses share the app's address. An HTML answer can still be shown, but it can't run scripts as the app.
 
@@ -107,7 +107,7 @@ Every answer a workflow sets is sent with `Content-Security-Policy: sandbox` and
 | `trigger.headers` | Request headers, by lowercase name. Cookies, the `Authorization` header, and the token or signature headers are left out. |
 | `trigger.method` | The HTTP method |
 | `trigger.ip` | The caller's IP address |
-| `trigger.files` | Files sent with the request, by field name, such as `{{ trigger.files.report }}`. A field sent more than once is a list. See [Files](files.md). |
+| `trigger.files` | Files sent with the request, by field name, such as `{{ trigger.files.report }}`. A field sent more than once is a list. See [Files](04-data-and-placeholders.md#files). |
 
 For the example request above, `{{ trigger.body.order_id }}` is `1042`.
 
@@ -136,11 +136,11 @@ Under the expression, the editor puts the schedule into words, such as **At 09:0
 
 `{{ trigger.scheduled_at }}` holds the time the run was due.
 
-If a run is still going when the next one is due, the workflow's **Concurrent runs** setting decides what happens. See [workflow settings](editor.md#workflow-settings).
+If a run is still going when the next one is due, the workflow's **Concurrent runs** setting decides what happens. See [workflow settings](01-editor.md#workflow-settings).
 
 ## Form
 
-People start the run by filling in a web form. After you publish, select the trigger, copy its **Form URL** from the [settings panel](editor.md#configuring-a-node), and share it.
+People start the run by filling in a web form. After you publish, select the trigger, copy its **Form URL** from the [settings panel](01-editor.md#configuring-a-node), and share it.
 
 | Setting | What it does |
 |---|---|
@@ -157,7 +157,7 @@ What the run receives:
 | `trigger.submitted_at` | When the form was sent |
 | `trigger.submitted_by` | The user ID of the person who sent it, for a members-only form. Empty for a public form. |
 
-Form answers and a manual trigger's inputs are both under `trigger.values`. When another workflow starts this one with [Trigger other workflow](actions.md#trigger-other-workflow) and the form is the workflow's first trigger, it must give an answer for every **Required** field, the same as for a [manual trigger](#manual).
+Form answers and a manual trigger's inputs are both under `trigger.values`. When another workflow starts this one with [Trigger other workflow](03-actions.md#trigger-other-workflow) and the form is the workflow's first trigger, it must give an answer for every **Required** field, the same as for a [manual trigger](#manual).
 
 ## New item in a feed or list
 
@@ -174,9 +174,9 @@ The run starts for each new item in an RSS or Atom feed, or in a list a JSON API
 | **Newest item is listed first** | For JSON: on by default. Turn it off if the API lists the oldest item first, so runs still start oldest first. |
 | **Check every (minutes)** | How often to check. Defaults to 15. |
 
-The URL and headers are filled in at each check, before any run exists, so their placeholders can read only the [data store](data-and-placeholders.md) and secrets, such as `{{ store.feed_url }}` or `{{ secrets.api_key }}`. A placeholder that reads anything else, such as `trigger` or `nodes`, stops the workflow from publishing. The authentication and headers go only to the URL's own host: a redirect to another host, or from HTTPS to plain HTTP, gets neither.
+The URL and headers are filled in at each check, before any run exists, so their placeholders can read only the [data store](04-data-and-placeholders.md) and secrets, such as `{{ store.feed_url }}` or `{{ secrets.api_key }}`. A placeholder that reads anything else, such as `trigger` or `nodes`, stops the workflow from publishing. The authentication and headers go only to the URL's own host: a redirect to another host, or from HTTPS to plain HTTP, gets neither.
 
-**Check now**, in the trigger's settings, fetches the address with the settings in the panel, saved or not, and shows how many items it found and the newest three, as a run would receive them. It points out items without an ID. It starts no runs. When test runs of the draft start at this trigger, **Use as test sample** makes an item the sample data for [Test draft](runs.md#test-runs).
+**Check now**, in the trigger's settings, fetches the address with the settings in the panel, saved or not, and shows how many items it found and the newest three, as a run would receive them. It points out items without an ID. It starts no runs. When test runs of the draft start at this trigger, **Use as test sample** makes an item the sample data for [Test draft](../03-running-workflows/01-runs.md#test-runs).
 
 What the run receives from a feed:
 
@@ -202,5 +202,5 @@ How it behaves:
 - Each later check starts one run per item it hasn't seen, oldest first.
 - When a placeholder in the URL now reads another value, such as a data store entry pointing at another feed, the next check is a first check again: the items already in the new feed start nothing.
 - Only what one request returns is read, so a JSON API's later pages aren't.
-- Answers over 5 MB are refused. Like an [HTTP call](actions.md#http-call), it can't reach a private, loopback, or link-local address unless a workspace admin lists it in the [internal-address allowlist](workspaces.md#workspace-settings).
+- Answers over 5 MB are refused. Like an [HTTP call](03-actions.md#http-call), it can't reach a private, loopback, or link-local address unless a workspace admin lists it in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings).
 - A feed that declares entities of its own is refused.

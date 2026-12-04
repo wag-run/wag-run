@@ -80,7 +80,7 @@ class NodePackages
 
     /**
      * Whether Composer installed the package from a folder on this machine
-     * (a path repository, as in docs/development.md), which is how a package
+     * (a path repository, as in "Creating nodes" in docs/), which is how a package
      * is worked on.
      */
     public function isInDevelopment(string $name): bool

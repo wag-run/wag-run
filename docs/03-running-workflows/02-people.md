@@ -6,7 +6,7 @@ Some workflows need a person to make a decision or provide information before th
 
 Approvers and assignees are chosen from the people who have an active account.
 
-To open and answer a request, a person also needs a role in the workflow's workspace. **Guest** is enough, and is the right role for people who only answer requests: Guests see the approvals and tasks assigned to them, and none of the workspace's workflows, runs, or settings. See [Members and roles](workspaces.md#members-and-roles).
+To open and answer a request, a person also needs a role in the workflow's workspace. **Guest** is enough, and is the right role for people who only answer requests: Guests see the approvals and tasks assigned to them, and none of the workspace's workflows, runs, or settings. See [Members and roles](../04-administration/01-workspaces.md#members-and-roles).
 
 ## Approval
 
@@ -101,11 +101,11 @@ You can answer a request from its email without signing in.
 
 Opening the email or the form decides nothing by itself.
 
-The buttons answer as you, so anyone you forward the email to can answer for you. They work for 7 days while the request is waiting, and stop once it is answered, expired, or withdrawn, or if your account is deactivated or removed from the workspace. Each answer given this way is recorded in the workspace's [audit log](workspaces.md#audit-log).
+The buttons answer as you, so anyone you forward the email to can answer for you. They work for 7 days while the request is waiting, and stop once it is answered, expired, or withdrawn, or if your account is deactivated or removed from the workspace. Each answer given this way is recorded in the workspace's [audit log](../04-administration/01-workspaces.md#audit-log).
 
 To see who else was asked to approve and how many approvals there are so far, use the email's link to the full request, which asks you to sign in.
 
-An organization admin can turn this off under [Org settings → General](administration.md#general-settings). The email's button then opens the request in your Inbox.
+An organization admin can turn this off under [Org settings → General](../04-administration/02-administration.md#general-settings). The email's button then opens the request in your Inbox.
 
 The run carries on as soon as your answer settles it. Once a request has been answered, expired, or withdrawn, it can't be answered again, and the page shows who answered and when.
 

@@ -2,7 +2,65 @@
 
 Every trigger and action in wag.run is a PHP class that extends `App\Engine\Node`. The nodes that ship with the app are written against the same class, so anything they can do, yours can do too. This page shows how to write an action, a trigger, and a credential type to go with them.
 
-Custom nodes are for self-hosted installs. They are PHP code that runs in the app. Write them as a package in a [development checkout](development.md#custom-nodes-as-composer-packages), then [install the package](self-hosting.md#installing-node-packages) on your install by listing it in `.env`. [Node packages](node-packages.md) covers publishing one and getting it approved.
+Custom nodes are for self-hosted installs. They are PHP code that runs in the app. Write them as a package in a [development checkout](#setting-up-a-checkout), then [install the package](../05-self-hosting/01-self-hosting.md#installing-node-packages) on your install by listing it in `.env`. [Publishing a node package](#publishing-a-node-package) covers publishing one and getting it approved.
+
+## Setting up a checkout
+
+Nodes are written and tested in a checkout of wag.run on your own machine, which is also how you work on the app's own code. To run wag.run for a team, see [Self-hosting](../05-self-hosting/01-self-hosting.md) instead.
+
+### Prerequisites
+
+- **PHP 8.4 or newer**, with the `pdo_sqlite` extension.
+- **[Composer](https://getcomposer.org)**
+- **Node.js** and npm. The Docker image builds assets with Node 26.
+- **Git**
+
+On macOS, [Herd](https://herd.laravel.com) installs PHP, Composer, and Node for you.
+
+### 1. Clone the repository
+
+```bash
+git clone https://github.com/wag-run/wag-run.git
+cd wag-run
+```
+
+### 2. Install and set up the app
+
+```bash
+composer run setup
+```
+
+This installs the PHP and npm dependencies, creates `.env` from `.env.example`, generates an `APP_KEY` and the keys that sign API tokens, runs the migrations, and builds the front-end assets. Local development uses SQLite (`database/database.sqlite`) and the database queue and cache, so there's nothing else to start.
+
+### 3. Install the AI agent skills and guidelines
+
+```bash
+php artisan boost:update
+```
+
+**Run this as part of every new setup.** wag.run uses [Laravel Boost](https://github.com/laravel/boost) to give AI coding agents its guidelines and skills. The setup is committed in `boost.json`, `AGENTS.md`, `.mcp.json` and `.ai/rules`, but the skills themselves are not: `boost:update` generates them into `.claude/skills` from the packages installed in `vendor/`, so they always match the versions you have. `.claude` is ignored by Git.
+
+Run it again after `composer update`, or whenever you pull changes to `composer.json` or `boost.json`, so the skills and `AGENTS.md` stay current.
+
+The `.ai/skills` folder is for overrides only. Boost treats anything in it as a project-specific skill and copies it over the generated one with the same name, so don't move or copy Boost's generated skills into it. Add a folder there only when you want to replace or add a skill on purpose.
+
+### 4. Start the app
+
+```bash
+composer run dev
+```
+
+This runs `php artisan dev`, which starts the local web server and the other processes the app needs while you work. Open the address on the `server` line, <http://127.0.0.1:8000> by default, and register. The `vite` lines print other addresses, which serve only the front-end assets. The first account becomes the organization admin.
+
+### Tests and checks
+
+```bash
+php artisan test --compact   # the test suite
+vendor/bin/pint              # code style
+composer run types:check     # static analysis (Larastan)
+```
+
+`composer test` runs all three. CI runs the same three on every pull request with `composer ci:check`, which runs the test suite in parallel.
 
 ## How a node fits in
 
@@ -19,7 +77,7 @@ You then register the class, and it appears in the palette.
 
 ## Where the code goes
 
-Nodes of your own are best kept in a Composer package, which leaves the checkout unchanged so you can keep updating wag.run. [Custom nodes as Composer packages](development.md#custom-nodes-as-composer-packages) shows how to set one up and install it. The classes on this page are the same there, in the package's namespace instead of `App\`.
+Nodes of your own are best kept in a Composer package, which leaves the checkout unchanged so you can keep updating wag.run. [Custom nodes as Composer packages](#custom-nodes-as-composer-packages) shows how to set one up and install it. The classes on this page are the same there, in the package's namespace instead of `App\`.
 
 The examples on this page put the code in the app itself, which is where a node [contributed to wag.run](#contributing-a-node-to-wagrun) goes. They follow the layout the built-in nodes use:
 
@@ -153,7 +211,7 @@ What to notice:
 - **The output is an array keyed by your `Output` names.** A later node reads it as `{{ nodes.<id>.output.url }}`, and the data picker lists `id` and `url` because you declared them.
 - **Failures are returned, not thrown.** `retryable: false` is for problems a retry won't fix, such as a missing credential or a 4xx answer. For an answer from another service, `RetryPolicy::isRetryableStatus()` says whether asking again may help: it is true for a server error, `408`, and `429`, as in the built-in nodes. Everything else follows the retry setting on the node. An exception you don't catch fails the step as retryable, with the exception's message.
 - **The step's input is recorded.** Every declared input is saved on the step row for the run page.
-- **Masking is automatic.** Your node's input, output, error, and the state it saves while it waits are masked like any built-in node's (see [Secrets in logs](data-and-placeholders.md#secrets-in-logs)): known secrets, values under secret-sounding names, and values that look like secrets. Later steps, and your node's own `resume()`, still get the real values while the run is going. Give an output field that holds a secret a name that says so, such as `token` or `api_key`, and it's masked by name.
+- **Masking is automatic.** Your node's input, output, error, and the state it saves while it waits are masked like any built-in node's (see [Secrets in logs](../02-building-workflows/04-data-and-placeholders.md#secrets-in-logs)): known secrets, values under secret-sounding names, and values that look like secrets. Later steps, and your node's own `resume()`, still get the real values while the run is going. Give an output field that holds a secret a name that says so, such as `token` or `api_key`, and it's masked by name.
 
 ### Registering it
 
@@ -275,7 +333,7 @@ It blocks private, loopback, and link-local addresses unless the workspace's all
 | `NodeResult::fail($message, retryable: false, output: $output)` | The attempt fails. Retryable failures are retried by the node's retry setting; after that the flow follows the node's **on error** connection, or the run fails. |
 | `NodeResult::waitUntil($time, $state)` | Parks the step with no worker held, and resumes it at `$time` |
 | `NodeResult::waitForResponse($timeout, $state)` | Parks the step until something answers it, or until the timeout |
-| `NodeResult::iterate($items)` | Runs the part of the flow on the `item` output once per item, then continues from `done`. The step's output is `results`, with every node of each iteration, `count`, and `last`, as for a [For loop](actions.md#for-loop). |
+| `NodeResult::iterate($items)` | Runs the part of the flow on the `item` output once per item, then continues from `done`. The step's output is `results`, with every node of each iteration, `count`, and `last`, as for a [For loop](../02-building-workflows/03-actions.md#for-loop). |
 | `NodeResult::repeat()` | Runs the part of the flow on the `iteration` output once, then calls the node's `resume()` so it can decide whether to run it again. See [Repeating](#repeating). |
 | `NodeResult::runChild($workflow, $input)` | Starts another workflow and waits for it |
 | `NodeResult::updateVariable($name, $operation, $operand)` | Changes one of the workflow's variables and completes the step. The engine applies the change, so parallel branches can't lose each other's, and the step's output is the value before and after. `$operation` is an `App\Enums\ValueOperation`. |
@@ -319,7 +377,7 @@ The default `resume()` completes the step when a timer passes or an answer arriv
 
 ### Repeating
 
-A node that repeats part of the flow without knowing how often, as the [While loop](actions.md#while-loop) does, returns `NodeResult::repeat()` from `execute()` and declares `repeats()` as true. The steps connected to its `iteration` output run once. When they have all finished, the app calls `resume()` with `ResumeReason::IterationFinished`, and the node returns `repeat()` for another iteration or `complete()` to stop:
+A node that repeats part of the flow without knowing how often, as the [While loop](../02-building-workflows/03-actions.md#while-loop) does, returns `NodeResult::repeat()` from `execute()` and declares `repeats()` as true. The steps connected to its `iteration` output run once. When they have all finished, the app calls `resume()` with `ResumeReason::IterationFinished`, and the node returns `repeat()` for another iteration or `complete()` to stop:
 
 ```php
 public function repeats(): bool
@@ -663,14 +721,271 @@ Run the test with:
 php artisan test --compact --filter=AcmeCreateTicketTest
 ```
 
+## Developing a package locally
+
+To work on a Composer package alongside the app, such as a package of your own nodes, install it from a folder on your machine without touching the checkout's `composer.json`.
+
+Two things make this work, and Git ignores both:
+
+- **`packages/`** is where the package lives.
+- **`composer.local.json`**, in the project root, tells Composer to use it. The [Composer merge plugin](https://github.com/wikimedia/composer-merge-plugin), a development dependency, merges that file into `composer.json` each time Composer runs.
+
+For example, to work on a package named `acme/wag-nodes`, clone it into `packages/`:
+
+```bash
+git clone https://github.com/acme/wag-nodes.git packages/acme-nodes
+```
+
+Then create `composer.local.json` with a `path` repository and the package itself:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": { "symlink": true }
+        }
+    ],
+    "require": {
+        "acme/wag-nodes": "@dev"
+    }
+}
+```
+
+Update the package so Composer symlinks your clone into `vendor/`:
+
+```bash
+composer update acme/wag-nodes
+```
+
+Changes you make in `packages/acme-nodes` now take effect straight away.
+
+#### Working on a package wag.run already requires
+
+For a package that is already in `composer.json`, leave out the `require` entry and give the `path` repository the version `composer.json` asks for. Composer would otherwise take the version from the clone's branch name, which doesn't satisfy a requirement such as `^1.2`:
+
+```json
+"options": {
+    "symlink": true,
+    "versions": { "acme/example": "1.2.0" }
+}
+```
+
+#### Pulling changes while a local package is installed
+
+wag.run doesn't keep a `composer.lock` in Git, so pulling changes never conflicts with your local package. After you pull, update everything so you get what the pull changed and keep your package installed:
+
+```bash
+composer update
+```
+
+#### Removing a local package
+
+Delete `composer.local.json` and run the same `composer update` command again.
+
+## Custom nodes as Composer packages
+
+Your own nodes don't have to live in `app/`. Put them in a Composer package and the checkout stays as it is in Git, so you can keep pulling new versions of wag.run. The sections above cover how to write the node classes themselves; this section covers packaging and installing them.
+
+A node package is written against the app's own classes, such as `App\Engine\Node`, so it is installed into a wag.run checkout and can't run on its own.
+
+#### Writing a package
+
+Create the package in `packages/`, as in [Developing a package locally](#developing-a-package-locally):
+
+```bash
+mkdir -p packages/acme-nodes/src
+```
+
+Give it a `packages/acme-nodes/composer.json` with the type `wag-node-package`, which a self-hosted install checks for before it installs a package. It also names the package's service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
+
+```json
+{
+    "name": "acme/wag-nodes",
+    "description": "Acme helpdesk nodes for wag.run.",
+    "type": "wag-node-package",
+    "require": {
+        "php": "^8.4"
+    },
+    "autoload": {
+        "psr-4": {
+            "Acme\\WagNodes\\": "src/"
+        }
+    },
+    "extra": {
+        "laravel": {
+            "providers": [
+                "Acme\\WagNodes\\AcmeServiceProvider"
+            ]
+        }
+    }
+}
+```
+
+The provider, `packages/acme-nodes/src/AcmeServiceProvider.php`, extends `App\Engine\NodePackage` and lists what the package adds. The app registers each under the package's name:
+
+```php
+<?php
+
+namespace Acme\WagNodes;
+
+use App\Engine\NodePackage;
+
+class AcmeServiceProvider extends NodePackage
+{
+    public function name(): string
+    {
+        return 'acme/wag-nodes';
+    }
+
+    public function nodes(): array
+    {
+        return [CreateTicket::class, NewTicket::class];
+    }
+
+    public function credentialTypes(): array
+    {
+        return [new AcmeAccount];
+    }
+}
+```
+
+`name()` is the package's Composer name. Override `label()` and `description()` to say what the package is on the [Available nodes](../04-administration/02-administration.md#available-nodes) screen, where a package you install this way is marked **In development** and is always enabled. A provider that has its own `boot()` method must call `parent::boot()` in it.
+
+The node and credential classes go beside the provider in `src/`, in the package's namespace. They are otherwise the classes shown above.
+
+Then list the package in `composer.local.json` and install it:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "path",
+            "url": "packages/*",
+            "options": { "symlink": true }
+        }
+    ],
+    "require": {
+        "acme/wag-nodes": "@dev"
+    }
+}
+```
+
+```bash
+composer update acme/wag-nodes
+```
+
+Reload the editor and the package's nodes are in the palette.
+
+#### Testing a package
+
+Keep the package's tests in `packages/acme-nodes/tests`. They can extend `Tests\TestCase` and use `Tests\Concerns\RunsWorkflows`, as in [Testing a node](#testing-a-node). Run them from the project root by path:
+
+```bash
+php artisan test --compact packages/acme-nodes/tests
+```
+
+#### Installing a package someone else wrote
+
+A package on [Packagist](https://packagist.org) only needs the `require` entry in `composer.local.json`:
+
+```json
+{
+    "require": {
+        "acme/wag-nodes": "^1.0"
+    }
+}
+```
+
+For one that is only in a Git repository, add the repository too:
+
+```json
+{
+    "repositories": [
+        {
+            "type": "vcs",
+            "url": "https://github.com/acme/wag-nodes"
+        }
+    ],
+    "require": {
+        "acme/wag-nodes": "^1.0"
+    }
+}
+```
+
+Either way, install it with `composer update acme/wag-nodes`. Only install packages you trust: a node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
+
+#### Running a package on a self-hosted install
+
+See [Publishing a node package](#publishing-a-node-package) for what a published package needs and how one gets approved.
+
+Publish the package to Packagist or a Git repository and tag a release. A self-hosted install then lists its name or its repository's address in `WAG_CUSTOM_NODES` and restarts: see [Installing node packages](../05-self-hosting/01-self-hosting.md#installing-node-packages). Its `composer.json` should require only what it needs beyond wag.run itself, at versions that fit the ones wag.run ships.
+
+## Publishing a node package
+
+A node package is a Composer package that adds nodes, triggers, and credential types to wag.run. This section is for people who publish one, and for maintainers deciding whether wag.run should approve one. The Investbrain nodes, in [investbrainapp/investbrain-wag-nodes](https://github.com/investbrainapp/investbrain-wag-nodes), are a complete package to copy from.
+
+### How a package reaches an install
+
+| Route | How | On the [Available nodes](../04-administration/02-administration.md#available-nodes) screen |
+|---|---|---|
+| Approved | wag.run's own `composer.json` requires it, so it ships in every image | Disabled until an admin enables it |
+| Installed by a self-hoster | Listed in [`WAG_CUSTOM_NODES`](../05-self-hosting/01-self-hosting.md#installing-node-packages) | **Manually installed**, always enabled |
+| In development | Installed from a folder through `composer.local.json` | **In development** |
+
+The hosted version of wag.run offers only approved packages.
+
+### What every package needs
+
+- **The package type.** `"type": "wag-node-package"` in its `composer.json`. `WAG_CUSTOM_NODES` refuses a package without it.
+- **A service provider that extends `App\Engine\NodePackage`**, named under `extra.laravel.providers`. Its `name()` is the package's Composer name, and its `label()` and `description()` are what the Available nodes screen shows.
+- **Its own language strings**, loaded in the provider's `boot()` under a namespace of its own, such as `__('acme::nodes.create_ticket')`, before `parent::boot()`.
+- **Tests** in its `tests` folder. They run inside a wag.run checkout, against wag.run's own `Tests\TestCase`. An approved package is disabled until enabled, so a test enables it first:
+
+  ```php
+  $this->workspace->organization->update(['enabled_node_packages' => ['acme/wag-nodes']]);
+  ```
+
+- **A README** that says what the nodes do and lists what each outputs. wag.run's own docs don't describe a package's nodes.
+- **Nothing in `require` that wag.run already ships at a different version.** The package is installed beside the app and can't bring its own copy of Laravel or any other package the app uses.
+
+### Versions
+
+- **Tag releases** with semantic versions, such as `v1.2.0`. `WAG_CUSTOM_NODES` takes the newest release unless the entry names a version.
+- **Never rename a node type or a credential key** once a release is out. Workflows save them, so a renamed one stops publishing and its steps fail. The same goes for field, output, and port names: see [Changing a node later](#changing-a-node-later).
+- **Breaking changes need a new major version** (a new minor version before 1.0), so installs that pinned the old one keep working.
+
+### Getting a package approved
+
+Approval is for packages wag.run's maintainers write or adopt. Open an issue first: say what the package connects to and who maintains it.
+
+A maintainer approving a package checks:
+
+- [ ] It meets everything under [What every package needs](#what-every-package-needs).
+- [ ] It calls only the services it says it does. An address that comes from a setting is checked with `App\Support\NetworkGuard`, or sent with `Http::guarded($workspace)`.
+- [ ] It works only through the node contract: no routes, migrations, console commands, event listeners, or writes outside what `NodeContext` offers.
+- [ ] Failures are returned as `NodeResult::fail()` with a message a person can act on, not thrown.
+- [ ] Secrets reach it only through credential types or workspace secrets, and outputs that hold one are named so masking catches them.
+- [ ] Its tests pass in a checkout of the wag.run version that will ship it.
+- [ ] Its dependencies are ones wag.run is willing to ship to every install.
+
+Then the approval is one pull request to wag.run:
+
+1. Require the package in `composer.json` at an exact version, such as `"acme/wag-nodes": "1.2.0"`. wag.run keeps no lock file, so each image build takes the newest version a constraint allows; an exact version means each new release is reviewed before it ships.
+2. Run its tests in that checkout.
+3. Mention it in the [Available nodes](../04-administration/02-administration.md#available-nodes) docs, linking to its README.
+
+Updating an approved package is the same pull request with the new version, after the same checks on what changed.
+
 ## Contributing a node to wag.run
 
-A node for another app's service, such as a helpdesk or a CRM, belongs in its own package: see [Node packages](node-packages.md). A node meant for everyone that isn't tied to one service goes in with the built-in ones:
+A node for another app's service, such as a helpdesk or a CRM, belongs in its own package: see [Publishing a node package](#publishing-a-node-package). A node meant for everyone that isn't tied to one service goes in with the built-in ones:
 
 1. Add the class under `app/Engine/Nodes/` and list it in `WorkflowServiceProvider::BUILT_IN_NODES`. Credential types are registered in `AppServiceProvider`.
 2. Put every label in `lang/en/nodes.php` or `lang/en/credentials.php`.
 3. Add tests.
-4. Describe it in [Actions](actions.md) or [Triggers](triggers.md), and credential types in [Workspaces](workspaces.md).
+4. Describe it in [Actions](../02-building-workflows/03-actions.md) or [Triggers](../02-building-workflows/02-triggers.md), and credential types in [Workspaces](../04-administration/01-workspaces.md).
 
 ## Changing a node later
 
