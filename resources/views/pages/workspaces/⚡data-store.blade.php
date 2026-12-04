@@ -18,7 +18,8 @@ use Livewire\Attributes\Url;
 use Livewire\Component;
 use Livewire\WithPagination;
 
-new class extends Component {
+new class extends Component
+{
     use WithPagination;
 
     public Workspace $workspace;
@@ -345,8 +346,6 @@ new class extends Component {
             </x-slot:actions>
         @endif
     </x-page-heading>
-
-    <flux:text class="mb-4 text-xs">{{ __('workspaces.data_store.not_for_secrets') }}</flux:text>
 
     <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
         <flux:input wire:model.live.debounce.300ms="search" icon="magnifying-glass" :placeholder="__('workspaces.data_store.search_entries')" clearable class="max-w-64" data-test="search-entries" />

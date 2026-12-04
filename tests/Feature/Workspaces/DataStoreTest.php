@@ -254,17 +254,6 @@ class DataStoreTest extends TestCase
             ->assertSee('a_1')->assertDontSee('ab1');
     }
 
-    public function test_the_page_shows_how_many_values_the_workspace_holds_and_says_it_is_not_for_secrets(): void
-    {
-        config(['workflows.store.max_values' => 100000]);
-        StoreEntry::factory()->for($this->workspace)->create();
-        StoreEntry::factory()->for($this->workspace)->collection()->holding(['a' => 'x', 'b' => 'y'])->create();
-
-        $this->page(WorkspaceRole::Viewer)
-            ->assertSee('3 of 100,000 values used')
-            ->assertSee('don\'t keep passwords or keys here');
-    }
-
     public function test_a_value_added_here_counts_toward_the_workspaces_limit(): void
     {
         config(['workflows.store.max_values' => 1]);

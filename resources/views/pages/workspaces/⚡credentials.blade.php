@@ -1,8 +1,8 @@
 <?php
 
 use App\Credentials\CredentialType;
-use App\Credentials\OAuthCredentialType;
 use App\Credentials\CredentialTypeRegistry;
+use App\Credentials\OAuthCredentialType;
 use App\Engine\NodePackages;
 use App\Models\Credential;
 use App\Models\Workflow;
@@ -17,7 +17,8 @@ use Livewire\Attributes\Locked;
 use Livewire\Attributes\Renderless;
 use Livewire\Component;
 
-new class extends Component {
+new class extends Component
+{
     public Workspace $workspace;
 
     #[Locked]
@@ -377,8 +378,7 @@ new class extends Component {
                     </div>
                 @endif
             @else
-            <flux:input wire:model="description" :label="__('common.description')" :placeholder="__('workspaces.credentials.description_placeholder')" required
-                :description="__('workspaces.credentials.description_help')" />
+            <flux:input wire:model="description" :label="__('common.description')" :placeholder="__('workspaces.credentials.description_placeholder')" required />
 
             @foreach ($this->selectedType()->fields() as $field)
                 <div wire:key="field-{{ $type }}-{{ $field->name }}">

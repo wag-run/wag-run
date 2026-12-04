@@ -61,7 +61,7 @@ return [
         'no_matching_items' => 'No items match.',
         'not_for_secrets' => 'Values show in run logs and to everyone who can open this workspace, so don\'t keep passwords or keys here. Use Secrets for those.',
         'read_only' => 'Read-only',
-        'read_only_help' => 'Workflows can read the entry but not change it. People can still edit it here.',
+        'read_only_help' => 'Workflows can read the entry but not change it.',
         'search_entries' => 'Search entries',
         'search_items' => 'Search item keys',
         'subheading' => 'Typed values that workflows keep between runs, read as {{ store.name }} and changed with Update data store.',
