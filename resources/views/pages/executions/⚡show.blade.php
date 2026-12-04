@@ -504,15 +504,23 @@ new class extends Component {
                                     <flux:label class="text-xs font-normal text-zinc-500 dark:text-zinc-400">{{ __('runs.show.show_placeholders') }}</flux:label>
                                 </flux:field>
                             </div>
-                            <pre x-show="! written" class="max-h-80 overflow-auto rounded-lg whitespace-pre-wrap break-words bg-zinc-50 p-3 text-xs dark:bg-zinc-800" data-test="step-input">{{ $this->json($value) }}</pre>
+                            <div x-show="! written">
+                                @include('partials.json-viewer', ['json' => $this->json($value), 'label' => $label, 'test' => 'step-input'])
+                            </div>
                             @if ($settings !== null)
-                                <pre x-show="written" style="display: none" class="max-h-80 overflow-auto rounded-lg whitespace-pre-wrap break-words bg-zinc-50 p-3 text-xs dark:bg-zinc-800" data-test="step-settings">{{ $this->json($settings) }}</pre>
+                                <div x-show="written" style="display: none">
+                                    @include('partials.json-viewer', ['json' => $this->json($settings), 'label' => $label, 'test' => 'step-settings'])
+                                </div>
                             @endif
                         </div>
                         @include('partials.run-files', ['value' => $value, 'key' => $part])
                     @elseif ($value !== null && $value !== [])
                         <flux:heading size="sm" class="mt-4 mb-1">{{ $label }}</flux:heading>
-                        <pre class="max-h-80 overflow-auto rounded-lg whitespace-pre-wrap break-words bg-zinc-50 p-3 text-xs dark:bg-zinc-800 {{ $part === 'error' ? 'text-red-600 dark:text-red-400' : '' }}" data-test="step-{{ $part }}">{{ $this->json($value) }}</pre>
+                        @if ($part === 'error')
+                            <pre class="max-h-80 overflow-auto rounded-lg whitespace-pre-wrap break-words bg-zinc-50 p-3 text-xs text-red-600 dark:bg-zinc-800 dark:text-red-400" data-test="step-error">{{ $this->json($value) }}</pre>
+                        @else
+                            @include('partials.json-viewer', ['json' => $this->json($value), 'label' => $label, 'test' => "step-{$part}"])
+                        @endif
                         @include('partials.run-files', ['value' => $value, 'key' => $part])
                     @endif
                 @endforeach
@@ -522,7 +530,9 @@ new class extends Component {
                 @if ($execution->input)
                     <details class="mb-4">
                         <summary class="cursor-pointer text-sm text-zinc-500">{{ __('runs.show.trigger_input') }}</summary>
-                        <pre class="mt-2 max-h-60 overflow-auto rounded-lg bg-zinc-50 p-3 text-xs dark:bg-zinc-800">{{ $this->json($execution->input) }}</pre>
+                        <div class="mt-2">
+                            @include('partials.json-viewer', ['json' => $this->json($execution->input), 'label' => __('runs.show.trigger_input'), 'maxHeight' => 240])
+                        </div>
                         @include('partials.run-files', ['value' => $execution->input, 'key' => 'trigger'])
                     </details>
                 @endif
@@ -575,7 +585,7 @@ new class extends Component {
 
                 @if ($execution->output !== null && $execution->status === \App\Enums\ExecutionStatus::Complete)
                     <flux:heading size="sm" class="mt-6 mb-1">{{ __('runs.show.run_output') }}</flux:heading>
-                    <pre class="max-h-60 overflow-auto rounded-lg whitespace-pre-wrap break-words bg-zinc-50 p-3 text-xs dark:bg-zinc-800">{{ $this->json($execution->output) }}</pre>
+                    @include('partials.json-viewer', ['json' => $this->json($execution->output), 'label' => __('runs.show.run_output'), 'maxHeight' => 240])
                 @endif
             @endif
         </aside>

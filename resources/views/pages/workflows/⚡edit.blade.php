@@ -2476,7 +2476,10 @@ new class extends Component {
                                                             <flux:button size="xs" variant="subtle" icon="beaker" wire:click="useCheckedItemAsTestSample({{ $index }})" data-test="use-as-test-sample">{{ __('workflows.edit.use_as_test_sample') }}</flux:button>
                                                         @endif
                                                     </div>
-                                                    <pre class="mt-1 max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-zinc-50 p-3 font-mono text-xs dark:bg-zinc-800" data-test="check-item">{{ json_encode($event, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) }}</pre>
+                                                    <div class="mt-1">
+                                                        @include('partials.json-viewer', ['json' => json_encode($event, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                                                            'label' => __('workflows.edit.item_n_as_trigger', ['n' => $index + 1]), 'test' => 'check-item', 'maxHeight' => 240])
+                                                    </div>
                                                 </div>
                                             @endforeach
                                         @endif
