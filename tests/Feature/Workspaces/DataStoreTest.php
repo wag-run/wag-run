@@ -140,6 +140,19 @@ class DataStoreTest extends TestCase
         $this->assertSame(0, StoreEntry::count());
     }
 
+    public function test_an_object_or_array_is_written_in_the_json_editor_and_other_types_are_not(): void
+    {
+        $page = $this->page()->call('create');
+
+        foreach (['object', 'array'] as $type) {
+            $page->set('type', $type)
+                ->assertSeeHtmlInOrder(['data-test="json-editor"', 'wire:model="value"', 'data-test="json-format"'])
+                ->assertDontSeeHtml('data-test="data-picker"');
+        }
+
+        $page->set('type', 'string')->assertDontSeeHtml('data-test="json-editor"');
+    }
+
     public function test_editing_changes_the_value_description_and_read_only_but_not_the_name_type_or_kind(): void
     {
         $entry = StoreEntry::factory()->for($this->workspace)->type(ValueType::Object)->holding(['a' => 1])->create(['key' => 'settings']);

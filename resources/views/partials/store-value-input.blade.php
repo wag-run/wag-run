@@ -21,5 +21,6 @@
 @elseif ($type === ValueType::String)
     <flux:textarea wire:model="{{ $model }}" :label="$label" rows="3" />
 @else
-    <flux:textarea wire:model="{{ $model }}" :label="$label" class="font-mono" rows="5" :placeholder="$type === ValueType::Object ? '{}' : '[]'" :description="__('workspaces.data_store.json_help')" />
+    @include('partials.json-editor', ['model' => $model, 'live' => false, 'rows' => 5, 'label' => $label,
+        'placeholder' => $type === ValueType::Object ? '{}' : '[]', 'description' => __('workspaces.data_store.json_help')])
 @endif

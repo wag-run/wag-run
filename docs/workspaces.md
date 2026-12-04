@@ -54,7 +54,7 @@ Click **Add entry** and give it:
 - A **Name**, with letters, numbers, and underscores. It's what comes after `store.` in a placeholder.
 - A **Type**: String, Number, Boolean, Object, Array, or Date & time.
 - What it **Holds**: a single value, or a collection.
-- Its **Current value**, for a single value. Left empty, it starts as empty text, 0, false, an empty object or array, or no date.
+- Its **Current value**, for a single value. Left empty, it starts as empty text, 0, false, an empty object or array, or no date. An Object or an Array is written as JSON, in an editor that underlines what isn't valid as you type; **Format** indents it.
 - An optional **Description**.
 
 The name, type, and whether it's a collection can't change once the entry is created. To change them, delete the entry and add it again.
