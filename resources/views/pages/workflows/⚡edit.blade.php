@@ -2430,156 +2430,150 @@ new class extends Component {
                     'masking' => ($masking['count'] ?? 0) > 0 ? __('workflows.edit.masking.tab_with_count', ['count' => $masking['count']]) : __('workflows.edit.masking.tab'),
                 ])
                 <div class="mt-4" wire:key="inspector-tabs-{{ $selected }}-{{ implode('-', $tabs) }}"
-                    x-data="{ tabs: @js($tabs), get tab() { return this.tabs.includes(inspectorTab) ? inspectorTab : this.tabs[0] } }">
-                    <div class="mb-4 border-b border-zinc-200 dark:border-zinc-700">
-                        <flux:navbar scrollable class="-mb-px [scrollbar-width:none]" role="tablist" :aria-label="__('workflows.edit.node_settings')" data-test="inspector-tabs">
-                            @foreach ($tabs as $tab)
-                                <flux:navbar.item role="tab" id="inspector-tab-{{ $tab }}" aria-controls="inspector-panel-{{ $tab }}" x-on:click="inspectorTab = '{{ $tab }}'"
-                                    x-bind:data-current="tab === '{{ $tab }}'" x-bind:aria-selected="tab === '{{ $tab }}' ? 'true' : 'false'" data-test="inspector-tab-{{ $tab }}">{{ $tabLabels[$tab] }}</flux:navbar.item>
-                            @endforeach
-                        </flux:navbar>
-                    </div>
+                    x-data="{ tabs: @js($tabs), get tab() { return this.tabs.includes(inspectorTab) ? inspectorTab : this.tabs[0] }, set tab(name) { inspectorTab = name } }">
+                    <x-tabs :tabs="array_combine($tabs, array_map(fn (string $tab): string => $tabLabels[$tab], $tabs))" :label="__('workflows.edit.node_settings')" x-model="tab" data-test="inspector-tabs">
 
-                    @if (in_array('settings', $tabs))
-                        <div id="inspector-panel-settings" role="tabpanel" aria-labelledby="inspector-tab-settings" x-show="tab === 'settings'" data-test="inspector-panel-settings">
-                            <fieldset class="min-w-0 space-y-4" @disabled(! $this->canEdit)>
-                                @foreach ($definition->inputs() as $field)
-                                    @continue(! $field->isVisible($formValues, $definition->inputs()))
-                                    <div wire:key="field-{{ $selected }}-{{ $field->name }}">
-                                        @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools])
-                                    </div>
-                                @endforeach
-                            </fieldset>
-
-                            @if ($definition instanceof PreviewableTrigger && $this->canEdit)
-                                <flux:separator class="my-4" />
-                                <div class="flex items-center justify-between gap-2">
-                                    <flux:heading size="sm">{{ __('workflows.edit.what_a_check_finds') }}</flux:heading>
-                                    <flux:button size="sm" icon="arrow-path" wire:click="checkTrigger" wire:loading.attr="disabled" wire:target="checkTrigger" data-test="check-now">{{ __('workflows.edit.check_now') }}</flux:button>
-                                </div>
-                                <flux:text class="mt-1 text-xs">{{ __('workflows.edit.check_now_help') }}</flux:text>
-                                <div wire:loading wire:target="checkTrigger" class="mt-2"><flux:text class="text-xs">{{ __('workflows.edit.checking') }}</flux:text></div>
-                                @if ($triggerCheck)
-                                    <div wire:loading.remove wire:target="checkTrigger" data-test="check-result">
-                                        @if (isset($triggerCheck['error']))
-                                            <flux:callout class="mt-3" variant="danger" icon="exclamation-triangle" :heading="$triggerCheck['error']" data-test="check-error" />
-                                        @else
-                                            <flux:text class="mt-3 text-xs" data-test="check-summary">{{ trans_choice('workflows.edit.check_found_items', $triggerCheck['total'], ['count' => number_format($triggerCheck['total'])]) }}</flux:text>
-                                            @if ($triggerCheck['warning'])
-                                                <flux:callout class="mt-2" variant="warning" icon="exclamation-triangle" :heading="$triggerCheck['warning']" data-test="check-warning" />
-                                            @endif
-                                            @foreach ($triggerCheck['events'] as $index => $event)
-                                                <div class="mt-3" wire:key="check-item-{{ $index }}">
-                                                    <div class="flex items-center justify-between gap-2">
-                                                        <flux:text class="text-xs">{{ $index === 0 ? __('workflows.edit.newest_item_as_trigger') : __('workflows.edit.item_n_as_trigger', ['n' => $index + 1]) }}</flux:text>
-                                                        @if ($this->checkFillsTestSample)
-                                                            <flux:button size="xs" variant="subtle" icon="beaker" wire:click="useCheckedItemAsTestSample({{ $index }})" data-test="use-as-test-sample">{{ __('workflows.edit.use_as_test_sample') }}</flux:button>
-                                                        @endif
-                                                    </div>
-                                                    <div class="mt-1">
-                                                        @include('partials.json-viewer', ['json' => json_encode($event, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
-                                                            'label' => __('workflows.edit.item_n_as_trigger', ['n' => $index + 1]), 'test' => 'check-item', 'maxHeight' => 240])
-                                                    </div>
-                                                </div>
-                                            @endforeach
-                                        @endif
-                                    </div>
-                                @endif
-                            @endif
-                        </div>
-                    @endif
-
-                    @if (in_array('behavior', $tabs))
-                        <div id="inspector-panel-behavior" role="tabpanel" aria-labelledby="inspector-tab-behavior" x-show="tab === 'behavior'" data-test="inspector-panel-behavior">
-                            <fieldset class="min-w-0 space-y-4" @disabled(! $this->canEdit)>
-                                @if ($definition->kind() === NodeKind::Action)
-                                    <flux:checkbox wire:model.live="retryEnabled" :label="__('workflows.edit.retry_on_failure')" data-test="retry-toggle" />
-                                    @if ($retryEnabled)
-                                        <div class="grid grid-cols-2 gap-3" data-test="retry-settings">
-                                            <flux:input type="number" min="1" max="25" wire:model.live.debounce.600ms="retry.max_retries" :label="__('workflows.edit.retries')" />
-                                            <flux:input type="number" min="0" wire:model.live.debounce.600ms="retry.backoff_seconds" :label="__('workflows.edit.backoff_s')" />
+                        @if (in_array('settings', $tabs))
+                            <x-tabs.panel name="settings" data-test="inspector-panel-settings">
+                                <fieldset class="min-w-0 space-y-4" @disabled(! $this->canEdit)>
+                                    @foreach ($definition->inputs() as $field)
+                                        @continue(! $field->isVisible($formValues, $definition->inputs()))
+                                        <div wire:key="field-{{ $selected }}-{{ $field->name }}">
+                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools])
                                         </div>
-                                        <flux:text class="text-xs">{{ __('workflows.edit.each_retry_waits_twice_as') }}</flux:text>
-                                    @endif
-                                @endif
+                                    @endforeach
+                                </fieldset>
 
-                                @if ($definition->hasErrorPort())
-                                    <flux:checkbox wire:model.live="errorPath" :label="__('workflows.edit.add_an_on_error_output')" :description="__('workflows.edit.add_an_on_error_output_help')" data-test="error-path-checkbox" />
-                                @endif
-
-                                {{-- Any action can wait for its branches, except one that already does, as Merge does --}}
-                                @if ($definition->kind() === NodeKind::Action && ! $definition->joinsBranches())
-                                    <flux:checkbox wire:model.live="waitForAll" :label="__('workflows.edit.wait_for_all_incoming_branches')" :description="__('workflows.edit.wait_for_all_incoming_branches_help')" data-test="wait-for-all-checkbox" />
-                                @endif
-                            </fieldset>
-                        </div>
-                    @endif
-
-                    <div id="inspector-panel-outputs" role="tabpanel" aria-labelledby="inspector-tab-outputs" x-show="tab === 'outputs'" data-test="inspector-panel-outputs">
-                        <ul class="space-y-1 text-xs" data-test="node-outputs">
-                            @forelse ($definition->outputs($this->selectedNode()->config) as $output)
-                                <li class="wrap-anywhere"><code>{{ $output->name }}</code> <span class="text-zinc-500">· {{ $output->type }} · {{ $output->label }}</span></li>
-                            @empty
-                                <li class="text-zinc-500">{{ __('workflows.edit.this_node_has_no_outputs') }}</li>
-                            @endforelse
-                        </ul>
-                    </div>
-
-                    @if ($masking !== null)
-                        <div id="inspector-panel-masking" role="tabpanel" aria-labelledby="inspector-tab-masking" x-show="tab === 'masking'" data-test="inspector-panel-masking">
-                            <fieldset class="min-w-0 space-y-6" @disabled(! $this->canEdit)>
-                                <flux:text class="text-xs">{{ __('workflows.edit.masking.explainer') }}</flux:text>
-
-                                <div class="space-y-2" data-test="masked-last-run">
-                                    <flux:heading size="sm">{{ __('workflows.edit.masking.masked_in_the_last_run') }}</flux:heading>
-                                    @if ($masking['rows'] === [])
-                                        <flux:text class="text-xs">{{ $masking['ran'] ? __('workflows.edit.masking.nothing_masked') : __('workflows.edit.masking.no_run_yet') }}</flux:text>
-                                    @else
-                                        <ul class="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
-                                            @foreach ($masking['rows'] as $index => $row)
-                                                <li class="flex items-center justify-between gap-2 px-3 py-2" wire:key="masked-{{ $selected }}-{{ $row['path'] }}">
-                                                    <div class="min-w-0">
-                                                        <code class="text-xs break-all">{{ $row['path'] }}</code>
-                                                        <flux:text class="text-xs">{{ $row['never'] ? __('workflows.edit.masking.turned_off_by_never_mask') : $row['reason'] }}</flux:text>
-                                                    </div>
-                                                    @if ($row['can_unmask'] && ! $row['never'] && $this->canEdit)
-                                                        <flux:button size="xs" variant="ghost" wire:click="dontMask({{ $index }})" data-test="dont-mask">{{ __('workflows.edit.masking.dont_mask') }}</flux:button>
-                                                    @endif
-                                                </li>
-                                            @endforeach
-                                        </ul>
-                                    @endif
-                                </div>
-
-                                @foreach (['always' => __('workflows.edit.masking.always_mask'), 'never' => __('workflows.edit.masking.never_mask')] as $list => $heading)
-                                    <div class="space-y-2" data-test="mask-{{ $list }}">
-                                        <flux:heading size="sm">{{ $heading }}</flux:heading>
-                                        @if ($this->selectedNode()->masking[$list] ?? [])
-                                            <div class="flex flex-wrap gap-1.5">
-                                                @foreach ($this->selectedNode()->masking[$list] as $pathIndex => $path)
-                                                    <flux:badge size="sm" class="h-auto max-w-full font-mono" wire:key="mask-{{ $list }}-{{ $selected }}-{{ $path }}">
-                                                        <span class="min-w-0 whitespace-normal break-all text-start">{{ $path }}</span>
-                                                        @if ($this->canEdit)
-                                                            <flux:badge.close wire:click="removeMaskPath('{{ $list }}', {{ $pathIndex }})" :aria-label="__('workflows.edit.masking.remove_path', ['path' => $path])" />
-                                                        @endif
-                                                    </flux:badge>
-                                                @endforeach
-                                            </div>
-                                        @endif
-                                        @if ($this->canEdit)
-                                            <div class="flex items-start gap-2">
-                                                <flux:input class="font-mono" wire:model="newMaskPath.{{ $list }}" wire:keydown.enter.prevent="addMaskPath('{{ $list }}')"
-                                                    :placeholder="$list === 'always' ? 'body.items[*].key' : 'body.next_page_token'" :aria-label="$heading" data-test="mask-{{ $list }}-input" />
-                                                <flux:button wire:click="addMaskPath('{{ $list }}')" data-test="mask-{{ $list }}-add">{{ __('workflows.edit.masking.add') }}</flux:button>
-                                            </div>
-                                            <flux:error name="newMaskPath.{{ $list }}" />
-                                        @endif
-                                        <flux:text class="text-xs">{{ __('workflows.edit.masking.'.$list.'_help') }}</flux:text>
+                                @if ($definition instanceof PreviewableTrigger && $this->canEdit)
+                                    <flux:separator class="my-4" />
+                                    <div class="flex items-center justify-between gap-2">
+                                        <flux:heading size="sm">{{ __('workflows.edit.what_a_check_finds') }}</flux:heading>
+                                        <flux:button size="sm" icon="arrow-path" wire:click="checkTrigger" wire:loading.attr="disabled" wire:target="checkTrigger" data-test="check-now">{{ __('workflows.edit.check_now') }}</flux:button>
                                     </div>
-                                @endforeach
-                            </fieldset>
-                        </div>
-                    @endif
+                                    <flux:text class="mt-1 text-xs">{{ __('workflows.edit.check_now_help') }}</flux:text>
+                                    <div wire:loading wire:target="checkTrigger" class="mt-2"><flux:text class="text-xs">{{ __('workflows.edit.checking') }}</flux:text></div>
+                                    @if ($triggerCheck)
+                                        <div wire:loading.remove wire:target="checkTrigger" data-test="check-result">
+                                            @if (isset($triggerCheck['error']))
+                                                <flux:callout class="mt-3" variant="danger" icon="exclamation-triangle" :heading="$triggerCheck['error']" data-test="check-error" />
+                                            @else
+                                                <flux:text class="mt-3 text-xs" data-test="check-summary">{{ trans_choice('workflows.edit.check_found_items', $triggerCheck['total'], ['count' => number_format($triggerCheck['total'])]) }}</flux:text>
+                                                @if ($triggerCheck['warning'])
+                                                    <flux:callout class="mt-2" variant="warning" icon="exclamation-triangle" :heading="$triggerCheck['warning']" data-test="check-warning" />
+                                                @endif
+                                                @foreach ($triggerCheck['events'] as $index => $event)
+                                                    <div class="mt-3" wire:key="check-item-{{ $index }}">
+                                                        <div class="flex items-center justify-between gap-2">
+                                                            <flux:text class="text-xs">{{ $index === 0 ? __('workflows.edit.newest_item_as_trigger') : __('workflows.edit.item_n_as_trigger', ['n' => $index + 1]) }}</flux:text>
+                                                            @if ($this->checkFillsTestSample)
+                                                                <flux:button size="xs" variant="subtle" icon="beaker" wire:click="useCheckedItemAsTestSample({{ $index }})" data-test="use-as-test-sample">{{ __('workflows.edit.use_as_test_sample') }}</flux:button>
+                                                            @endif
+                                                        </div>
+                                                        <div class="mt-1">
+                                                            @include('partials.json-viewer', ['json' => json_encode($event, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                                                                'label' => __('workflows.edit.item_n_as_trigger', ['n' => $index + 1]), 'test' => 'check-item', 'maxHeight' => 240])
+                                                        </div>
+                                                    </div>
+                                                @endforeach
+                                            @endif
+                                        </div>
+                                    @endif
+                                @endif
+                            </x-tabs.panel>
+                        @endif
+
+                        @if (in_array('behavior', $tabs))
+                            <x-tabs.panel name="behavior" data-test="inspector-panel-behavior">
+                                <fieldset class="min-w-0 space-y-4" @disabled(! $this->canEdit)>
+                                    @if ($definition->kind() === NodeKind::Action)
+                                        <flux:checkbox wire:model.live="retryEnabled" :label="__('workflows.edit.retry_on_failure')" data-test="retry-toggle" />
+                                        @if ($retryEnabled)
+                                            <div class="grid grid-cols-2 gap-3" data-test="retry-settings">
+                                                <flux:input type="number" min="1" max="25" wire:model.live.debounce.600ms="retry.max_retries" :label="__('workflows.edit.retries')" />
+                                                <flux:input type="number" min="0" wire:model.live.debounce.600ms="retry.backoff_seconds" :label="__('workflows.edit.backoff_s')" />
+                                            </div>
+                                            <flux:text class="text-xs">{{ __('workflows.edit.each_retry_waits_twice_as') }}</flux:text>
+                                        @endif
+                                    @endif
+
+                                    @if ($definition->hasErrorPort())
+                                        <flux:checkbox wire:model.live="errorPath" :label="__('workflows.edit.add_an_on_error_output')" :description="__('workflows.edit.add_an_on_error_output_help')" data-test="error-path-checkbox" />
+                                    @endif
+
+                                    {{-- Any action can wait for its branches, except one that already does, as Merge does --}}
+                                    @if ($definition->kind() === NodeKind::Action && ! $definition->joinsBranches())
+                                        <flux:checkbox wire:model.live="waitForAll" :label="__('workflows.edit.wait_for_all_incoming_branches')" :description="__('workflows.edit.wait_for_all_incoming_branches_help')" data-test="wait-for-all-checkbox" />
+                                    @endif
+                                </fieldset>
+                            </x-tabs.panel>
+                        @endif
+
+                        <x-tabs.panel name="outputs" data-test="inspector-panel-outputs">
+                            <ul class="space-y-1 text-xs" data-test="node-outputs">
+                                @forelse ($definition->outputs($this->selectedNode()->config) as $output)
+                                    <li class="wrap-anywhere"><code>{{ $output->name }}</code> <span class="text-zinc-500">· {{ $output->type }} · {{ $output->label }}</span></li>
+                                @empty
+                                    <li class="text-zinc-500">{{ __('workflows.edit.this_node_has_no_outputs') }}</li>
+                                @endforelse
+                            </ul>
+                        </x-tabs.panel>
+
+                        @if ($masking !== null)
+                            <x-tabs.panel name="masking" data-test="inspector-panel-masking">
+                                <fieldset class="min-w-0 space-y-6" @disabled(! $this->canEdit)>
+                                    <flux:text class="text-xs">{{ __('workflows.edit.masking.explainer') }}</flux:text>
+
+                                    <div class="space-y-2" data-test="masked-last-run">
+                                        <flux:heading size="sm">{{ __('workflows.edit.masking.masked_in_the_last_run') }}</flux:heading>
+                                        @if ($masking['rows'] === [])
+                                            <flux:text class="text-xs">{{ $masking['ran'] ? __('workflows.edit.masking.nothing_masked') : __('workflows.edit.masking.no_run_yet') }}</flux:text>
+                                        @else
+                                            <ul class="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+                                                @foreach ($masking['rows'] as $index => $row)
+                                                    <li class="flex items-center justify-between gap-2 px-3 py-2" wire:key="masked-{{ $selected }}-{{ $row['path'] }}">
+                                                        <div class="min-w-0">
+                                                            <code class="text-xs break-all">{{ $row['path'] }}</code>
+                                                            <flux:text class="text-xs">{{ $row['never'] ? __('workflows.edit.masking.turned_off_by_never_mask') : $row['reason'] }}</flux:text>
+                                                        </div>
+                                                        @if ($row['can_unmask'] && ! $row['never'] && $this->canEdit)
+                                                            <flux:button size="xs" variant="ghost" wire:click="dontMask({{ $index }})" data-test="dont-mask">{{ __('workflows.edit.masking.dont_mask') }}</flux:button>
+                                                        @endif
+                                                    </li>
+                                                @endforeach
+                                            </ul>
+                                        @endif
+                                    </div>
+
+                                    @foreach (['always' => __('workflows.edit.masking.always_mask'), 'never' => __('workflows.edit.masking.never_mask')] as $list => $heading)
+                                        <div class="space-y-2" data-test="mask-{{ $list }}">
+                                            <flux:heading size="sm">{{ $heading }}</flux:heading>
+                                            @if ($this->selectedNode()->masking[$list] ?? [])
+                                                <div class="flex flex-wrap gap-1.5">
+                                                    @foreach ($this->selectedNode()->masking[$list] as $pathIndex => $path)
+                                                        <flux:badge size="sm" class="h-auto max-w-full font-mono" wire:key="mask-{{ $list }}-{{ $selected }}-{{ $path }}">
+                                                            <span class="min-w-0 whitespace-normal break-all text-start">{{ $path }}</span>
+                                                            @if ($this->canEdit)
+                                                                <flux:badge.close wire:click="removeMaskPath('{{ $list }}', {{ $pathIndex }})" :aria-label="__('workflows.edit.masking.remove_path', ['path' => $path])" />
+                                                            @endif
+                                                        </flux:badge>
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                            @if ($this->canEdit)
+                                                <div class="flex items-start gap-2">
+                                                    <flux:input class="font-mono" wire:model="newMaskPath.{{ $list }}" wire:keydown.enter.prevent="addMaskPath('{{ $list }}')"
+                                                        :placeholder="$list === 'always' ? 'body.items[*].key' : 'body.next_page_token'" :aria-label="$heading" data-test="mask-{{ $list }}-input" />
+                                                    <flux:button wire:click="addMaskPath('{{ $list }}')" data-test="mask-{{ $list }}-add">{{ __('workflows.edit.masking.add') }}</flux:button>
+                                                </div>
+                                                <flux:error name="newMaskPath.{{ $list }}" />
+                                            @endif
+                                            <flux:text class="text-xs">{{ __('workflows.edit.masking.'.$list.'_help') }}</flux:text>
+                                        </div>
+                                    @endforeach
+                                </fieldset>
+                            </x-tabs.panel>
+                        @endif
+                    </x-tabs>
                 </div>
             @elseif ($this->selectedNode())
                 <flux:callout variant="danger" icon="exclamation-triangle" class="mt-8">{{ __('workflows.edit.this_node_s_type_is') }}</flux:callout>

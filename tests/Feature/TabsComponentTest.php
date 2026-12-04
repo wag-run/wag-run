@@ -36,4 +36,31 @@ class TabsComponentTest extends TestCase
             $this->assertMatchesRegularExpression('/data-tab-panel="members"[^>]*style="display: none"/', $view);
         }
     }
+
+    public function test_a_tab_with_a_problem_is_marked_and_opens_over_the_selected_one(): void
+    {
+        $view = (string) $this->blade(<<<'BLADE'
+            <x-tabs :tabs="['overview' => 'Overview', 'members' => 'Members']" selected="overview" :invalid="['members', 'unknown']">
+                <x-tabs.panel name="overview">Usage numbers</x-tabs.panel>
+                <x-tabs.panel name="members">Member list</x-tabs.panel>
+            </x-tabs>
+            BLADE);
+
+        $this->assertMatchesRegularExpression('/data-tab="members".*?Members\s*<svg[^>]*text-red-500/s', $view);
+        $this->assertDoesNotMatchRegularExpression('/data-tab="overview".*?Overview\s*<svg/s', $view);
+        $this->assertStringContainsString('data-tabs-opens="members"', $view);
+        $this->assertMatchesRegularExpression('/data-tab-panel="overview"[^>]*style="display: none"/', $view);
+        $this->assertDoesNotMatchRegularExpression('/data-tab-panel="members"[^>]*style="display: none"/', $view);
+    }
+
+    public function test_a_single_tab_shows_its_panel_without_a_tab_list(): void
+    {
+        $view = $this->blade(<<<'BLADE'
+            <x-tabs :tabs="['overview' => 'Overview']">
+                <x-tabs.panel name="overview">Usage numbers</x-tabs.panel>
+            </x-tabs>
+            BLADE);
+
+        $view->assertDontSee('role="tablist"', escape: false)->assertSee('Usage numbers');
+    }
 }
