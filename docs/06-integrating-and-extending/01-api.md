@@ -5,6 +5,8 @@ Scripts, other apps, and AI assistants can list workflows, start runs, and follo
 - **The REST API**, at `/api/v1`, for scripts and other apps.
 - **The MCP server**, at `/mcp`, for AI assistants such as Claude that support the [Model Context Protocol](https://modelcontextprotocol.io).
 
+A workflow can also be published as an MCP server of its own, with just the tools you design. See the [MCP server trigger](../02-building-workflows/02-triggers.md#mcp-server).
+
 Both act as you. They can only do what your role allows in each workspace: a Viewer can see runs but not start them, for example. Both also answer with the same JSON.
 
 ## Connecting an AI assistant
@@ -57,6 +59,7 @@ Under **Preferences → API tokens**, give the token a name, choose what it may 
 | `workflows:write` | Create workflows and change their drafts, through the MCP server |
 | `runs:read` | List runs and see their steps |
 | `runs:write` | Start and cancel runs |
+| `mcp:servers` | Call the tools of workflows published as [MCP servers](../02-building-workflows/02-triggers.md#mcp-server), in workspaces you belong to, and nothing else |
 
 Send the token in the `Authorization` header:
 

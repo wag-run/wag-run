@@ -184,6 +184,10 @@ Hiding secret values as `********` in run logs, the API, and MCP, while the run'
 
 wag.run's connection point for AI assistants, such as Claude, that support the Model Context Protocol. See [API and MCP server › Connecting an AI assistant](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant).
 
+### MCP server trigger
+
+A [trigger](#trigger) that publishes a workflow as an MCP server of its own, with the tools, resources, and skills you design, for AI assistants to call. See [Triggers › MCP server](../02-building-workflows/02-triggers.md#mcp-server).
+
 ### Merge
 
 A node that waits for parallel [branches](#branch) to finish, then continues once, with the last node of each branch gathered in its `branches` output. See [Actions › Merge](../02-building-workflows/03-actions.md#merge).
@@ -380,6 +384,7 @@ Where a team's work happens, with its own workflows, runs, [data store](#data-st
 | [Secret](#secret) and [credential](#credential) | A secret is one value you read with a placeholder. A credential is a set of sign-in details, or a connected account, that a node picks from a list. |
 | [Draft](#draft) and [published version](#published-version) | The draft is what you're editing, and only [test runs](#test-run) use it. Everything else runs the published version. |
 | [Webhook trigger](#webhook-trigger), [chat webhook](#chat-webhook), and a GitHub webhook | A webhook trigger receives requests to start a run. A chat webhook is an address wag.run sends messages to. A GitHub webhook is one wag.run adds to a repository so a GitHub trigger hears about events. |
+| [MCP server](#mcp-server), [MCP server trigger](#mcp-server-trigger), and the MCP tool call node | wag.run's MCP server lets an assistant manage workflows and runs as you. An MCP server trigger makes one workflow a server with only the tools you give it. An MCP tool call node goes the other way: a workflow calls a tool on someone else's server. |
 | [API token](#api-token) and the **API token** credential | An API token lets others call wag.run's API as you. An **API token** credential holds another service's token, for HTTP calls. To call wag.run from a workflow, store an API token in a **wag.run API token** credential. |
 | [Merge](#merge) and [Wait for all incoming branches](#wait-for-all-incoming-branches) | Both wait for every branch. Merge also gathers the branches' outputs in one place. |
 | [Admin](#admin) and [organization admin](#organization-admin) | An Admin manages one workspace. An organization admin manages the whole install, and acts as Admin in every workspace. |

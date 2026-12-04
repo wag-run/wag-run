@@ -80,7 +80,7 @@ To add one:
    | **Name** | Shown on the sign-in button, as **Sign in with …** |
    | **Issuer URL** | The provider's base address, the one that serves `/.well-known/openid-configuration` |
    | **Client ID** and **Client secret** | From the provider. When editing, leave the secret empty to keep the current one. |
-   | **Scopes** | Defaults to `openid email profile` |
+   | **Scopes** | Defaults to `openid email profile`. Add `offline_access` if a [Company sign-in](01-workspaces.md#company-sign-in) credential will use this provider. |
    | **Show on the sign-in page** | Whether the button appears |
    | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone on one of the provider's [email domains](#email-domains) who isn't in the organization yet joins it when they sign in with the provider, as an organization Member with no workspace access. They get an account if they don't have one. It needs at least one email domain, and removing the provider's last domain turns it off. When off, only people already in the organization, or with a pending invitation, can sign in this way. |
    | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. |
