@@ -110,7 +110,7 @@ class ExecutionPagesTest extends TestCase
 
         Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
             ->call('selectNode', 'each')
-            ->assertSeeHtml('data-test="step-output"')
+            ->assertSeeHtmlInOrder(['x-data="wagCodeViewer(', 'data-test="step-output"'])
             ->assertSee('"results"')
             ->assertSee('Hi Grace')
             ->assertSee('"count": 2');

@@ -393,13 +393,13 @@ class WorkflowEditorTest extends TestCase
         $editor = $this->editor($workspace, $workflow, $user);
 
         $editor->call('selectNode', 'append')
-            ->assertSeeHtmlInOrder(['class="wag-expr relative" data-test="list-sub-field"', 'name="form.values.0.value"', 'class="wag-expr-layer"', 'data-test="data-picker"', 'data-test="expression-preview"']);
+            ->assertSeeHtmlInOrder(['data-test="list-sub-field" data-templated', 'data-test="template-editor"', 'name="form.values.0.value"', 'data-test="data-picker"', 'data-test="expression-preview"']);
         $editor->call('selectNode', 'route')
             ->assertSeeHtml('data-test="list-sub-field"')
-            ->assertDontSeeHtml('class="wag-expr relative" data-test="list-sub-field"');
+            ->assertDontSeeHtml('data-test="list-sub-field" data-templated');
     }
 
-    public function test_a_json_body_gets_the_json_editor_and_a_raw_body_a_plain_textarea(): void
+    public function test_a_json_body_gets_the_json_editor_and_a_raw_body_the_text_editor(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['start' => 'core.manual_trigger', 'fetch' => ['core.http_request', ['url' => 'https://api.example.com', 'body_type' => 'json', 'body' => '{"id": {{ trigger.values.id }}}']]],
@@ -409,9 +409,13 @@ class WorkflowEditorTest extends TestCase
 
         $editor->assertSeeHtml('data-test="json-editor"')->assertSeeHtml('data-test="json-format"')->assertSeeHtml('data-test="data-picker"')
             ->assertSeeHtml('style="display: none" x-show="state === \'valid\'"')
-            ->assertSeeHtml('style="display: none" x-show="state === \'invalid\'"');
+            ->assertSeeHtml('style="display: none" x-show="state === \'invalid\'"')
+            ->assertSeeHtml('data-signature="trim(text)"')
+            ->assertSeeHtmlInOrder(['data-test="template-editor"', 'wire:model.live.debounce.600ms="form.url"', 'wag-code-single']);
 
-        $editor->set('form.body_type', 'raw')->assertDontSeeHtml('data-test="json-editor"');
+        $editor->set('form.body_type', 'raw')
+            ->assertDontSeeHtml('data-test="json-editor"')
+            ->assertSeeHtmlInOrder(['data-test="template-editor"', 'wire:model.live.debounce.600ms="form.body"', 'data-test="data-picker"', 'data-test="expression-preview"']);
         $this->assertSame('{"id": {{ trigger.values.id }}}', $workflow->refresh()->draft()->node('fetch')->config['body']);
     }
 

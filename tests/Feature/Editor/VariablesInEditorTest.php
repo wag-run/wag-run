@@ -296,7 +296,7 @@ class VariablesInEditorTest extends TestCase
         )]);
 
         $editor = $this->editor($workflow)
-            ->assertSeeHtml('data-test="starting-value-field"')
+            ->assertSeeHtmlInOrder(['data-test="starting-value-field"', 'data-test="template-editor"', 'wire:model="variableForm.value"', 'data-test="data-picker"'])
             ->assertSeeHtml('data-path="trigger.values.order_id"')
             ->assertSeeHtml('data-path="store.cursor"')
             ->assertSeeHtml('data-path="execution.id"')

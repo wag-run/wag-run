@@ -27,6 +27,10 @@ To see what an output really contains, run the workflow once (a [test run](../03
 
 In fields that accept placeholders, each `{{ }}` placeholder is highlighted, with function names and quoted text in their own colours. A placeholder that is never closed is underlined in red.
 
+As you type inside a placeholder, the field suggests the data and functions that **Insert data** lists: keep typing to narrow the list, and press Enter or Tab to take a suggestion. Typing `{{` opens the list and adds the closing `}}` for you. Cmd/Ctrl+Z takes back your last change, including something **Insert data** put in. In a field with room for several lines, such as a message, a prompt, or a request body, Cmd/Ctrl+F searches the text.
+
+A JSON field also numbers its lines, closes brackets and quotes as you type, folds objects and arrays from the arrows beside the line numbers, and underlines the place where the JSON stops being valid. Hover over the underline to read what's wrong. **Format** under the field indents the JSON, and placeholders count as values, so a body such as `{"id": {{ trigger.body.id }}}` is still checked.
+
 While such a field has focus, a **Preview** below it shows what the field would become, and its type. It uses the data of the workflow's latest run: what this node saw if it ran, otherwise what that run's trigger and earlier nodes produced. With no runs yet, data reads as empty, but functions and literals still preview. Workflow variables preview as that run left them, and the data store with its current values. Secrets show masked. If an expression can't be worked out, the preview shows the error the run would fail with.
 
 ## What placeholders can read

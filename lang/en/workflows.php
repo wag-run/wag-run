@@ -185,6 +185,7 @@ return [
         ],
         'unknown_time_zone_option' => ':timezone (not a known time zone)',
         'not_valid_json' => 'Not valid JSON: :error',
+        'placeholder_never_closes' => 'This placeholder is never closed. Add }} to end it.',
         'valid_json' => 'Valid JSON',
         'add_a_trigger_to_start' => 'Add a trigger to start the workflow.',
         'add_one_under_credentials_first' => 'Add one under Credentials first.',

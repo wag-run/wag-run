@@ -38,6 +38,8 @@ Alongside the canvas, **Steps** lists every step in the order it ran. Click a st
 - For an approval or task, who it was sent to and when it's due.
 - For **Trigger other workflow**, a link to the run it started.
 
+Inputs and outputs are shown as JSON. Use the arrows beside an object or array to fold it away, and click into the JSON and press Cmd/Ctrl+F to search it. The run's **Trigger input** and **Run output** work the same way.
+
 Click **Back to all steps** to return to the list.
 
 Also on the page:
