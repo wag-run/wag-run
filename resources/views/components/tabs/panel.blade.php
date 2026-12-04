@@ -1,9 +1,10 @@
 {{-- One panel of x-tabs, shown while its tab is selected. --}}
-@aware(['tabs' => [], 'selected' => null])
+@aware(['tabs' => [], 'selected' => null, 'invalid' => []])
 @props(['name'])
 
 @php
-    $selected = array_key_exists((string) $selected, $tabs) ? $selected : array_key_first($tabs);
+    $invalid = array_values(array_filter(array_map('strval', $invalid), fn (string $name): bool => array_key_exists($name, $tabs)));
+    $selected = $invalid[0] ?? (array_key_exists((string) $selected, $tabs) ? $selected : array_key_first($tabs));
 @endphp
 
 <div
