@@ -5,7 +5,7 @@
     {{ filled($title ?? null) ? $title.' - '.config('app.name', 'Laravel') : config('app.name', 'Laravel') }}
 </title>
 
-@if (config('broadcasting.default') === 'reverb' && auth()->check())
+@if (config('broadcasting.default') === 'reverb' && ($liveUpdates ?? true) && auth()->check())
     <meta name="wag-reverb" content="{{ json_encode(['key' => config('broadcasting.connections.reverb.key'), 'port' => config('broadcasting.connections.reverb.browser_port') ? (int) config('broadcasting.connections.reverb.browser_port') : null]) }}" />
 @endif
 
