@@ -259,6 +259,36 @@
                                     <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
                                 @endforeach
                             </flux:select>
+                        @elseif ($sub->type === Field::TEXTAREA)
+                            <flux:textarea size="sm" rows="3" wire:model.live.debounce.600ms="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" :description="$sub->description" data-test="list-sub-textarea" />
+                        @elseif ($sub->type === Field::LIST)
+                            {{-- A list inside a row, such as a tool's arguments: rows of plain inputs, selects, and switches --}}
+                            <flux:field data-test="nested-list">
+                                <flux:label>{{ $sub->label }}</flux:label>
+                                <div class="space-y-2">
+                                    @foreach ((array) ($row[$sub->name] ?? []) as $nestedIndex => $nestedRow)
+                                        @continue(! is_array($nestedRow))
+                                        <div class="space-y-2 rounded-md border border-zinc-200 p-2 dark:border-zinc-700" wire:key="{{ $model }}-{{ $index }}-{{ $sub->name }}-{{ $nestedIndex }}">
+                                            @foreach ($sub->fields as $nested)
+                                                @php($nestedModel = "{$model}.{$index}.{$sub->name}.{$nestedIndex}.{$nested->name}")
+                                                @if ($nested->type === Field::BOOLEAN)
+                                                    <flux:switch wire:model.live="{{ $nestedModel }}" :label="$nested->label" />
+                                                @elseif ($nested->type === Field::SELECT)
+                                                    <flux:select size="sm" wire:model.live="{{ $nestedModel }}" :label="$nested->label">
+                                                        @foreach ($nested->options as $optionValue => $optionLabel)
+                                                            <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
+                                                        @endforeach
+                                                    </flux:select>
+                                                @else
+                                                    <flux:input size="sm" wire:model.live.debounce.600ms="{{ $nestedModel }}" :label="$nested->label" />
+                                                @endif
+                                            @endforeach
+                                            <flux:button size="xs" variant="ghost" icon="trash" wire:click="removeRow('{{ $field->name }}.{{ $index }}.{{ $sub->name }}', {{ $nestedIndex }})">{{ __('common.remove') }}</flux:button>
+                                        </div>
+                                    @endforeach
+                                    <flux:button size="xs" icon="plus" wire:click="addRow('{{ $field->name }}.{{ $index }}.{{ $sub->name }}')" data-test="nested-list-add">{{ __('common.add') }}</flux:button>
+                                </div>
+                            </flux:field>
                         @else
                             <div data-test="list-sub-field"{{ $pickable ? ' data-templated' : '' }}>
                                 @if ($pickable)

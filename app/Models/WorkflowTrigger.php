@@ -7,10 +7,11 @@ use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\Route;
 
 /**
- * A published trigger the app listens for: a webhook URL, a form page, a
- * schedule, or another app's events, which it either polls for or receives
+ * A published trigger the app listens for: a webhook URL, a form page, an
+ * MCP server's address, a schedule, or another app's events, which it either polls for or receives
  * through a webhook it registered there. Synced from the published graph on
  * every publish, keeping each node's key stable so URLs do not change.
  *
@@ -32,6 +33,11 @@ class WorkflowTrigger extends Model
     public const FORM = 'form';
 
     public const SCHEDULE = 'schedule';
+
+    /**
+     * The workflow's own MCP server, which MCP clients connect to.
+     */
+    public const MCP = 'mcp';
 
     /**
      * Polls another app for new events.
@@ -61,10 +67,12 @@ class WorkflowTrigger extends Model
             self::WEBHOOK => 'webhooks.receive',
             self::FORM => 'forms.show',
             self::SUBSCRIPTION => 'integrations.events',
+            self::MCP => 'mcp.servers.show',
             default => null,
         };
 
-        return $route === null ? null : rtrim((string) config('app.url'), '/').route($route, $this->key, absolute: false);
+        // The MCP routes are not registered while MCP_SERVER_ENABLED is off.
+        return $route === null || ! Route::has($route) ? null : rtrim((string) config('app.url'), '/').route($route, $this->key, absolute: false);
     }
 
     /**

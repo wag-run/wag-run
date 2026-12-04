@@ -22,6 +22,7 @@ use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Engine\PreviewableTrigger;
 use App\Engine\Nodes\Triggers\FormTrigger;
+use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Engine\Redactor;
 use App\Enums\ConcurrencyPolicy;
@@ -665,6 +666,7 @@ new class extends Component {
 
         $sample = match ($trigger?->type) {
             'core.webhook_trigger' => ['method' => 'POST', 'headers' => (object) [], 'query' => (object) [], 'body' => (object) []],
+            'core.mcp_server_trigger' => ['kind' => 'tool', 'name' => (string) (McpServerTrigger::tools($trigger->config)[1]['name'] ?? ''), 'arguments' => (object) []],
             'core.form_trigger' => ['values' => (object) collect((array) ($trigger->config['fields'] ?? []))->filter(fn ($field) => is_array($field) && filled($field['name'] ?? null))->mapWithKeys(fn ($field) => [$field['name'] => ''])->all()],
             'core.schedule_trigger' => ['scheduled_at' => now()->toIso8601String()],
             default => (object) [],
@@ -1602,34 +1604,67 @@ new class extends Component {
         $this->saveSelected();
     }
 
+    /**
+     * Add a row to a list field. $field is the field's name, or, for a list
+     * inside a row such as a tool's arguments, "field.row.subfield".
+     */
     public function addRow(string $field): void
     {
-        $definition = collect($this->definition?->inputs() ?? [])->firstWhere('name', $field);
+        $definition = $this->listDefinition($field);
 
         if (! $definition) {
             return;
         }
 
-        $this->form[$field][] = $definition->type === Field::KEY_VALUE
+        $rows = (array) data_get($this->form, $field, []);
+        $rows[] = $definition->type === Field::KEY_VALUE
             ? ['key' => '', 'value' => '']
-            : collect($definition->fields)->mapWithKeys(fn (Field $sub) => [$sub->name => $sub->type === Field::BOOLEAN ? (bool) $sub->default : ($sub->default ?? '')])->all();
+            : collect($definition->fields)->mapWithKeys(fn (Field $sub) => [$sub->name => match (true) {
+                $sub->type === Field::BOOLEAN => (bool) $sub->default,
+                $sub->type === Field::LIST => [],
+                default => $sub->default ?? '',
+            }])->all();
+        data_set($this->form, $field, $rows);
 
         $this->saveSelected();
     }
 
     public function removeRow(string $field, int $index): void
     {
+        if (! $this->listDefinition($field)) {
+            return;
+        }
+
         $node = $this->selectedNode();
-        $moves = $node && $this->definition ? $this->definition->portsAfterRowRemoved($field, $index, $node->config) : [];
+        $moves = $node && $this->definition && ! str_contains($field, '.') ? $this->definition->portsAfterRowRemoved($field, $index, $node->config) : [];
 
         if ($this->canEdit && $moves !== []) {
             $this->save($this->graphWithMovedPorts($node->id, $moves));
         }
 
-        unset($this->form[$field][$index]);
-        $this->form[$field] = array_values($this->form[$field] ?? []);
+        $rows = (array) data_get($this->form, $field, []);
+        unset($rows[$index]);
+        data_set($this->form, $field, array_values($rows));
 
         $this->saveSelected();
+    }
+
+    /**
+     * The definition of the list a row is added to or removed from: one of
+     * the selected node's fields, or a list inside one of its rows.
+     */
+    protected function listDefinition(string $field): ?Field
+    {
+        [$name, $row, $sub] = array_pad(explode('.', $field, 3), 3, null);
+        $definition = collect($this->definition?->inputs() ?? [])->firstWhere('name', $name);
+
+        if ($row === null) {
+            return $definition;
+        }
+
+        return ctype_digit($row) && $sub !== null && ! str_contains($sub, '.')
+            ? collect($definition?->fields ?? [])->first(fn (Field $nested) => $nested->name === $sub && $nested->type === Field::LIST)
+            : null;
     }
 
     /**
@@ -2392,7 +2427,34 @@ new class extends Component {
 
                 {{-- Where the published trigger listens, outside the fieldset so viewers can still copy its URL --}}
                 @php($publishedTrigger = $definition->kind() === NodeKind::Trigger ? $this->selectedTrigger : null)
-                @if ($definition instanceof WebhookTrigger || $definition instanceof FormTrigger)
+                @if ($definition instanceof McpServerTrigger)
+                    <div class="mt-4 space-y-2" data-test="trigger-url">
+                        @if (! config('services.mcp_server_enabled'))
+                            <flux:text class="text-xs">{{ __('workflows.edit.mcp_servers_are_turned_off') }}</flux:text>
+                        @elseif ($publishedTrigger?->type === WorkflowTrigger::MCP && $publishedTrigger->url())
+                            @php($serverName = (string) ($publishedTrigger->config()['server_name'] ?? 'workflow'))
+                            <flux:input size="sm" class="font-mono" :label="__('workflows.edit.mcp_server_url')" :value="$publishedTrigger->url()" readonly copyable :description="__('workflows.edit.mcp_server_url_help')" />
+                            <flux:modal.trigger name="connect-mcp-client">
+                                <flux:button size="sm" icon="link" data-test="connect-mcp-client">{{ __('workflows.edit.connect_a_client') }}</flux:button>
+                            </flux:modal.trigger>
+                            <flux:modal name="connect-mcp-client" class="md:w-xl">
+                                <div class="space-y-6">
+                                    <div>
+                                        <flux:heading size="lg">{{ __('workflows.edit.connect_a_client_to', ['name' => $serverName]) }}</flux:heading>
+                                        <flux:text class="mt-2">{{ __('workflows.edit.connect_a_client_help') }}</flux:text>
+                                    </div>
+                                    <flux:textarea class="font-mono text-xs" rows="2" readonly :label="__('workflows.edit.from_a_terminal')">claude mcp add --transport http {{ $serverName }} {{ $publishedTrigger->url() }}</flux:textarea>
+                                    <flux:textarea class="font-mono text-xs" rows="8" readonly :label="__('workflows.edit.in_a_config_file')">{{ json_encode(['mcpServers' => [$serverName => ['type' => 'http', 'url' => $publishedTrigger->url()]]], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) }}</flux:textarea>
+                                    <div class="flex justify-end">
+                                        <flux:modal.close><flux:button variant="primary">{{ __('common.done') }}</flux:button></flux:modal.close>
+                                    </div>
+                                </div>
+                            </flux:modal>
+                        @else
+                            <flux:text class="text-xs">{{ __('workflows.edit.gets_its_url_when_published') }}</flux:text>
+                        @endif
+                    </div>
+                @elseif ($definition instanceof WebhookTrigger || $definition instanceof FormTrigger)
                     <div class="mt-4" data-test="trigger-url">
                         @if ($publishedTrigger && in_array($publishedTrigger->type, [WorkflowTrigger::WEBHOOK, WorkflowTrigger::FORM], true))
                             <flux:input size="sm" class="font-mono" :label="$publishedTrigger->type === WorkflowTrigger::FORM ? __('workflows.edit.form_url') : __('workflows.edit.webhook_url')" :value="$publishedTrigger->url()" readonly copyable />

@@ -361,6 +361,49 @@ class WorkflowEditorTest extends TestCase
         $this->assertSame(['= pro', '= team', 'default'], array_column(collect($editor->get('canvas')['nodes'])->firstWhere('id', 'route')['data']['ports'], 'label'));
     }
 
+    public function test_an_mcp_server_triggers_tools_take_arguments_and_removing_a_tool_moves_later_outputs_up(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
+            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [
+                ['name' => 'get_order', 'arguments' => []],
+                ['name' => 'refund_order', 'arguments' => []],
+            ], 'resources' => [['name' => 'Order', 'uri' => 'orders://{id}', 'source' => 'workflow']]]],
+                'a' => 'core.compose', 'b' => 'core.compose', 'c' => 'core.compose'],
+            ['server:tool_1->a', 'server:tool_2->b', 'server:resource_1->c'],
+        ));
+        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'server');
+
+        $editor->call('addRow', 'tools.1.arguments')
+            ->set('form.tools.1.arguments.0.name', 'order_id')
+            ->set('form.tools.1.arguments.0.required', true)
+            ->call('addRow', 'tools.1.arguments')
+            ->call('removeRow', 'tools.1.arguments', 1);
+
+        $this->assertSame(
+            [['name' => 'order_id', 'type' => 'string', 'required' => true]],
+            $workflow->refresh()->draft()->node('server')->config['tools'][1]['arguments'],
+        );
+        $this->assertSame(['get_order', 'refund_order', 'orders://{id}'], array_column(collect($editor->get('canvas')['nodes'])->firstWhere('id', 'server')['data']['ports'], 'label'));
+
+        $editor->call('removeRow', 'tools', 0);
+
+        $connections = array_map(fn ($edge) => "{$edge->sourcePort}->{$edge->target}", $workflow->refresh()->draft()->outgoing('server'));
+        sort($connections);
+        $this->assertSame(['resource_1->c', 'tool_1->b'], $connections);
+    }
+
+    public function test_an_mcp_server_trigger_shows_its_address_and_how_to_connect_once_published(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
+            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
+        ));
+
+        $this->editor($workspace, $workflow, $user)->call('selectNode', 'server')
+            ->assertSee('Gets its URL when the workflow is published.')
+            ->call('publish')
+            ->assertSee(['Server URL', 'claude mcp add --transport http desk '.$workflow->triggers()->sole()->url()]);
+    }
+
     public function test_trigger_other_workflow_does_not_offer_the_workflow_itself(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
@@ -622,7 +665,7 @@ class WorkflowEditorTest extends TestCase
 
         $this->assertSame('Triggers', $palette['']['groups'][0]['name']);
         $this->assertSame(['Triggers › Acme'], array_column($palette['Triggers']['groups'], 'key'));
-        $this->assertSame(['core.manual_trigger', 'core.webhook_trigger', 'core.schedule_trigger', 'core.form_trigger', 'core.feed_trigger'], $types('Triggers'));
+        $this->assertSame(['core.manual_trigger', 'core.webhook_trigger', 'core.schedule_trigger', 'core.form_trigger', 'core.feed_trigger', 'core.mcp_server_trigger'], $types('Triggers'));
         $this->assertSame(['acme.tick'], $types('Triggers › Acme'));
         $this->assertSame(['acme.ping'], $types('Acme'));
     }

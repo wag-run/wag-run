@@ -48,6 +48,7 @@ return [
     'trigger_types' => [
         'manual' => 'Manual',
         'webhook' => 'Webhook',
+        'mcp' => 'MCP server',
         'schedule' => 'Schedule',
         'form' => 'Form',
         'workflow' => 'Another workflow',
