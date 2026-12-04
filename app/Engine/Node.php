@@ -79,19 +79,6 @@ abstract class Node
     }
 
     /**
-     * Fields that get a tab of their own in the editor's settings panel,
-     * instead of sitting under Settings: field name => the tab's label and
-     * the label of its button that adds a row. For a node whose lists are
-     * the heart of it, such as an MCP server's tools.
-     *
-     * @return array<string, array{label: string, add: string}>
-     */
-    public function fieldTabs(): array
-    {
-        return [];
-    }
-
-    /**
      * The help text under one of this node's fields, given its settings so
      * far. Most nodes show the field's own description.
      *

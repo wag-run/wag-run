@@ -235,11 +235,8 @@
         </div>
     </flux:field>
 @elseif (in_array($field->type, [Field::LIST, Field::SCHEMA], true))
-    {{-- A list in a settings tab of its own drops its label, which the tab already shows --}}
     <flux:field>
-        @unless ($inTab ?? false)
-            <flux:label>{{ $field->label }}</flux:label>
-        @endunless
+        <flux:label>{{ $field->label }}</flux:label>
         @if ($field->description)
             <flux:description>{{ $field->description }}</flux:description>
         @endif
@@ -306,7 +303,7 @@
                     <flux:button size="sm" variant="ghost" icon="trash" wire:click="removeRow('{{ $field->name }}', {{ $index }})">{{ __('common.remove') }}</flux:button>
                 </div>
             @endforeach
-            <flux:button size="sm" icon="plus" wire:click="addRow('{{ $field->name }}')" data-test="list-add">{{ $addLabel ?? __('common.add') }}</flux:button>
+            <flux:button size="sm" icon="plus" wire:click="addRow('{{ $field->name }}')">{{ __('common.add') }}</flux:button>
         </div>
     </flux:field>
 @elseif ($field->isJson($values ?? []))

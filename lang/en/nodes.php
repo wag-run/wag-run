@@ -274,9 +274,6 @@ return [
         'user_runs_the_workflow_from' => 'A user runs the workflow from inside the app.',
     ],
     'mcp_server' => [
-        'add_resource' => 'Add resource',
-        'add_skill' => 'Add skill',
-        'add_tool' => 'Add tool',
         'answered_by' => 'Answered by',
         'anyone_with_the_address' => 'Anyone with the address',
         'anyone_with_the_token' => 'Anyone with the token',

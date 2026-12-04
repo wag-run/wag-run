@@ -119,15 +119,6 @@ class McpServerTrigger extends Node
         ];
     }
 
-    public function fieldTabs(): array
-    {
-        return [
-            'tools' => ['label' => __('nodes.mcp_server.tools'), 'add' => __('nodes.mcp_server.add_tool')],
-            'resources' => ['label' => __('nodes.mcp_server.resources'), 'add' => __('nodes.mcp_server.add_resource')],
-            'skills' => ['label' => __('nodes.mcp_server.skills'), 'add' => __('nodes.mcp_server.add_skill')],
-        ];
-    }
-
     public function outputs(array $config = []): array
     {
         $arguments = [];

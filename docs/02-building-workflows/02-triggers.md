@@ -175,8 +175,6 @@ A workflow can have one MCP server trigger. It can have other triggers next to i
 | **Resources** | Something a client can read by its **Address (URI)**, such as `orders://{id}`. **Answered by** is **The workflow** or **Fixed text**. | Only when the workflow answers it |
 | **Skills** | Instructions an assistant loads when a task calls for them, such as how to handle a refund: a **Name**, a **Description**, and the **Instructions**. | No |
 
-In the trigger's [settings panel](01-editor.md#configuring-a-node), **Tools**, **Resources**, and **Skills** each have their own tab, which shows how many there are. The server's name, instructions, and who can connect are under **Settings**.
-
 Each tool, and each resource the workflow answers, gets its own output on the trigger. A call starts a run down that output, so connect each one to the steps that do its work.
 
 An address with `{placeholders}`, as in `orders://{id}`, answers every address of that shape, and the run gets the values. Names are letters, numbers, dashes, dots, and underscores. A skill's name is lowercase words joined by dashes, such as `handle-refunds`.

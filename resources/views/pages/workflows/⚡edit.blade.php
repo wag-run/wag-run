@@ -893,10 +893,7 @@ new class extends Component {
      * waiting for branches (only actions do), and Masking on a node with
      * no outputs.
      *
-     * A field the node puts in a tab of its own (Node::fieldTabs) is named
-     * after the field and comes after Settings, which holds the rest.
-     *
-     * @return list<string>
+     * @return list<'settings'|'behavior'|'outputs'|'masking'>
      */
     #[Computed]
     public function inspectorTabs(): array
@@ -908,12 +905,10 @@ new class extends Component {
         }
 
         $values = [...$this->form, ...$this->fieldFacts()];
-        $visible = array_map(fn (Field $field) => $field->name, array_filter($definition->inputs(), fn (Field $field) => $field->isVisible($values, $definition->inputs())));
-        $ownTabs = array_values(array_intersect(array_keys($definition->fieldTabs()), $visible));
+        $hasFields = collect($definition->inputs())->contains(fn (Field $field) => $field->isVisible($values, $definition->inputs()));
 
         return array_values(array_filter([
-            array_diff($visible, $ownTabs) !== [] ? 'settings' : null,
-            ...$ownTabs,
+            $hasFields ? 'settings' : null,
             $definition->kind() === NodeKind::Action ? 'behavior' : null,
             'outputs',
             $definition->outputs($this->selectedNode()?->config ?? []) !== [] ? 'masking' : null,
@@ -2498,11 +2493,7 @@ new class extends Component {
                 {{-- The chosen tab is kept on the panel, so it stays chosen from node to node; a node without it opens on its first tab --}}
                 @php($tabs = $this->inspectorTabs)
                 @php($masking = in_array('masking', $tabs) ? $this->lastRunMasking : null)
-                @php($fieldTabs = $definition->fieldTabs())
                 @php($tabLabels = [
-                    ...array_map(fn (string $name): string => ($count = count(array_filter((array) ($form[$name] ?? []), 'is_array'))) > 0
-                        ? __('workflows.edit.tab_with_count', ['tab' => $fieldTabs[$name]['label'], 'count' => $count])
-                        : $fieldTabs[$name]['label'], array_combine(array_keys($fieldTabs), array_keys($fieldTabs))),
                     'settings' => __('common.settings'),
                     'behavior' => __('workflows.edit.behavior'),
                     'outputs' => __('workflows.edit.outputs'),
@@ -2516,7 +2507,7 @@ new class extends Component {
                             <x-tabs.panel name="settings" data-test="inspector-panel-settings">
                                 <fieldset class="min-w-0 space-y-4" @disabled(! $this->canEdit)>
                                     @foreach ($definition->inputs() as $field)
-                                        @continue(! $field->isVisible($formValues, $definition->inputs()) || isset($fieldTabs[$field->name]))
+                                        @continue(! $field->isVisible($formValues, $definition->inputs()))
                                         <div wire:key="field-{{ $selected }}-{{ $field->name }}">
                                             @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools])
                                         </div>
@@ -2560,16 +2551,6 @@ new class extends Component {
                                 @endif
                             </x-tabs.panel>
                         @endif
-
-                        @foreach ($definition->inputs() as $field)
-                            @continue(! isset($fieldTabs[$field->name]) || ! in_array($field->name, $tabs, true))
-                            <x-tabs.panel :name="$field->name" data-test="inspector-panel-{{ $field->name }}">
-                                <fieldset class="min-w-0" @disabled(! $this->canEdit) wire:key="field-{{ $selected }}-{{ $field->name }}">
-                                    @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools,
-                                        'inTab' => true, 'addLabel' => $fieldTabs[$field->name]['add']])
-                                </fieldset>
-                            </x-tabs.panel>
-                        @endforeach
 
                         @if (in_array('behavior', $tabs))
                             <x-tabs.panel name="behavior" data-test="inspector-panel-behavior">

@@ -392,27 +392,6 @@ class WorkflowEditorTest extends TestCase
         $this->assertSame(['resource_1->c', 'tool_1->b'], $connections);
     }
 
-    public function test_an_mcp_server_triggers_tools_resources_and_skills_each_have_their_own_tab(): void
-    {
-        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
-            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [
-                ['name' => 'get_order', 'arguments' => []],
-                ['name' => 'refund_order', 'arguments' => []],
-            ]]]],
-        ));
-
-        $this->editor($workspace, $workflow, $user)->call('selectNode', 'server')
-            ->assertSet('inspectorTabs', ['settings', 'tools', 'resources', 'skills', 'outputs', 'masking'])
-            ->assertSee(['Tools · 2', 'Add tool', 'Add resource', 'Add skill'])
-            ->assertSeeHtmlInOrder([
-                'data-test="inspector-panel-settings"', 'name="form.server_name"',
-                'data-test="inspector-panel-tools"', 'name="form.tools.0.name"',
-                'data-test="inspector-panel-resources"',
-                'data-test="inspector-panel-skills"',
-                'data-test="inspector-panel-outputs"',
-            ]);
-    }
-
     public function test_an_mcp_server_trigger_shows_its_address_and_how_to_connect_once_published(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
