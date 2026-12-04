@@ -151,6 +151,8 @@ Click **Export** in the toolbar, or **Export JSON** on the **Workflows** list, t
 
 To bring a workflow in, click **Import** on the **Workflows** list and choose the file. It's created as a new workflow with an unpublished draft. Any secrets it refers to must exist in the workspace, under the same names, before it can run. Credentials only carry over when you import into the workspace the workflow came from; elsewhere, nodes that used one are left empty, so choose the setting again in each before publishing.
 
+A site can also offer a workflow for one-click install, such as an example on a web page. Choosing it opens an **Install** page on your install, after you sign in. If you can edit workflows in only one workspace, the workflow is installed there straight away. Otherwise, choose the workspace first. It arrives as an unpublished draft, the same as an import, and the editor asks whether to **Keep workflow** or **Cancel install**, which deletes it. The install link expires after an hour.
+
 ## Deleting a workflow
 
 On the **Workflows** list, open a workflow's menu and choose **Delete**. This deletes the workflow, all its versions, and its run history, and can't be undone.
