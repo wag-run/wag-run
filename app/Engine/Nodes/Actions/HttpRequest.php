@@ -11,6 +11,7 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
+use App\Models\DelegatedAccess;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowFiles;
 use App\Support\Redirects;
@@ -81,7 +82,7 @@ class HttpRequest extends Node
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
             )),
             new Field('url', __('nodes.http_request.url'), Field::TEXT, required: true, templated: true),
-            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token']),
+            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token', DelegatedAccess::CREDENTIAL_TYPE]),
             new Field('query', __('common.query_parameters'), Field::KEY_VALUE, templated: true),
             new Field('headers', __('common.headers'), Field::KEY_VALUE, templated: true),
             new Field('body_type', __('common.body'), Field::SELECT, default: 'none', options: [
@@ -151,6 +152,12 @@ class HttpRequest extends Node
      */
     protected function send(NodeContext $context, string $method, string $url, array $options, ?string $download): NodeResult
     {
+        $entryId = DelegatedAccess::idFromReference($context->input('credential'));
+
+        if ($entryId !== null && ! (DelegatedAccess::query()->find($entryId)?->allowsUrl($url) ?? true)) {
+            return NodeResult::fail(__('delegated_access.errors.address_not_allowed', ['url' => $url]), retryable: false);
+        }
+
         try {
             [$response, $url] = $context->input('follow_redirects', true)
                 ? Redirects::follow(fn (string $host, bool $trusted, bool $firstHop) => $this->request($context, $host, $trusted, $firstHop), $method, $url, $options)
@@ -211,6 +218,10 @@ class HttpRequest extends Node
 
             if (! $type instanceof HttpAuthenticator) {
                 throw new RuntimeException(__('nodes.http_request.credential_cannot_be_used_for_http', ['name' => $credential->description]));
+            }
+
+            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE && ! DelegatedAccess::hostAllowed(array_values(array_filter((array) ($credential->config['addresses'] ?? []), 'is_string')), $host)) {
+                throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $host]));
             }
 
             $config = $type instanceof OAuthCredentialType

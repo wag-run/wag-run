@@ -14,6 +14,7 @@ use App\Enums\NodeKind;
 use App\Enums\WorkspacePermission;
 use App\Exceptions\DraftChanged;
 use App\Models\Credential;
+use App\Models\DelegatedAccess;
 use App\Models\Execution;
 use App\Models\Secret;
 use App\Models\User;
@@ -208,6 +209,10 @@ class WorkflowApi
                 'type' => $credential->type,
                 'description' => $credential->description,
             ])->all());
+
+            foreach (DelegatedAccess::availableTo($workspace) as $entry) {
+                $options['credentials'][] = ['id' => $entry->reference(), 'type' => DelegatedAccess::CREDENTIAL_TYPE, 'description' => $entry->label()];
+            }
         }
 
         if ($user->hasWorkspacePermission($workspace, WorkspacePermission::ViewSecrets)) {

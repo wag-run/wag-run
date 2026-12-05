@@ -212,7 +212,7 @@ return [
         'sign_in_provider_deleted' => 'Sign-in provider deleted.',
         'sign_in_provider_saved' => 'Sign-in provider saved.',
         'trust_email_addresses_from_this' => 'Trust email addresses from this provider',
-        'title' => 'Sign-in',
+        'title' => 'Sign-in providers',
     ],
     'users' => [
         'account_deleted' => 'Account deleted.',

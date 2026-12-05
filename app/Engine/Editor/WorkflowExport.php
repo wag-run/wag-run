@@ -7,6 +7,7 @@ use App\Engine\Graph\GraphNode;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\NodeRegistry;
 use App\Enums\ConcurrencyPolicy;
+use App\Models\DelegatedAccess;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use Illuminate\Validation\ValidationException;
@@ -42,12 +43,13 @@ class WorkflowExport
 
     /**
      * $graph with every authentication setting field that names a setting
-     * this workspace doesn't have left empty.
+     * this workspace doesn't have left empty. A delegated access entry the
+     * workspace may use counts as its own.
      */
     public static function withOwnCredentials(WorkflowGraph $graph, Workspace $workspace): WorkflowGraph
     {
         $registry = app(NodeRegistry::class);
-        $own = $workspace->credentials()->pluck('id')->all();
+        $own = [...$workspace->credentials()->pluck('id')->all(), ...DelegatedAccess::availableTo($workspace)->map(fn (DelegatedAccess $entry) => $entry->reference())->all()];
 
         foreach ($graph->nodes as $node) {
             if (! $registry->has($node->type)) {

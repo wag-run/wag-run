@@ -88,6 +88,16 @@ abstract class CredentialType
     }
 
     /**
+     * Whether people add settings of this type under a workspace's
+     * credentials. A type that stands for something kept elsewhere, such as
+     * delegated access, is offered only in nodes.
+     */
+    public function creatable(): bool
+    {
+        return true;
+    }
+
+    /**
      * Config values the settings form doesn't edit, kept when someone saves
      * the setting, such as the tokens an OAuth connection got.
      *

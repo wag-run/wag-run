@@ -8,6 +8,7 @@ use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Enums\NodeKind;
+use App\Models\Organization;
 
 /**
  * Publishes the workflow as an MCP server that AI assistants and other MCP
@@ -34,6 +35,14 @@ class McpServerTrigger extends Node
     public const TOKEN = 'token';
 
     public const ANYONE = 'anyone';
+
+    /**
+     * What "Who can connect" holds, before a sign-in provider's id, for a
+     * server only members who sign in with that provider may call. Steps
+     * that act as the caller need it, so their sign-in can be swapped for
+     * tokens through the provider's delegated access.
+     */
+    public const SIGN_IN_PREFIX = 'oidc:';
 
     public const MAX_TOOLS = 30;
 
@@ -64,6 +73,47 @@ class McpServerTrigger extends Node
         return 'core.mcp_server_trigger';
     }
 
+    /**
+     * The sign-in provider a server's callers must sign in with, by id, or
+     * null when "Who can connect" names none.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public static function signInProvider(array $config): ?string
+    {
+        $access = $config['access'] ?? null;
+
+        return is_string($access) && str_starts_with($access, self::SIGN_IN_PREFIX) ? substr($access, strlen(self::SIGN_IN_PREFIX)) : null;
+    }
+
+    /**
+     * Whether a server with these settings has callers who are people, so
+     * a run they start can act as them.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public static function callersArePeople(array $config): bool
+    {
+        return ! in_array($config['access'] ?? self::MEMBERS, [self::TOKEN, self::ANYONE], true);
+    }
+
+    /**
+     * A "Members who sign in with <provider>" choice for each of the
+     * organization's turned-on sign-in providers that has delegated access.
+     *
+     * @return array<string, string>
+     */
+    protected static function signInChoices(): array
+    {
+        return Organization::current()?->oidcProviders()
+            ->where('enabled', true)
+            ->whereHas('delegatedAccesses')
+            ->orderBy('name')
+            ->get()
+            ->mapWithKeys(fn ($provider) => [self::SIGN_IN_PREFIX.$provider->id => __('nodes.mcp_server.members_who_sign_in_with', ['provider' => $provider->name])])
+            ->all() ?? [];
+    }
+
     public function label(): string
     {
         return __('nodes.mcp_server.label');
@@ -91,6 +141,7 @@ class McpServerTrigger extends Node
             new Field('instructions', __('nodes.mcp_server.instructions'), Field::TEXTAREA, description: __('nodes.mcp_server.instructions_help')),
             new Field('access', __('nodes.mcp_server.who_can_connect'), Field::SELECT, required: true, default: self::MEMBERS, options: [
                 self::MEMBERS => __('nodes.mcp_server.members_of_this_workspace'),
+                ...self::signInChoices(),
                 self::TOKEN => __('nodes.mcp_server.anyone_with_the_token'),
                 self::ANYONE => __('nodes.mcp_server.anyone_with_the_address'),
             ], description: __('nodes.mcp_server.who_can_connect_help')),

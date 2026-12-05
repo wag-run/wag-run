@@ -2,12 +2,14 @@
 
 namespace App\Engine\Graph;
 
+use App\Engine\Definitions\Field;
 use App\Engine\NodeRegistry;
 use App\Engine\Nodes\Actions\RespondToMcpCall;
 use App\Engine\Nodes\Actions\RespondToWebhook;
 use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Enums\NodeKind;
+use App\Models\DelegatedAccess;
 
 /**
  * Checks that a graph can be published and run.
@@ -99,6 +101,18 @@ class GraphValidator
             }
         }
 
+        $callerSteps = $this->stepsActingAsTheCaller($graph);
+
+        foreach ($graph->nodes as $node) {
+            if ($node->type === McpServerTrigger::type() && $callerSteps !== [] && ! McpServerTrigger::callersArePeople($node->config)) {
+                $errors[] = trans_choice('workflows.editor.steps_act_as_the_caller_but_callers_are_not_people', count($callerSteps), [
+                    'count' => count($callerSteps),
+                    'steps' => implode(', ', $callerSteps),
+                    'name' => $node->name,
+                ]);
+            }
+        }
+
         $ids = [];
         foreach ($graph->edges as $edge) {
             if (isset($ids[$edge->id])) {
@@ -140,5 +154,32 @@ class GraphValidator
         }
 
         return array_values(array_unique($errors));
+    }
+
+    /**
+     * The names of the steps whose authentication is a delegated access
+     * entry, so they act as the person who started the run.
+     *
+     * @return list<string>
+     */
+    public function stepsActingAsTheCaller(WorkflowGraph $graph): array
+    {
+        $names = [];
+
+        foreach ($graph->nodes as $node) {
+            if (! $this->registry->has($node->type)) {
+                continue;
+            }
+
+            foreach ($this->registry->make($node->type)->inputs() as $field) {
+                if ($field->type === Field::CREDENTIAL && DelegatedAccess::idFromReference($node->config[$field->name] ?? null) !== null) {
+                    $names[] = $node->name;
+
+                    break;
+                }
+            }
+        }
+
+        return $names;
     }
 }

@@ -193,8 +193,11 @@ Listing what the server offers never starts a run. Everything comes from the **p
 | Setting | Who gets in | Who started the run, in run history |
 |---|---|---|
 | **Members of this workspace** (the default) | Anyone in the workspace except guests. Their client opens wag.run so they can sign in and approve it, the first time. | The person who called |
+| **Members who sign in with …** | Members whose account signs in with that [sign-in provider](../04-administration/02-administration.md#sign-in-providers). Offered for providers with [delegated access](../04-administration/02-administration.md#delegated-access). A client that isn't signed in yet goes straight to the provider. | The person who called |
 | **Anyone with the token** | Any client that sends the chosen [secret](../04-administration/01-workspaces.md#secrets) as a bearer token | Nobody |
 | **Anyone with the address (public)** | Any client. The address is long and random, but anyone who learns it can use it. | Nobody |
+
+Steps that [act as the caller](../04-administration/02-administration.md#delegated-access) need callers who are people, so a workflow with such steps can't be published with **Anyone with the token** or **Anyone with the address**. Choose **Members who sign in with …** so every caller has a sign-in the provider can issue tokens for.
 
 A client that signs in gets access to workflows' MCP servers only. It can't manage workflows or runs through [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant) or the API. People see it under **Preferences → API tokens**, and can disconnect it there.
 

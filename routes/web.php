@@ -114,6 +114,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::livewire('users', 'pages::admin.users')->name('users');
             Route::livewire('settings', 'pages::admin.settings')->name('settings');
             Route::livewire('sign-in-providers', 'pages::admin.sign-in-providers')->name('sign-in-providers');
+            Route::livewire('sign-in-providers/{provider}/delegated-access', 'pages::admin.delegated-access')->name('delegated-access');
             Route::livewire('email', 'pages::admin.email')->name('email');
             Route::livewire('masking', 'pages::admin.masking')->name('masking');
             Route::livewire('available-nodes', 'pages::admin.available-nodes')->name('available-nodes');

@@ -375,7 +375,7 @@ Makes an HTTP request.
 |---|---|
 | **Method** | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, or `OPTIONS` |
 | **URL** | The address, with placeholders if needed, such as `https://api.example.com/orders/{{ trigger.order_id }}` |
-| **Authentication** | Optional. An **HTTP Basic** or **API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). |
+| **Authentication** | Optional. An **HTTP Basic** or **API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), or an entry marked **(as the caller)**, which sends a token for the person who started the run ([delegated access](../04-administration/02-administration.md#delegated-access)). |
 | **Query parameters** and **Headers** | Keys and values to send |
 | **Body** | **None**, **JSON**, **Form fields**, **Raw text**, or **A file** |
 | **File** | For **A file**: one placeholder for a file, such as `{{ nodes.make.output.file }}`. It's sent as the body, with the file's content type unless you set a `Content-Type` header. |
@@ -492,7 +492,7 @@ Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and ret
 | Setting | What it does |
 |---|---|
 | **Server URL** | The server's streamable HTTP endpoint, such as `https://mcp.example.com/mcp`. Placeholders can be used. |
-| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), sent with every request to the server. Most hosted MCP servers sign in with an [MCP server (OAuth)](../04-administration/01-workspaces.md#mcp-servers) setting, which needs only the server's URL. |
+| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), sent with every request to the server, or an entry marked **(as the caller)** ([delegated access](../04-administration/02-administration.md#delegated-access)). Most hosted MCP servers sign in with an [MCP server (OAuth)](../04-administration/01-workspaces.md#mcp-servers) setting, which needs only the server's URL. |
 | **Tool** | The tool's name, such as `search_issues` |
 | **Arguments** | A JSON object of the tool's arguments, with placeholders for data, such as `{"query": "{{ trigger.values.query }}", "limit": 10}` |
 | **Fail when the tool reports an error** | On by default. Turn it off to carry on with the tool's error message as its output, with `is_error` true. |

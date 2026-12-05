@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property array<string, mixed>|null $error
  * @property list<string>|null $let_through values a node's "Never mask" let through, which the rest of the run doesn't mask by name or shape; never a known secret
  * @property string|null $triggered_by
+ * @property string|null $acts_as the person whose delegated access the run uses: who started it, or who started the run that started it
  * @property string|null $cancelled_by
  * @property int|null $parent_step_id
  * @property int $chain_depth 1 for a run nothing else started; one more than its parent's for a run another workflow started
@@ -39,7 +40,7 @@ use Illuminate\Support\Carbon;
  * @property-read Workspace $workspace
  * @property-read ExecutionStep|null $parentStep
  */
-#[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'let_through', 'triggered_by', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at'])]
+#[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'let_through', 'triggered_by', 'acts_as', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at'])]
 class Execution extends Model
 {
     use HasUuids;
@@ -201,6 +202,16 @@ class Execution extends Model
     public function triggeredBy(): BelongsTo
     {
         return $this->belongsTo(User::class, 'triggered_by');
+    }
+
+    /**
+     * The person the run acts as when a step uses delegated access.
+     *
+     * @return BelongsTo<User, $this>
+     */
+    public function actsAs(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'acts_as');
     }
 
     /**

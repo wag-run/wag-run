@@ -31,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $updated_at
  * @property-read Organization $organization
  * @property-read Collection<int, OidcDomain> $domains
+ * @property-read Collection<int, DelegatedAccess> $delegatedAccesses
  */
 #[Fillable(['name', 'issuer', 'client_id', 'client_secret', 'scopes', 'enabled', 'allow_registration', 'trust_email'])]
 #[Hidden(['client_secret'])]
@@ -79,6 +80,35 @@ class OidcProvider extends Model
     public function domains(): HasMany
     {
         return $this->hasMany(OidcDomain::class);
+    }
+
+    /**
+     * The services runs may call as the members who sign in with this
+     * provider ({@see DelegatedAccess}).
+     *
+     * @return HasMany<DelegatedAccess, $this>
+     */
+    public function delegatedAccesses(): HasMany
+    {
+        return $this->hasMany(DelegatedAccess::class);
+    }
+
+    /**
+     * Whether runs may act as members who sign in with this provider, so
+     * their sign-ins are kept.
+     */
+    public function delegatesAccess(): bool
+    {
+        return $this->delegatedAccesses()->exists();
+    }
+
+    /**
+     * Whether the provider is Google, which asks for offline access its own
+     * way and rejects the offline_access scope.
+     */
+    public function isGoogle(): bool
+    {
+        return $this->normalizedIssuer() === 'https://accounts.google.com';
     }
 
     /**

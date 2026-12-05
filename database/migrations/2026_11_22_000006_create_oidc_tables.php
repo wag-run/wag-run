@@ -28,6 +28,7 @@ return new class extends Migration
             $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
             $table->string('subject');
             $table->string('email')->nullable();
+            $table->text('refresh_token')->nullable();
             $table->timestamp('last_signed_in_at')->nullable();
             $table->timestamps();
 
@@ -46,10 +47,41 @@ return new class extends Migration
 
             $table->unique(['organization_id', 'domain']);
         });
+
+        Schema::create('delegated_accesses', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('oidc_provider_id')->constrained()->cascadeOnDelete();
+            $table->string('name');
+            $table->string('description')->nullable();
+            $table->string('method');
+            $table->text('scopes')->nullable();
+            $table->string('audience')->nullable();
+            $table->string('resource')->nullable();
+            $table->text('addresses')->nullable();
+            $table->json('workspace_ids')->nullable();
+            $table->timestamps();
+
+            $table->unique(['oidc_provider_id', 'name']);
+        });
+
+        Schema::create('delegated_access_tokens', function (Blueprint $table) {
+            $table->uuid('id')->primary();
+            $table->foreignUuid('delegated_access_id')->constrained()->cascadeOnDelete();
+            $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
+            $table->text('access_token');
+            $table->text('scope')->nullable();
+            $table->string('fingerprint', 32);
+            $table->timestamp('expires_at');
+            $table->timestamps();
+
+            $table->unique(['delegated_access_id', 'user_id']);
+        });
     }
 
     public function down(): void
     {
+        Schema::dropIfExists('delegated_access_tokens');
+        Schema::dropIfExists('delegated_accesses');
         Schema::dropIfExists('oidc_domains');
         Schema::dropIfExists('oidc_identities');
         Schema::dropIfExists('oidc_providers');

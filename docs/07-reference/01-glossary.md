@@ -94,6 +94,10 @@ A workspace's typed values that last between runs, such as a base URL people set
 
 A workflow's nodes, connections, variables, and settings, as saved in an exported `.workflow.json` file. See [API and MCP server › Workflow definitions](../06-integrating-and-extending/01-api.md#workflow-definitions).
 
+### Delegated access
+
+A list, kept for each [sign-in provider](#sign-in-provider), of services that runs may call as the person who started them, with a token the provider issues for that person. Nodes show its entries as **<name> (as the caller)**. See [Organization administration › Delegated access](../04-administration/02-administration.md#delegated-access).
+
 ### Disabled
 
 A workflow whose **Enabled** setting is off, so it starts no runs except **Run** and **Test draft** in the editor. See [The workflow editor › Workflow settings](../02-building-workflows/01-editor.md#workflow-settings).
