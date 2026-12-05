@@ -83,7 +83,7 @@ class McpServerTrigger extends Node
                 self::MEMBERS => __('nodes.mcp_server.members_of_this_workspace'),
                 self::TOKEN => __('nodes.mcp_server.anyone_with_the_token'),
                 self::ANYONE => __('nodes.mcp_server.anyone_with_the_address'),
-            ], description: __('nodes.mcp_server.who_can_connect_help')),
+            ], description: __('nodes.mcp_server.who_can_connect_help'), offersSignInProviders: true),
             new Field('secret', __('nodes.mcp_server.token'), Field::SECRET, required: true, description: __('nodes.mcp_server.token_help'), visibleWhen: ['access' => self::TOKEN]),
             new Field('tools', __('nodes.mcp_server.tools'), Field::LIST, description: __('nodes.mcp_server.tools_help'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
@@ -304,6 +304,19 @@ class McpServerTrigger extends Node
         }
 
         return NodeResult::complete($input, $port);
+    }
+
+    /**
+     * The sign-in provider callers must sign in with, when the trigger
+     * offers the server only to members who sign in with one.
+     *
+     * @param  array<string, mixed>  $config
+     */
+    public static function signInProvider(array $config): ?string
+    {
+        $access = (string) ($config['access'] ?? '');
+
+        return str_starts_with($access, Field::SIGN_IN_PROVIDER) ? substr($access, strlen(Field::SIGN_IN_PROVIDER)) : null;
     }
 
     /**

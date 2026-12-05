@@ -11,12 +11,13 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
- * One person's own connection to a credential that each person connects for
- * themselves: the tokens the provider gave them, encrypted at rest. A run
- * uses the connection of the person it acts as, and nobody else's.
+ * One person's token for a credential that acts as a person, such as
+ * Company sign-in, encrypted at rest and kept until shortly before it
+ * expires. A run uses the token of the person it acts as, and nobody else's.
  *
- * The config holds what an OAuth connection holds on a shared setting:
- * access_token, refresh_token, expires_at (a Unix time), scopes and account.
+ * The config holds access_token, expires_at (a Unix time), and "for": a
+ * fingerprint of the credential's settings when the token was issued
+ * (see App\Services\OidcTokenExchange).
  *
  * @property string $id a UUID
  * @property string $credential_id

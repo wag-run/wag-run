@@ -28,12 +28,6 @@ new class extends Component {
     public string $description = '';
 
     /**
-     * Whether each person connects their own account, instead of the
-     * workspace sharing one. Chosen when the credential is added.
-     */
-    public bool $perPerson = false;
-
-    /**
      * Non-secret fields hold their current values. Secret fields start empty
      * and are only written when filled in.
      *
@@ -49,7 +43,7 @@ new class extends Component {
     #[Computed]
     public function credentials()
     {
-        return $this->workspace->credentials()->withCount('personalConnections')->orderBy('description')->get();
+        return $this->workspace->credentials()->orderBy('description')->get();
     }
 
     /**
@@ -95,18 +89,7 @@ new class extends Component {
     {
         $type = $this->selectedType();
 
-        return ! $this->editingId && ! $this->perPerson && $type instanceof OAuthCredentialType && $type->connectsWithoutDetails();
-    }
-
-    /**
-     * Whether the form offers "Each person connects their own account":
-     * for a type that can work that way and doesn't always.
-     */
-    public function offersPerPerson(): bool
-    {
-        $type = $this->selectedType();
-
-        return $type->supportsPerPerson() && ! $type->alwaysPerPerson();
+        return ! $this->editingId && $type instanceof OAuthCredentialType && $type->connectsWithoutDetails();
     }
 
     /**
@@ -138,7 +121,6 @@ new class extends Component {
 
     public function updatedType(): void
     {
-        $this->perPerson = $this->perPerson && $this->offersPerPerson();
         $this->config = $this->selectedType()->defaults();
         $this->resetValidation();
     }
@@ -161,7 +143,6 @@ new class extends Component {
         $this->editingId = $credential->id;
         $this->type = $credential->type;
         $this->description = (string) $credential->description;
-        $this->perPerson = $credential->per_person;
         $this->config = collect($type->defaults())
             ->mapWithKeys(fn ($default, $name) => [$name => in_array($name, $type->secretFieldNames(), true) ? '' : ($credential->config[$name] ?? $default)])
             ->all();
@@ -177,7 +158,7 @@ new class extends Component {
         $existing = $this->editingId ? $this->workspace->credentials()->findOrFail($this->editingId) : null;
 
         $this->validate([
-            'type' => ['required', Rule::in($existing ? [$existing->type] : array_keys(array_filter($this->types, fn (CredentialType $type) => $this->perPerson || ! ($type instanceof OAuthCredentialType && $type->connectsWithoutDetails()))))],
+            'type' => ['required', Rule::in($existing ? [$existing->type] : array_keys(array_filter($this->types, fn (CredentialType $type) => ! ($type instanceof OAuthCredentialType && $type->connectsWithoutDetails()))))],
             'description' => ['required', 'string', 'max:255',
                 Rule::unique('credentials', 'description')->where('workspace_id', $this->workspace->id)->ignore($this->editingId)],
         ], ['description.unique' => __('workspaces.credentials.another_setting_has_this_description')]);
@@ -211,12 +192,11 @@ new class extends Component {
             'type' => $type->key(),
             'description' => trim($this->description),
             'config' => $config,
-            'per_person' => $existing ? $existing->per_person : $this->perPerson && $type->supportsPerPerson() && ! $type->alwaysPerPerson(),
         ])->save();
 
-        Audit::record($existing ? 'credential.updated' : 'credential.created', $credential, $this->workspace, array_filter(['type' => $type->key(), 'per_person' => $credential->per_person]));
+        Audit::record($existing ? 'credential.updated' : 'credential.created', $credential, $this->workspace, ['type' => $type->key()]);
 
-        if ($type instanceof OAuthCredentialType && ! $credential->per_person && ! OAuthCredentialType::isConnected($credential)) {
+        if ($type instanceof OAuthCredentialType && ! OAuthCredentialType::isConnected($credential)) {
             $this->redirectRoute('workspaces.credentials.connect', [$this->workspace, $credential]);
 
             return;
@@ -257,7 +237,7 @@ new class extends Component {
 
     protected function resetForm(): void
     {
-        $this->reset('editingId', 'type', 'description', 'perPerson');
+        $this->reset('editingId', 'type', 'description');
         $this->config = $this->selectedType()->defaults();
         $this->resetValidation();
     }
@@ -319,13 +299,9 @@ new class extends Component {
                                     @endif
                                 </dd>
                             @endforeach
-                            @if ($credential->isPerPerson())
+                            @if ($credential->actsAsPerson())
                                 <dt class="whitespace-nowrap text-zinc-500">{{ __('oauth.account') }}</dt>
-                                <dd class="min-w-0 wrap-anywhere" data-test="per-person-account">
-                                    {{ $credentialType->alwaysPerPerson()
-                                        ? __('workspaces.credentials.the_person_who_started_the_run')
-                                        : trans_choice('workspaces.credentials.each_persons_own_n_connected', $credential->personal_connections_count, ['count' => $credential->personal_connections_count]) }}
-                                </dd>
+                                <dd class="min-w-0 wrap-anywhere" data-test="acts-as-person">{{ __('workspaces.credentials.the_person_who_started_the_run') }}</dd>
                             @elseif ($credentialType instanceof OAuthCredentialType)
                                 <dt class="whitespace-nowrap text-zinc-500">{{ __('oauth.account') }}</dt>
                                 <dd class="min-w-0 wrap-anywhere">
@@ -359,7 +335,7 @@ new class extends Component {
                     </flux:table.cell>
                     <flux:table.cell align="end" sticky class="whitespace-nowrap bg-white dark:bg-zinc-800">
                         @if ($this->canManage)
-                            @if ($credentialType instanceof OAuthCredentialType && ! $credential->per_person)
+                            @if ($credentialType instanceof OAuthCredentialType)
                                 <flux:tooltip :content="OAuthCredentialType::isConnected($credential) ? __('oauth.reconnect') : __('oauth.connect')">
                                     <flux:button size="sm" variant="ghost" icon="arrow-path" :href="route('workspaces.credentials.connect', [$workspace, $credential])"
                                         :aria-label="OAuthCredentialType::isConnected($credential) ? __('oauth.reconnect') : __('oauth.connect')" data-test="oauth-connect" />
@@ -388,11 +364,6 @@ new class extends Component {
                 @endforeach
             </flux:select>
             <flux:text class="-mt-4 text-sm">{{ $this->selectedType()->description() }}</flux:text>
-
-            @if ($this->offersPerPerson())
-                <flux:switch wire:model.live="perPerson" :disabled="(bool) $editingId" :label="__('workspaces.credentials.each_person_connects_their_own')"
-                    :description="__('workspaces.credentials.each_person_connects_their_own_help')" data-test="per-person" />
-            @endif
 
             @if ($this->connectsNewAccount())
                 @php($oauthType = $this->selectedType())
@@ -435,7 +406,7 @@ new class extends Component {
 
             @if ($this->selectedType() instanceof OAuthCredentialType)
                 @php($oauthType = $this->selectedType())
-                <flux:text class="text-sm">{{ $perPerson ? __('workspaces.credentials.people_connect_under_preferences') : __('oauth.after_saving_you_go_to', ['provider' => $oauthType->label()]) }}</flux:text>
+                <flux:text class="text-sm">{{ __('oauth.after_saving_you_go_to', ['provider' => $oauthType->label()]) }}</flux:text>
                 @if ($oauthType->fields() !== [])
                     <flux:input :label="__('oauth.callback_url')" :value="$oauthType->callbackUrl()" readonly copyable :description="__('oauth.register_this_callback_url')" />
                 @endif

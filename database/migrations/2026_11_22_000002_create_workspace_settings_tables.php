@@ -25,7 +25,6 @@ return new class extends Migration
             $table->string('type', 50);
             $table->text('config');
             $table->string('description');
-            $table->boolean('per_person')->default(false);
             $table->timestamps();
 
             $table->unique(['workspace_id', 'description']);

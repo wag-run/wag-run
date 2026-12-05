@@ -88,19 +88,10 @@ abstract class CredentialType
     }
 
     /**
-     * Whether a setting of this type can be one each person connects for
-     * themselves, so runs use the account of the person who started them.
+     * Whether a setting of this type always acts as the person the run acts
+     * as, with nothing shared to fall back on.
      */
-    public function supportsPerPerson(): bool
-    {
-        return false;
-    }
-
-    /**
-     * Whether a setting of this type always acts as the person who started
-     * the run, with nothing shared to fall back on.
-     */
-    public function alwaysPerPerson(): bool
+    public function actsAsPerson(): bool
     {
         return false;
     }

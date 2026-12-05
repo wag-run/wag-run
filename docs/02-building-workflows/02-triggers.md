@@ -188,12 +188,13 @@ Listing what the server offers never starts a run. Everything comes from the **p
 | Setting | Who gets in | Who the run acts as |
 |---|---|---|
 | **Members of this workspace, signed in** (the default) | Anyone in the workspace except guests. Their client opens wag.run so they can sign in and approve it, the first time. | The person who called |
+| **Members who sign in with** a [sign-in provider](../04-administration/02-administration.md#sign-in-providers), such as Okta | Members, except guests, whose wag.run account uses that provider. Their client sends them straight to the provider's sign-in page instead of wag.run's. The list shows each provider the organization has turned on. | The person who called |
 | **Anyone with the token** | Any client that sends the chosen [secret](../04-administration/01-workspaces.md#secrets) as a bearer token | Nobody |
 | **Anyone with the address** | Any client. The address is long and random, but anyone who learns it can use it. | Nobody |
 
 A client that signs in gets access to workflows' MCP servers only. It can't manage workflows or runs through [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant) or the API. People see it under **Preferences → API tokens**, and can disconnect it there.
 
-When members sign in, steps can call other systems as the person who called. See [Credentials each person connects](../04-administration/01-workspaces.md#credentials-each-person-connects).
+When members sign in, steps can call other systems as the person who called, with a [Company sign-in](../04-administration/01-workspaces.md#company-sign-in) credential. A provider chosen here pairs well with a Company sign-in credential for the same provider, since everyone who can call already signs in with it.
 
 ### Connecting a client
 

@@ -65,22 +65,6 @@ class OidcTokenExchange
     }
 
     /**
-     * Why this person can't use the credential right now, or null when
-     * they can: the provider is gone or off, or they have not signed in
-     * with it since it started keeping sign-ins.
-     */
-    public function unavailableBecause(Credential $credential, User $user): ?string
-    {
-        try {
-            $this->identity($this->provider($credential), $user);
-        } catch (RuntimeException $e) {
-            return $e->getMessage();
-        }
-
-        return null;
-    }
-
-    /**
      * The person's connection to the credential, holding a working token
      * for the service, exchanged afresh when there is none or it is about
      * to expire.
@@ -135,7 +119,7 @@ class OidcTokenExchange
         $refreshToken = (string) $identity->refresh_token;
 
         if ($refreshToken === '') {
-            throw new RuntimeException(__('connections.sign_in_again', ['provider' => $provider->name]));
+            throw new RuntimeException(__('credentials.oidc_exchange.sign_in_again', ['provider' => $provider->name]));
         }
 
         if (($config['method'] ?? self::TOKEN_EXCHANGE) === self::REFRESH_TOKEN) {
@@ -189,7 +173,7 @@ class OidcTokenExchange
             ->where('enabled', true)
             ->first();
 
-        return $provider ?? throw new RuntimeException(__('connections.sign_in_provider_gone', ['name' => $credential->description]));
+        return $provider ?? throw new RuntimeException(__('credentials.oidc_exchange.sign_in_provider_gone', ['name' => $credential->description]));
     }
 
     /**
@@ -200,7 +184,7 @@ class OidcTokenExchange
         $identity = OidcIdentity::query()->where('oidc_provider_id', $provider->id)->where('user_id', $user->id)->first();
 
         if (! $identity || blank($identity->refresh_token)) {
-            throw new RuntimeException(__('connections.sign_in_again', ['provider' => $provider->name]));
+            throw new RuntimeException(__('credentials.oidc_exchange.sign_in_again', ['provider' => $provider->name]));
         }
 
         return $identity;

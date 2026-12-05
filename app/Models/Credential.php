@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Database\Eloquent\Relations\HasMany;
 use LogicException;
 
 /**
@@ -21,20 +20,18 @@ use LogicException;
  * Nodes refer to a setting by its UUID, and people know it by its
  * description, which is unique in the workspace.
  *
- * A setting each person connects for themselves (per_person, or a type
- * that always is) holds the app's details only. Each person's tokens are
- * in their own {@see PersonalConnection}, and a run uses the connection of
- * the person it acts as (see App\Services\PersonalConnections).
+ * A setting of a type that acts as a person, such as Company sign-in,
+ * holds how to get a token only. A run gets one for the person it acts as,
+ * kept on their own {@see PersonalConnection} (see App\Services\PersonalConnections).
  *
  * @property string $id a UUID
  * @property int $workspace_id
  * @property string $type
  * @property array<string, mixed> $config
  * @property string $description
- * @property bool $per_person each person connects their own account
  * @property-read Workspace $workspace
  */
-#[Fillable(['type', 'config', 'description', 'per_person'])]
+#[Fillable(['type', 'config', 'description'])]
 #[Hidden(['config'])]
 class Credential extends Model
 {
@@ -61,22 +58,20 @@ class Credential extends Model
     {
         return [
             'config' => 'encrypted:array',
-            'per_person' => 'boolean',
         ];
     }
 
     /**
-     * Whether each person connects their own account, so a run uses the
-     * connection of the person it acts as.
+     * Whether a run uses this setting as the person it acts as.
      */
-    public function isPerPerson(): bool
+    public function actsAsPerson(): bool
     {
-        return $this->per_person || $this->credentialType()->alwaysPerPerson();
+        return $this->credentialType()->actsAsPerson();
     }
 
     /**
      * A copy of this setting that acts with one person's connection: the
-     * setting's own details with that person's tokens on top.
+     * setting's own details with that person's token on top.
      */
     public function actingWith(PersonalConnection $connection): static
     {
@@ -108,15 +103,5 @@ class Credential extends Model
     public function workspace(): BelongsTo
     {
         return $this->belongsTo(Workspace::class);
-    }
-
-    /**
-     * Each person's own connection, for a setting people connect themselves.
-     *
-     * @return HasMany<PersonalConnection, $this>
-     */
-    public function personalConnections(): HasMany
-    {
-        return $this->hasMany(PersonalConnection::class);
     }
 }

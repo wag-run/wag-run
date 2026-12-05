@@ -82,6 +82,12 @@ final readonly class Field
     public const MCP_TOOL = 'mcp_tool';
 
     /**
+     * What a select field that offers sign-in providers stores for one,
+     * before the provider's id.
+     */
+    public const SIGN_IN_PROVIDER = 'oidc:';
+
+    /**
      * @param  array<int|string, string>  $options  value => label, for select fields
      * @param  list<string>  $credentialTypes  allowed authentication types, for credential fields
      * @param  list<Field>  $fields  item fields, for list fields
@@ -92,6 +98,9 @@ final readonly class Field
      * @param  array<int|string, array<string, string|list<string>>>  $optionsWhen  for select fields, option value =>
      *                                                                              the sibling values it is offered for;
      *                                                                              an option not listed is always offered
+     * @param  bool  $offersSignInProviders  for select fields: also offer each sign-in provider the
+     *                                       workspace's organization has turned on, stored as
+     *                                       "oidc:" and the provider's id ({@see self::SIGN_IN_PROVIDER})
      */
     public function __construct(
         public string $name,
@@ -107,6 +116,7 @@ final readonly class Field
         public array $visibleWhen = [],
         public array $jsonWhen = [],
         public array $optionsWhen = [],
+        public bool $offersSignInProviders = false,
     ) {}
 
     /**
@@ -217,6 +227,7 @@ final readonly class Field
             'visible_when' => $this->visibleWhen,
             'json_when' => $this->jsonWhen,
             'options_when' => $this->optionsWhen,
+            'offers_sign_in_providers' => $this->offersSignInProviders,
         ];
     }
 }

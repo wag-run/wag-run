@@ -460,8 +460,8 @@ new class extends Component {
         $credential = $credentialId === '' ? null : $this->workspace->credentials()->find($credentialId);
 
         try {
-            // A credential each person connects lists the tools the editor's own account can see.
-            if ($credential?->isPerPerson()) {
+            // A credential that acts as a person lists the tools the editor can see.
+            if ($credential?->actsAsPerson()) {
                 $credential = $credential->actingWith(app(\App\Services\PersonalConnections::class)->connection($credential, Auth::user()));
             }
 
@@ -824,15 +824,16 @@ new class extends Component {
     #[Computed]
     public function choices(): array
     {
-        $credentials = $this->workspace->credentials()->orderBy('description')->get(['id', 'type', 'description', 'per_person']);
+        $credentials = $this->workspace->credentials()->orderBy('description')->get(['id', 'type', 'description']);
 
         return [
             'credentials' => $credentials->mapWithKeys(fn ($credential) => [$credential->id => [
                 'type' => $credential->type,
-                'label' => $credential->isPerPerson() ? __('workflows.editor.each_persons_own_account', ['name' => $credential->description]) : $credential->description,
+                'label' => $credential->actsAsPerson() ? __('workflows.editor.acts_as_whoever_started_the_run', ['name' => $credential->description]) : $credential->description,
             ]])->all(),
             'secrets' => $this->workspace->secrets()->orderBy('key')->pluck('key', 'key')->all(),
             'storeEntries' => FieldFacts::storeEntries($this->workspace),
+            'signInProviders' => $this->workspace->organization->oidcProviders()->where('enabled', true)->orderBy('name')->pluck('name', 'id')->all(),
             'workflows' => $this->workspace->workflows()->whereKeyNot($this->workflow->id)->orderBy('name')->pluck('name', 'id')->all(),
             'users' => $this->workflow->workspace->organization->users()->wherePivotNull('deactivated_at')->orderBy('name')->get(['users.id', 'name', 'email'])
                 ->mapWithKeys(fn ($user) => [$user->id => "{$user->name} ({$user->email})"])->all() ?? [],

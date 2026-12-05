@@ -7,6 +7,7 @@ use App\Engine\Editor\RunCanvas;
 use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Enums\WorkspaceRole;
+use App\Models\OidcProvider;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\WorkflowTrigger;
@@ -402,6 +403,23 @@ class WorkflowEditorTest extends TestCase
             ->assertSee('Gets its URL when the workflow is published.')
             ->call('publish')
             ->assertSee(['Server URL', 'claude mcp add --transport http desk '.$workflow->triggers()->sole()->url()]);
+    }
+
+    public function test_an_mcp_server_trigger_offers_members_who_sign_in_with_each_of_the_organizations_turned_on_providers(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
+            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
+        ));
+        $okta = OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Okta']);
+        OidcProvider::factory()->for($workspace->organization)->disabled()->create(['name' => 'Old Okta']);
+        OidcProvider::factory()->create(['name' => 'Someone else\'s Entra']);
+
+        $this->editor($workspace, $workflow, $user)->call('selectNode', 'server')
+            ->assertSee('Members who sign in with Okta')
+            ->assertDontSee(['Members who sign in with Old Okta', 'Someone else\'s Entra'])
+            ->set('form.access', 'oidc:'.$okta->id);
+
+        $this->assertSame('oidc:'.$okta->id, $workflow->refresh()->draft()->node('server')->config['access']);
     }
 
     public function test_trigger_other_workflow_does_not_offer_the_workflow_itself(): void

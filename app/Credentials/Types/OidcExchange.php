@@ -51,7 +51,7 @@ class OidcExchange extends CredentialType implements HttpAuthenticator
         ];
     }
 
-    public function alwaysPerPerson(): bool
+    public function actsAsPerson(): bool
     {
         return true;
     }

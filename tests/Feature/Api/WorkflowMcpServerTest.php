@@ -6,7 +6,8 @@ use App\Enums\ExecutionStatus;
 use App\Enums\WorkspaceRole;
 use App\Models\Credential;
 use App\Models\Execution;
-use App\Models\PersonalConnection;
+use App\Models\OidcIdentity;
+use App\Models\OidcProvider;
 use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workflow;
@@ -20,6 +21,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -302,6 +304,49 @@ class WorkflowMcpServerTest extends TestCase
         $this->assertTrue($result['isError']);
     }
 
+    public function test_a_server_for_members_who_sign_in_with_a_provider_lets_in_only_those_whose_account_uses_it(): void
+    {
+        $provider = OidcProvider::factory()->for($this->workspace->organization)->create(['name' => 'Okta']);
+        $url = $this->server(['access' => 'oidc:'.$provider->id]);
+        $user = $this->signInAs();
+
+        $this->rpc($url, 'tools/list')->assertForbidden()->assertJson(['message' => __('mcp_servers.only_for_members_who_sign_in_with', ['name' => 'Okta'])]);
+
+        OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => $user->id, 'subject' => 'sam']);
+
+        $this->assertSame('Order A-17', $this->callTool($url, 'get_order', ['order_id' => 'A-17'])->json('result.structuredContent.value'));
+        $this->assertSame($user->id, Execution::sole()->acts_as);
+
+        $provider->update(['enabled' => false]);
+
+        $this->rpc($url, 'tools/list')->assertForbidden()->assertJson(['message' => __('mcp_servers.sign_in_provider_is_gone')]);
+    }
+
+    public function test_signing_in_from_a_client_goes_straight_to_the_provider_the_server_is_for(): void
+    {
+        $provider = OidcProvider::factory()->for($this->workspace->organization)->create();
+        $providerServer = $this->server(['access' => 'oidc:'.$provider->id]);
+        $membersServer = $this->server();
+        $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/callback'], confidential: false);
+        $authorize = fn (?string $resource) => '/oauth/authorize?'.http_build_query(array_filter([
+            'client_id' => $client->id,
+            'redirect_uri' => 'https://claude.ai/callback',
+            'response_type' => 'code',
+            'scope' => WorkflowApi::SCOPE_MCP_SERVERS,
+            'state' => 'xyz',
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 64), true)), '+/', '-_'), '='),
+            'code_challenge_method' => 'S256',
+            'resource' => $resource,
+        ]));
+
+        $this->get($authorize($providerServer))->assertRedirect(route('oidc.redirect', $provider));
+        $this->get($authorize($membersServer))->assertRedirect(route('login'));
+        $this->get($authorize(null))->assertRedirect(route('login'));
+
+        $provider->update(['enabled' => false]);
+        $this->get($authorize($providerServer))->assertRedirect(route('login'));
+    }
+
     public function test_a_server_that_takes_a_token_checks_it_and_runs_as_nobody(): void
     {
         Secret::factory()->for($this->workspace)->create(['key' => 'desk_token', 'value' => 'tkn-desk-123456']);
@@ -355,30 +400,36 @@ class WorkflowMcpServerTest extends TestCase
         $this->assertSame(['find_order'], array_column($this->rpc($url, 'tools/list')->json('result.tools'), 'name'));
     }
 
-    public function test_a_step_that_uses_the_callers_own_connection_calls_the_service_as_them_and_says_how_to_connect(): void
+    public function test_a_caller_who_signs_in_with_the_provider_has_steps_call_other_systems_as_them(): void
     {
         Http::preventStrayRequests();
-        Http::fake(['api.example.com/*' => Http::response(['order' => 'A-17'])]);
+        Http::fake([
+            'id.example.com/.well-known/openid-configuration' => Http::response(['issuer' => 'https://id.example.com', 'authorization_endpoint' => 'https://id.example.com/authorize', 'token_endpoint' => 'https://id.example.com/token']),
+            'id.example.com/token' => fn (Request $request) => Http::response(['access_token' => $request['grant_type'] === 'refresh_token' ? 'sam-sign-in-token' : 'sam-orders-token', 'expires_in' => 600]),
+            'api.example.com/*' => Http::response(['order' => 'A-17']),
+        ]);
         $this->app->instance(HostResolver::class, new class extends HostResolver
         {
             public function resolve(string $host): array
             {
-                return $host === 'api.example.com' ? ['93.184.215.14'] : parent::resolve($host);
+                return in_array($host, ['id.example.com', 'api.example.com'], true) ? ['93.184.215.14'] : parent::resolve($host);
             }
         });
-        $credential = Credential::factory()->for($this->workspace)->create(['description' => 'Orders API', 'type' => 'oauth2', 'per_person' => true, 'config' => ['token_url' => 'https://auth.example.com/token']]);
-        $url = $this->server(nodes: ['found' => ['core.http_request', ['url' => 'https://api.example.com/orders/{{ trigger.arguments.order_id }}', 'credential' => $credential->id]]]);
+        $provider = OidcProvider::factory()->for($this->workspace->organization)->create(['name' => 'Okta', 'issuer' => 'https://id.example.com']);
+        $credential = Credential::factory()->for($this->workspace)->create(['description' => 'Orders API', 'type' => 'oidc_exchange', 'config' => ['provider' => $provider->id, 'method' => 'token_exchange', 'scope' => 'orders:read']]);
+        $url = $this->server(['access' => 'oidc:'.$provider->id], ['found' => ['core.http_request', ['url' => 'https://api.example.com/orders/{{ trigger.arguments.order_id }}', 'credential' => $credential->id]]]);
         $sam = $this->signInAs();
+        $identity = OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => $sam->id, 'subject' => 'sam']);
 
-        $notConnected = $this->callTool($url, 'get_order', ['order_id' => 'A-17'])->json('result');
-        $this->assertTrue($notConnected['isError']);
-        $this->assertStringContainsString('Connect it at '.route('connections.edit'), $notConnected['content'][0]['text']);
+        $noSignInKept = $this->callTool($url, 'get_order', ['order_id' => 'A-17'])->json('result');
+        $this->assertTrue($noSignInKept['isError']);
+        $this->assertStringContainsString('sign in with Okta again', $noSignInKept['content'][0]['text']);
 
-        PersonalConnection::factory()->create(['credential_id' => $credential->id, 'user_id' => $sam->id, 'config' => ['access_token' => 'sam-access-token']]);
-        $connected = $this->callTool($url, 'get_order', ['order_id' => 'A-17'])->json('result');
+        $identity->update(['refresh_token' => 'sam-refresh-token']);
+        $called = $this->callTool($url, 'get_order', ['order_id' => 'A-17'])->json('result');
 
-        $this->assertFalse($connected['isError']);
-        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.example.com/orders/A-17' && $request->hasHeader('Authorization', 'Bearer sam-access-token'));
+        $this->assertFalse($called['isError']);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://api.example.com/orders/A-17' && $request->hasHeader('Authorization', 'Bearer sam-orders-token'));
     }
 
     public function test_a_workflow_can_have_one_mcp_server_trigger_and_a_respond_node_needs_it(): void

@@ -14,6 +14,14 @@
         @foreach ($field->optionsFor($values ?? [], $siblings ?? []) as $optionValue => $optionLabel)
             <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
         @endforeach
+        @if ($field->offersSignInProviders)
+            @foreach ($choices['signInProviders'] ?? [] as $providerId => $providerName)
+                <flux:select.option :value="Field::SIGN_IN_PROVIDER.$providerId">{{ __('workflows.editor.members_who_sign_in_with', ['name' => $providerName]) }}</flux:select.option>
+            @endforeach
+            @if (is_string($value) && str_starts_with($value, Field::SIGN_IN_PROVIDER) && ! isset(($choices['signInProviders'] ?? [])[substr($value, strlen(Field::SIGN_IN_PROVIDER))]))
+                <flux:select.option :value="$value">{{ __('workflows.editor.missing_sign_in_provider') }}</flux:select.option>
+            @endif
+        @endif
     </flux:select>
 @elseif ($field->type === Field::VARIABLE)
     <flux:select wire:model.live="{{ $model }}" :label="$field->label" :description="$field->description" data-test="variable-field">

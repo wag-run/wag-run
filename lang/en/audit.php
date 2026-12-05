@@ -25,8 +25,6 @@ return [
         ],
         'credential' => [
             'connected' => 'Credential connected',
-            'person_connected' => 'Own account connected to credential',
-            'person_disconnected' => 'Own account disconnected from credential',
             'used_as_person' => 'Credential used as this person by a run',
             'created' => 'Credential created',
             'updated' => 'Credential updated',
