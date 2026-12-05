@@ -18,6 +18,7 @@ use Livewire\Component;
 /**
  * The services runs may call as the members who sign in with one sign-in
  * provider: the allowlist workflow editors choose from ({@see DelegatedAccess}).
+ * It is the Delegated access tab of the provider's page.
  */
 new class extends Component {
     #[Locked]
@@ -279,14 +280,13 @@ new class extends Component {
 
     public function render()
     {
-        return $this->view()->title(__('delegated_access.title'));
+        return $this->view();
     }
 }; ?>
 
-<section class="w-full">
-    <x-pages::admin.layout :heading="__('delegated_access.admin.heading', ['provider' => $this->provider->name])" :subheading="__('delegated_access.admin.subheading', ['provider' => $this->provider->name])">
+<div>
         <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
-            <flux:button size="sm" variant="ghost" icon="arrow-left" :href="route('admin.sign-in-providers')" wire:navigate>{{ __('admin.sign_in_providers.title') }}</flux:button>
+            <flux:text class="max-w-2xl">{{ __('delegated_access.admin.subheading', ['provider' => $this->provider->name]) }}</flux:text>
             <flux:button icon="plus" wire:click="create" data-test="add-delegated-access">{{ __('delegated_access.admin.add') }}</flux:button>
         </div>
 
@@ -404,5 +404,4 @@ new class extends Component {
                 </div>
             </form>
         </flux:modal>
-    </x-pages::admin.layout>
-</section>
+</div>

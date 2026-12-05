@@ -3,6 +3,7 @@
 namespace Tests\Feature\Admin;
 
 use App\Models\AuditLog;
+use App\Models\DelegatedAccess;
 use App\Models\OidcDomain;
 use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
@@ -72,8 +73,9 @@ class SignInProvidersTest extends TestCase
             ->set('clientId', 'wag-run')
             ->set('clientSecret', 'shh')
             ->call('save')
-            ->assertHasErrors(['name' => 'Another provider already uses this name.'])
-            ->call('edit', $other->id)
+            ->assertHasErrors(['name' => 'Another provider already uses this name.']);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $other])
             ->set('name', 'Okta')
             ->call('save')
             ->assertHasErrors('name');
@@ -91,15 +93,14 @@ class SignInProvidersTest extends TestCase
         OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => $user->id, 'subject' => '1001']);
         $otherLink = OidcIdentity::create(['oidc_provider_id' => $other->id, 'user_id' => $user->id, 'subject' => '1001']);
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('name', 'Renamed')
             ->call('save')
             ->assertHasNoErrors();
 
         $this->assertSame(1, $provider->identities()->count());
 
-        $component->call('edit', $provider->id)
+        $component
             ->set('issuer', 'https://new.example.com/')
             ->call('save')
             ->assertHasNoErrors();
@@ -150,8 +151,7 @@ class SignInProvidersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID', 'client_secret' => 'original']);
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->assertSet('clientSecret', '')
             ->set('name', 'Acme Identity')
             ->call('save')
@@ -164,6 +164,55 @@ class SignInProvidersTest extends TestCase
         $this->assertSame('original', $provider->client_secret);
     }
 
+    public function test_each_provider_card_shows_its_delegated_access_and_how_many_members_are_ready(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
+        OidcProvider::factory()->for($this->organization())->create(['name' => 'Other ID']);
+        DelegatedAccess::factory()->for($provider, 'provider')->count(2)->create();
+        OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => User::factory()->orgMember()->create()->id, 'subject' => 'a', 'refresh_token' => 'kept']);
+        OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => User::factory()->orgMember()->create()->id, 'subject' => 'b']);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->assertSeeInOrder(['Acme ID', '2 services', '1 of 2 ready', 'Other ID', 'None']);
+    }
+
+    public function test_a_providers_switch_asks_first_then_turns_it_off_and_the_old_delegated_access_address_opens_its_section(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertSee('Turn off Acme ID?')
+            ->set('enabled', false)
+            ->assertHasNoErrors()
+            ->assertSee('Turn on Acme ID?');
+
+        $this->assertFalse($provider->refresh()->enabled);
+        $this->assertSame(['enabled'], AuditLog::query()->where('action', 'oidc_provider.updated')->sole()->metadata['changed']);
+
+        $this->actingAs($admin)->get('/admin/sign-in-providers/'.$provider->id.'/delegated-access')
+            ->assertRedirect('/admin/sign-in-providers/'.$provider->id.'#delegated-access');
+    }
+
+    public function test_removing_a_verified_domain_asks_first_and_a_pending_one_does_not(): void
+    {
+        config(['app.self_hosted' => false]);
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'pending.example', 'verified_at' => null]);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertDontSee('Remove verified domain');
+
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => now()]);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertSee('Remove verified domain')
+            ->assertSee('Remove acme.com from Acme ID?')
+            ->assertSee('Adding it back means verifying it again with a DNS record.');
+    }
+
     public function test_members_cannot_manage_providers(): void
     {
         $member = User::factory()->orgMember()->create();
@@ -171,14 +220,15 @@ class SignInProvidersTest extends TestCase
         $this->actingAs($member)->get(route('admin.sign-in-providers'))->assertForbidden();
     }
 
-    public function test_org_admins_add_an_email_domain_from_the_providers_domains_dialog(): void
+    public function test_org_admins_add_an_email_domain_from_the_providers_page(): void
     {
         $admin = User::factory()->orgAdmin()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
 
         Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSeeHtml('data-test="domains-acme-id"')
-            ->call('manageDomains', $provider->id)
+            ->assertSeeHtml('data-test="manage-acme-id"');
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->assertSee('No domains yet, so Acme ID accepts any email address.')
             ->set('addingDomain', true)
             ->set('newDomain', ' @Acme.COM ')
@@ -198,8 +248,7 @@ class SignInProvidersTest extends TestCase
         $entra = OidcProvider::factory()->for($this->organization())->create();
         OidcDomain::factory()->for($okta, 'provider')->create(['domain' => 'acme.com']);
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $entra->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $entra])
             ->set('newDomain', 'ACME.com')
             ->call('addDomain')
             ->assertHasErrors(['newDomain' => 'acme.com already belongs to Okta.']);
@@ -227,8 +276,7 @@ class SignInProvidersTest extends TestCase
         $provider = OidcProvider::factory()->for($this->organization())->create();
         $domain = OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->call('deleteDomain', $domain->id);
 
         $this->assertModelMissing($domain);
@@ -251,8 +299,7 @@ class SignInProvidersTest extends TestCase
         $member = User::factory()->orgMember()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create();
 
-        Livewire::actingAs($member)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $provider->id)
+        Livewire::actingAs($member)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->assertForbidden();
 
         $this->assertSame(0, OidcDomain::count());
@@ -263,8 +310,7 @@ class SignInProvidersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create();
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('allowRegistration', true)
             ->call('save')
             ->assertHasErrors('allowRegistration');
@@ -273,7 +319,7 @@ class SignInProvidersTest extends TestCase
 
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
 
-        $component->call('edit', $provider->id)->set('allowRegistration', true)->call('save')->assertHasNoErrors();
+        $component->set('allowRegistration', true)->call('save')->assertHasNoErrors();
 
         $this->assertTrue($provider->refresh()->allow_registration);
     }
@@ -300,17 +346,18 @@ class SignInProvidersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create();
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
             ->call('create')
             ->assertSet('canCreateAccounts', false)
-            ->assertSee('Save the provider, then add an email domain from its Domains column to turn this on.')
-            ->call('edit', $provider->id)
+            ->assertSee('Add the provider, then add an email domain in its Email domains section to turn this on.');
+
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->assertSet('canCreateAccounts', false)
-            ->assertSee('Add an email domain from the provider\'s Domains column to turn this on.');
+            ->assertSee('Add an email domain in the provider\'s Email domains section to turn this on.');
 
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
 
-        $component->call('edit', $provider->id)
+        $component->call('$refresh')
             ->assertSet('canCreateAccounts', true)
             ->assertDontSeeHtml('data-test="allow-registration-hint"');
     }
@@ -322,9 +369,8 @@ class SignInProvidersTest extends TestCase
         $provider = OidcProvider::factory()->for($this->organization())->create();
         $domain = OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => null]);
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
-            ->assertSee('Add and verify an email domain from the provider\'s Domains column to turn this on.')
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertSee('Add and verify an email domain in the provider\'s Email domains section to turn this on.')
             ->set('allowRegistration', true)
             ->call('save')
             ->assertHasErrors('allowRegistration');
@@ -333,7 +379,7 @@ class SignInProvidersTest extends TestCase
 
         $domain->update(['verified_at' => now()]);
 
-        $component->call('edit', $provider->id)->set('allowRegistration', true)->call('save')->assertHasNoErrors();
+        $component->set('allowRegistration', true)->call('save')->assertHasNoErrors();
 
         $this->assertTrue($provider->refresh()->allow_registration);
     }
@@ -345,12 +391,10 @@ class SignInProvidersTest extends TestCase
         $provider = OidcProvider::factory()->for($this->organization())->allowingRegistration()->create();
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => null]);
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('name', 'Renamed')
             ->call('save')
             ->assertHasNoErrors()
-            ->call('edit', $provider->id)
             ->set('allowRegistration', false)
             ->call('save')
             ->assertHasNoErrors();
@@ -365,10 +409,8 @@ class SignInProvidersTest extends TestCase
         User::factory()->managedBy($this->organization())->create(['name' => 'Cy', 'email' => 'cy@contractor.example']);
         $refusal = 'This would leave Cy with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.';
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('enabled', false)
-            ->call('save')
             ->assertHasErrors(['enabled' => $refusal])
             ->call('delete', $provider->id);
 
@@ -386,10 +428,8 @@ class SignInProvidersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('enabled', false)
-            ->call('save')
             ->assertHasNoErrors()
             ->call('delete', $provider->id);
 
@@ -403,8 +443,7 @@ class SignInProvidersTest extends TestCase
         User::factory()->orgMember()->create(['name' => 'Dana', 'email' => 'dana@consulting.example']);
         $provider = OidcProvider::factory()->for($this->organization())->create();
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $provider->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('newDomain', 'acme.com')
             ->call('addDomain')
             ->assertHasErrors(['newDomain' => 'This would leave Dana with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.']);
@@ -428,8 +467,7 @@ class SignInProvidersTest extends TestCase
         $provider = OidcProvider::factory()->for($this->organization())->create();
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->set('newDomain', 'acme.io')
             ->call('addDomain')
             ->assertHasNoErrors();
@@ -444,8 +482,7 @@ class SignInProvidersTest extends TestCase
         $first = OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
         $last = OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.io']);
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $provider->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
             ->call('deleteDomain', $first->id);
 
         $this->assertTrue($provider->refresh()->allow_registration);
