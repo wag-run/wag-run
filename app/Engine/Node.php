@@ -138,6 +138,18 @@ abstract class Node
     }
 
     /**
+     * The detail the editor shows beside a folded row of one of this
+     * node's list fields ({@see Field::$foldRows}), after the row's first
+     * value. Empty for none.
+     *
+     * @param  array<string, mixed>  $row
+     */
+    public function rowSummary(string $field, array $row): string
+    {
+        return '';
+    }
+
+    /**
      * How the editor labels one of this node's output ports, or null for
      * the default label.
      *

@@ -235,14 +235,48 @@
         </div>
     </flux:field>
 @elseif (in_array($field->type, [Field::LIST, Field::SCHEMA], true))
-    <flux:field>
-        <flux:label>{{ $field->label }}</flux:label>
+    @php($rowCount = count(array_filter((array) $value, 'is_array')))
+    <flux:field @class(['border-t border-zinc-200 pt-4 dark:border-zinc-700' => $field->foldRows]) data-test="list-{{ $field->name }}">
+        <div class="flex items-center justify-between gap-2">
+            <flux:label>
+                {{ $field->label }}
+                @if ($field->foldRows)
+                    <flux:badge size="sm" class="ms-2" data-test="list-count">{{ $rowCount }}</flux:badge>
+                @endif
+            </flux:label>
+            @if ($field->foldRows)
+                <flux:button size="xs" variant="ghost" icon="plus" wire:click="addRow('{{ $field->name }}')">{{ $field->addLabel ?? __('common.add') }}</flux:button>
+            @endif
+        </div>
         @if ($field->description)
             <flux:description>{{ $field->description }}</flux:description>
         @endif
-        <div class="space-y-3">
+        <div @class(['space-y-3' => ! $field->foldRows, 'space-y-2' => $field->foldRows])>
             @foreach ((array) $value as $index => $row)
+                @continue($field->foldRows && ! is_array($row))
+                @php($open = ! $field->foldRows || in_array("{$field->name}.{$index}", $openRows ?? [], true))
+                @if (! $open)
+                    {{-- A folded row: its first value and the node's summary, opened with a click. A div, so it still opens while the form is read-only. --}}
+                    <div role="button" tabindex="0" aria-expanded="false" class="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
+                        wire:key="{{ $model }}-{{ $index }}-folded" wire:click="toggleRow('{{ $field->name }}', {{ $index }})" wire:keydown.enter="toggleRow('{{ $field->name }}', {{ $index }})" data-test="folded-row">
+                        <flux:icon.chevron-right variant="micro" class="size-4 shrink-0 text-zinc-400" />
+                        <div class="min-w-0 flex-1">
+                            <div class="truncate text-sm font-medium">{{ filled($row[$field->fields[0]->name] ?? null) ? $row[$field->fields[0]->name] : __('workflows.editor.untitled') }}</div>
+                            @if (filled($summary = ($definition ?? null)?->rowSummary($field->name, $row) ?? ''))
+                                <div class="truncate text-xs text-zinc-500 dark:text-zinc-400">{{ $summary }}</div>
+                            @endif
+                        </div>
+                    </div>
+                    @continue
+                @endif
                 <div class="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700" wire:key="{{ $model }}-{{ $index }}">
+                    @if ($field->foldRows)
+                        <div role="button" tabindex="0" aria-expanded="true" class="-m-1 flex items-center gap-2 rounded-md p-1 hover:bg-zinc-50 dark:hover:bg-zinc-800"
+                            wire:click="toggleRow('{{ $field->name }}', {{ $index }})" wire:keydown.enter="toggleRow('{{ $field->name }}', {{ $index }})" data-test="open-row">
+                            <flux:icon.chevron-down variant="micro" class="size-4 shrink-0 text-zinc-400" />
+                            <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ filled($row[$field->fields[0]->name] ?? null) ? $row[$field->fields[0]->name] : __('workflows.editor.untitled') }}</span>
+                        </div>
+                    @endif
                     @foreach ($field->fields as $sub)
                         @continue(! $sub->isVisible((array) $row, $field->fields))
                         @if ($sub->type === Field::KEY_VALUE && $pickable)
@@ -259,6 +293,58 @@
                                     <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
                                 @endforeach
                             </flux:select>
+                        @elseif ($sub->type === Field::TEXTAREA)
+                            <flux:textarea size="sm" rows="3" wire:model.live.debounce.600ms="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" :description="$sub->description" data-test="list-sub-textarea" />
+                        @elseif ($sub->type === Field::LIST)
+                            {{-- A list inside a row, such as a tool's arguments, as compact rows: its first text field, selects, and remove on one line,
+                                 any other text fields and switches on a second --}}
+                            @php($firstLine = array_values(array_filter($sub->fields, fn ($nested, $i) => $i === 0 || $nested->type === Field::SELECT, ARRAY_FILTER_USE_BOTH)))
+                            @php($secondLine = array_values(array_filter($sub->fields, fn ($nested) => ! in_array($nested, $firstLine, true))))
+                            <flux:field data-test="nested-list">
+                                <flux:label>{{ $sub->label }}</flux:label>
+                                <div class="divide-y divide-zinc-200 dark:divide-zinc-700">
+                                    @foreach ((array) ($row[$sub->name] ?? []) as $nestedIndex => $nestedRow)
+                                        @continue(! is_array($nestedRow))
+                                        @php($nestedPrefix = "{$model}.{$index}.{$sub->name}.{$nestedIndex}")
+                                        <div class="space-y-1.5 py-2" wire:key="{{ $model }}-{{ $index }}-{{ $sub->name }}-{{ $nestedIndex }}" data-test="nested-row">
+                                            <div class="flex items-center gap-2">
+                                                @foreach ($firstLine as $nested)
+                                                    @if ($nested->type === Field::SELECT)
+                                                        <div class="w-36 shrink-0">
+                                                            <flux:select size="sm" wire:model.live="{{ $nestedPrefix }}.{{ $nested->name }}" :aria-label="$nested->label">
+                                                                @foreach ($nested->options as $optionValue => $optionLabel)
+                                                                    <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
+                                                                @endforeach
+                                                            </flux:select>
+                                                        </div>
+                                                    @else
+                                                        <div class="min-w-0 flex-1">
+                                                            <flux:input size="sm" class="font-mono" wire:model.live.debounce.600ms="{{ $nestedPrefix }}.{{ $nested->name }}" :aria-label="$nested->label" :placeholder="$nested->label" />
+                                                        </div>
+                                                    @endif
+                                                @endforeach
+                                                <flux:button size="xs" variant="ghost" icon="x-mark" :aria-label="__('common.remove')" wire:click="removeRow('{{ $field->name }}.{{ $index }}.{{ $sub->name }}', {{ $nestedIndex }})" />
+                                            </div>
+                                            @if ($secondLine !== [])
+                                                <div class="flex items-center gap-3">
+                                                    @foreach ($secondLine as $nested)
+                                                        @if ($nested->type === Field::BOOLEAN)
+                                                            <flux:checkbox wire:model.live="{{ $nestedPrefix }}.{{ $nested->name }}" :label="$nested->label" class="shrink-0" />
+                                                        @else
+                                                            <div class="min-w-0 flex-1">
+                                                                <flux:input size="sm" wire:model.live.debounce.600ms="{{ $nestedPrefix }}.{{ $nested->name }}" :aria-label="$nested->label" :placeholder="$nested->label" />
+                                                            </div>
+                                                        @endif
+                                                    @endforeach
+                                                </div>
+                                            @endif
+                                        </div>
+                                    @endforeach
+                                </div>
+                                <div>
+                                    <flux:button size="xs" variant="ghost" icon="plus" wire:click="addRow('{{ $field->name }}.{{ $index }}.{{ $sub->name }}')" data-test="nested-list-add">{{ $sub->addLabel ?? __('common.add') }}</flux:button>
+                                </div>
+                            </flux:field>
                         @else
                             <div data-test="list-sub-field"{{ $pickable ? ' data-templated' : '' }}>
                                 @if ($pickable)
@@ -273,7 +359,9 @@
                     <flux:button size="sm" variant="ghost" icon="trash" wire:click="removeRow('{{ $field->name }}', {{ $index }})">{{ __('common.remove') }}</flux:button>
                 </div>
             @endforeach
-            <flux:button size="sm" icon="plus" wire:click="addRow('{{ $field->name }}')">{{ __('common.add') }}</flux:button>
+            @unless ($field->foldRows)
+                <flux:button size="sm" icon="plus" wire:click="addRow('{{ $field->name }}')">{{ $field->addLabel ?? __('common.add') }}</flux:button>
+            @endunless
         </div>
     </flux:field>
 @elseif ($field->isJson($values ?? []))

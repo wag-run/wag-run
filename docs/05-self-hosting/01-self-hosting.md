@@ -62,14 +62,14 @@ docker compose up -d
 | `APP_PORT` | `8080` | The host port |
 | `TRUSTED_PROXIES` | empty | Your reverse proxy's IP addresses or CIDR ranges, comma-separated, or `*` if the app can only be reached through the proxy |
 | `SESSION_SECURE_COOKIE` | `false` | Set to `true` once the site is served over HTTPS |
-| `MCP_SERVER_ENABLED` | `true` | Set to `false` to turn off the [MCP server](../06-integrating-and-extending/01-api.md) for AI assistants, and the OAuth routes they use to connect. The REST API keeps working. |
+| `MCP_SERVER_ENABLED` | `true` | Set to `false` to turn off the [MCP server](../06-integrating-and-extending/01-api.md) for AI assistants, the MCP servers that workflows publish with an [MCP server trigger](../02-building-workflows/02-triggers.md#mcp-server), and the OAuth routes clients use to connect. The REST API keeps working. |
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty | Optional. Your GitHub OAuth app, so people can connect GitHub accounts in one click. See [Connecting GitHub and Google](#connecting-github-and-google). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Your Google OAuth client, so workspaces can connect Google accounts |
 | `APP_NAME` | `wag.run` | The name shown in the app and in emails |
 | `WAG_CUSTOM_NODES` | empty | Node packages to install when the app starts. See [Installing node packages](#installing-node-packages). |
 | `QUEUE_WORKERS` | `2` | How many workers run workflow steps at once |
 | `WEB_WORKERS` | `20` | How many PHP processes answer web requests at once. Each busy one holds a database connection and some memory: a few MB for a webhook waiting on its workflow, more for a large upload. |
-| `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests can be held at once waiting for their [workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
+| `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests and [MCP server](../02-building-workflows/02-triggers.md#mcp-server) calls can be held at once waiting for their [workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
 | `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for the app and database containers |

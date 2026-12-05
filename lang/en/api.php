@@ -14,6 +14,7 @@ return [
     'token_missing_scope' => 'This token doesn\'t have the :scope scope.',
     'unknown_node_types' => 'This workspace has no node type named: :types.',
     'scopes' => [
+        'mcp_servers' => 'Call the tools of workflows published as MCP servers, in workspaces you belong to',
         'mcp_use' => 'Use wag.run from an AI assistant: everything your account can do with workflows and runs',
         'runs_read' => 'See runs and their steps',
         'runs_write' => 'Start and cancel runs',

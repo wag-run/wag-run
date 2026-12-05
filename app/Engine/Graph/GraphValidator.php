@@ -3,7 +3,9 @@
 namespace App\Engine\Graph;
 
 use App\Engine\NodeRegistry;
+use App\Engine\Nodes\Actions\RespondToMcpCall;
 use App\Engine\Nodes\Actions\RespondToWebhook;
+use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Enums\NodeKind;
 
@@ -82,6 +84,18 @@ class GraphValidator
         foreach ($graph->nodes as $node) {
             if ($node->type === RespondToWebhook::type() && ! $webhookWaits) {
                 $errors[] = __('workflows.editor.node_name_responds_but_no_webhook_waits', ['name' => $node->name]);
+            }
+        }
+
+        $mcpServers = count(array_filter($graph->nodes, fn (GraphNode $node) => $node->type === McpServerTrigger::type()));
+
+        if ($mcpServers > 1) {
+            $errors[] = __('workflows.editor.only_one_mcp_server_trigger');
+        }
+
+        foreach ($graph->nodes as $node) {
+            if ($node->type === RespondToMcpCall::type() && $mcpServers === 0) {
+                $errors[] = __('workflows.editor.node_name_responds_but_no_mcp_server', ['name' => $node->name]);
             }
         }
 

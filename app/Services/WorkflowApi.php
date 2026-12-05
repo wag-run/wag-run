@@ -53,6 +53,12 @@ class WorkflowApi
 
     public const SCOPE_MCP = Registrar::OAUTH_SCOPE;
 
+    /**
+     * Calls the tools of workflows published as MCP servers, and nothing
+     * else: what an assistant gets when it signs in to one of them.
+     */
+    public const SCOPE_MCP_SERVERS = 'mcp:servers';
+
     public const TRIGGER_TYPE = 'api';
 
     public function __construct(
@@ -77,6 +83,7 @@ class WorkflowApi
             self::SCOPE_RUNS_READ => __('api.scopes.runs_read'),
             self::SCOPE_RUNS_WRITE => __('api.scopes.runs_write'),
             self::SCOPE_MCP => __('api.scopes.mcp_use'),
+            self::SCOPE_MCP_SERVERS => __('api.scopes.mcp_servers'),
         ];
     }
 

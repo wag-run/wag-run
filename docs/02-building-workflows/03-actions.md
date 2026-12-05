@@ -221,6 +221,37 @@ For example, a chat slash command must be answered within a few seconds, but the
 
 then follow it with the slow steps, ending in a [Chat message](#chat-message) with the result. The caller gets the acknowledgement at once, and the message arrives when the work is done.
 
+### Respond to MCP call
+
+Answers the tool call or resource read that started the run, through the workflow's [MCP server trigger](02-triggers.md#mcp-server). The run carries on after this node, so a workflow can answer an assistant quickly and then do the slow work, such as waiting for an approval.
+
+Without this node, the caller gets what the run's path ends with. Use it to choose exactly what goes back, to answer before the run ends, or to report an error in your own words.
+
+| Setting | What it does |
+|---|---|
+| **Answer with** | **JSON** (the default) or **Text** |
+| **Content** | The answer, with placeholders. JSON must be valid once the placeholders are filled in. Up to 1 MB. |
+| **Report it as an error** | Tells the caller the call failed, with the content as the reason |
+
+Placeholders are filled in with real values, [secrets](../04-administration/01-workspaces.md#secrets) included, and sent to whoever called the server. The step's input in the run still shows secrets masked.
+
+Only the first answer is sent. The node never fails because nothing was sent; its output says what happened:
+
+| Output | What it holds |
+|---|---|
+| `sent` | `true` if the answer reached the waiting caller in time |
+| `reason` | When nothing was sent: `not_waiting` (the caller stopped waiting), `already_responded` (another Respond to MCP call node answered first), or `no_caller` (the run wasn't started through the MCP server trigger, such as a test run or a manual run) |
+
+A workflow with this node can't be published without an MCP server trigger.
+
+For example, a `refund_order` tool whose refunds need approval: connect the tool's output to a Respond to MCP call node with
+
+```json
+{"status": "waiting_for_approval", "order": "{{ trigger.arguments.order_id }}"}
+```
+
+then an [Approval](#approval), then the HTTP call that issues the refund. The assistant hears at once that the refund is waiting, and the refund goes out when someone approves it.
+
 ## Data
 
 ### Compose

@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Engine\EventTrigger;
 use App\Engine\NodeRegistry;
 use App\Engine\Nodes\Triggers\FormTrigger;
+use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Engine\Nodes\Triggers\ScheduleTrigger;
 use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Models\Workflow;
@@ -15,7 +16,7 @@ use Illuminate\Support\Str;
 use Throwable;
 
 /**
- * Keeps a workflow's webhook URLs, form pages, schedules and event triggers
+ * Keeps a workflow's webhook URLs, form pages, MCP server address, schedules and event triggers
  * in step with its published version.
  *
  * An event trigger ({@see EventTrigger}) that receives webhooks registers
@@ -31,6 +32,7 @@ class TriggerSync
     public const TYPES = [
         WebhookTrigger::class => WorkflowTrigger::WEBHOOK,
         FormTrigger::class => WorkflowTrigger::FORM,
+        McpServerTrigger::class => WorkflowTrigger::MCP,
         ScheduleTrigger::class => WorkflowTrigger::SCHEDULE,
     ];
 
@@ -61,7 +63,7 @@ class TriggerSync
             $typeChanged = $trigger->type !== $type;
 
             if ($typeChanged) {
-                $trigger->key = in_array($type, [WorkflowTrigger::WEBHOOK, WorkflowTrigger::FORM, WorkflowTrigger::SUBSCRIPTION], true) ? Str::random(40) : null;
+                $trigger->key = in_array($type, [WorkflowTrigger::WEBHOOK, WorkflowTrigger::FORM, WorkflowTrigger::MCP, WorkflowTrigger::SUBSCRIPTION], true) ? Str::random(40) : null;
             }
 
             $nextRunAt = match ($type) {

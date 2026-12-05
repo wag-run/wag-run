@@ -4,7 +4,7 @@ A trigger is the node a workflow starts from. It decides how runs begin and what
 
 Triggers only fire for the **published** version. Webhook and form addresses, and schedules, are set up when you publish and updated each time you publish again. To try a trigger's data before publishing, use [Test draft](../03-running-workflows/01-runs.md#test-runs) and give it sample data.
 
-A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
+A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. It can have one [MCP server](#mcp-server) trigger. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
 **New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](../06-integrating-and-extending/02-importing-apis.md#triggers-from-list-actions).
 
@@ -158,6 +158,80 @@ What the run receives:
 | `trigger.submitted_by` | The user ID of the person who sent it, for a members-only form. Empty for a public form. |
 
 Form answers and a manual trigger's inputs are both under `trigger.values`. When another workflow starts this one with [Trigger other workflow](03-actions.md#trigger-other-workflow) and the form is the workflow's first trigger, it must give an answer for every **Required** field, the same as for a [manual trigger](#manual).
+
+## MCP server
+
+Publishes the workflow as an [MCP](https://modelcontextprotocol.io) server of its own, which AI assistants and other MCP clients connect to. You decide what it offers: a support team's assistant could get a `get_order` tool and a `refund_order` tool, without being able to do anything else in wag.run.
+
+This is different from [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant), which lets an assistant manage workflows and runs as you.
+
+A workflow can have one MCP server trigger. It can have other triggers next to it.
+
+### What the server offers
+
+| List | What each entry is | Starts a run |
+|---|---|---|
+| **Tools** | Something the assistant can call, with a **Name**, a **Description** that tells the assistant when to use it, the **Arguments** it takes, and **What it does**: **Only reads data**, **Changes data**, or **Deletes or overwrites data**. Clients use that to decide whether to ask the person first. | Yes |
+| **Resources** | Something a client can read by its **Address (URI)**, such as `orders://{id}`. **Answered by** is **The workflow** or **Fixed text**. | Only when the workflow answers it |
+| **Prompts** | A message a person picks in their client, often as a slash command: a **Name**, a **Description**, the **Arguments** the person types, and the **Message**. `{order_id}` in the message is replaced with what they typed for `order_id`. | No |
+| **Skills** | Instructions an assistant loads when a task calls for them, such as how to handle a refund: a **Name**, a **Description**, and the **Instructions**. | No |
+
+In the settings panel, each entry folds to one line with a short summary, such as "Only reads data · 2 arguments". Select it to open it.
+
+Tools, resources, prompts, and skills each need a name of their own, and resources an address of their own. Argument names, for tools and prompts, use letters, numbers, and underscores, so that placeholders can read them.
+
+Each tool, and each resource the workflow answers, gets its own output on the trigger. A call starts a run down that output, so connect each one to the steps that do its work.
+
+An address with `{placeholders}`, as in `orders://{id}`, answers every address of that shape, and the run gets the values. Names are letters, numbers, dashes, dots, and underscores. A skill's name is lowercase words joined by dashes, such as `handle-refunds`.
+
+**Instructions for the assistant** go to every client that connects. Use them to say what the server is for and how its tools fit together.
+
+Listing what the server offers never starts a run. Everything comes from the **published** version, so publishing a change updates it for every client.
+
+### Who can connect
+
+| Setting | Who gets in | Who started the run, in run history |
+|---|---|---|
+| **Members of this workspace** (the default) | Anyone in the workspace except guests. Their client opens wag.run so they can sign in and approve it, the first time. | The person who called |
+| **Anyone with the token** | Any client that sends the chosen [secret](../04-administration/01-workspaces.md#secrets) as a bearer token | Nobody |
+| **Anyone with the address (public)** | Any client. The address is long and random, but anyone who learns it can use it. | Nobody |
+
+A client that signs in gets access to workflows' MCP servers only. It can't manage workflows or runs through [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant) or the API. People see it under **Preferences → API tokens**, and can disconnect it there.
+
+### Connecting a client
+
+After you publish, select the trigger and copy its **Server URL** from the [settings panel](01-editor.md#configuring-a-node). It stays the same each time you publish. **Connect a client** shows the command and the config-file entry to add it with. It looks like:
+
+```text
+https://wag.example.com/mcp/s/9f2c…
+```
+
+Workflows' MCP servers are off while the install has `MCP_SERVER_ENABLED=false` (see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings)).
+
+### What the caller gets back
+
+The caller waits for the run, for up to 30 seconds:
+
+- **A [Respond to MCP call](03-actions.md#respond-to-mcp-call) node answers**, if the run reaches one. The run carries on after it.
+- **Otherwise, when the run completes**, the caller gets the output of the last step on the path. If the path forked, it gets each last step's output by node ID. This is the output as the run page shows it, with [masked](../04-administration/02-administration.md#masking) values still masked.
+- **When the run fails**, the caller gets the error, as an error. That includes a step that another system refused, so the assistant can say why.
+- **When the run is still going**, for example waiting on an approval, the caller is told so, with the run's ID, and the run carries on. Signed-in members get a link to the run too.
+
+A call with a missing or mistyped argument is answered with what's wrong, and starts no run. So is a call while the workflow is disabled.
+
+Each waiting call keeps one of the app's web workers busy, as a [held webhook](#waiting-for-the-workflows-response) does, and the two share one limit: 8 at once by default (`WEBHOOK_MAX_WAITING`). A call past that is told to try again, and starts no run.
+
+### What the run receives
+
+| Placeholder | What it holds |
+|---|---|
+| `trigger.kind` | `tool` for a tool call, `resource` for a read |
+| `trigger.name` | The name of the tool or resource |
+| `trigger.arguments.<name>` | Each argument of a tool call, such as `{{ trigger.arguments.order_id }}`, or each value in a resource's address |
+| `trigger.uri` | The address that was read, for a resource |
+| `trigger.caller` | For a signed-in member: `user_id`, `name`, and `email`. Empty otherwise. |
+
+To try it before publishing, use [Test draft](../03-running-workflows/01-runs.md#test-runs) with sample data that names a tool, such as `{"kind": "tool", "name": "get_order", "arguments": {"order_id": "A-17"}}`. A test run has no caller waiting, so a Respond to MCP call node sends nothing.
 
 ## New item in a feed or list
 
