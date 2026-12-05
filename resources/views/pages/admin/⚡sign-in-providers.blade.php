@@ -606,7 +606,7 @@ new class extends Component {
         <flux:modal name="provider-domains" class="md:w-lg">
             @if ($this->domainsProvider)
                 <div class="space-y-6">
-                    <div class="flex items-start justify-between gap-4">
+                    <div class="flex items-start justify-between gap-4 pe-8">
                         <div>
                             <flux:heading size="lg">{{ __('admin.sign_in_providers.name_email_domains', ['name' => $this->domainsProvider->name]) }}</flux:heading>
                             <flux:text class="mt-1">{{ __('admin.sign_in_providers.name_accepts_only_email_addresses', ['name' => $this->domainsProvider->name]) }}</flux:text>
