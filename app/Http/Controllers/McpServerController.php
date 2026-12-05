@@ -5,10 +5,8 @@ namespace App\Http\Controllers;
 use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Enums\WorkspaceRole;
 use App\Mcp\Servers\WorkflowMcpServer;
-use App\Models\OidcIdentity;
 use App\Models\User;
 use App\Models\WorkflowTrigger;
-use App\Services\McpServerSignIn;
 use App\Services\WorkflowApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,14 +23,11 @@ use Symfony\Component\HttpFoundation\Response;
  * - Members: the caller signs in to wag.run through OAuth, as with the
  *   app's own MCP server, or sends a personal access token. As with a
  *   form for members, anyone in the workspace but a guest may call: the
- *   workflow's author chose to offer it. Runs then act as them.
- * - Members who use one of the workspace's OIDC token exchange credentials: as
- *   for members, but only those whose account signs in with that
- *   credential's provider, and signing in from a client goes straight to
- *   it (McpServerSignIn).
+ *   workflow's author chose to offer it. Their runs show them as
+ *   the person who started them.
  * - A token: the caller sends one of the workspace's secrets as a bearer
- *   token. Runs act as nobody.
- * - Anyone: the address is the secret. Runs act as nobody.
+ *   token. Nobody started the run.
+ * - Anyone: the address is the secret. Nobody started the run.
  *
  * A sign-in for one of these servers gets the "mcp:servers" scope, which
  * calls workflows' tools but can't manage wag.run through the app's own
@@ -40,8 +35,6 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class McpServerController extends Controller
 {
-    public function __construct(protected McpServerSignIn $signIn) {}
-
     public function __invoke(Request $request, string $key): Response
     {
         $trigger = WorkflowTrigger::query()
@@ -79,18 +72,6 @@ class McpServerController extends Controller
 
             if ($caller->isDeactivated() || $role === null || $role === WorkspaceRole::Guest) {
                 return $this->refused(403, __('mcp_servers.not_allowed_to_use_this_server'));
-            }
-
-            if (McpServerTrigger::oidcExchange($config) !== null) {
-                $provider = $this->signIn->providerForServer($trigger);
-
-                if ($provider === null) {
-                    return $this->refused(403, __('mcp_servers.sign_in_provider_is_gone'));
-                }
-
-                if (! OidcIdentity::query()->where('oidc_provider_id', $provider->id)->where('user_id', $caller->id)->exists()) {
-                    return $this->refused(403, __('mcp_servers.only_for_members_who_sign_in_with', ['name' => $provider->name]));
-                }
             }
         }
 

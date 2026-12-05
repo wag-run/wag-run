@@ -8,7 +8,6 @@ use App\Models\Credential;
 use App\Models\Execution;
 use App\Models\ExecutionMaskedValue;
 use App\Models\Organization;
-use App\Models\PersonalConnection;
 use App\Models\Workspace;
 
 /**
@@ -188,7 +187,7 @@ class Redactor
      */
     public static function forExecution(Execution $execution): self
     {
-        $values = [...self::workspaceValues($execution->workspace), ...self::personalValues($execution)];
+        $values = self::workspaceValues($execution->workspace);
 
         foreach (ExecutionMaskedValue::query()->where('execution_id', $execution->id)->get() as $row) {
             foreach ($row->values ?? [] as $entry) {
@@ -745,31 +744,6 @@ class Redactor
         }
 
         return array_values($values);
-    }
-
-    /**
-     * The tokens of the person the run acts as, from their own connections
-     * to the workspace's credentials.
-     *
-     * @return list<string>
-     */
-    protected static function personalValues(Execution $execution): array
-    {
-        if ($execution->acts_as === null) {
-            return [];
-        }
-
-        $values = [];
-        $connections = PersonalConnection::query()
-            ->where('user_id', $execution->acts_as)
-            ->whereIn('credential_id', $execution->workspace->credentials()->select('id'))
-            ->get();
-
-        foreach ($connections as $connection) {
-            array_push($values, ...$connection->secretValues());
-        }
-
-        return $values;
     }
 
     /**

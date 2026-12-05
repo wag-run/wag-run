@@ -11,7 +11,6 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use LogicException;
 
 /**
  * A reusable workspace authentication setting (HTTP Basic, API token, AI
@@ -19,10 +18,6 @@ use LogicException;
  *
  * Nodes refer to a setting by its UUID, and people know it by its
  * description, which is unique in the workspace.
- *
- * A setting of a type that acts as a person, such as OIDC token exchange,
- * holds how to get a token only. A run gets one for the person it acts as,
- * kept on their own {@see PersonalConnection} (see App\Services\PersonalConnections).
  *
  * @property string $id a UUID
  * @property int $workspace_id
@@ -38,48 +33,11 @@ class Credential extends Model
     /** @use HasFactory<CredentialFactory> */
     use HasFactory, HasUuids;
 
-    /**
-     * The person's connection this copy of the setting acts with, when a
-     * run uses it as that person. Such a copy carries their tokens in its
-     * config, so it is never saved.
-     */
-    public ?PersonalConnection $person = null;
-
-    protected static function booted(): void
-    {
-        static::saving(function (Credential $credential): void {
-            if ($credential->person !== null) {
-                throw new LogicException('A credential acting as a person holds that person\'s tokens and cannot be saved.');
-            }
-        });
-    }
-
     protected function casts(): array
     {
         return [
             'config' => 'encrypted:array',
         ];
-    }
-
-    /**
-     * Whether a run uses this setting as the person it acts as.
-     */
-    public function actsAsPerson(): bool
-    {
-        return $this->credentialType()->actsAsPerson();
-    }
-
-    /**
-     * A copy of this setting that acts with one person's connection: the
-     * setting's own details with that person's token on top.
-     */
-    public function actingWith(PersonalConnection $connection): static
-    {
-        $copy = clone $this;
-        $copy->config = [...$this->config, ...$connection->config];
-        $copy->person = $connection;
-
-        return $copy;
     }
 
     public function credentialType(): CredentialType

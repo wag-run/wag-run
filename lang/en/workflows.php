@@ -130,7 +130,7 @@ return [
         'event_trigger_error' => 'Not working: :message',
         'form_url' => 'Form URL',
         'connect_a_client' => 'Connect a client',
-        'connect_a_client_help' => 'Any client that speaks MCP over streamable HTTP can use this address. If the server asks people to sign in, the client opens wag.run, or the sign-in provider of the OIDC token exchange credential the server is for, the first time. If it asks for a token, add an Authorization header with "Bearer" and the token.',
+        'connect_a_client_help' => 'Any client that speaks MCP over streamable HTTP can use this address. If the server asks people to sign in, the client opens wag.run the first time. If it asks for a token, add an Authorization header with "Bearer" and the token.',
         'connect_a_client_to' => 'Connect a client to :name',
         'from_a_terminal' => 'From a terminal',
         'in_a_config_file' => 'In a client\'s config file',
@@ -179,7 +179,6 @@ return [
         'you_can_view_this_workflow' => 'You can view this workflow but not edit it.',
     ],
     'editor' => [
-        'acts_as_whoever_started_the_run' => ':name · as whoever started the run',
         'format_json' => 'Format',
         'mcp_tools' => [
             'choose_a_tool' => 'Choose a tool',
@@ -239,9 +238,7 @@ return [
         'no_input' => 'No input',
         'no_people_to_choose' => 'There is nobody in the organization to choose yet.',
         'no_trigger_leads_to_this' => 'No trigger leads to this node, so runs never reach it. Connect it to a trigger, or to a node that follows one.',
-        'members_who_use_oidc_exchange' => 'Members who use :name (OIDC token exchange)',
         'missing_entry' => ':key (no longer exists)',
-        'missing_oidc_exchange' => 'Members who use an OIDC token exchange credential that is gone, or whose provider is turned off',
         'missing_variable' => ':name (not declared)',
         'node_name_problem' => 'Node ":name": :problem',
         'node_name_responds_but_no_mcp_server' => 'Node ":name" answers an MCP call, but this workflow has no MCP server trigger.',

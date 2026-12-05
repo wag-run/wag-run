@@ -130,7 +130,6 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 | **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope |
 | **OAuth 2.0** | HTTP call, MCP tool call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
 | **MCP server (OAuth)** | MCP tool call | **Server URL**, and optionally **Scopes**, **Client ID**, and **Client secret**. See [MCP servers](#mcp-servers). |
-| **OIDC token exchange** | HTTP call, MCP tool call | **Sign-in provider**, **How to get the token**, **Scopes**, **Audience**, and **Resource**. See [OIDC token exchange](#oidc-token-exchange). |
 
 Node packages on [Available nodes](02-administration.md#available-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
 
@@ -152,53 +151,6 @@ Either way, you approve the connection at the provider, and wag.run describes th
 The connection acts as the account that approved it, so use an account with access to everything the workflows need, such as a bot account. wag.run refreshes the access token on its own when the provider gives it a refresh token, as Google does. An HTTP call that uses one of these settings sends its access token as a bearer token.
 
 For GitHub and Google, an administrator sets up the install's OAuth apps (see [Connecting GitHub and Google](../05-self-hosting/01-self-hosting.md#connecting-github-and-google)), and their package's docs cover the rest. For an OAuth 2.0 setting, register an app with the provider using the **Callback URL** shown in the form. Its token URL follows the same [internal-address rules](#workspace-settings) as an HTTP call.
-
-### OIDC token exchange
-
-An **OIDC token exchange** credential calls another system as the person who started the run, so the other system applies that person's access. If they aren't allowed to see something there, the call is refused and the step fails, like any other failed call. Nobody connects anything: it works when people sign in to wag.run with your [sign-in provider](02-administration.md#sign-in-providers) and the other system trusts the same provider. The provider swaps the person's sign-in for a token the other system accepts.
-
-| Field | What it's for |
-|---|---|
-| **Sign-in provider** | One of your sign-in providers |
-| **How to get the token** | **OAuth 2.0 token exchange (RFC 8693)**, which providers such as Keycloak support, or **Redeem the sign-in's refresh token for these scopes**, which is how Microsoft Entra ID issues a token for another API |
-| **Scopes** | The other system's scopes, separated by spaces |
-| **Audience** and **Resource** | For a token exchange: who the token is for, if the provider asks |
-
-For this to work:
-
-- The provider must issue a refresh token when people sign in. Most do only when asked for the `offline_access` scope, so add it to the provider's **Scopes**.
-- The provider must allow wag.run's app to get tokens for the other system: a token-exchange permission in Keycloak, or an API permission in Entra ID.
-- People must sign in again once after the credential is added. wag.run keeps a person's refresh token, encrypted, only while a credential uses that provider, and only from sign-ins after that.
-
-Systems that don't trust your sign-in provider, such as GitHub or Slack, can't take a person's sign-in. Steps that call them use a shared credential.
-
-In the editor, these credentials are listed with "as whoever started the run". An [MCP server trigger](../02-building-workflows/02-triggers.md#who-can-connect) can also be limited to members who use one, so that everyone who calls it signs in with its provider. A workflow can mix them with shared ones: a step that looks something up can run as the caller, while a later step uses a shared service account after an [approval](../02-building-workflows/03-actions.md#approval).
-
-Who a run acts as:
-
-| How the run started | Acts as |
-|---|---|
-| **Run** or **Test draft** in the editor, or **Run manually** | The person who clicked |
-| The API, or wag.run's own MCP server | The person the token belongs to |
-| A [form](../02-building-workflows/02-triggers.md#form) for signed-in members | The person who sent it |
-| An [MCP server trigger](../02-building-workflows/02-triggers.md#mcp-server) that members sign in to | The person who called |
-| [Trigger other workflow](../02-building-workflows/03-actions.md#trigger-other-workflow) | The same person as the run that started it |
-| A schedule, a webhook, a public form, another app's event, or an MCP server open to a token or the address | Nobody |
-
-A step that uses one of these credentials fails, without calling anything, when:
-
-- **Nobody started the run.** It never falls back to someone else's account.
-- **wag.run has no sign-in of theirs to swap**, for example because they haven't signed in with the provider since the credential was added. The error tells them to sign in again. Through an MCP server, the assistant gets that message and can pass it on.
-- **The provider refuses**, or the provider was removed or turned off.
-- **The person has left the workspace** or been deactivated, even if the run started before that. A run that waits on an approval for days still acts as the person who started it, never as the approver.
-
-To handle one of these in the workflow instead, connect the step's error output.
-
-The tokens the provider issues are encrypted, kept apart from the credential until shortly before they expire, and masked in runs like any secret. The first time a run uses a person's sign-in is recorded in the [audit log](#audit-log), with the workflow and the run, as that person.
-
-Someone who can edit a workflow decides what its steps do with these credentials, so a person's sign-in can be used by any workflow in the workspace that the person starts. Give **Editor** access with that in mind.
-
-Both ways of getting a token follow the providers' documentation and are covered by automated tests against a simulated provider. Try a new provider with a test workflow before relying on it.
 
 ### MCP servers
 

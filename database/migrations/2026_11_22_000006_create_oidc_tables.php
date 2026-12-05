@@ -28,7 +28,6 @@ return new class extends Migration
             $table->foreignUuid('user_id')->constrained()->cascadeOnDelete();
             $table->string('subject');
             $table->string('email')->nullable();
-            $table->text('refresh_token')->nullable();
             $table->timestamp('last_signed_in_at')->nullable();
             $table->timestamps();
 

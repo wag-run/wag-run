@@ -11,7 +11,6 @@ use App\Models\Execution;
 use App\Models\ExecutionStep;
 use App\Models\WorkflowFile;
 use App\Models\Workspace;
-use App\Services\PersonalConnections;
 use App\Services\WorkflowFiles;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -132,22 +131,13 @@ class NodeContext
         return $this->data['secrets'][$key] ?? null;
     }
 
-    /**
-     * One of the workspace's credentials, by id. One that each person
-     * connects for themselves comes back holding the tokens of the person
-     * this run acts as.
-     *
-     * @throws RuntimeException when the run can't act as anyone with it: nobody started the run, or that person has not connected or has left the workspace
-     */
     public function credential(?string $id): ?Credential
     {
         if (blank($id) || ! Str::isUuid($id)) {
             return null;
         }
 
-        $credential = $this->workspace()->credentials()->whereKey($id)->first();
-
-        return $credential === null ? null : app(PersonalConnections::class)->resolve($credential, $this->execution);
+        return $this->workspace()->credentials()->whereKey($id)->first();
     }
 
     /**

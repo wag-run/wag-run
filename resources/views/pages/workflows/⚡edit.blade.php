@@ -40,7 +40,6 @@ use App\Models\Workspace;
 use App\Engine\RunVariables;
 use App\Services\DataStore;
 use App\Services\ManualRuns;
-use App\Services\McpServerSignIn;
 use App\Services\McpServers;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowInstalls;
@@ -461,11 +460,6 @@ new class extends Component {
         $credential = $credentialId === '' ? null : $this->workspace->credentials()->find($credentialId);
 
         try {
-            // A credential that acts as a person lists the tools the editor can see.
-            if ($credential?->actsAsPerson()) {
-                $credential = $credential->actingWith(app(\App\Services\PersonalConnections::class)->connection($credential, Auth::user()));
-            }
-
             $tools = $servers->tools($this->workspace, $url, $credential);
         } catch (\RuntimeException $e) {
             $this->mcpTools['error'] = $e->getMessage();
@@ -820,7 +814,7 @@ new class extends Component {
      * Choices for credential, secret, workflow and user fields. Settings are
      * listed by description and stored by UUID.
      *
-     * @return array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array{type: \App\Enums\ValueType, collection: bool, read_only: bool}>, oidcExchanges: array<string, string>, workflows: array<string, string>, users: array<string, string>}
+     * @return array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array{type: \App\Enums\ValueType, collection: bool, read_only: bool}>, workflows: array<string, string>, users: array<string, string>}
      */
     #[Computed]
     public function choices(): array
@@ -828,13 +822,9 @@ new class extends Component {
         $credentials = $this->workspace->credentials()->orderBy('description')->get(['id', 'type', 'description']);
 
         return [
-            'credentials' => $credentials->mapWithKeys(fn ($credential) => [$credential->id => [
-                'type' => $credential->type,
-                'label' => $credential->actsAsPerson() ? __('workflows.editor.acts_as_whoever_started_the_run', ['name' => $credential->description]) : $credential->description,
-            ]])->all(),
+            'credentials' => $credentials->mapWithKeys(fn ($credential) => [$credential->id => ['type' => $credential->type, 'label' => $credential->description]])->all(),
             'secrets' => $this->workspace->secrets()->orderBy('key')->pluck('key', 'key')->all(),
             'storeEntries' => FieldFacts::storeEntries($this->workspace),
-            'oidcExchanges' => app(McpServerSignIn::class)->oidcExchanges($this->workspace),
             'workflows' => $this->workspace->workflows()->whereKeyNot($this->workflow->id)->orderBy('name')->pluck('name', 'id')->all(),
             'users' => $this->workflow->workspace->organization->users()->wherePivotNull('deactivated_at')->orderBy('name')->get(['users.id', 'name', 'email'])
                 ->mapWithKeys(fn ($user) => [$user->id => "{$user->name} ({$user->email})"])->all() ?? [],

@@ -12,7 +12,6 @@ return [
     'name_did_not_share_an' => ':name did not share an email address, which is needed to sign you in. Ask an admin to check the provider\'s scopes.',
     'name_did_not_sign_you' => ':name did not sign you in: :error',
     'name_doesn_t_accept_this_email' => ':name doesn\'t accept this email address. Ask an admin how you should sign in.',
-    'name_refused_the_token_request' => ':name refused the token request: :message',
     'name_has_not_verified_your' => ':name has not verified your email address, so it cannot sign you in. Ask an admin to check the provider.',
     'name_has_not_verified_this' => ':name has not verified this email address, so it cannot be linked to the existing account. Sign in with your password instead.',
     'sign_in_expired_or_did' => 'The sign-in expired or did not match. Try again.',

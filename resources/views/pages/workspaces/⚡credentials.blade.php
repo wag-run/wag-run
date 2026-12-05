@@ -299,10 +299,7 @@ new class extends Component {
                                     @endif
                                 </dd>
                             @endforeach
-                            @if ($credential->actsAsPerson())
-                                <dt class="whitespace-nowrap text-zinc-500">{{ __('oauth.account') }}</dt>
-                                <dd class="min-w-0 wrap-anywhere" data-test="acts-as-person">{{ __('workspaces.credentials.the_person_who_started_the_run') }}</dd>
-                            @elseif ($credentialType instanceof OAuthCredentialType)
+                            @if ($credentialType instanceof OAuthCredentialType)
                                 <dt class="whitespace-nowrap text-zinc-500">{{ __('oauth.account') }}</dt>
                                 <dd class="min-w-0 wrap-anywhere">
                                     @if (OAuthCredentialType::isConnected($credential))

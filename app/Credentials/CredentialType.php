@@ -40,8 +40,7 @@ abstract class CredentialType
     }
 
     /**
-     * Default config values for a new setting of this type. A select with
-     * no default starts on its first option, as the browser shows it.
+     * Default config values for a new setting of this type.
      *
      * @return array<string, string|null>
      */
@@ -50,7 +49,7 @@ abstract class CredentialType
         $defaults = [];
 
         foreach ($this->fields() as $field) {
-            $defaults[$field->name] = $field->default ?? ($field->type === 'select' && $field->options !== [] ? (string) array_key_first($field->options) : null);
+            $defaults[$field->name] = $field->default;
         }
 
         return $defaults;
@@ -86,15 +85,6 @@ abstract class CredentialType
         }
 
         return $values;
-    }
-
-    /**
-     * Whether a setting of this type always acts as the person the run acts
-     * as, with nothing shared to fall back on.
-     */
-    public function actsAsPerson(): bool
-    {
-        return false;
     }
 
     /**

@@ -334,7 +334,7 @@ return [
         'uri_help' => 'The address that was read, for a resource.',
         'what_it_does' => 'What it does',
         'who_can_connect' => 'Who can connect',
-        'who_can_connect_help' => 'Members sign in with their own account from their client; anyone in the workspace but a guest can. Pick an OIDC token exchange credential to let in only members whose account signs in with its provider, and to send them straight to that provider. Their runs act as them, so OIDC token exchange credentials call other systems as them. With a token or the address alone, runs act as nobody.',
+        'who_can_connect_help' => 'Members sign in with their own account from their client; anyone in the workspace but a guest can, and their runs show who started them. With a token or the address alone, runs show nobody.',
     ],
     'respond_to_mcp_call' => [
         'answer_with' => 'Answer with',

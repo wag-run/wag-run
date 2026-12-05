@@ -56,8 +56,8 @@ class OidcController extends Controller
         }
 
         try {
-            $signedIn = $this->client->signIn($provider, (string) $request->query('code'), $this->callbackUrl($provider), $pending['verifier'], $pending['nonce']);
-            $user = $signIn->resolveUser($provider, $signedIn['claims'], $signedIn['refresh_token']);
+            $claims = $this->client->claims($provider, (string) $request->query('code'), $this->callbackUrl($provider), $pending['verifier'], $pending['nonce']);
+            $user = $signIn->resolveUser($provider, $claims);
         } catch (RuntimeException $exception) {
             return $this->failed($exception->getMessage());
         }

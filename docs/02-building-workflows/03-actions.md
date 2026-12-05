@@ -375,7 +375,7 @@ Makes an HTTP request.
 |---|---|
 | **Method** | `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `HEAD`, or `OPTIONS` |
 | **URL** | The address, with placeholders if needed, such as `https://api.example.com/orders/{{ trigger.order_id }}` |
-| **Authentication** | Optional. An **HTTP Basic**, **API token**, **OAuth 2.0**, or **OIDC token exchange** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). An [OIDC token exchange](../04-administration/01-workspaces.md#oidc-token-exchange) setting calls as the person who started the run. |
+| **Authentication** | Optional. An **HTTP Basic** or **API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). |
 | **Query parameters** and **Headers** | Keys and values to send |
 | **Body** | **None**, **JSON**, **Form fields**, **Raw text**, or **A file** |
 | **File** | For **A file**: one placeholder for a file, such as `{{ nodes.make.output.file }}`. It's sent as the body, with the file's content type unless you set a `Content-Type` header. |

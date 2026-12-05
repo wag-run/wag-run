@@ -44,15 +44,14 @@ use RuntimeException;
  */
 class OidcSignIn
 {
-    public function __construct(protected Invitations $invitations, protected ManagedAccounts $managedAccounts, protected OidcTokenExchange $exchange) {}
+    public function __construct(protected Invitations $invitations, protected ManagedAccounts $managedAccounts) {}
 
     /**
      * @param  array<string, mixed>  $claims
-     * @param  string|null  $refreshToken  the provider's refresh token from this sign-in, kept only while a credential exchanges this provider's sign-in for tokens to other services
      *
      * @throws RuntimeException with a message to show on the sign-in page
      */
-    public function resolveUser(OidcProvider $provider, array $claims, ?string $refreshToken = null): User
+    public function resolveUser(OidcProvider $provider, array $claims): User
     {
         $subject = (string) $claims['sub'];
         $email = is_string($claims['email'] ?? null) ? User::normalizeEmail($claims['email']) : null;
@@ -64,7 +63,7 @@ class OidcSignIn
                 : __('oidc.name_doesn_t_accept_this_email', ['name' => $provider->name]));
         }
 
-        return DB::transaction(function () use ($provider, $subject, $email, $emailTrusted, $claims, $refreshToken) {
+        return DB::transaction(function () use ($provider, $subject, $email, $emailTrusted, $claims) {
             $user = $this->linkedUser($provider, $subject) ?? $this->linkOrCreate($provider, $email, $emailTrusted, $claims);
 
             $this->refuseIfDeactivated($provider, $user);
@@ -77,12 +76,7 @@ class OidcSignIn
 
             OidcIdentity::query()->updateOrCreate(
                 ['oidc_provider_id' => $provider->id, 'subject' => $subject],
-                [
-                    'user_id' => $user->id,
-                    'email' => $email,
-                    'last_signed_in_at' => now(),
-                    ...($refreshToken !== null && $this->exchange->usedWith($provider) ? ['refresh_token' => $refreshToken] : []),
-                ],
+                ['user_id' => $user->id, 'email' => $email, 'last_signed_in_at' => now()],
             );
 
             return $user;

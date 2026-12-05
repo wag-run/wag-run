@@ -20,8 +20,8 @@ use App\Support\RunChain;
  * the caller so, with the run's id to follow up on: an assistant can report
  * that, where a silent timeout would have it call again.
  *
- * Signed-in callers start the run themselves, so it acts as them: its
- * steps use their own connections, and it can assign tasks to them.
+ * Signed-in callers start the run themselves, so run history shows them
+ * as the person who started it, and they get a link to it.
  */
 class McpServerCalls
 {

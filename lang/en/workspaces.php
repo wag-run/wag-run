@@ -24,7 +24,6 @@ return [
         'another_setting_has_this_description' => 'Another credential in this workspace already has this description.',
         'description_help' => 'How nodes list it. Must be different from the workspace\'s other settings.',
         'description_placeholder' => 'Billing API token',
-        'the_person_who_started_the_run' => 'The person who started the run',
         'reusable_credentials_this_workspace_s' => 'Reusable credentials this workspace\'s workflows use to call other systems.',
         'unused' => 'Unused',
         'used_by' => 'Used by',
