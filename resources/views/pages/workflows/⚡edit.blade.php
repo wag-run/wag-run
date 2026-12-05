@@ -820,7 +820,7 @@ new class extends Component {
      * Choices for credential, secret, workflow and user fields. Settings are
      * listed by description and stored by UUID.
      *
-     * @return array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array{type: \App\Enums\ValueType, collection: bool, read_only: bool}>, companySignIns: array<string, string>, workflows: array<string, string>, users: array<string, string>}
+     * @return array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array{type: \App\Enums\ValueType, collection: bool, read_only: bool}>, oidcExchanges: array<string, string>, workflows: array<string, string>, users: array<string, string>}
      */
     #[Computed]
     public function choices(): array
@@ -834,7 +834,7 @@ new class extends Component {
             ]])->all(),
             'secrets' => $this->workspace->secrets()->orderBy('key')->pluck('key', 'key')->all(),
             'storeEntries' => FieldFacts::storeEntries($this->workspace),
-            'companySignIns' => app(McpServerSignIn::class)->companySignIns($this->workspace),
+            'oidcExchanges' => app(McpServerSignIn::class)->oidcExchanges($this->workspace),
             'workflows' => $this->workspace->workflows()->whereKeyNot($this->workflow->id)->orderBy('name')->pluck('name', 'id')->all(),
             'users' => $this->workflow->workspace->organization->users()->wherePivotNull('deactivated_at')->orderBy('name')->get(['users.id', 'name', 'email'])
                 ->mapWithKeys(fn ($user) => [$user->id => "{$user->name} ({$user->email})"])->all() ?? [],

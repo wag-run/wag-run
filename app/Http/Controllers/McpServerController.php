@@ -26,7 +26,7 @@ use Symfony\Component\HttpFoundation\Response;
  *   app's own MCP server, or sends a personal access token. As with a
  *   form for members, anyone in the workspace but a guest may call: the
  *   workflow's author chose to offer it. Runs then act as them.
- * - Members who use one of the workspace's Company sign-in credentials: as
+ * - Members who use one of the workspace's OIDC token exchange credentials: as
  *   for members, but only those whose account signs in with that
  *   credential's provider, and signing in from a client goes straight to
  *   it (McpServerSignIn).
@@ -81,7 +81,7 @@ class McpServerController extends Controller
                 return $this->refused(403, __('mcp_servers.not_allowed_to_use_this_server'));
             }
 
-            if (McpServerTrigger::companySignIn($config) !== null) {
+            if (McpServerTrigger::oidcExchange($config) !== null) {
                 $provider = $this->signIn->providerForServer($trigger);
 
                 if ($provider === null) {

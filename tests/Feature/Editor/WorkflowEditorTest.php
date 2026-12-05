@@ -406,7 +406,7 @@ class WorkflowEditorTest extends TestCase
             ->assertSee(['Server URL', 'claude mcp add --transport http desk '.$workflow->triggers()->sole()->url()]);
     }
 
-    public function test_an_mcp_server_trigger_offers_members_who_use_each_company_sign_in_whose_provider_is_turned_on(): void
+    public function test_an_mcp_server_trigger_offers_members_who_use_each_oidc_exchange_whose_provider_is_turned_on(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
@@ -418,11 +418,11 @@ class WorkflowEditorTest extends TestCase
         Credential::factory()->create(['description' => 'Someone else\'s API', 'type' => 'oidc_exchange', 'config' => ['provider' => $okta->id, 'method' => 'token_exchange']]);
 
         $this->editor($workspace, $workflow, $user)->call('selectNode', 'server')
-            ->assertSee('Members who use Orders API (Company sign-in)')
+            ->assertSeeInOrder(['Members of this workspace, signed in', 'Members who use Orders API (OIDC token exchange)', 'Anyone with the token', 'Anyone with the address'])
             ->assertDontSee(['Members who use Billing API', 'Someone else\'s API'])
-            ->set('form.access', 'company_sign_in:'.$orders->id);
+            ->set('form.access', 'oidc_exchange:'.$orders->id);
 
-        $this->assertSame('company_sign_in:'.$orders->id, $workflow->refresh()->draft()->node('server')->config['access']);
+        $this->assertSame('oidc_exchange:'.$orders->id, $workflow->refresh()->draft()->node('server')->config['access']);
     }
 
     public function test_trigger_other_workflow_does_not_offer_the_workflow_itself(): void

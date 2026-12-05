@@ -20,7 +20,7 @@ use LogicException;
  * Nodes refer to a setting by its UUID, and people know it by its
  * description, which is unique in the workspace.
  *
- * A setting of a type that acts as a person, such as Company sign-in,
+ * A setting of a type that acts as a person, such as OIDC token exchange,
  * holds how to get a token only. A run gets one for the person it acts as,
  * kept on their own {@see PersonalConnection} (see App\Services\PersonalConnections).
  *

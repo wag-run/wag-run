@@ -130,7 +130,7 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 | **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope |
 | **OAuth 2.0** | HTTP call, MCP tool call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
 | **MCP server (OAuth)** | MCP tool call | **Server URL**, and optionally **Scopes**, **Client ID**, and **Client secret**. See [MCP servers](#mcp-servers). |
-| **Company sign-in (token exchange)** | HTTP call, MCP tool call | **Sign-in provider**, **How to get the token**, **Scopes**, **Audience**, and **Resource**. See [Company sign-in](#company-sign-in). |
+| **OIDC token exchange** | HTTP call, MCP tool call | **Sign-in provider**, **How to get the token**, **Scopes**, **Audience**, and **Resource**. See [OIDC token exchange](#oidc-token-exchange). |
 
 Node packages on [Available nodes](02-administration.md#available-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
 
@@ -153,9 +153,9 @@ The connection acts as the account that approved it, so use an account with acce
 
 For GitHub and Google, an administrator sets up the install's OAuth apps (see [Connecting GitHub and Google](../05-self-hosting/01-self-hosting.md#connecting-github-and-google)), and their package's docs cover the rest. For an OAuth 2.0 setting, register an app with the provider using the **Callback URL** shown in the form. Its token URL follows the same [internal-address rules](#workspace-settings) as an HTTP call.
 
-### Company sign-in
+### OIDC token exchange
 
-A **Company sign-in (token exchange)** credential calls another system as the person who started the run, so the other system applies that person's access. If they aren't allowed to see something there, the call is refused and the step fails, like any other failed call. Nobody connects anything: it works when people sign in to wag.run with your [sign-in provider](02-administration.md#sign-in-providers) and the other system trusts the same provider. The provider swaps the person's sign-in for a token the other system accepts.
+An **OIDC token exchange** credential calls another system as the person who started the run, so the other system applies that person's access. If they aren't allowed to see something there, the call is refused and the step fails, like any other failed call. Nobody connects anything: it works when people sign in to wag.run with your [sign-in provider](02-administration.md#sign-in-providers) and the other system trusts the same provider. The provider swaps the person's sign-in for a token the other system accepts.
 
 | Field | What it's for |
 |---|---|

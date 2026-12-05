@@ -24,7 +24,7 @@ use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 /**
- * Company sign-in credentials: the organization's sign-in provider swaps
+ * OIDC token exchange credentials: the organization's sign-in provider swaps
  * the sign-in of the person who started a run for a token to another
  * service, so the run calls it as that person, and as nobody else.
  */

@@ -15,7 +15,7 @@ return [
         'audience' => 'Audience',
         'audience_help' => 'For a token exchange: who the token is for, as the provider names the other service. Leave empty if the provider goes by scopes or the resource.',
         'description' => 'Calls another service as the person who started the run. Your sign-in provider swaps that person\'s sign-in for a token the service accepts, so nobody connects anything.',
-        'label' => 'Company sign-in (token exchange)',
+        'label' => 'OIDC token exchange',
         'method' => 'How to get the token',
         'method_refresh_token' => 'Redeem the sign-in\'s refresh token for these scopes (Microsoft Entra ID)',
         'method_token_exchange' => 'OAuth 2.0 token exchange (RFC 8693)',

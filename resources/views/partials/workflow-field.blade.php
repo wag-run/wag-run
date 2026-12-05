@@ -13,15 +13,15 @@
     <flux:select wire:model.live="{{ $model }}" :label="$field->label" :description="$field->description">
         @foreach ($field->optionsFor($values ?? [], $siblings ?? []) as $optionValue => $optionLabel)
             <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
-        @endforeach
-        @if ($field->offersCompanySignIns)
-            @foreach ($choices['companySignIns'] ?? [] as $credentialId => $credentialName)
-                <flux:select.option :value="Field::COMPANY_SIGN_IN.$credentialId">{{ __('workflows.editor.members_who_use_company_sign_in', ['name' => $credentialName]) }}</flux:select.option>
-            @endforeach
-            @if (is_string($value) && str_starts_with($value, Field::COMPANY_SIGN_IN) && ! isset(($choices['companySignIns'] ?? [])[substr($value, strlen(Field::COMPANY_SIGN_IN))]))
-                <flux:select.option :value="$value">{{ __('workflows.editor.missing_company_sign_in') }}</flux:select.option>
+            @if ($loop->first && $field->offersOidcExchanges)
+                @foreach ($choices['oidcExchanges'] ?? [] as $credentialId => $credentialName)
+                    <flux:select.option :value="Field::OIDC_EXCHANGE.$credentialId">{{ __('workflows.editor.members_who_use_oidc_exchange', ['name' => $credentialName]) }}</flux:select.option>
+                @endforeach
+                @if (is_string($value) && str_starts_with($value, Field::OIDC_EXCHANGE) && ! isset(($choices['oidcExchanges'] ?? [])[substr($value, strlen(Field::OIDC_EXCHANGE))]))
+                    <flux:select.option :value="$value">{{ __('workflows.editor.missing_oidc_exchange') }}</flux:select.option>
+                @endif
             @endif
-        @endif
+        @endforeach
     </flux:select>
 @elseif ($field->type === Field::VARIABLE)
     <flux:select wire:model.live="{{ $model }}" :label="$field->label" :description="$field->description" data-test="variable-field">

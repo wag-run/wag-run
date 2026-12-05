@@ -11,7 +11,7 @@ use Illuminate\Support\Facades\Cache;
 use RuntimeException;
 
 /**
- * Makes a credential that acts as a person, such as Company sign-in, act as
+ * Makes a credential that acts as a person, such as OIDC token exchange, act as
  * the person a run acts as: who started it, or who started the run that
  * started it.
  *

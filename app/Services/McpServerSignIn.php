@@ -14,7 +14,7 @@ use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
  * Signing in to a workflow's MCP server that only members who use one of
- * the workspace's Company sign-in credentials may connect to.
+ * the workspace's OIDC token exchange credentials may connect to.
  *
  * Such a server lets in only members whose account signs in with that
  * credential's provider, so that the credential can swap their sign-in for
@@ -29,12 +29,12 @@ class McpServerSignIn
     public function __construct(protected Router $router) {}
 
     /**
-     * The workspace's Company sign-in credentials whose provider is turned
+     * The workspace's OIDC token exchange credentials whose provider is turned
      * on, to offer a server to: id => description.
      *
      * @return array<string, string>
      */
-    public function companySignIns(Workspace $workspace): array
+    public function oidcExchanges(Workspace $workspace): array
     {
         $providers = $workspace->organization->oidcProviders()->where('enabled', true)->pluck('id')->map(fn (mixed $id) => (string) $id)->all();
 
@@ -49,13 +49,13 @@ class McpServerSignIn
 
     /**
      * The provider a server's callers must sign in with: that of the
-     * Company sign-in credential the server is for. Null when the server
+     * OIDC token exchange credential the server is for. Null when the server
      * isn't for one, or when the credential or its provider is gone or
      * turned off.
      */
     public function providerForServer(WorkflowTrigger $trigger): ?OidcProvider
     {
-        $credentialId = McpServerTrigger::companySignIn($trigger->config());
+        $credentialId = McpServerTrigger::oidcExchange($trigger->config());
 
         if ($credentialId === null) {
             return null;

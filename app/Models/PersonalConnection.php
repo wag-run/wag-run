@@ -12,7 +12,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * One person's token for a credential that acts as a person, such as
- * Company sign-in, encrypted at rest and kept until shortly before it
+ * OIDC token exchange, encrypted at rest and kept until shortly before it
  * expires. A run uses the token of the person it acts as, and nobody else's.
  *
  * The config holds access_token, expires_at (a Unix time), and "for": a

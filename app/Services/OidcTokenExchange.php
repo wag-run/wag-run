@@ -14,7 +14,7 @@ use RuntimeException;
 
 /**
  * Gets a person a token for another service from the organization's sign-in
- * provider, for a Company sign-in ({@see OidcExchange}) credential: the
+ * provider, for an OIDC token exchange ({@see OidcExchange}) credential: the
  * provider swaps the person's own sign-in for a token that service accepts,
  * so the service sees, and limits, that person.
  *
