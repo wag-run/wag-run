@@ -7,6 +7,7 @@ use App\Engine\EventTrigger;
 use App\Engine\ImportedApis;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
+use App\Engine\Plugins\Plugins;
 use App\Models\WorkflowTrigger;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Foundation\Queue\Queueable;
@@ -31,7 +32,7 @@ class PollTrigger implements ShouldQueue
 
     public function __construct(public int $triggerId) {}
 
-    public function handle(NodeRegistry $registry, Engine $engine, NodePackages $packages, ImportedApis $importedApis): void
+    public function handle(NodeRegistry $registry, Engine $engine, NodePackages $packages, ImportedApis $importedApis, Plugins $plugins): void
     {
         $trigger = WorkflowTrigger::query()->with('workflow.publishedVersion', 'workflow.workspace')->find($this->triggerId);
 
@@ -42,9 +43,9 @@ class PollTrigger implements ShouldQueue
         $graph = $trigger->workflow->publishedVersion->toGraph();
         $type = $graph->has($trigger->node_id) ? $graph->node($trigger->node_id)->type : '';
         $organization = $trigger->workflow->workspace->organization;
-        $node = $type !== '' && $registry->has($type) ? $registry->make($type) : null;
+        $node = $type !== '' && $registry->has($type) ? ($plugins->node($type, $organization, $trigger->workflow->publishedVersion) ?? $registry->make($type)) : null;
 
-        if (! $node instanceof EventTrigger || ! $packages->offersNode($node::type(), $organization) || ! $importedApis->availableTo($type, $organization)) {
+        if (! $node instanceof EventTrigger || ! $packages->offersNode($node::type(), $organization) || ! $importedApis->availableTo($type, $organization) || $plugins->unavailableBecause($type, $organization) !== null) {
             return;
         }
 

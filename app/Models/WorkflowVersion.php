@@ -18,13 +18,14 @@ use Illuminate\Support\Carbon;
  * @property int|null $number null for a draft snapshot
  * @property bool $is_draft a snapshot of the draft for test runs, never published
  * @property array<string, mixed> $graph
+ * @property array<string, string>|null $plugin_versions the exact version of each plugin its nodes use, by plugin name
  * @property string|null $created_by who published it, or who took the draft snapshot
  * @property string|null $note
  * @property Carbon $created_at
  * @property-read Workflow $workflow
  * @property-read User|null $creator
  */
-#[Fillable(['workflow_id', 'number', 'is_draft', 'graph', 'created_by', 'note'])]
+#[Fillable(['workflow_id', 'number', 'is_draft', 'graph', 'plugin_versions', 'created_by', 'note'])]
 class WorkflowVersion extends Model
 {
     public const UPDATED_AT = null;
@@ -33,6 +34,7 @@ class WorkflowVersion extends Model
     {
         return [
             'graph' => 'array',
+            'plugin_versions' => 'array',
             'is_draft' => 'boolean',
         ];
     }

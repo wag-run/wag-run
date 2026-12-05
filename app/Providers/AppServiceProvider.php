@@ -13,6 +13,7 @@ use App\Credentials\Types\McpOAuth;
 use App\Credentials\Types\S3Storage;
 use App\Credentials\Types\Smtp;
 use App\Credentials\Types\WagRunApi;
+use App\Engine\Plugins\Plugins;
 use App\Enums\WorkspacePermission;
 use App\Models\User;
 use App\Models\Workspace;
@@ -57,6 +58,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new McpOAuth);
             $registry->register(new WagRunApi);
             $registry->register(new DelegatedAccessType);
+            $registry->resolveWith(fn (string $key) => $this->app->make(Plugins::class)->anyCredentialType($key));
 
             return $registry;
         });

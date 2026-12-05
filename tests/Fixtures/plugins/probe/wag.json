@@ -1,0 +1,48 @@
+{
+    "manifest": 1,
+    "name": "@test/probe",
+    "version": "1.0.0",
+    "label": "Probe",
+    "description": "Fixture plugin for the host's edge cases.",
+    "sdk": "1",
+    "main": "dist/index.mjs",
+    "permissions": { "hosts": ["api.example.com"], "credential_types": ["key", "api_token"] },
+    "credentials": [
+        {
+            "key": "key",
+            "label": "Probe key",
+            "description": "",
+            "kind": "fields",
+            "fields": [{ "name": "key", "label": "Key", "type": "text", "secret": true, "required": true, "default": null, "help": null }],
+            "authenticate": { "type": "query", "name": "api_key", "value": "{{key}}" }
+        }
+    ],
+    "nodes": [
+        {
+            "key": "fetch",
+            "label": "Fetch",
+            "description": "Requests a URL with a credential.",
+            "icon": "not-a-real-icon",
+            "category": null,
+            "inputs": [
+                { "name": "url", "label": "URL", "type": "text", "required": true, "templated": true },
+                { "name": "credential", "label": "Key", "type": "credential", "credential_types": ["key", "api_token"] },
+                { "name": "use_credential", "label": "Credential to send", "type": "text", "templated": true },
+                { "name": "headers", "label": "Headers", "type": "key_value", "templated": true }
+            ],
+            "outputs": [{ "name": "status", "label": "Status", "type": "number" }],
+            "timeout": null
+        },
+        {
+            "key": "pause",
+            "label": "Pause",
+            "description": "Waits once, then completes with what it saved.",
+            "icon": "clock",
+            "category": null,
+            "inputs": [],
+            "outputs": [],
+            "timeout": null
+        }
+    ],
+    "triggers": []
+}

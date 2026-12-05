@@ -9,6 +9,7 @@ use App\Engine\ImportedApis;
 use App\Engine\Node;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
+use App\Engine\Plugins\Plugins;
 use App\Enums\ExecutionStatus;
 use App\Enums\NodeKind;
 use App\Enums\WorkspacePermission;
@@ -153,7 +154,7 @@ class WorkflowApi
         $this->authorize($user, self::SCOPE_WORKFLOWS_READ, WorkspacePermission::ViewWorkflows, $workspace);
 
         $offered = array_filter(
-            [...$this->nodes->all(), ...$this->importedApis->nodesFor($workspace->organization)],
+            [...$this->nodes->all(), ...$this->importedApis->nodesFor($workspace->organization), ...app(Plugins::class)->nodesFor($workspace->organization)],
             fn (Node $node, string $type) => $this->packages->offersNode($type, $workspace->organization),
             ARRAY_FILTER_USE_BOTH,
         );

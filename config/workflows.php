@@ -74,4 +74,29 @@ return [
     'webhooks' => [
         'max_waiting' => (int) env('WEBHOOK_MAX_WAITING', 8),
     ],
+
+    /*
+    |--------------------------------------------------------------------------
+    | TypeScript plugins
+    |--------------------------------------------------------------------------
+    |
+    | Plugin steps run in a Node child process, one per step, in an
+    | isolated-vm isolate. node is the Node binary (24 or newer); host is the
+    | folder with plugin-host.mjs and its node_modules; bundled holds the
+    | plugins every install has; storage is where installed plugins' files are
+    | kept. timeout (seconds) and memory (MB) cap each step. Plugin steps go
+    | to their own queue, so a busy plugin can't hold up the engine.
+    |
+    */
+    'plugins' => [
+        'node' => (string) env('WAG_PLUGINS_NODE', 'node'),
+        'host' => base_path('plugins/host'),
+        'bundled' => base_path('plugins/bundled'),
+        'storage' => storage_path('app/plugins'),
+        'timeout' => (int) env('WAG_PLUGINS_STEP_TIMEOUT', 60),
+        'memory' => (int) env('WAG_PLUGINS_STEP_MEMORY_MB', 64),
+        'queue' => (string) env('WAG_PLUGINS_QUEUE', 'plugins'),
+        'npm_registry' => rtrim((string) env('WAG_PLUGINS_NPM_REGISTRY', 'https://registry.npmjs.org'), '/'),
+        'max_archive_bytes' => 20 * 1024 * 1024,
+    ],
 ];

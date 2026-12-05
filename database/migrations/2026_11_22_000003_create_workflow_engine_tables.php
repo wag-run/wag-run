@@ -32,6 +32,7 @@ return new class extends Migration
             $table->unsignedInteger('number')->nullable();
             $table->boolean('is_draft')->default(false);
             $table->json('graph');
+            $table->json('plugin_versions')->nullable();
             $table->foreignUuid('created_by')->nullable()->constrained('users')->nullOnDelete();
             $table->string('note')->nullable();
             $table->timestamp('created_at')->useCurrent();

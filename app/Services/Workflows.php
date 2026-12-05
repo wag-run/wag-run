@@ -9,6 +9,7 @@ use App\Engine\Graph\VariableValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\ImportedApis;
 use App\Engine\NodePackages;
+use App\Engine\Plugins\Plugins;
 use App\Enums\ConcurrencyPolicy;
 use App\Exceptions\DraftChanged;
 use App\Models\User;
@@ -33,6 +34,7 @@ class Workflows
         protected TriggerSync $triggers,
         protected NodePackages $packages,
         protected ImportedApis $importedApis,
+        protected Plugins $plugins,
     ) {}
 
     public function create(Workspace $workspace, string $name, User $owner, ?WorkflowGraph $graph = null): Workflow
@@ -198,6 +200,7 @@ class Workflows
         $version = $workflow->versions()->create([
             'number' => $number,
             'graph' => $graph->toArray(),
+            'plugin_versions' => $this->plugins->pinsFor($graph, $workflow->workspace->organization) ?: null,
             'created_by' => $publisher?->id,
             'note' => $note,
         ]);
@@ -223,7 +226,8 @@ class Workflows
         $turnedOff = [];
 
         foreach ($graph->nodes as $node) {
-            $unavailable = $this->importedApis->unavailableBecause($node->type, $organization);
+            $unavailable = $this->importedApis->unavailableBecause($node->type, $organization)
+                ?? $this->plugins->unavailableBecause($node->type, $organization);
 
             if ($unavailable === 'unknown') {
                 $turnedOff[] = __('workflows.editor.node_name_has_an_unknown', ['name' => $node->name, 'type' => $node->type]);

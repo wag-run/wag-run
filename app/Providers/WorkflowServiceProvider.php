@@ -13,6 +13,9 @@ use App\Engine\Nodes\Store;
 use App\Engine\Nodes\Triggers;
 use App\Engine\Nodes\Variables;
 use App\Engine\Nodes\WagRun;
+use App\Engine\Plugins\NodeProcessHost;
+use App\Engine\Plugins\PluginHost;
+use App\Engine\Plugins\Plugins;
 use App\Engine\Templates\ExpressionTemplateEngine;
 use App\Engine\Templates\TemplateEngine;
 use App\Models\ApiAction;
@@ -78,11 +81,14 @@ class WorkflowServiceProvider extends ServiceProvider
             }
 
             $registry->resolveWith(ApiAction::TYPE_PREFIX, fn (string $type) => $app->make(ImportedApis::class)->node($type));
+            $registry->resolveWith('', fn (string $type) => Plugins::isPluginType($type) ? $app->make(Plugins::class)->anyNode($type) : null);
 
             return $registry;
         });
 
         $this->app->singleton(NodePackages::class);
+        $this->app->singleton(Plugins::class);
+        $this->app->bind(PluginHost::class, NodeProcessHost::class);
 
         $this->app->bind(TemplateEngine::class, ExpressionTemplateEngine::class);
     }

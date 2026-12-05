@@ -18,6 +18,7 @@ use App\Engine\Masking\MaskPath;
 use App\Engine\Masking\MaskRules;
 use App\Engine\Node;
 use App\Engine\ImportedApis;
+use App\Engine\Plugins\Plugins;
 use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Engine\PreviewableTrigger;
@@ -738,7 +739,7 @@ new class extends Component {
         $entries = ['triggers' => [], 'actions' => []];
 
         $packages = app(NodePackages::class);
-        $nodes = [...app(NodeRegistry::class)->all(), ...app(ImportedApis::class)->nodesFor($this->workspace->organization)];
+        $nodes = [...app(NodeRegistry::class)->all(), ...app(ImportedApis::class)->nodesFor($this->workspace->organization), ...app(Plugins::class)->nodesFor($this->workspace->organization)];
 
         foreach ($nodes as $type => $node) {
             if ($node->kind() === NodeKind::Note || ! $packages->offersNode($type, $this->workspace->organization)) {
@@ -1416,8 +1417,9 @@ new class extends Component {
 
         $registry = app(NodeRegistry::class);
         abort_unless($registry->has($type) && app(NodePackages::class)->offersNode($type, $this->workspace->organization) && app(ImportedApis::class)->availableTo($type, $this->workspace->organization), 404);
+        abort_if(app(Plugins::class)->unavailableBecause($type, $this->workspace->organization) !== null, 404);
 
-        $definition = $registry->make($type);
+        $definition = app(Plugins::class)->node($type, $this->workspace->organization) ?? $registry->make($type);
         $graph = $this->graph;
         $anchor = $droppedAt === null ? $this->selectedNode() : null;
         $siblings = $anchor ? count($graph->outgoing($anchor->id)) : 0;

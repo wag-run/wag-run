@@ -3,6 +3,7 @@
 namespace App\Engine;
 
 use App\Engine\Masking\MaskedValues;
+use App\Engine\Plugins\Plugins;
 use App\Engine\Templates\TemplateEngine;
 use App\Enums\MaskedSlot;
 use App\Enums\ResumeReason;
@@ -27,6 +28,7 @@ class StepRunner
         protected MaskedValues $masked,
         protected NodePackages $packages,
         protected ImportedApis $importedApis,
+        protected Plugins $plugins,
     ) {}
 
     public function run(int $stepId): void
@@ -109,7 +111,8 @@ class StepRunner
             return;
         }
 
-        $unavailable = $this->importedApis->unavailableBecause($step->node_type, $execution->workspace->organization);
+        $unavailable = $this->importedApis->unavailableBecause($step->node_type, $execution->workspace->organization)
+            ?? $this->plugins->unavailableBecause($step->node_type, $execution->workspace->organization);
 
         if ($unavailable !== null) {
             $message = $unavailable === 'disabled' ? __('engine.imported_action_disabled') : __('engine.node_type_type_is_not', ['type' => $step->node_type]);
@@ -124,7 +127,7 @@ class StepRunner
             return;
         }
 
-        $node = $this->registry->make($step->node_type);
+        $node = $this->plugins->nodeForExecution($step->node_type, $execution) ?? $this->registry->make($step->node_type);
         $graphNode = $this->coordinator->graphFor($execution)->node($step->node_id);
         $scope = $insideIteration ? Scope::forIteration($step->scope_key, $step->id, (int) ($step->state['index'] ?? 0)) : null;
         $context = new NodeContext($this->withRealState($step), $execution, $graphNode, $node, $this->contexts->build($step, $scope, beforeFirstIteration: $node->repeats() && ! $insideIteration), $this->templates);

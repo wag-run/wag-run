@@ -4,6 +4,7 @@ use App\Credentials\CredentialType;
 use App\Credentials\CredentialTypeRegistry;
 use App\Credentials\OAuthCredentialType;
 use App\Engine\NodePackages;
+use App\Engine\Plugins\Plugins;
 use App\Models\Credential;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -75,10 +76,16 @@ new class extends Component
     {
         $packages = app(NodePackages::class);
 
-        return array_filter(
+        $types = array_filter(
             app(CredentialTypeRegistry::class)->all(),
             fn (CredentialType $type) => $type->creatable() && $packages->offersCredentialType($type->key(), $this->workspace->organization),
         );
+
+        foreach (app(Plugins::class)->credentialTypesFor($this->workspace->organization) as $type) {
+            $types[$type->key()] = $type;
+        }
+
+        return $types;
     }
 
     /**

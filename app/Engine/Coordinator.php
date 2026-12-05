@@ -6,6 +6,7 @@ use App\Engine\Events\ExecutionFinished;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\Masking\MaskedValues;
 use App\Engine\Masking\MaskRules;
+use App\Engine\Plugins\Plugins;
 use App\Enums\ExecutionStatus;
 use App\Enums\MaskedSlot;
 use App\Enums\ResumeReason;
@@ -176,11 +177,20 @@ class Coordinator
         $this->locked($execution->id, fn (Execution $locked) => $this->settle($locked));
     }
 
+    /**
+     * Plugin steps go to their own queue, so plugins running long or in
+     * numbers can't hold up the engine's own steps.
+     */
+    public static function queueFor(ExecutionStep $step): string
+    {
+        return Plugins::isPluginType($step->node_type) ? (string) config('workflows.plugins.queue') : self::QUEUE;
+    }
+
     public function dispatchRun(ExecutionStep $step): void
     {
         $step->newQuery()->whereKey($step->id)->update(['queued_at' => now()]);
 
-        $job = RunStep::dispatch($step->id)->onQueue(self::QUEUE)->afterCommit();
+        $job = RunStep::dispatch($step->id)->onQueue(self::queueFor($step))->afterCommit();
 
         if ($step->available_at?->isFuture()) {
             $job->delay($step->available_at);
@@ -192,7 +202,7 @@ class Coordinator
      */
     public function dispatchResume(ExecutionStep $step, ResumeReason $reason, array $payload = []): void
     {
-        ResumeStep::dispatch($step->id, $reason, $payload)->onQueue(self::QUEUE)->afterCommit();
+        ResumeStep::dispatch($step->id, $reason, $payload)->onQueue(self::queueFor($step))->afterCommit();
     }
 
     public function graphFor(Execution $execution): WorkflowGraph
