@@ -111,7 +111,7 @@ new class extends SignInProviderPage {
                 <div class="flex flex-wrap items-center justify-between gap-4">
                     <flux:heading>{{ __('admin.sign_in_providers.settings') }}</flux:heading>
                     <flux:modal.trigger name="provider-form">
-                        <flux:button size="sm" icon="pencil-square" data-test="edit-provider">{{ __('common.edit') }}</flux:button>
+                        <flux:button size="sm" icon="pencil-square" class="-my-1.5" data-test="edit-provider">{{ __('common.edit') }}</flux:button>
                     </flux:modal.trigger>
                 </div>
                 <dl class="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
