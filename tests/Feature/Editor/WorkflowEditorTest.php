@@ -398,11 +398,12 @@ class WorkflowEditorTest extends TestCase
             ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [
                 ['name' => 'get_order', 'description' => 'One order with its items.', 'effect' => 'read', 'arguments' => [['name' => 'order_id'], ['name' => 'limit']]],
                 ['name' => 'refund_order', 'description' => 'Request a refund.', 'effect' => 'destructive', 'arguments' => [['name' => 'order_id']]],
-            ], 'resources' => [['name' => 'Order', 'uri' => 'orders://{id}', 'source' => 'workflow']]]]],
+            ], 'resources' => [['name' => 'Order', 'uri' => 'orders://{id}', 'source' => 'workflow']],
+                'prompts' => [['name' => 'summarize-order', 'description' => 'Summarize an order.', 'arguments' => [['name' => 'order_id']], 'message' => 'Summarize {order_id}.']]]]],
         ));
         $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'server');
 
-        $editor->assertSee(['get_order', 'Only reads data · 2 arguments', 'refund_order', 'Deletes or overwrites data · 1 argument', 'orders://{id} · The workflow', 'Add tool'])
+        $editor->assertSee(['get_order', 'Only reads data · 2 arguments', 'refund_order', 'Deletes or overwrites data · 1 argument', 'orders://{id} · The workflow', 'Summarize an order. · 1 argument', 'Add tool', 'Add prompt'])
             ->assertDontSeeHtml('form.tools.0.description');
 
         $editor->call('toggleRow', 'tools', 0)->assertSeeHtml('form.tools.0.description')->assertDontSeeHtml('form.tools.1.description');

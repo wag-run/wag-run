@@ -242,7 +242,7 @@ return [
         'missing_variable' => ':name (not declared)',
         'node_name_problem' => 'Node ":name": :problem',
         'node_name_responds_but_no_mcp_server' => 'Node ":name" answers an MCP call, but this workflow has no MCP server trigger.',
-        'only_one_mcp_server_trigger' => 'A workflow can have one MCP server trigger. Add its tools, resources, and skills to that one.',
+        'only_one_mcp_server_trigger' => 'A workflow can have one MCP server trigger. Add its tools, resources, prompts, and skills to that one.',
         'node_name_responds_but_no_webhook_waits' => 'Node ":name" answers a webhook, but no Webhook trigger in this workflow is set to respond using a Respond to webhook node.',
         'notes_cannot_be_connected' => 'Sticky notes cannot be connected.',
         'node_name_needs_a_value' => 'Node ":name" needs a value for ":field".',

@@ -274,6 +274,33 @@ class WorkflowMcpServerTest extends TestCase
         $this->assertSame(0, Execution::count());
     }
 
+    public function test_a_prompt_is_listed_and_filled_in_with_what_the_person_typed_without_starting_a_run(): void
+    {
+        $url = $this->server(['access' => 'anyone', 'prompts' => [[
+            'name' => 'summarize-order',
+            'description' => 'Summarize one order for a customer.',
+            'arguments' => [['name' => 'order_id', 'description' => 'The order number', 'required' => true], ['name' => 'tone', 'required' => false]],
+            'message' => 'Look up order {order_id} and summarize it in a {tone} tone. Leave {other} as it is.',
+        ]]]);
+
+        $this->rpc($url, 'prompts/list')->assertOk()
+            ->assertJsonPath('result.prompts.0.name', 'summarize-order')
+            ->assertJsonPath('result.prompts.0.description', 'Summarize one order for a customer.')
+            ->assertJsonPath('result.prompts.0.arguments', [
+                ['name' => 'order_id', 'description' => 'The order number', 'required' => true],
+                ['name' => 'tone', 'description' => '', 'required' => false],
+            ]);
+
+        $this->rpc($url, 'prompts/get', ['name' => 'summarize-order', 'arguments' => ['order_id' => 'A-17', 'tone' => 'friendly']])->assertOk()
+            ->assertJsonPath('result.messages.0.role', 'user')
+            ->assertJsonPath('result.messages.0.content.text', 'Look up order A-17 and summarize it in a friendly tone. Leave {other} as it is.');
+
+        $missing = $this->rpc($url, 'prompts/get', ['name' => 'summarize-order', 'arguments' => (object) []])->json();
+        $this->assertStringContainsString('order id', strtolower(json_encode($missing)));
+
+        $this->assertSame(0, Execution::count());
+    }
+
     public function test_guests_people_outside_the_workspace_and_tokens_without_the_scope_are_refused(): void
     {
         $url = $this->server();
@@ -387,7 +414,7 @@ class WorkflowMcpServerTest extends TestCase
 
         $problems = fn (Workflow $workflow) => rescue(fn () => app(Workflows::class)->publish($workflow), fn (ValidationException $e) => $e->errors()['graph'], report: false);
 
-        $this->assertSame(['A workflow can have one MCP server trigger. Add its tools, resources, and skills to that one.'], $problems($two));
+        $this->assertSame(['A workflow can have one MCP server trigger. Add its tools, resources, prompts, and skills to that one.'], $problems($two));
         $this->assertSame(['Node "reply" answers an MCP call, but this workflow has no MCP server trigger.'], $problems($orphan));
     }
 
@@ -398,12 +425,13 @@ class WorkflowMcpServerTest extends TestCase
             'access' => 'members',
             'tools' => [['name' => 'get_order', 'arguments' => []], ['name' => 'get_order', 'arguments' => [['name' => 'order id']]], ['name' => 'refund_order', 'arguments' => [['name' => 'order.id']]]],
             'resources' => [['name' => 'Policy', 'uri' => 'refund-policy', 'source' => 'text', 'text' => 'x'], ['name' => 'Order', 'uri' => 'orders://open'], ['name' => 'Order', 'uri' => 'orders://closed']],
+            'prompts' => [['name' => 'summarize', 'message' => ''], ['name' => 'draft', 'message' => 'x', 'arguments' => [['name' => 'order-id']]]],
             'skills' => [['name' => 'Handle Refunds', 'description' => 'x', 'instructions' => 'y']],
         ]]])]);
 
         $problems = rescue(fn () => app(Workflows::class)->publish($workflow), fn (ValidationException $e) => implode("\n", $e->errors()['graph']), report: false);
 
-        foreach (['its server name must be lowercase', 'two of its tools are called "get_order"', 'the arguments of the tool "get_order"', 'the arguments of the tool "refund_order"', 'the resource "Policy" needs a name and an address', 'two of its resources are called "Order"', 'skill 1 needs a name'] as $expected) {
+        foreach (['its server name must be lowercase', 'two of its tools are called "get_order"', 'the arguments of the tool "get_order"', 'the arguments of the tool "refund_order"', 'the resource "Policy" needs a name and an address', 'two of its resources are called "Order"', 'prompt 1 needs a name', 'the arguments of the prompt "draft"', 'skill 1 needs a name'] as $expected) {
             $this->assertStringContainsString($expected, $problems);
         }
     }

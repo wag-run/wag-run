@@ -186,7 +186,7 @@ wag.run's connection point for AI assistants, such as Claude, that support the M
 
 ### MCP server trigger
 
-A [trigger](#trigger) that publishes a workflow as an MCP server of its own, with the tools, resources, and skills you design, for AI assistants to call. See [Triggers › MCP server](../02-building-workflows/02-triggers.md#mcp-server).
+A [trigger](#trigger) that publishes a workflow as an MCP server of its own, with the tools, resources, prompts, and skills you design, for AI assistants to call. See [Triggers › MCP server](../02-building-workflows/02-triggers.md#mcp-server).
 
 ### Merge
 

@@ -173,11 +173,12 @@ A workflow can have one MCP server trigger. It can have other triggers next to i
 |---|---|---|
 | **Tools** | Something the assistant can call, with a **Name**, a **Description** that tells the assistant when to use it, the **Arguments** it takes, and **What it does**: **Only reads data**, **Changes data**, or **Deletes or overwrites data**. Clients use that to decide whether to ask the person first. | Yes |
 | **Resources** | Something a client can read by its **Address (URI)**, such as `orders://{id}`. **Answered by** is **The workflow** or **Fixed text**. | Only when the workflow answers it |
+| **Prompts** | A message a person picks in their client, often as a slash command: a **Name**, a **Description**, the **Arguments** the person types, and the **Message**. `{order_id}` in the message is replaced with what they typed for `order_id`. | No |
 | **Skills** | Instructions an assistant loads when a task calls for them, such as how to handle a refund: a **Name**, a **Description**, and the **Instructions**. | No |
 
 In the settings panel, each entry folds to one line with a short summary, such as "Only reads data · 2 arguments". Select it to open it.
 
-Tools, resources, and skills each need a name of their own, and resources an address of their own. Argument names use letters, numbers, and underscores, so that placeholders can read them.
+Tools, resources, prompts, and skills each need a name of their own, and resources an address of their own. Argument names, for tools and prompts, use letters, numbers, and underscores, so that placeholders can read them.
 
 Each tool, and each resource the workflow answers, gets its own output on the trigger. A call starts a run down that output, so connect each one to the steps that do its work.
 

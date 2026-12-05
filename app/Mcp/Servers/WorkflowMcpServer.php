@@ -3,6 +3,7 @@
 namespace App\Mcp\Servers;
 
 use App\Engine\Nodes\Triggers\McpServerTrigger;
+use App\Mcp\Published\PublishedPrompt;
 use App\Mcp\Published\PublishedResource;
 use App\Mcp\Published\PublishedResourceTemplate;
 use App\Mcp\Published\PublishedSkill;
@@ -17,8 +18,8 @@ use Laravel\Mcp\Server\Contracts\Transport;
  * it offers is read from the trigger's settings in the published version
  * on every request, so publishing again changes it for every client.
  *
- * Listing what the server offers starts no run. Calling a tool, or reading
- * a resource the workflow answers, does.
+ * Listing what the server offers, and getting a prompt, starts no run.
+ * Calling a tool, or reading a resource the workflow answers, does.
  */
 class WorkflowMcpServer extends Server
 {
@@ -54,6 +55,11 @@ class WorkflowMcpServer extends Server
                 ? new PublishedResource($this->trigger, $resource, $this->caller)
                 : new PublishedResourceTemplate($this->trigger, $resource, $this->caller),
             McpServerTrigger::resources($config),
+        ));
+
+        $this->prompts = array_values(array_map(
+            fn (array $prompt) => new PublishedPrompt($prompt),
+            McpServerTrigger::prompts($config),
         ));
 
         $this->skills = array_values(array_map(

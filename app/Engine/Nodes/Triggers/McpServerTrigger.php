@@ -17,6 +17,8 @@ use App\Enums\NodeKind;
  *   the call's arguments.
  * - Resources. One answered by the workflow has its own output, and reading
  *   it starts a run down it; one with fixed text is answered as is.
+ * - Prompts: messages a person picks in their client, such as a slash
+ *   command, with the arguments they type filled in. No run starts.
  * - Skills: instructions an assistant loads when it needs them, as is.
  *
  * The caller gets back what a Respond to MCP call node sends, or else what
@@ -36,6 +38,8 @@ class McpServerTrigger extends Node
     public const MAX_TOOLS = 30;
 
     public const MAX_RESOURCES = 30;
+
+    public const MAX_PROMPTS = 20;
 
     public const MAX_SKILLS = 20;
 
@@ -117,6 +121,16 @@ class McpServerTrigger extends Node
                 ]),
                 new Field('text', __('nodes.mcp_server.text'), Field::TEXTAREA, visibleWhen: ['source' => 'text']),
             ]),
+            new Field('prompts', __('nodes.mcp_server.prompts'), Field::LIST, description: __('nodes.mcp_server.prompts_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_prompt'), fields: [
+                new Field('name', __('common.name'), Field::TEXT, required: true),
+                new Field('description', __('common.description'), Field::TEXT),
+                new Field('arguments', __('nodes.mcp_server.arguments'), Field::LIST, addLabel: __('nodes.mcp_server.add_argument'), fields: [
+                    new Field('name', __('common.name'), Field::TEXT, required: true),
+                    new Field('description', __('common.description'), Field::TEXT),
+                    new Field('required', __('common.required'), Field::BOOLEAN, default: false),
+                ]),
+                new Field('message', __('nodes.mcp_server.message'), Field::TEXTAREA, required: true, description: __('nodes.mcp_server.message_help')),
+            ]),
             new Field('skills', __('nodes.mcp_server.skills'), Field::LIST, description: __('nodes.mcp_server.skills_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_skill'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXT, required: true),
@@ -162,7 +176,8 @@ class McpServerTrigger extends Node
 
     /**
      * A tool folds to what it does and how many arguments it takes, a
-     * resource to its address and what answers it, and a skill to its
+     * resource to its address and what answers it, a prompt to its
+     * description and how many arguments it takes, and a skill to its
      * description.
      */
     public function rowSummary(string $field, array $row): string
@@ -183,6 +198,14 @@ class McpServerTrigger extends Node
             $answeredBy = $resource['source'] === 'text' ? __('nodes.mcp_server.fixed_text') : __('nodes.mcp_server.the_workflow');
 
             return $resource['uri'] === '' ? $answeredBy : $resource['uri'].' · '.$answeredBy;
+        }
+
+        if ($field === 'prompts') {
+            $prompt = self::prompts(['prompts' => [$row]])[1];
+
+            return $prompt['description'] === ''
+                ? trans_choice('nodes.mcp_server.n_arguments', count($prompt['arguments']))
+                : $prompt['description'].' · '.trans_choice('nodes.mcp_server.n_arguments', count($prompt['arguments']));
         }
 
         return $field === 'skills' ? self::skills(['skills' => [$row]])[1]['description'] : '';
@@ -256,16 +279,17 @@ class McpServerTrigger extends Node
         $tools = self::tools($config);
         $resources = self::resources($config);
         $skills = self::skills($config);
+        $prompts = self::prompts($config);
 
         if (filled($config['server_name'] ?? null) && ! preg_match(self::SLUG_PATTERN, (string) $config['server_name'])) {
             $problems[] = __('nodes.mcp_server.server_name_must_be_a_slug');
         }
 
-        if ($tools === [] && $resources === [] && $skills === []) {
+        if ($tools === [] && $resources === [] && $prompts === [] && $skills === []) {
             $problems[] = __('nodes.mcp_server.needs_something_to_offer');
         }
 
-        foreach ([[$tools, 'name', self::MAX_TOOLS, 'tool'], [$resources, 'uri', self::MAX_RESOURCES, 'resource'], [$skills, 'name', self::MAX_SKILLS, 'skill']] as [$rows, $key, $max, $what]) {
+        foreach ([[$tools, 'name', self::MAX_TOOLS, 'tool'], [$resources, 'uri', self::MAX_RESOURCES, 'resource'], [$prompts, 'name', self::MAX_PROMPTS, 'prompt'], [$skills, 'name', self::MAX_SKILLS, 'skill']] as [$rows, $key, $max, $what]) {
             if (count($rows) > $max) {
                 $problems[] = __("nodes.mcp_server.too_many_{$what}s", ['max' => $max]);
             }
@@ -303,6 +327,16 @@ class McpServerTrigger extends Node
                 $problems[] = __('nodes.mcp_server.resource_needs_a_name_and_uri', ['resource' => $label]);
             } elseif ($resource['source'] === 'text' && (self::uriVariables($resource['uri']) !== [] || $resource['text'] === '')) {
                 $problems[] = __('nodes.mcp_server.fixed_resource_needs_text', ['resource' => $label]);
+            }
+        }
+
+        foreach ($prompts as $row => $prompt) {
+            $names = array_column($prompt['arguments'], 'name');
+
+            if (! preg_match(self::NAME_PATTERN, $prompt['name']) || $prompt['message'] === '') {
+                $problems[] = __('nodes.mcp_server.prompt_is_not_valid', ['n' => $row]);
+            } elseif (array_any($names, fn (string $name) => ! preg_match(self::ARGUMENT_PATTERN, $name)) || count($names) !== count(array_unique($names))) {
+                $problems[] = __('nodes.mcp_server.prompt_argument_names_are_not_valid', ['prompt' => $prompt['name']]);
             }
         }
 
@@ -406,6 +440,26 @@ class McpServerTrigger extends Node
             'mime_type' => trim((string) ($resource['mime_type'] ?? '')) ?: 'text/plain',
             'source' => ($resource['source'] ?? 'workflow') === 'text' ? 'text' : 'workflow',
             'text' => (string) ($resource['text'] ?? ''),
+        ]);
+    }
+
+    /**
+     * The trigger's prompts by row, from 1.
+     *
+     * @param  array<string, mixed>  $config
+     * @return array<int, array{name: string, description: string, arguments: list<array{name: string, description: string, required: bool}>, message: string}>
+     */
+    public static function prompts(array $config): array
+    {
+        return self::rows($config['prompts'] ?? [], fn (array $prompt) => [
+            'name' => trim((string) ($prompt['name'] ?? '')),
+            'description' => trim((string) ($prompt['description'] ?? '')),
+            'arguments' => array_values(self::rows($prompt['arguments'] ?? [], fn (array $argument) => [
+                'name' => trim((string) ($argument['name'] ?? '')),
+                'description' => trim((string) ($argument['description'] ?? '')),
+                'required' => (bool) ($argument['required'] ?? false),
+            ])),
+            'message' => trim((string) ($prompt['message'] ?? '')),
         ]);
     }
 
