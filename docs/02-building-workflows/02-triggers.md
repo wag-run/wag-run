@@ -187,9 +187,9 @@ Listing what the server offers never starts a run. Everything comes from the **p
 
 | Setting | Who gets in | Who started the run, in run history |
 |---|---|---|
-| **Members of this workspace, signed in** (the default) | Anyone in the workspace except guests. Their client opens wag.run so they can sign in and approve it, the first time. | The person who called |
+| **Members of this workspace** (the default) | Anyone in the workspace except guests. Their client opens wag.run so they can sign in and approve it, the first time. | The person who called |
 | **Anyone with the token** | Any client that sends the chosen [secret](../04-administration/01-workspaces.md#secrets) as a bearer token | Nobody |
-| **Anyone with the address** | Any client. The address is long and random, but anyone who learns it can use it. | Nobody |
+| **Anyone with the address (public)** | Any client. The address is long and random, but anyone who learns it can use it. | Nobody |
 
 A client that signs in gets access to workflows' MCP servers only. It can't manage workflows or runs through [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant) or the API. People see it under **Preferences → API tokens**, and can disconnect it there.
 
