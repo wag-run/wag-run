@@ -4,6 +4,7 @@ use App\Http\Middleware\EnsureSignInAllowedHere;
 use App\Http\Middleware\EnsureTwoFactorWhereRequired;
 use App\Http\Middleware\EnsureUserIsActive;
 use App\Http\Middleware\ResolveCurrentOrganization;
+use App\Services\McpServerSignIn;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -30,6 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
             ResolveCurrentOrganization::class,
             EnsureUserIsActive::class,
         ]);
+
+        // A client signing in to a workflow's MCP server that only members of one
+        // sign-in provider may call goes straight to that provider.
+        $middleware->redirectGuestsTo(function (Request $request): string {
+            $provider = app(McpServerSignIn::class)->providerFor($request);
+
+            return $provider ? route('oidc.redirect', $provider) : route('login');
+        });
 
         $middleware->validateCsrfTokens(except: ['hooks/*', 'integrations/events/*']);
     })

@@ -300,6 +300,7 @@ return [
         'kind_help' => 'tool for a tool call, resource for a read.',
         'label' => 'MCP server',
         'members_of_this_workspace' => 'Members of this workspace',
+        'members_who_sign_in_with' => 'Members who sign in with :provider',
         'name_help' => 'The name of the tool that was called or the resource that was read.',
         'message' => 'Message',
         'message_help' => 'What the client puts in front of the assistant. {argument} puts in what the person typed for that argument.',
@@ -349,7 +350,7 @@ return [
         'uri_help' => 'The address that was read, for a resource.',
         'what_it_does' => 'What it does',
         'who_can_connect' => 'Who can connect',
-        'who_can_connect_help' => 'Members sign in with their own account from their client; anyone in the workspace but a guest can, and their runs show who started them. With a token or the address alone, runs show nobody.',
+        'who_can_connect_help' => 'Members sign in with their own account from their client; anyone in the workspace but a guest can, and their runs show who started them. Steps that act as the caller need members who sign in with a provider that has delegated access. With a token or the address alone, runs show nobody.',
     ],
     'respond_to_mcp_call' => [
         'answer_with' => 'Answer with',

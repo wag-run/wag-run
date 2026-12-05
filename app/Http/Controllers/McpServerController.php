@@ -5,8 +5,10 @@ namespace App\Http\Controllers;
 use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Enums\WorkspaceRole;
 use App\Mcp\Servers\WorkflowMcpServer;
+use App\Models\OidcIdentity;
 use App\Models\User;
 use App\Models\WorkflowTrigger;
+use App\Services\McpServerSignIn;
 use App\Services\WorkflowApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,6 +27,9 @@ use Symfony\Component\HttpFoundation\Response;
  *   form for members, anyone in the workspace but a guest may call: the
  *   workflow's author chose to offer it. Their runs show them as
  *   the person who started them.
+ * - Members who sign in with one sign-in provider: as above, and only
+ *   members whose account signs in with that provider, so steps can act as
+ *   them through its delegated access ({@see McpServerSignIn}).
  * - A token: the caller sends one of the workspace's secrets as a bearer
  *   token. Nobody started the run.
  * - Anyone: the address is the secret. Nobody started the run.
@@ -35,6 +40,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class McpServerController extends Controller
 {
+    public function __construct(protected McpServerSignIn $signIn) {}
+
     public function __invoke(Request $request, string $key): Response
     {
         $trigger = WorkflowTrigger::query()
@@ -74,6 +81,18 @@ class McpServerController extends Controller
             // Checked against the workspace's own organization: a token request has no current one.
             if (! $caller->isActiveIn($workspace->organization_id) || $role === null || $role === WorkspaceRole::Guest) {
                 return $this->refused(403, __('mcp_servers.not_allowed_to_use_this_server'));
+            }
+
+            if (McpServerTrigger::signInProvider($config) !== null) {
+                $provider = $this->signIn->providerForServer($trigger);
+
+                if ($provider === null) {
+                    return $this->refused(403, __('mcp_servers.sign_in_provider_is_gone'));
+                }
+
+                if (! OidcIdentity::query()->where('oidc_provider_id', $provider->id)->where('user_id', $caller->id)->exists()) {
+                    return $this->refused(403, __('mcp_servers.only_for_members_who_sign_in_with', ['name' => $provider->name]));
+                }
             }
         }
 

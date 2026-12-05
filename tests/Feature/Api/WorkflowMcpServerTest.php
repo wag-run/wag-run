@@ -4,7 +4,10 @@ namespace Tests\Feature\Api;
 
 use App\Enums\ExecutionStatus;
 use App\Enums\WorkspaceRole;
+use App\Models\DelegatedAccess;
 use App\Models\Execution;
+use App\Models\OidcIdentity;
+use App\Models\OidcProvider;
 use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workflow;
@@ -16,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
+use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Passport;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -416,6 +420,54 @@ class WorkflowMcpServerTest extends TestCase
 
         $this->assertSame(['A workflow can have one MCP server trigger. Add its tools, resources, prompts, and skills to that one.'], $problems($two));
         $this->assertSame(['Node "reply" answers an MCP call, but this workflow has no MCP server trigger.'], $problems($orphan));
+    }
+
+    public function test_a_server_for_members_of_one_sign_in_provider_lets_in_only_members_who_sign_in_with_it(): void
+    {
+        $provider = OidcProvider::factory()->for($this->workspace->organization)->create(['name' => 'Contoso ID']);
+        DelegatedAccess::factory()->for($provider, 'provider')->create();
+        $url = $this->server(['access' => 'oidc:'.$provider->id]);
+
+        $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/callback'], confidential: false);
+        $this->get('/oauth/authorize?'.http_build_query([
+            'client_id' => $client->id,
+            'redirect_uri' => 'https://claude.ai/callback',
+            'response_type' => 'code',
+            'scope' => WorkflowApi::SCOPE_MCP_SERVERS,
+            'state' => 'xyz',
+            'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', str_repeat('v', 64), true)), '+/', '-_'), '='),
+            'code_challenge_method' => 'S256',
+            'resource' => $url,
+        ]))->assertRedirect(route('oidc.redirect', $provider));
+
+        $sam = $this->signInAs();
+        $this->rpc($url, 'tools/list')->assertForbidden()->assertJson(['message' => 'This server is for members who sign in with Contoso ID. Sign out, then sign in with Contoso ID.']);
+
+        OidcIdentity::query()->create(['oidc_provider_id' => $provider->id, 'user_id' => $sam->id, 'subject' => 'sam']);
+        $this->rpc($url, 'tools/list')->assertOk();
+
+        $provider->update(['enabled' => false]);
+        $this->rpc($url, 'tools/list')->assertForbidden();
+    }
+
+    public function test_steps_that_act_as_the_caller_need_a_server_whose_callers_are_people(): void
+    {
+        $provider = OidcProvider::factory()->for($this->workspace->organization)->create();
+        $entry = DelegatedAccess::factory()->for($provider, 'provider')->create(['name' => 'Orders API']);
+        $nodes = [
+            'refund' => ['core.http_request', ['method' => 'POST', 'url' => 'https://orders.example.com/refund', 'credential' => $entry->reference()]],
+        ];
+        $problems = fn (array $trigger) => rescue(function () use ($trigger, $nodes) {
+            $this->server($trigger, $nodes, ['server:tool_1->refund']);
+
+            return [];
+        }, fn (ValidationException $e) => $e->errors()['graph'], report: false);
+
+        $this->assertSame(
+            ['refund acts as the caller, but callers of "server" aren\'t people, so it would fail. Choose a sign-in under Who can connect, or give that step a workspace credential.'],
+            $problems(['access' => 'anyone']),
+        );
+        $this->assertSame([], $problems(['access' => 'oidc:'.$provider->id]));
     }
 
     public function test_a_trigger_with_clashing_or_badly_named_entries_cannot_be_published(): void

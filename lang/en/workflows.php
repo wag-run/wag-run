@@ -242,6 +242,7 @@ return [
         'missing_variable' => ':name (not declared)',
         'node_name_problem' => 'Node ":name": :problem',
         'node_name_responds_but_no_mcp_server' => 'Node ":name" answers an MCP call, but this workflow has no MCP server trigger.',
+        'steps_act_as_the_caller_but_callers_are_not_people' => ':steps acts as the caller, but callers of ":name" aren\'t people, so it would fail. Choose a sign-in under Who can connect, or give that step a workspace credential.|:steps act as the caller, but callers of ":name" aren\'t people, so they would fail. Choose a sign-in under Who can connect, or give those steps a workspace credential.',
         'only_one_mcp_server_trigger' => 'A workflow can have one MCP server trigger. Add its tools, resources, prompts, and skills to that one.',
         'node_name_responds_but_no_webhook_waits' => 'Node ":name" answers a webhook, but no Webhook trigger in this workflow is set to respond using a Respond to webhook node.',
         'notes_cannot_be_connected' => 'Sticky notes cannot be connected.',
