@@ -1,0 +1,1375 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "wag.run API",
+    "version": "1",
+    "description": "List workflows, start runs, and follow them from scripts and other apps. Every request acts as the person who created the token, and can only do what their role allows in each workspace.\n\nThe same actions are offered to AI assistants by the MCP server at `/mcp`. See the [API and MCP server guide](https://wag.run/docs/integrating-and-extending/api).",
+    "license": {
+      "name": "AGPL-3.0",
+      "identifier": "AGPL-3.0-only"
+    }
+  },
+  "servers": [
+    {
+      "url": "https://app.wag.run/api/v1",
+      "description": "wag.run cloud"
+    },
+    {
+      "url": "{baseUrl}/api/v1",
+      "description": "A self-hosted install",
+      "variables": {
+        "baseUrl": {
+          "default": "https://wag.example.com",
+          "description": "Your install's address, without a trailing slash."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "bearerAuth": []
+    }
+  ],
+  "tags": [
+    {
+      "name": "Workspaces",
+      "description": "The workspaces you belong to."
+    },
+    {
+      "name": "Workflows",
+      "description": "A workspace's workflows, with the inputs a run of each one takes."
+    },
+    {
+      "name": "Runs",
+      "description": "Start runs, follow them to the end, and cancel them."
+    }
+  ],
+  "paths": {
+    "/workspaces": {
+      "get": {
+        "tags": [
+          "Workspaces"
+        ],
+        "operationId": "listWorkspaces",
+        "summary": "List your workspaces",
+        "description": "The workspaces you belong to, by name.\n\nNeeds the `workflows:read` scope.",
+        "responses": {
+          "200": {
+            "description": "Your workspaces.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Workspace"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "slug": "finance-k3x9q2",
+                      "name": "Finance",
+                      "url": "https://app.wag.run/w/finance-k3x9q2"
+                    },
+                    {
+                      "slug": "people-ops-7mq2zt",
+                      "name": "People ops",
+                      "url": "https://app.wag.run/w/people-ops-7mq2zt"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/workflows": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "operationId": "listWorkflows",
+        "summary": "List a workspace's workflows",
+        "description": "Every workflow in the workspace, by name. Each one's definition is left out unless you ask for it with `include=definition`.\n\nNeeds the `workflows:read` scope.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's slug: the part of its address after `/w/`, such as `finance-k3x9q2`. Renaming a workspace gives it a new slug.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance-k3x9q2"
+          },
+          {
+            "name": "include",
+            "in": "query",
+            "required": false,
+            "description": "Set to `definition` to include each workflow's definition.",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "definition"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The workspace's workflows.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "$ref": "#/components/schemas/Workflow"
+                      }
+                    }
+                  }
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                      "name": "Expense claim review",
+                      "description": "Checks each claim against the travel policy and asks a manager about the ones over the limit.",
+                      "enabled": true,
+                      "published_version": 7,
+                      "draft_revision": 31,
+                      "inputs": [
+                        {
+                          "name": "employee",
+                          "label": "Employee",
+                          "type": "text",
+                          "required": true,
+                          "options": null
+                        },
+                        {
+                          "name": "category",
+                          "label": "Category",
+                          "type": "select",
+                          "required": true,
+                          "options": [
+                            "travel",
+                            "hotel",
+                            "meals",
+                            "other"
+                          ]
+                        },
+                        {
+                          "name": "amount",
+                          "label": "Amount",
+                          "type": "number",
+                          "required": true,
+                          "options": null
+                        }
+                      ],
+                      "url": "https://app.wag.run/w/finance-k3x9q2/workflows/9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/workflows/{workflow}": {
+      "get": {
+        "tags": [
+          "Workflows"
+        ],
+        "operationId": "getWorkflow",
+        "summary": "Show a workflow",
+        "description": "One workflow, the inputs a run of it takes, and its definition.\n\nNeeds the `workflows:read` scope.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's slug: the part of its address after `/w/`, such as `finance-k3x9q2`. Renaming a workspace gives it a new slug.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance-k3x9q2"
+          },
+          {
+            "name": "workflow",
+            "in": "path",
+            "required": true,
+            "description": "The workflow's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The workflow.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Workflow"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                    "name": "Expense claim review",
+                    "description": "Checks each claim against the travel policy and asks a manager about the ones over the limit.",
+                    "enabled": true,
+                    "published_version": 7,
+                    "draft_revision": 31,
+                    "inputs": [
+                      {
+                        "name": "employee",
+                        "label": "Employee",
+                        "type": "text",
+                        "required": true,
+                        "options": null
+                      },
+                      {
+                        "name": "category",
+                        "label": "Category",
+                        "type": "select",
+                        "required": true,
+                        "options": [
+                          "travel",
+                          "hotel",
+                          "meals",
+                          "other"
+                        ]
+                      },
+                      {
+                        "name": "amount",
+                        "label": "Amount",
+                        "type": "number",
+                        "required": true,
+                        "options": null
+                      }
+                    ],
+                    "url": "https://app.wag.run/w/finance-k3x9q2/workflows/9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                    "definition": {
+                      "name": "Expense claim review",
+                      "nodes": [],
+                      "connections": []
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/workflows/{workflow}/runs": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "startRun",
+        "summary": "Start a run",
+        "description": "Start a run of the workflow's published version. The run starts from the workflow's Manual trigger, with the values you send under `input`; a workflow without one starts at its first trigger with no input. The run shows **API** as its trigger, and you as the person who started it.\n\nThe request returns as soon as the run starts. To follow it, get the run until its `status` is `complete`, `failed`, `cancelled`, or `skipped`. A run that waits for an approval can stay `waiting` for a long time, and a run past the workflow's runs per minute starts as `queued`.\n\nNeeds the `runs:write` scope.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's slug: the part of its address after `/w/`, such as `finance-k3x9q2`. Renaming a workspace gives it a new slug.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance-k3x9q2"
+          },
+          {
+            "name": "workflow",
+            "in": "path",
+            "required": true,
+            "description": "The workflow's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17"
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/StartRunRequest"
+              },
+              "example": {
+                "input": {
+                  "employee": "Jo Reyes",
+                  "category": "hotel",
+                  "amount": 244.0
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "The run started.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Run"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408",
+                    "workflow": {
+                      "id": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                      "name": "Expense claim review"
+                    },
+                    "status": "running",
+                    "trigger_type": "api",
+                    "is_test": false,
+                    "input": {
+                      "employee": "Jo Reyes",
+                      "category": "hotel",
+                      "amount": 244.0,
+                      "receipt_url": "https://files.example.com/receipts/8841.pdf"
+                    },
+                    "output": null,
+                    "error": null,
+                    "started_at": "2026-12-04T09:12:31+00:00",
+                    "finished_at": null,
+                    "url": "https://app.wag.run/w/finance-k3x9q2/runs/9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408"
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/runs": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "listRuns",
+        "summary": "List runs",
+        "description": "The workspace's runs, newest first, a page at a time. A run in the list leaves out its steps and variables: show the run to get them.\n\nNeeds the `runs:read` scope.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's slug: the part of its address after `/w/`, such as `finance-k3x9q2`. Renaming a workspace gives it a new slug.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance-k3x9q2"
+          },
+          {
+            "name": "workflow",
+            "in": "query",
+            "required": false,
+            "description": "Only runs of this workflow id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "description": "Only runs with this status.",
+            "schema": {
+              "$ref": "#/components/schemas/RunStatus"
+            }
+          },
+          {
+            "name": "per_page",
+            "in": "query",
+            "required": false,
+            "description": "Runs per page.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100,
+              "default": 25
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "description": "The page, from 1.",
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of runs.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunPage"
+                },
+                "example": {
+                  "data": [
+                    {
+                      "id": "9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408",
+                      "workflow": {
+                        "id": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                        "name": "Expense claim review"
+                      },
+                      "status": "waiting",
+                      "trigger_type": "api",
+                      "is_test": false,
+                      "input": {
+                        "employee": "Jo Reyes",
+                        "category": "hotel",
+                        "amount": 244.0,
+                        "receipt_url": "https://files.example.com/receipts/8841.pdf"
+                      },
+                      "output": null,
+                      "error": null,
+                      "started_at": "2026-12-04T09:12:31+00:00",
+                      "finished_at": null,
+                      "url": "https://app.wag.run/w/finance-k3x9q2/runs/9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408"
+                    }
+                  ],
+                  "links": {
+                    "first": "https://app.wag.run/api/v1/workspaces/finance-k3x9q2/runs?page=1",
+                    "last": "https://app.wag.run/api/v1/workspaces/finance-k3x9q2/runs?page=4",
+                    "prev": null,
+                    "next": "https://app.wag.run/api/v1/workspaces/finance-k3x9q2/runs?page=2"
+                  },
+                  "meta": {
+                    "current_page": 1,
+                    "from": 1,
+                    "last_page": 4,
+                    "path": "https://app.wag.run/api/v1/workspaces/finance-k3x9q2/runs",
+                    "per_page": 25,
+                    "to": 25,
+                    "total": 87,
+                    "links": []
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "422": {
+            "$ref": "#/components/responses/ValidationFailed"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/runs/{run}": {
+      "get": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "getRun",
+        "summary": "Show a run",
+        "description": "One run with its input, output, and error, the current value of each workflow variable, and every step.\n\nNeeds the `runs:read` scope.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's slug: the part of its address after `/w/`, such as `finance-k3x9q2`. Renaming a workspace gives it a new slug.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance-k3x9q2"
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "description": "The run's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Run"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408",
+                    "workflow": {
+                      "id": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                      "name": "Expense claim review"
+                    },
+                    "status": "waiting",
+                    "trigger_type": "api",
+                    "is_test": false,
+                    "input": {
+                      "employee": "Jo Reyes",
+                      "category": "hotel",
+                      "amount": 244.0,
+                      "receipt_url": "https://files.example.com/receipts/8841.pdf"
+                    },
+                    "output": null,
+                    "error": null,
+                    "started_at": "2026-12-04T09:12:31+00:00",
+                    "finished_at": null,
+                    "url": "https://app.wag.run/w/finance-k3x9q2/runs/9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408",
+                    "variables": {
+                      "policy_limit": 180.0
+                    },
+                    "steps": [
+                      {
+                        "id": 51207,
+                        "node_id": "1",
+                        "node_type": "core.manual_trigger",
+                        "attempt": 1,
+                        "iteration": null,
+                        "status": "complete",
+                        "input": {},
+                        "output": {
+                          "employee": "Jo Reyes",
+                          "category": "hotel",
+                          "amount": 244.0
+                        },
+                        "error": null,
+                        "started_at": "2026-12-04T09:12:31+00:00",
+                        "finished_at": "2026-12-04T09:12:31+00:00"
+                      },
+                      {
+                        "id": 51208,
+                        "node_id": "2",
+                        "node_type": "core.llm",
+                        "attempt": 1,
+                        "iteration": null,
+                        "status": "complete",
+                        "input": {
+                          "prompt": "Check this claim against the travel policy."
+                        },
+                        "output": {
+                          "within_policy": false,
+                          "summary": "64.00 over the 180.00 nightly limit for Berlin."
+                        },
+                        "error": null,
+                        "started_at": "2026-12-04T09:12:31+00:00",
+                        "finished_at": "2026-12-04T09:12:34+00:00"
+                      },
+                      {
+                        "id": 51209,
+                        "node_id": "3",
+                        "node_type": "core.approval",
+                        "attempt": 1,
+                        "iteration": null,
+                        "status": "waiting",
+                        "input": {},
+                        "output": null,
+                        "error": null,
+                        "started_at": "2026-12-04T09:12:34+00:00",
+                        "finished_at": null
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    },
+    "/workspaces/{workspace}/runs/{run}/cancel": {
+      "post": {
+        "tags": [
+          "Runs"
+        ],
+        "operationId": "cancelRun",
+        "summary": "Cancel a run",
+        "description": "Cancel a run that's queued or still going. A run that has already finished is left as it is, and returned unchanged.\n\nNeeds the `runs:write` scope.",
+        "parameters": [
+          {
+            "name": "workspace",
+            "in": "path",
+            "required": true,
+            "description": "The workspace's slug: the part of its address after `/w/`, such as `finance-k3x9q2`. Renaming a workspace gives it a new slug.",
+            "schema": {
+              "type": "string"
+            },
+            "example": "finance-k3x9q2"
+          },
+          {
+            "name": "run",
+            "in": "path",
+            "required": true,
+            "description": "The run's id.",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "example": "9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The run, after cancelling it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/Run"
+                    }
+                  }
+                },
+                "example": {
+                  "data": {
+                    "id": "9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408",
+                    "workflow": {
+                      "id": "9d3f6a1c-2b7e-4c58-9a41-6f0e2d8b5c17",
+                      "name": "Expense claim review"
+                    },
+                    "status": "cancelled",
+                    "trigger_type": "api",
+                    "is_test": false,
+                    "input": {
+                      "employee": "Jo Reyes",
+                      "category": "hotel",
+                      "amount": 244.0,
+                      "receipt_url": "https://files.example.com/receipts/8841.pdf"
+                    },
+                    "output": null,
+                    "error": null,
+                    "started_at": "2026-12-04T09:12:31+00:00",
+                    "finished_at": "2026-12-04T09:20:02+00:00",
+                    "url": "https://app.wag.run/w/finance-k3x9q2/runs/9d40b2e8-71c4-4f0a-b3d6-2a95e1c7f408",
+                    "variables": {
+                      "policy_limit": 180.0
+                    },
+                    "steps": [
+                      {
+                        "id": 51207,
+                        "node_id": "1",
+                        "node_type": "core.manual_trigger",
+                        "attempt": 1,
+                        "iteration": null,
+                        "status": "complete",
+                        "input": {},
+                        "output": {
+                          "employee": "Jo Reyes",
+                          "category": "hotel",
+                          "amount": 244.0
+                        },
+                        "error": null,
+                        "started_at": "2026-12-04T09:12:31+00:00",
+                        "finished_at": "2026-12-04T09:12:31+00:00"
+                      },
+                      {
+                        "id": 51208,
+                        "node_id": "2",
+                        "node_type": "core.llm",
+                        "attempt": 1,
+                        "iteration": null,
+                        "status": "complete",
+                        "input": {
+                          "prompt": "Check this claim against the travel policy."
+                        },
+                        "output": {
+                          "within_policy": false,
+                          "summary": "64.00 over the 180.00 nightly limit for Berlin."
+                        },
+                        "error": null,
+                        "started_at": "2026-12-04T09:12:31+00:00",
+                        "finished_at": "2026-12-04T09:12:34+00:00"
+                      },
+                      {
+                        "id": 51209,
+                        "node_id": "3",
+                        "node_type": "core.approval",
+                        "attempt": 1,
+                        "iteration": null,
+                        "status": "waiting",
+                        "input": {},
+                        "output": null,
+                        "error": null,
+                        "started_at": "2026-12-04T09:12:34+00:00",
+                        "finished_at": null
+                      }
+                    ]
+                  }
+                }
+              }
+            }
+          },
+          "401": {
+            "$ref": "#/components/responses/Unauthenticated"
+          },
+          "403": {
+            "$ref": "#/components/responses/Forbidden"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "$ref": "#/components/responses/TooManyRequests"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "A personal access token. Create one under **Preferences › API tokens**, choose what it may do, and copy it right away: it's shown only once. Tokens expire after a year, and can be revoked at any time.\n\n| Scope | What it allows |\n|---|---|\n| `workflows:read` | List workspaces and workflows |\n| `workflows:write` | Create workflows and change their drafts, through the MCP server |\n| `runs:read` | List runs and see their steps |\n| `runs:write` | Start and cancel runs |\n\nEach person can send up to 120 requests a minute, counting all their tokens and the MCP server together."
+      }
+    },
+    "schemas": {
+      "Workspace": {
+        "type": "object",
+        "required": [
+          "slug",
+          "name",
+          "url"
+        ],
+        "properties": {
+          "slug": {
+            "type": "string",
+            "description": "Names the workspace in every other path.",
+            "example": "finance-k3x9q2"
+          },
+          "name": {
+            "type": "string",
+            "example": "Finance"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The workspace in the app."
+          }
+        }
+      },
+      "WorkflowInput": {
+        "type": "object",
+        "description": "A field of the workflow's Manual trigger: a value a run of it takes.",
+        "required": [
+          "name",
+          "label",
+          "type",
+          "required",
+          "options"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "description": "The key to send it under in `input`.",
+            "example": "amount"
+          },
+          "label": {
+            "type": "string",
+            "example": "Amount"
+          },
+          "type": {
+            "type": "string",
+            "description": "The kind of value, such as `text`, `number`, or `select`.",
+            "example": "number"
+          },
+          "required": {
+            "type": "boolean"
+          },
+          "options": {
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "string"
+            },
+            "description": "The choices of a `select` field; null for every other type."
+          }
+        }
+      },
+      "Workflow": {
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "description",
+          "enabled",
+          "published_version",
+          "draft_revision",
+          "inputs",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "description": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "enabled": {
+            "type": "boolean",
+            "description": "False when the workflow has been turned off in its settings. A workflow that's turned off can't be started."
+          },
+          "published_version": {
+            "type": [
+              "integer",
+              "null"
+            ],
+            "description": "The number of the published version that runs start on; null until the workflow is first published."
+          },
+          "draft_revision": {
+            "type": "integer",
+            "description": "Goes up by one each time the draft changes."
+          },
+          "inputs": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/WorkflowInput"
+            }
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The workflow in the editor."
+          },
+          "definition": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The draft: its nodes, connections, variables, and settings, in the format workflows export and import in. It never holds secret or credential values. Always present when showing one workflow; in a list, only with `include=definition`."
+          }
+        }
+      },
+      "RunStatus": {
+        "type": "string",
+        "enum": [
+          "queued",
+          "running",
+          "waiting",
+          "complete",
+          "failed",
+          "cancelled",
+          "skipped"
+        ],
+        "description": "`complete`, `failed`, `cancelled`, and `skipped` are final."
+      },
+      "Run": {
+        "type": "object",
+        "required": [
+          "id",
+          "workflow",
+          "status",
+          "trigger_type",
+          "is_test",
+          "input",
+          "output",
+          "error",
+          "started_at",
+          "finished_at",
+          "url"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "workflow": {
+            "type": "object",
+            "required": [
+              "id",
+              "name"
+            ],
+            "properties": {
+              "id": {
+                "type": "string",
+                "format": "uuid"
+              },
+              "name": {
+                "type": "string"
+              }
+            }
+          },
+          "status": {
+            "$ref": "#/components/schemas/RunStatus"
+          },
+          "trigger_type": {
+            "type": "string",
+            "description": "What started the run: `api` for a run started over this API, otherwise the trigger's type, such as `manual`, `webhook`, `form`, or `schedule`.",
+            "example": "api"
+          },
+          "is_test": {
+            "type": "boolean",
+            "description": "True for a test run of a draft."
+          },
+          "input": {
+            "description": "What the run started with."
+          },
+          "output": {
+            "description": "What the run ended with; null until it finishes."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Why the run failed, when it did."
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri",
+            "description": "The run in the app."
+          },
+          "variables": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "The current value of each workflow variable, by name. Only when showing one run."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RunStep"
+            },
+            "description": "Every step, in the order they started. Only when showing one run."
+          }
+        }
+      },
+      "RunStep": {
+        "type": "object",
+        "description": "One attempt at one node of a run.",
+        "required": [
+          "id",
+          "node_id",
+          "node_type",
+          "attempt",
+          "iteration",
+          "status",
+          "input",
+          "output",
+          "error",
+          "started_at",
+          "finished_at"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "node_id": {
+            "type": "string",
+            "description": "The node on the canvas."
+          },
+          "node_type": {
+            "type": "string"
+          },
+          "attempt": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Counts up when a step is retried."
+          },
+          "iteration": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "For a step inside a For loop, which iteration it ran in, such as `L12.0`: the first iteration of the loop whose step `id` is 12. A loop inside that one adds to it: `L12.0/L15.3`. Null outside every loop.",
+            "example": null
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pending",
+              "running",
+              "waiting",
+              "complete",
+              "failed",
+              "cancelled"
+            ]
+          },
+          "input": {
+            "description": "What the step was given."
+          },
+          "output": {
+            "description": "What the step produced. A loop's own step has only `count`, how many iterations ran: what each produced is in that iteration's steps."
+          },
+          "error": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "started_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "finished_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      },
+      "StartRunRequest": {
+        "type": "object",
+        "properties": {
+          "input": {
+            "type": "object",
+            "additionalProperties": true,
+            "description": "A value for each of the workflow's `inputs`, by name. Leave it out for a workflow that takes none."
+          }
+        }
+      },
+      "RunPage": {
+        "type": "object",
+        "required": [
+          "data",
+          "links",
+          "meta"
+        ],
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Run"
+            }
+          },
+          "links": {
+            "type": "object",
+            "properties": {
+              "first": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              },
+              "last": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              },
+              "prev": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              },
+              "next": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uri"
+              }
+            }
+          },
+          "meta": {
+            "type": "object",
+            "properties": {
+              "current_page": {
+                "type": "integer"
+              },
+              "from": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "last_page": {
+                "type": "integer"
+              },
+              "path": {
+                "type": "string",
+                "format": "uri"
+              },
+              "per_page": {
+                "type": "integer"
+              },
+              "to": {
+                "type": [
+                  "integer",
+                  "null"
+                ]
+              },
+              "total": {
+                "type": "integer"
+              },
+              "links": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "description": "What went wrong."
+          }
+        }
+      },
+      "ValidationError": {
+        "type": "object",
+        "required": [
+          "message",
+          "errors"
+        ],
+        "properties": {
+          "message": {
+            "type": "string"
+          },
+          "errors": {
+            "type": "object",
+            "description": "The messages for each field that failed, by field name.",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "responses": {
+      "Unauthenticated": {
+        "description": "The token is missing, expired, or revoked.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Unauthenticated."
+            }
+          }
+        }
+      },
+      "Forbidden": {
+        "description": "The token doesn't have the scope, your role in the workspace doesn't allow it, or your account is deactivated.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "This token doesn't have the runs:write scope."
+            }
+          }
+        }
+      },
+      "NotFound": {
+        "description": "The workspace, workflow, or run doesn't exist, or you can't see it.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            }
+          }
+        }
+      },
+      "ValidationFailed": {
+        "description": "The input doesn't match the workflow's inputs, the workflow is turned off or isn't published, or a filter is invalid. `errors` says which field.",
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "example": {
+              "message": "This workflow is disabled. Enable it in its settings to start runs.",
+              "errors": {
+                "workflow": [
+                  "This workflow is disabled. Enable it in its settings to start runs."
+                ]
+              }
+            }
+          }
+        }
+      },
+      "TooManyRequests": {
+        "description": "More than 120 requests in a minute. Wait for the number of seconds in the `Retry-After` header.",
+        "headers": {
+          "Retry-After": {
+            "description": "Seconds to wait before trying again.",
+            "schema": {
+              "type": "integer"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "$ref": "#/components/schemas/Error"
+            },
+            "example": {
+              "message": "Too Many Attempts."
+            }
+          }
+        }
+      }
+    }
+  }
+}
