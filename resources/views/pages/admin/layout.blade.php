@@ -12,7 +12,7 @@
         <flux:navbar scrollable class="-mb-px [scrollbar-width:none]" :aria-label="__('navigation.org_settings')" data-test="org-settings-tabs">
             <flux:navbar.item :href="route('admin.workspaces')" :current="$pageUrl === route('admin.workspaces')" wire:navigate>{{ __('common.workspaces') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.users')" :current="$pageUrl === route('admin.users')" wire:navigate>{{ __('common.users') }}</flux:navbar.item>
-            <flux:navbar.item :href="route('admin.sign-in-providers')" :current="$pageUrl === route('admin.sign-in-providers')" wire:navigate>{{ __('admin.sign_in_providers.title') }}</flux:navbar.item>
+            <flux:navbar.item :href="route('admin.sign-in-providers')" :current="str_starts_with($pageUrl, route('admin.sign-in-providers'))" wire:navigate>{{ __('admin.sign_in_providers.title') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.email')" :current="$pageUrl === route('admin.email')" wire:navigate>{{ __('admin.email.title') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.available-nodes')" :current="$pageUrl === route('admin.available-nodes')" wire:navigate>{{ __('admin.available_nodes.title') }}</flux:navbar.item>
             <flux:navbar.item :href="route('admin.masking')" :current="$pageUrl === route('admin.masking')" wire:navigate>{{ __('admin.masking.title') }}</flux:navbar.item>

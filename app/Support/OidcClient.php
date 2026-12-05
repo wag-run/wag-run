@@ -89,6 +89,7 @@ class OidcClient
             'code_challenge' => static::base64UrlEncode(hash('sha256', $verifier, true)),
             'code_challenge_method' => 'S256',
             'login_hint' => $loginHint,
+            ...$this->offlineParameters($provider),
         ], arg_separator: '&', encoding_type: PHP_QUERY_RFC3986);
 
         $endpoint = (string) $document['authorization_endpoint'];
@@ -111,6 +112,20 @@ class OidcClient
      * @throws RuntimeException when the exchange fails or the ID token is not valid
      */
     public function claims(OidcProvider $provider, string $code, string $redirectUri, string $verifier, string $nonce): array
+    {
+        return $this->signIn($provider, $code, $redirectUri, $verifier, $nonce)['claims'];
+    }
+
+    /**
+     * What claims() returns, plus the refresh token the provider issued
+     * with the sign-in, if it issued one: most do only when asked for
+     * offline access, which a provider with delegated access asks for.
+     *
+     * @return array{claims: array<string, mixed>, refresh_token: string|null}
+     *
+     * @throws RuntimeException when the exchange fails or the ID token is not valid
+     */
+    public function signIn(OidcProvider $provider, string $code, string $redirectUri, string $verifier, string $nonce): array
     {
         $document = $this->discover($provider);
 
@@ -139,7 +154,47 @@ class OidcClient
 
         $claims = $this->validatedIdToken($provider, $tokens['id_token'], $nonce);
 
-        return $this->completedFromUserInfo($claims, $document, $tokens);
+        return [
+            'claims' => $this->completedFromUserInfo($claims, $document, $tokens),
+            'refresh_token' => is_string($tokens['refresh_token'] ?? null) && $tokens['refresh_token'] !== '' ? $tokens['refresh_token'] : null,
+        ];
+    }
+
+    /**
+     * Ask the provider's token endpoint, as the provider's client, for
+     * tokens with a grant other than the sign-in's own, such as a refresh
+     * token or a token exchange.
+     *
+     * @param  array<string, string|null>  $parameters  the grant's parameters; empty ones are left out
+     * @return array<string, mixed> the token response, which has an access_token
+     *
+     * @throws OidcTokenRefused when the provider refuses
+     * @throws RuntimeException when the provider cannot be reached
+     */
+    public function tokens(OidcProvider $provider, array $parameters): array
+    {
+        $tokenEndpoint = (string) $this->discover($provider)['token_endpoint'];
+
+        try {
+            $response = $this->request($tokenEndpoint)->withoutRedirecting()->asForm()
+                ->withBasicAuth(rawurlencode($provider->client_id), rawurlencode($provider->client_secret))
+                ->post($tokenEndpoint, array_filter($parameters, fn (?string $value) => $value !== null && $value !== ''));
+        } catch (ConnectionException) {
+            throw new RuntimeException(__('oidc.could_not_reach_name', ['name' => $provider->name]));
+        } catch (RuntimeException) {
+            throw static::notOnTheInternet($tokenEndpoint);
+        }
+
+        $tokens = $response->json();
+
+        if (! $response->successful() || ! is_array($tokens) || ! is_string($tokens['access_token'] ?? null) || $tokens['access_token'] === '') {
+            $error = is_array($tokens) && is_string($tokens['error'] ?? null) ? $tokens['error'] : null;
+            $description = is_array($tokens) && is_string($tokens['error_description'] ?? null) ? $tokens['error_description'] : null;
+
+            throw new OidcTokenRefused($provider, $error, $description ?? $error ?? 'HTTP '.$response->status());
+        }
+
+        return $tokens;
     }
 
     /**
@@ -236,11 +291,40 @@ class OidcClient
         return new RuntimeException(__('oidc.host_is_not_on_the_internet', ['host' => (string) parse_url($url, PHP_URL_HOST)]));
     }
 
+    /**
+     * The scopes a sign-in asks for: the provider's own, plus, while it has
+     * delegated access, offline access (so it issues a refresh token) and the
+     * scopes of entries that must be asked for at sign-in, as Google's must.
+     */
     protected function scopes(OidcProvider $provider): string
     {
         $scopes = preg_split('/[\s,]+/', $provider->scopes, flags: PREG_SPLIT_NO_EMPTY) ?: [];
+        $delegated = $provider->delegatedAccesses()->get();
+
+        if ($delegated->isNotEmpty() && ! $provider->isGoogle()) {
+            $scopes[] = 'offline_access';
+        }
+
+        foreach ($delegated as $entry) {
+            if ($entry->method->asksAtSignIn()) {
+                array_push($scopes, ...$entry->scopeList());
+            }
+        }
 
         return implode(' ', array_unique(['openid', ...$scopes]));
+    }
+
+    /**
+     * Google asks for offline access with parameters instead of a scope, and
+     * issues a refresh token only when the person is asked to agree.
+     *
+     * @return array<string, string>
+     */
+    protected function offlineParameters(OidcProvider $provider): array
+    {
+        return $provider->isGoogle() && $provider->delegatesAccess()
+            ? ['access_type' => 'offline', 'prompt' => 'consent', 'include_granted_scopes' => 'true']
+            : [];
     }
 
     /**

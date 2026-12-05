@@ -30,6 +30,12 @@ return [
             'deleted' => 'Credential deleted',
             'revealed' => 'Credential revealed',
         ],
+        'delegated_access' => [
+            'created' => 'Delegated access added',
+            'updated' => 'Delegated access updated',
+            'deleted' => 'Delegated access deleted',
+            'used' => 'Run acted as this person through delegated access',
+        ],
         'data_store' => [
             'entry_created' => 'Data store entry created',
             'entry_updated' => 'Data store entry updated',

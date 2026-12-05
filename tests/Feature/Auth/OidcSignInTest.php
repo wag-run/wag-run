@@ -5,6 +5,7 @@ namespace Tests\Feature\Auth;
 use App\Enums\OrgRole;
 use App\Enums\WorkspaceRole;
 use App\Models\AuditLog;
+use App\Models\DelegatedAccess;
 use App\Models\Invitation;
 use App\Models\OidcDomain;
 use App\Models\OidcIdentity;
@@ -75,7 +76,7 @@ class OidcSignInTest extends TestCase
                 'token_endpoint' => self::ISSUER.'/token',
                 'userinfo_endpoint' => self::ISSUER.'/userinfo',
             ]),
-            self::ISSUER.'/token' => fn () => Http::response(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'token_type' => 'Bearer']),
+            self::ISSUER.'/token' => fn () => Http::response(['id_token' => $this->idToken($this->tokenClaims), 'access_token' => 'access-123', 'refresh_token' => 'refresh-123', 'token_type' => 'Bearer']),
             self::ISSUER.'/userinfo' => fn () => Http::response($this->userInfo),
         ]);
     }
@@ -145,6 +146,31 @@ class OidcSignInTest extends TestCase
         $this->assertSame($session['state'], $query['state']);
         $this->assertSame($session['nonce'], $query['nonce']);
         $this->assertSame(OidcClient::base64UrlEncode(hash('sha256', $session['verifier'], true)), $query['code_challenge']);
+    }
+
+    public function test_a_provider_with_delegated_access_asks_for_offline_access_and_keeps_the_refresh_token(): void
+    {
+        DelegatedAccess::factory()->for($this->provider, 'provider')->create();
+        $user = User::factory()->orgMember()->create();
+        $identity = OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+
+        parse_str((string) parse_url((string) $this->get(route('oidc.redirect', $this->provider))->headers->get('Location'), PHP_URL_QUERY), $query);
+        $this->assertSame('openid email profile offline_access', $query['scope']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertSame('refresh-123', $identity->fresh()->refresh_token);
+        $this->assertDatabaseMissing('oidc_identities', ['refresh_token' => 'refresh-123']);
+    }
+
+    public function test_a_provider_without_delegated_access_keeps_nothing_of_the_sign_in(): void
+    {
+        $user = User::factory()->orgMember()->create();
+        $identity = OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+
+        $this->signInWith()->assertRedirect(route('dashboard'));
+
+        $this->assertNull($identity->fresh()->refresh_token);
     }
 
     public function test_a_user_already_linked_to_the_subject_is_signed_in(): void
