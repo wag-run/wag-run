@@ -1,17 +1,4 @@
-# Welcome to wag.run
-
-wag.run is a workflow automation app for teams:
-
-- **Build visually.** Drag nodes onto a canvas and draw connections between them. Each node's outputs can be used by the nodes after it.
-- **Start workflows many ways.** Run one by hand, call it from another system with a webhook or the API, run it on a schedule, filling in a form, and more!
-- **Call other systems.** Make HTTP requests, send email, post to Slack, Teams, Discord, or Google Chat, send in-app notifications, call an LLM, and use MCP tools.
-- **Add logic.** Branch on a condition, switch on a value, loop over or filter a list, wait, merge parallel branches, or end a run early.
-- **Remember things.** Keep typed values in workflow variables for the length of a run, to total or collect as it goes, and in the workspace data store between runs, to share a setting, skip what you've already handled, pick up where the last run stopped, or count in a row.
-- **Bring people in.** When a workflow needs a person, such as an approval or a task. Approvals pause a run until enough approvers say yes. Tasks pause it until someone fills in a form.
-- **Change control.** Edits stay in a draft until you publish. Every publish is a numbered version, and you can test a draft, discard it, or roll back to an older version.
-- **See what happened.** Every run is recorded with each step's input, output, and error, shown on the same canvas you built it on.
-
-## Guides
+# Documentation
 
 ### Getting started
 
