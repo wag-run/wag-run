@@ -122,7 +122,7 @@ new class extends SignInProviderPage {
                     </div>
                     <div>
                         <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('admin.sign_in_providers.set_up_two_factor') }}</dt>
-                        <dd>{{ $this->peopleWithTwoFactor }}</dd>
+                        <dd>{{ trans_choice('admin.sign_in_providers.count_users', $this->peopleWithTwoFactor, ['count' => $this->peopleWithTwoFactor]) }}</dd>
                     </div>
                 </dl>
             @endif

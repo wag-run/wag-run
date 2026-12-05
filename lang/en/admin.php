@@ -215,6 +215,7 @@ return [
         'email_and_password' => 'Email and password',
         'password_sign_in' => 'Password sign-in',
         'set_up_two_factor' => 'Set up two-factor',
+        'count_users' => ':count user|:count users',
         'email_domains' => 'Email domains',
         'none' => 'None',
         'manage' => 'Manage',
