@@ -275,6 +275,10 @@ return [
     ],
     'mcp_server' => [
         'answered_by' => 'Answered by',
+        'add_argument' => 'Add argument',
+        'add_resource' => 'Add resource',
+        'add_skill' => 'Add skill',
+        'add_tool' => 'Add tool',
         'anyone_with_the_address' => 'Anyone with the address (public)',
         'anyone_with_the_token' => 'Anyone with the token',
         'argument_names_are_not_valid' => 'the arguments of the tool ":tool" each need a different name made of letters, numbers, and underscores, starting with a letter or an underscore.',
@@ -296,6 +300,7 @@ return [
         'label' => 'MCP server',
         'members_of_this_workspace' => 'Members of this workspace',
         'name_help' => 'The name of the tool that was called or the resource that was read.',
+        'n_arguments' => '{0} No arguments|{1} 1 argument|[2,*] :count arguments',
         'needs_something_to_offer' => 'it needs at least one tool, resource, or skill.',
         'nothing_by_that_name' => 'This run didn\'t name one of the trigger\'s tools or resources that the workflow answers (":name"). A run that starts here needs "kind" (tool or resource) and "name".',
         'only_reads_data' => 'Only reads data',

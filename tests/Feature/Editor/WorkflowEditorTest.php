@@ -392,6 +392,42 @@ class WorkflowEditorTest extends TestCase
         $this->assertSame(['resource_1->c', 'tool_1->b'], $connections);
     }
 
+    public function test_an_mcp_server_triggers_entries_fold_to_a_summary_until_opened_and_a_new_one_opens(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
+            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [
+                ['name' => 'get_order', 'description' => 'One order with its items.', 'effect' => 'read', 'arguments' => [['name' => 'order_id'], ['name' => 'limit']]],
+                ['name' => 'refund_order', 'description' => 'Request a refund.', 'effect' => 'destructive', 'arguments' => [['name' => 'order_id']]],
+            ], 'resources' => [['name' => 'Order', 'uri' => 'orders://{id}', 'source' => 'workflow']]]]],
+        ));
+        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'server');
+
+        $editor->assertSee(['get_order', 'Only reads data · 2 arguments', 'refund_order', 'Deletes or overwrites data · 1 argument', 'orders://{id} · The workflow', 'Add tool'])
+            ->assertDontSeeHtml('form.tools.0.description');
+
+        $editor->call('toggleRow', 'tools', 0)->assertSeeHtml('form.tools.0.description')->assertDontSeeHtml('form.tools.1.description');
+
+        $editor->call('addRow', 'tools')->assertSet('openRows', ['tools.0', 'tools.2']);
+
+        // Removing the first tool moves the others up, each staying open or folded.
+        $editor->call('removeRow', 'tools', 0)->assertSet('openRows', ['tools.1']);
+        $editor->call('toggleRow', 'tools', 1)->assertSet('openRows', []);
+
+        $editor->call('toggleRow', 'resources', 0)->call('selectNode', 'server')->assertSet('openRows', ['resources.0']);
+    }
+
+    public function test_a_viewer_can_open_a_folded_entry_to_read_it(): void
+    {
+        [$workspace, $workflow] = $this->setUpEditor($this->graph(
+            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
+        ));
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+
+        $this->editor($workspace, $workflow, $viewer)->call('selectNode', 'server')
+            ->call('toggleRow', 'tools', 0)
+            ->assertSeeHtml('form.tools.0.description');
+    }
+
     public function test_an_mcp_server_trigger_shows_its_address_and_how_to_connect_once_published(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(

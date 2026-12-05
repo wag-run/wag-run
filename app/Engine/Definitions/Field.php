@@ -4,6 +4,7 @@ namespace App\Engine\Definitions;
 
 use App\Credentials\CredentialTypeRegistry;
 use App\Credentials\OAuthCredentialType;
+use App\Engine\Node;
 
 /**
  * An input a node expects: one configurable field in the editor.
@@ -92,6 +93,10 @@ final readonly class Field
      * @param  array<int|string, array<string, string|list<string>>>  $optionsWhen  for select fields, option value =>
      *                                                                              the sibling values it is offered for;
      *                                                                              an option not listed is always offered
+     * @param  bool  $foldRows  for list fields: the editor shows each row as a one-line summary
+     *                          ({@see Node::rowSummary()}) until it is opened
+     * @param  string|null  $addLabel  for list fields: what the button that adds a row says, such as
+     *                                 "Add tool"; "Add" when null
      */
     public function __construct(
         public string $name,
@@ -107,6 +112,8 @@ final readonly class Field
         public array $visibleWhen = [],
         public array $jsonWhen = [],
         public array $optionsWhen = [],
+        public bool $foldRows = false,
+        public ?string $addLabel = null,
     ) {}
 
     /**
@@ -217,6 +224,8 @@ final readonly class Field
             'visible_when' => $this->visibleWhen,
             'json_when' => $this->jsonWhen,
             'options_when' => $this->optionsWhen,
+            'fold_rows' => $this->foldRows,
+            'add_label' => $this->addLabel,
         ];
     }
 }

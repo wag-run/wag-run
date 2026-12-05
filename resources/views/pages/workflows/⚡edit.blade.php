@@ -127,6 +127,14 @@ new class extends Component {
     public array $form = [];
 
     /**
+     * The rows of the selected node's folding lists that are open, as
+     * "field.index". The rest show as one-line summaries.
+     *
+     * @var list<string>
+     */
+    public array $openRows = [];
+
+    /**
      * @var array{max_retries: int|string, backoff_seconds: int|string}
      */
     public array $retry = ['max_retries' => 0, 'backoff_seconds' => 30];
@@ -1039,6 +1047,7 @@ new class extends Component {
         $this->errorPath = $node->errorPath;
         $this->waitForAll = $node->waitForAll;
         $this->form = $this->definition ? ConfigForm::toForm($this->definition, $node->config) : [];
+        $this->openRows = $focusMoved ? [] : $this->openRows;
         $this->editingNodeId = false;
         $this->newNodeId = $nodeId;
         $this->newMaskPath = ['always' => '', 'never' => ''];
@@ -1618,7 +1627,24 @@ new class extends Component {
             }])->all();
         data_set($this->form, $field, $rows);
 
+        // A new row opens, so it can be filled in.
+        if ($definition->foldRows) {
+            $this->openRows[] = $field.'.'.array_key_last($rows);
+        }
+
         $this->saveSelected();
+    }
+
+    /**
+     * Open or fold one row of a folding list.
+     */
+    public function toggleRow(string $field, int $index): void
+    {
+        $key = $field.'.'.$index;
+
+        $this->openRows = in_array($key, $this->openRows, true)
+            ? array_values(array_diff($this->openRows, [$key]))
+            : [...$this->openRows, $key];
     }
 
     public function removeRow(string $field, int $index): void
@@ -1637,6 +1663,17 @@ new class extends Component {
         $rows = (array) data_get($this->form, $field, []);
         unset($rows[$index]);
         data_set($this->form, $field, array_values($rows));
+
+        // The rows after it move up one, and stay open or folded as they were.
+        $this->openRows = array_values(array_filter(array_map(function (string $key) use ($field, $index) {
+            $row = str_starts_with($key, $field.'.') ? substr($key, strlen($field) + 1) : null;
+
+            return match (true) {
+                $row === null || ! ctype_digit($row) || (int) $row < $index => $key,
+                (int) $row === $index => null,
+                default => $field.'.'.((int) $row - 1),
+            };
+        }, $this->openRows)));
 
         $this->saveSelected();
     }
@@ -2501,7 +2538,7 @@ new class extends Component {
                                     @foreach ($definition->inputs() as $field)
                                         @continue(! $field->isVisible($formValues, $definition->inputs()))
                                         <div wire:key="field-{{ $selected }}-{{ $field->name }}">
-                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools])
+                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools, 'definition' => $definition, 'openRows' => $this->openRows])
                                         </div>
                                     @endforeach
                                 </fieldset>

@@ -175,6 +175,8 @@ A workflow can have one MCP server trigger. It can have other triggers next to i
 | **Resources** | Something a client can read by its **Address (URI)**, such as `orders://{id}`. **Answered by** is **The workflow** or **Fixed text**. | Only when the workflow answers it |
 | **Skills** | Instructions an assistant loads when a task calls for them, such as how to handle a refund: a **Name**, a **Description**, and the **Instructions**. | No |
 
+In the settings panel, each entry folds to one line with a short summary, such as "Only reads data · 2 arguments". Select it to open it.
+
 Tools, resources, and skills each need a name of their own, and resources an address of their own. Argument names use letters, numbers, and underscores, so that placeholders can read them.
 
 Each tool, and each resource the workflow answers, gets its own output on the trigger. A call starts a run down that output, so connect each one to the steps that do its work.

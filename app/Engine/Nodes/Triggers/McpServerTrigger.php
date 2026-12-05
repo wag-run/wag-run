@@ -91,7 +91,7 @@ class McpServerTrigger extends Node
                 self::ANYONE => __('nodes.mcp_server.anyone_with_the_address'),
             ], description: __('nodes.mcp_server.who_can_connect_help')),
             new Field('secret', __('nodes.mcp_server.token'), Field::SECRET, required: true, description: __('nodes.mcp_server.token_help'), visibleWhen: ['access' => self::TOKEN]),
-            new Field('tools', __('nodes.mcp_server.tools'), Field::LIST, description: __('nodes.mcp_server.tools_help'), fields: [
+            new Field('tools', __('nodes.mcp_server.tools'), Field::LIST, description: __('nodes.mcp_server.tools_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_tool'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXTAREA, description: __('nodes.mcp_server.tool_description_help')),
                 new Field('effect', __('nodes.mcp_server.what_it_does'), Field::SELECT, default: 'read', options: [
@@ -99,14 +99,14 @@ class McpServerTrigger extends Node
                     'write' => __('nodes.mcp_server.changes_data'),
                     'destructive' => __('nodes.mcp_server.deletes_or_overwrites_data'),
                 ]),
-                new Field('arguments', __('nodes.mcp_server.arguments'), Field::LIST, fields: [
+                new Field('arguments', __('nodes.mcp_server.arguments'), Field::LIST, addLabel: __('nodes.mcp_server.add_argument'), fields: [
                     new Field('name', __('common.name'), Field::TEXT, required: true),
                     new Field('type', __('common.type'), Field::SELECT, default: 'string', options: self::argumentTypes()),
                     new Field('description', __('common.description'), Field::TEXT),
                     new Field('required', __('common.required'), Field::BOOLEAN, default: false),
                 ]),
             ]),
-            new Field('resources', __('nodes.mcp_server.resources'), Field::LIST, description: __('nodes.mcp_server.resources_help'), fields: [
+            new Field('resources', __('nodes.mcp_server.resources'), Field::LIST, description: __('nodes.mcp_server.resources_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_resource'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('uri', __('nodes.mcp_server.uri'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXT),
@@ -117,7 +117,7 @@ class McpServerTrigger extends Node
                 ]),
                 new Field('text', __('nodes.mcp_server.text'), Field::TEXTAREA, visibleWhen: ['source' => 'text']),
             ]),
-            new Field('skills', __('nodes.mcp_server.skills'), Field::LIST, description: __('nodes.mcp_server.skills_help'), fields: [
+            new Field('skills', __('nodes.mcp_server.skills'), Field::LIST, description: __('nodes.mcp_server.skills_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_skill'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXT, required: true),
                 new Field('instructions', __('common.instructions'), Field::TEXTAREA, required: true),
@@ -158,6 +158,34 @@ class McpServerTrigger extends Node
                 new Output('email', __('common.email'), 'string'),
             ]),
         ];
+    }
+
+    /**
+     * A tool folds to what it does and how many arguments it takes, a
+     * resource to its address and what answers it, and a skill to its
+     * description.
+     */
+    public function rowSummary(string $field, array $row): string
+    {
+        if ($field === 'tools') {
+            $tool = self::tools(['tools' => [$row]])[1];
+            $effect = match ($tool['effect']) {
+                'write' => __('nodes.mcp_server.changes_data'),
+                'destructive' => __('nodes.mcp_server.deletes_or_overwrites_data'),
+                default => __('nodes.mcp_server.only_reads_data'),
+            };
+
+            return $effect.' · '.trans_choice('nodes.mcp_server.n_arguments', count($tool['arguments']));
+        }
+
+        if ($field === 'resources') {
+            $resource = self::resources(['resources' => [$row]])[1];
+            $answeredBy = $resource['source'] === 'text' ? __('nodes.mcp_server.fixed_text') : __('nodes.mcp_server.the_workflow');
+
+            return $resource['uri'] === '' ? $answeredBy : $resource['uri'].' · '.$answeredBy;
+        }
+
+        return $field === 'skills' ? self::skills(['skills' => [$row]])[1]['description'] : '';
     }
 
     /**
