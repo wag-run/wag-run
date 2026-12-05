@@ -211,6 +211,7 @@ return [
         'sign_in_provider_saved' => 'Sign-in provider saved.',
         'trust_email_addresses_from_this' => 'Trust email addresses from this provider',
         'title' => 'Sign-in options',
+        'built_in_auth' => 'Built-in auth',
         'email_and_password' => 'Email and password',
         'password_sign_in' => 'Password sign-in',
         'set_up_two_factor' => 'Set up two-factor',

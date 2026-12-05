@@ -96,7 +96,7 @@ new class extends SignInProviderPage {
 }; ?>
 
 <section class="w-full">
-    <x-pages::admin.layout :heading="__('admin.sign_in_providers.title')" :subheading="__('admin.sign_in_providers.how_people_sign_in')">
+    <x-pages::admin.layout :heading="__('admin.sign_in_providers.built_in_auth')" :subheading="__('admin.sign_in_providers.how_people_sign_in')">
         @php($organization = \App\Models\Organization::current())
         <section class="rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="password-card">
             <div class="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 pb-4">
@@ -111,7 +111,7 @@ new class extends SignInProviderPage {
                     </div>
                     <flux:text class="mt-2 max-w-3xl">{{ __('admin.sign_in_providers.people_sign_in_with_their') }}</flux:text>
                 </div>
-                <flux:button size="sm" icon="pencil-square" class="-my-1.5" wire:click="editPasswordSettings" data-test="edit-password-settings">{{ __('common.edit') }}</flux:button>
+                <flux:button size="sm" class="-my-1.5" wire:click="editPasswordSettings" data-test="edit-password-settings">{{ __('admin.sign_in_providers.manage') }}</flux:button>
             </div>
 
             @if ($organization->password_sign_in)
@@ -130,7 +130,7 @@ new class extends SignInProviderPage {
 
         <div class="mt-10 mb-4 flex flex-wrap items-end justify-between gap-4">
             <div>
-                <flux:heading>{{ __('common.sign_in_providers') }}</flux:heading>
+                <flux:heading size="lg" level="2">{{ __('common.sign_in_providers') }}</flux:heading>
                 <flux:text class="mt-1">{{ __('admin.sign_in_providers.let_people_sign_in_with') }}</flux:text>
             </div>
             <flux:button icon="plus" wire:click="create" data-test="add-provider">{{ __('admin.sign_in_providers.add_provider') }}</flux:button>
