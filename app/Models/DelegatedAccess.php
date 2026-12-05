@@ -113,9 +113,17 @@ class DelegatedAccess extends Model
     }
 
     /**
-     * Whether the URL is under one of the addresses: the same scheme, host,
-     * and port, and a path at or below the address's. An empty list allows
-     * nothing.
+     * Whether the URL is under one of the addresses. An address names a
+     * scheme, a host, and optionally a port and a path:
+     *
+     * - The scheme and port must match (a missing port is the scheme's own).
+     * - The host must match, or, for "*.example.com", be any subdomain of
+     *   example.com (never example.com itself).
+     * - The URL's path must be the address's path or below it. A path
+     *   ending in "/*" means the same, so "https://example.com/*" allows
+     *   the whole host, as "https://example.com" does.
+     *
+     * An empty list allows nothing.
      *
      * @param  list<string>  $addresses
      */
@@ -130,11 +138,11 @@ class DelegatedAccess extends Model
         foreach ($addresses as $address) {
             $allowed = self::urlParts($address);
 
-            if ($allowed === null || $allowed['origin'] !== $target['origin']) {
+            if ($allowed === null || $allowed['scheme'] !== $target['scheme'] || $allowed['port'] !== $target['port'] || ! self::hostMatches($allowed['host'], $target['host'])) {
                 continue;
             }
 
-            $prefix = rtrim($allowed['path'], '/');
+            $prefix = rtrim((string) preg_replace('#/\*$#', '', $allowed['path']), '/');
 
             if ($prefix === '' || $target['path'] === $prefix || str_starts_with($target['path'], $prefix.'/')) {
                 return true;
@@ -145,21 +153,74 @@ class DelegatedAccess extends Model
     }
 
     /**
-     * @return array{origin: string, path: string}|null
+     * Whether any of the addresses allows the host, whatever the scheme,
+     * port, and path: a check on a request made only by host.
+     *
+     * @param  list<string>  $addresses
+     */
+    public static function hostAllowed(array $addresses, string $host): bool
+    {
+        return array_any($addresses, fn (string $address) => ($parts = self::urlParts($address)) !== null && self::hostMatches($parts['host'], strtolower($host)));
+    }
+
+    /**
+     * Why an address can't be used, for the admin form, or null when it can.
+     * A "*" may only stand for a subdomain ("*.example.com") or a path
+     * ("https://example.com/*").
+     */
+    public static function addressProblem(string $address): ?string
+    {
+        $parts = self::urlParts($address);
+
+        if ($parts === null) {
+            return __('delegated_access.admin.address_not_a_url', ['address' => $address]);
+        }
+
+        $host = $parts['host'];
+        $hostWildcard = str_starts_with($host, '*.');
+        $rest = $hostWildcard ? substr($host, 2) : $host;
+        $path = (string) preg_replace('#/\*$#', '', $parts['path']);
+
+        if (str_contains($rest, '*') || str_contains($path, '*') || str_contains($address, '?') || str_contains($address, '#')) {
+            return __('delegated_access.admin.address_wildcard', ['address' => $address]);
+        }
+
+        if ($hostWildcard && substr_count($rest, '.') < 1) {
+            return __('delegated_access.admin.address_wildcard_too_wide', ['address' => $address]);
+        }
+
+        return null;
+    }
+
+    protected static function hostMatches(string $allowed, string $host): bool
+    {
+        if (str_starts_with($allowed, '*.')) {
+            return str_ends_with($host, substr($allowed, 1)) && strlen($host) > strlen($allowed) - 1;
+        }
+
+        return $allowed === $host;
+    }
+
+    /**
+     * @return array{scheme: string, host: string, port: int, path: string}|null
      */
     protected static function urlParts(string $url): ?array
     {
-        $parts = parse_url(trim($url));
+        // parse_url won't read a "*" in a host, so it stands in as a letter while parsing.
+        $parts = parse_url(str_replace('://*.', '://wildcard-label.', trim($url)));
         $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = strtolower((string) ($parts['host'] ?? ''));
+        $host = str_replace('wildcard-label.', '*.', strtolower((string) ($parts['host'] ?? '')));
 
-        if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
+        if (! in_array($scheme, ['http', 'https'], true) || $host === '' || isset($parts['user']) || isset($parts['pass'])) {
             return null;
         }
 
-        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
-
-        return ['origin' => "{$scheme}://{$host}:{$port}", 'path' => (string) ($parts['path'] ?? '')];
+        return [
+            'scheme' => $scheme,
+            'host' => $host,
+            'port' => (int) ($parts['port'] ?? ($scheme === 'https' ? 443 : 80)),
+            'path' => (string) ($parts['path'] ?? ''),
+        ];
     }
 
     public function availableIn(Workspace $workspace): bool

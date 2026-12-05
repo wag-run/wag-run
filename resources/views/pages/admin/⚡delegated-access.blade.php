@@ -237,8 +237,8 @@ new class extends Component {
             'resource' => ['nullable', 'url', 'max:255'],
             'addresses' => ['required', 'string', 'max:2000', function (string $attribute, mixed $value, Closure $fail) {
                 foreach (preg_split('/\s+/', trim((string) $value), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $address) {
-                    if (! in_array(strtolower((string) parse_url($address, PHP_URL_SCHEME)), ['http', 'https'], true) || blank(parse_url($address, PHP_URL_HOST))) {
-                        $fail(__('delegated_access.admin.address_not_a_url', ['address' => $address]));
+                    if (($problem = DelegatedAccess::addressProblem($address)) !== null) {
+                        $fail($problem);
                     }
                 }
             }],

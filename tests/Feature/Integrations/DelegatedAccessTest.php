@@ -195,6 +195,31 @@ class DelegatedAccessTest extends TestCase
         $this->assertFalse($entry->allowsUrl('https://orders.example.com.attacker.test/v1'));
     }
 
+    public function test_addresses_can_allow_any_subdomain_or_any_path_with_a_star(): void
+    {
+        $subdomains = $this->entry(['name' => 'Homelab', 'addresses' => 'https://*.example.com']);
+        $this->assertTrue($subdomains->allowsUrl('https://grafana.example.com/api/user'));
+        $this->assertTrue($subdomains->allowsUrl('https://a.b.example.com'));
+        $this->assertFalse($subdomains->allowsUrl('https://example.com/api'), 'The bare domain is not a subdomain.');
+        $this->assertFalse($subdomains->allowsUrl('https://evil-example.com'));
+        $this->assertFalse($subdomains->allowsUrl('https://grafana.example.com.attacker.test'));
+        $this->assertFalse($subdomains->allowsUrl('http://grafana.example.com'));
+
+        $paths = $this->entry(['name' => 'API', 'addresses' => "https://example.com/*\nhttps://orders.example.com/v2/*"]);
+        $this->assertTrue($paths->allowsUrl('https://example.com/anything/at/all'));
+        $this->assertTrue($paths->allowsUrl('https://orders.example.com/v2/refund'));
+        $this->assertFalse($paths->allowsUrl('https://orders.example.com/v2-beta/refund'));
+        $this->assertFalse($paths->allowsUrl('https://sub.example.com/'));
+
+        $workflow = $this->publishedWorkflow($this->graph([
+            'start' => 'core.manual_trigger',
+            'refund' => ['core.http_request', ['method' => 'POST', 'url' => 'https://orders.example.com/refund', 'credential' => $subdomains->reference()]],
+        ], ['start->refund']), $this->workspace);
+
+        $this->assertSame(StepStatus::Complete, $this->stepFor($this->runAs($workflow, $this->dana), 'refund')->status);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://orders.example.com/refund' && $request->header('Authorization') === ['Bearer issued-1']);
+    }
+
     public function test_a_run_nobody_started_fails_the_step_without_asking_the_provider(): void
     {
         $execution = $this->runAs($this->refundWorkflow($this->entry()), null);

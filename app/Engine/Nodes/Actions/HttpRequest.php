@@ -220,7 +220,7 @@ class HttpRequest extends Node
                 throw new RuntimeException(__('nodes.http_request.credential_cannot_be_used_for_http', ['name' => $credential->description]));
             }
 
-            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE && ! array_any((array) ($credential->config['addresses'] ?? []), fn (string $address) => strtolower((string) parse_url($address, PHP_URL_HOST)) === $host)) {
+            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE && ! DelegatedAccess::hostAllowed(array_values(array_filter((array) ($credential->config['addresses'] ?? []), 'is_string')), $host)) {
                 throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $host]));
             }
 

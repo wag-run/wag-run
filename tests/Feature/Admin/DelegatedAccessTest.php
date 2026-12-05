@@ -94,7 +94,17 @@ class DelegatedAccessTest extends TestCase
             ->call('save')
             ->assertHasErrors('addresses');
 
-        $this->assertSame(0, DelegatedAccess::count());
+        foreach (['https://*.com', 'https://api*.example.com', 'https://example.com/*/orders', 'https://*'] as $address) {
+            Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
+                ->call('create')->set('name', 'Orders API')->set('scopes', 'x')->set('addresses', $address)
+                ->call('save')->assertHasErrors('addresses');
+        }
+
+        Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
+            ->call('create')->set('name', 'Orders API')->set('scopes', 'x')->set('addresses', "https://*.example.com\nhttp://example.com/api/*")
+            ->call('save')->assertHasNoErrors();
+        $this->assertSame(['https://*.example.com', 'http://example.com/api/*'], DelegatedAccess::sole()->addressList());
+
     }
 
     public function test_try_it_as_me_gets_a_token_for_the_form_as_it_stands_without_keeping_anything(): void

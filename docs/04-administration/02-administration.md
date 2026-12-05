@@ -238,7 +238,7 @@ Each sign-in provider has its own list, and workflow editors can only choose fro
    | **Description** | Optional. What runs can do with it. |
    | **How to get a token for the caller** | See the methods below |
    | **Scopes** | The service's scopes, separated by spaces |
-   | **Sends tokens only to** | The service's addresses, one per line, such as `https://graph.microsoft.com`. A step can send the caller's token only to a URL under one of them, with the same scheme, host, and port, so a workflow editor can't send someone else's token to a server of their own. |
+   | **Sends tokens only to** | The service's addresses, one per line, such as `https://graph.microsoft.com`. A step can send the caller's token only to a URL under one of them, with the same scheme, host, and port, so a workflow editor can't send someone else's token to a server of their own. Use `https://*.example.com` for any subdomain of `example.com` (not `example.com` itself), or end a path with `/*`, as in `https://example.com/api/*`, for anything under it. `*` works nowhere else. |
    | **Audience** and **Resource** | For a token exchange: who the token is for, and the service's address if the provider asks for one |
    | **Workspaces that can use it** | All workspaces, or only the ones you pick |
 

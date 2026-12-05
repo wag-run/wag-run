@@ -4,7 +4,9 @@ return [
     'admin' => [
         'add' => 'Add delegated access',
         'addresses' => 'Sends tokens only to',
-        'addresses_help' => 'The service\'s addresses, one per line, such as https://graph.microsoft.com. A step can send the caller\'s token only to a URL under one of them, so a workflow can\'t send it anywhere else.',
+        'addresses_help' => 'The service\'s addresses, one per line, such as https://graph.microsoft.com. A step can send the caller\'s token only to a URL under one of them, so a workflow can\'t send it anywhere else. Use https://*.example.com for any subdomain, or https://example.com/api/* for any path under /api.',
+        'address_wildcard' => ':address uses * somewhere it can\'t go. Use it only for subdomains, as in https://*.example.com, or for a path, as in https://example.com/*.',
+        'address_wildcard_too_wide' => ':address would cover every site under a top-level domain. Name a domain, as in https://*.example.com.',
         'address_not_a_url' => ':address isn\'t an http or https address.',
         'all_workspaces' => 'All workspaces',
         'audience' => 'Audience',
