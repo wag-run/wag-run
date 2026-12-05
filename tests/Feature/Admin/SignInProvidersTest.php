@@ -177,14 +177,16 @@ class SignInProvidersTest extends TestCase
             ->assertSeeInOrder(['Acme ID', '2 services', '1 of 2 ready', 'Other ID', 'None']);
     }
 
-    public function test_a_providers_switch_turns_it_off_and_the_old_delegated_access_address_opens_its_section(): void
+    public function test_a_providers_switch_asks_first_then_turns_it_off_and_the_old_delegated_access_address_opens_its_section(): void
     {
         $admin = User::factory()->orgAdmin()->create();
         $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
 
         Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertSee('Turn off Acme ID?')
             ->set('enabled', false)
-            ->assertHasNoErrors();
+            ->assertHasNoErrors()
+            ->assertSee('Turn on Acme ID?');
 
         $this->assertFalse($provider->refresh()->enabled);
         $this->assertSame(['enabled'], AuditLog::query()->where('action', 'oidc_provider.updated')->sole()->metadata['changed']);

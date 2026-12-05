@@ -103,7 +103,23 @@ new class extends SignInProviderPage {
 
         <x-slot:actions>
             <flux:button size="sm" variant="ghost" icon="signal" wire:click="test('{{ $this->provider->id }}')" :tooltip="__('admin.sign_in_providers.check_discovery')" :aria-label="__('admin.sign_in_providers.check_discovery_help', ['name' => $this->provider->name])" data-test="check-discovery" />
-            <flux:switch wire:model.live="enabled" :aria-label="__('admin.sign_in_providers.name_sign_in', ['name' => $this->provider->name])" data-test="provider-enabled" />
+            @php
+                $turnOn = \Illuminate\Support\Js::from([
+                    'title' => __('admin.sign_in_providers.turn_on_name', ['name' => $this->provider->name]),
+                    'message' => __('admin.sign_in_providers.turn_on_name_message', ['name' => $this->provider->name]),
+                    'confirm' => __('admin.sign_in_providers.turn_on'),
+                ]);
+                $turnOff = \Illuminate\Support\Js::from([
+                    'title' => __('admin.sign_in_providers.turn_off_name', ['name' => $this->provider->name]),
+                    'message' => __('admin.sign_in_providers.turn_off_name_message', ['name' => $this->provider->name]),
+                    'confirm' => __('admin.sign_in_providers.turn_off'),
+                    'danger' => true,
+                ]);
+            @endphp
+            {{-- The switch asks first; it sends nothing until the dialog is confirmed, and flips back if it is cancelled. --}}
+            <flux:switch wire:model="enabled"
+                x-on:change="const on = $event.target.checked; $confirm(on ? {{ $turnOn }} : {{ $turnOff }}).then((ok) => ok ? $wire.$set('enabled', on) : ($wire.enabled = ! on))"
+                :aria-label="__('admin.sign_in_providers.name_sign_in', ['name' => $this->provider->name])" data-test="provider-enabled" />
         </x-slot:actions>
 
         <div class="space-y-4">
