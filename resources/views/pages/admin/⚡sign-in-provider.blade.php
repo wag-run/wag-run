@@ -155,15 +155,15 @@ new class extends SignInProviderPage {
             </section>
 
             <section id="email-domains" class="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="provider-domains">
-                <flux:heading class="mb-2">{{ __('admin.sign_in_providers.email_domains') }}</flux:heading>
+                <div class="mb-2 flex flex-wrap items-center justify-between gap-4">
+                    <flux:heading>{{ __('admin.sign_in_providers.email_domains') }}</flux:heading>
+                    @if ($this->domainsProvider && ! $addingDomain)
+                        <flux:button size="sm" icon="plus" class="-my-1.5" wire:click="$set('addingDomain', true)" data-test="add-domain">{{ __('admin.sign_in_providers.add_domain') }}</flux:button>
+                    @endif
+                </div>
             @if ($this->domainsProvider)
             <div class="space-y-6">
-                <div class="flex flex-wrap items-start justify-between gap-4">
-                    <flux:text class="max-w-2xl">{{ __('admin.sign_in_providers.name_accepts_only_email_addresses', ['name' => $this->domainsProvider->name]) }}</flux:text>
-                    @unless ($addingDomain)
-                        <flux:button size="sm" icon="plus" wire:click="$set('addingDomain', true)" data-test="add-domain">{{ __('admin.sign_in_providers.add_domain') }}</flux:button>
-                    @endunless
-                </div>
+                <flux:text class="max-w-2xl">{{ __('admin.sign_in_providers.name_accepts_only_email_addresses', ['name' => $this->domainsProvider->name]) }}</flux:text>
 
                 @if ($addingDomain)
                     <form wire:submit="addDomain" class="flex items-start gap-2" x-init="$nextTick(() => $el.querySelector('input')?.focus())">
@@ -250,14 +250,13 @@ new class extends SignInProviderPage {
             </section>
 
             <section id="delegated-access" class="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="provider-delegated-access">
-                <flux:heading class="mb-2">{{ __('delegated_access.title') }}</flux:heading>
                 <livewire:pages::admin.delegated-access :provider="$this->provider" :key="'delegated-access-'.$this->provider->id" />
             </section>
 
             <section class="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 p-5 dark:border-zinc-700">
                 <div>
                     <flux:heading>{{ __('admin.sign_in_providers.delete_provider') }}</flux:heading>
-                    <flux:text size="sm" class="mt-1">{{ __('admin.sign_in_providers.delete_name_people_who_signed', ['name' => $this->provider->name]) }}</flux:text>
+                    <flux:text class="mt-2">{{ __('admin.sign_in_providers.delete_name_people_who_signed', ['name' => $this->provider->name]) }}</flux:text>
                 </div>
                 <flux:button size="sm" variant="danger" x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.sign_in_providers.delete_sign_in_provider'), 'message' => __('admin.sign_in_providers.delete_name_people_who_signed', ['name' => $this->provider->name]), 'confirm' => __('common.delete'), 'danger' => true]) }}).then((ok) => ok && $wire.delete('{{ $this->provider->id }}'))" data-test="delete-provider">{{ __('common.delete') }}</flux:button>
             </section>
