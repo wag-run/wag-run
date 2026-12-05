@@ -11,6 +11,7 @@ use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Models\ApiAction;
+use App\Models\DelegatedAccess;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Client\RequestException;
 use Illuminate\Http\Client\Response;
@@ -63,8 +64,20 @@ class ImportedAction extends Node
 
     public function inputs(): array
     {
-        $auth = $this->action->import->auth;
-        $fields = $auth ? [new Field('credential', __('imports.credential'), Field::CREDENTIAL, required: true, credentialTypes: [$auth['credential_type']], description: __('imports.credential_help'))] : [];
+        return $this->fields();
+    }
+
+    /**
+     * The action's fields. Its trigger leaves delegated access out of the
+     * credential's choices: a check nobody started has nobody to act as.
+     *
+     * @return list<Field>
+     */
+    public function fields(bool $withDelegatedAccess = true): array
+    {
+        $import = $this->action->import;
+        $credentialTypes = $withDelegatedAccess ? $import->credentialTypes() : array_values(array_diff($import->credentialTypes(), [DelegatedAccess::CREDENTIAL_TYPE]));
+        $fields = $import->auth ? [new Field('credential', __('imports.credential'), Field::CREDENTIAL, required: true, credentialTypes: $credentialTypes, description: __('imports.credential_help'))] : [];
 
         foreach ($this->action->inputs as $input) {
             $fields[] = new Field(
@@ -112,8 +125,21 @@ class ImportedAction extends Node
 
     public function execute(NodeContext $context): NodeResult
     {
+        $request = app(ImportedRequest::class);
+        $entryId = DelegatedAccess::idFromReference($context->input('credential'));
+
         try {
-            $response = app(ImportedRequest::class)->send(
+            $entry = $entryId !== null ? DelegatedAccess::query()->find($entryId) : null;
+
+            if ($entry !== null) {
+                $url = $request->url($this->action, fn (string $name) => $context->input($name));
+
+                if (! $entry->allowsUrl($url)) {
+                    return NodeResult::fail(__('delegated_access.errors.address_not_allowed', ['url' => $url]), retryable: false);
+                }
+            }
+
+            $response = $request->send(
                 $this->action,
                 $context->workspace(),
                 fn (string $name) => $context->input($name),

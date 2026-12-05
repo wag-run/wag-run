@@ -2,9 +2,12 @@
 
 namespace Tests\Feature\Integrations;
 
+use App\Engine\NodeRegistry;
 use App\Enums\DelegatedAccessMethod;
 use App\Enums\StepStatus;
 use App\Enums\WorkspaceRole;
+use App\Models\ApiAction;
+use App\Models\ApiImport;
 use App\Models\AuditLog;
 use App\Models\DelegatedAccess;
 use App\Models\DelegatedAccessToken;
@@ -193,6 +196,75 @@ class DelegatedAccessTest extends TestCase
         $this->assertTrue($entry->allowsUrl('https://orders.example.com/v1/refund'));
         $this->assertFalse($entry->allowsUrl('http://orders.example.com/v1/refund'));
         $this->assertFalse($entry->allowsUrl('https://orders.example.com.attacker.test/v1'));
+    }
+
+    /**
+     * An action of an API imported from an OpenAPI file, on the orders host.
+     *
+     * @param  array<string, mixed>  $auth
+     */
+    private function importedAction(array $auth, string $path = '/refund'): ApiAction
+    {
+        $import = ApiImport::factory()->for($this->workspace->organization)->create(['name' => 'Orders', 'base_url' => 'https://orders.example.com', 'auth' => $auth]);
+
+        return ApiAction::factory()->for($import, 'import')->create(['key' => 'refund', 'method' => 'POST', 'path' => $path, 'label' => 'Refund']);
+    }
+
+    public function test_an_imported_api_that_takes_a_bearer_token_can_call_as_the_person_who_started_the_run(): void
+    {
+        $entry = $this->entry();
+        $action = $this->importedAction(['credential_type' => 'api_token', 'header' => 'Authorization', 'prefix' => 'Bearer']);
+        $workflow = $this->publishedWorkflow($this->graph([
+            'start' => 'core.manual_trigger',
+            'refund' => [$action->nodeType(), ['credential' => $entry->reference()]],
+        ], ['start->refund']), $this->workspace);
+
+        $this->assertSame(['api_token', 'delegated_access'], app(NodeRegistry::class)->make($action->nodeType())->inputs()[0]->credentialTypes);
+        $list = ApiAction::factory()->for($action->import, 'import')->create(['key' => 'list_refunds', 'trigger_enabled' => true]);
+        $this->assertSame(['api_token'], app(NodeRegistry::class)->make($list->triggerType())->inputs()[0]->credentialTypes, 'A check nobody started has nobody to act as.');
+
+        $execution = $this->runAs($workflow, $this->dana);
+
+        $this->assertSame(StepStatus::Complete, $this->stepFor($execution, 'refund')->status);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://orders.example.com/refund' && $request->header('Authorization') === ['Bearer issued-1']);
+    }
+
+    public function test_an_imported_api_never_gets_the_callers_token_outside_the_entrys_addresses(): void
+    {
+        $entry = $this->entry(['addresses' => 'https://orders.example.com/v1']);
+        $action = $this->importedAction(['credential_type' => 'oauth2', 'authorize_url' => 'https://orders.example.com/authorize', 'token_url' => 'https://orders.example.com/token', 'scopes' => []]);
+        $workflow = $this->publishedWorkflow($this->graph([
+            'start' => 'core.manual_trigger',
+            'refund' => [$action->nodeType(), ['credential' => $entry->reference()]],
+        ], ['start->refund']), $this->workspace);
+
+        $step = $this->stepFor($this->runAs($workflow, $this->dana), 'refund');
+
+        $this->assertSame(StepStatus::Failed, $step->status);
+        $this->assertStringContainsString('sends tokens only to the addresses an admin set for it', (string) $step->error['message']);
+        $this->assertSame([], $this->tokenRequests);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'orders.example.com'));
+    }
+
+    public function test_an_imported_api_with_its_own_key_header_or_basic_auth_takes_no_delegated_access(): void
+    {
+        $entry = $this->entry();
+
+        foreach ([['credential_type' => 'api_token', 'header' => 'X-Api-Key', 'prefix' => ''], ['credential_type' => 'http_basic']] as $auth) {
+            $action = $this->importedAction($auth);
+            $this->assertNotContains('delegated_access', app(NodeRegistry::class)->make($action->nodeType())->inputs()[0]->credentialTypes);
+
+            $workflow = $this->publishedWorkflow($this->graph([
+                'start' => 'core.manual_trigger',
+                'refund' => [$action->nodeType(), ['credential' => $entry->reference()]],
+            ], ['start->refund']), $this->workspace);
+
+            $step = $this->stepFor($this->runAs($workflow, $this->dana), 'refund');
+            $this->assertSame(StepStatus::Failed, $step->status);
+            $this->assertSame(__('imports.credential_unusable'), $step->error['message']);
+        }
+
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'orders.example.com'));
     }
 
     public function test_addresses_can_allow_any_subdomain_or_any_path_with_a_star(): void

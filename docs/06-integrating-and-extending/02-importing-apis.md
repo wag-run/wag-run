@@ -93,7 +93,7 @@ wag.run reads how the API signs in from the file and asks for a credential of th
 | HTTP Basic | An **HTTP Basic** credential |
 | OAuth 2.0 with an authorization code | An **OAuth 2.0** credential, with the authorization and token URLs from the API's docs |
 
-Add the credential under each workspace's [Credentials](../04-administration/01-workspaces.md#credentials). Any other way of signing in, such as an API key in the query string, isn't supported yet, and the nodes send no credentials.
+Add the credential under each workspace's [Credentials](../04-administration/01-workspaces.md#credentials). An API that takes a bearer token or OAuth 2.0 can also be called as the person who started the run: choose an entry marked **(as the caller)** under [delegated access](../04-administration/02-administration.md#delegated-access), if the API accepts tokens from your sign-in provider. Triggers don't offer it, since nobody starts their checks. Any other way of signing in, such as an API key in the query string, isn't supported yet, and the nodes send no credentials.
 
 ## Changing an imported API
 

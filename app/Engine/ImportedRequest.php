@@ -5,6 +5,7 @@ namespace App\Engine;
 use App\Credentials\HttpAuthenticator;
 use App\Models\ApiAction;
 use App\Models\Credential;
+use App\Models\DelegatedAccess;
 use App\Models\Workspace;
 use App\Support\Redirects;
 use Closure;
@@ -51,7 +52,7 @@ class ImportedRequest
                 throw new RuntimeException(__('imports.choose_a_credential'));
             }
 
-            if (! $type instanceof HttpAuthenticator || $credential->type !== $import->auth['credential_type']) {
+            if (! $type instanceof HttpAuthenticator || ! in_array($credential->type, $import->credentialTypes(), true)) {
                 throw new RuntimeException(__('imports.credential_unusable'));
             }
 
@@ -59,6 +60,10 @@ class ImportedRequest
         }
 
         [$url, $query, $headers, $options] = $this->parts($action, $input);
+
+        if ($credential?->type === DelegatedAccess::CREDENTIAL_TYPE && ! DelegatedAccess::urlMatches(array_values(array_filter((array) ($credential->config['addresses'] ?? []), 'is_string')), $url)) {
+            throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $url]));
+        }
 
         [$response] = Redirects::follow(function (string $host, bool $trusted, bool $firstHop) use ($workspace, $authenticate, $query, $headers): PendingRequest {
             $request = Http::guarded($workspace)->timeout(30)->acceptJson();
@@ -71,6 +76,19 @@ class ImportedRequest
         }, $action->method, $url, $options);
 
         return $response;
+    }
+
+    /**
+     * The address the action's request goes to first, with its path filled
+     * in, without the query.
+     *
+     * @param  Closure(string): mixed  $input
+     *
+     * @throws RuntimeException when a path parameter is empty or a JSON field isn't JSON
+     */
+    public function url(ApiAction $action, Closure $input): string
+    {
+        return $this->parts($action, $input)[0];
     }
 
     /**

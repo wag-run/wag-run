@@ -227,7 +227,7 @@ Providers whose domains don't include the email are never offered. The email goe
 
 It works with services that accept tokens from your sign-in provider, such as your own APIs, Microsoft Graph, or anything behind the provider's forward authentication. Apps that only use the provider to sign people in and then issue their own tokens, such as many self-hosted apps, can't be called this way.
 
-Each sign-in provider has its own list, and workflow editors can only choose from it. To add to it:
+Workflow editors choose an entry in the **Authentication** setting of an [**HTTP call**](../02-building-workflows/03-actions.md#http-call), an [**MCP tool call**](../02-building-workflows/03-actions.md#mcp-tool-call), or an [imported API](../06-integrating-and-extending/02-importing-apis.md#credentials) action that takes a bearer token or OAuth 2.0. Each sign-in provider has its own list, and editors can only choose from it. To add to it:
 
 1. On **Sign-in options**, click the provider's **Manage**, then go to its **Delegated access** section.
 2. Click **Add delegated access** and fill in the form:

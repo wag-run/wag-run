@@ -83,7 +83,7 @@ class ImportedActionTest extends TestCase
         $this->assertSame('Get ticket', $node->label());
         $this->assertSame('Acme Helpdesk', $node->category());
         $this->assertSame(['credential', 'id'], array_map(fn ($field) => $field->name, $node->inputs()));
-        $this->assertSame(['api_token'], $node->inputs()[0]->credentialTypes);
+        $this->assertSame(['api_token', 'delegated_access'], $node->inputs()[0]->credentialTypes, 'A bearer token can also be the caller\'s.');
         $this->assertSame($this->type('get_ticket'), $node->describe()['type']);
         $this->assertSame(['id', 'subject', 'requester'], array_map(fn ($output) => $output->name, $node->outputs()[2]->children));
         $this->assertFalse(app(NodeRegistry::class)->has("api.{$this->import->slug}.no_such_action"));

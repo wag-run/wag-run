@@ -38,6 +38,40 @@ class ApiImport extends Model
     }
 
     /**
+     * The credential types its actions can sign in with: the one its file
+     * names, and delegated access when that sends a bearer token, so a step
+     * can call the API as the person who started the run.
+     *
+     * @return list<string>
+     */
+    public function credentialTypes(): array
+    {
+        if ($this->auth === null) {
+            return [];
+        }
+
+        return $this->takesBearerToken()
+            ? [$this->auth['credential_type'], DelegatedAccess::CREDENTIAL_TYPE]
+            : [$this->auth['credential_type']];
+    }
+
+    /**
+     * Whether the file signs in with a bearer token in the Authorization
+     * header: HTTP bearer or OAuth 2. An API key in a header of its own, or
+     * HTTP Basic, takes something else.
+     */
+    public function takesBearerToken(): bool
+    {
+        $auth = $this->auth;
+
+        return match ($auth['credential_type'] ?? null) {
+            'oauth2' => true,
+            'api_token' => strcasecmp($auth['header'] ?? '', 'Authorization') === 0 && strcasecmp($auth['prefix'] ?? '', 'Bearer') === 0,
+            default => false,
+        };
+    }
+
+    /**
      * @return BelongsTo<Organization, $this>
      */
     public function organization(): BelongsTo
