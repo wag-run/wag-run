@@ -18,7 +18,6 @@ use App\Engine\Templates\TemplateEngine;
 use App\Models\ApiAction;
 use App\Services\Assignments;
 use App\Services\RunNotifications;
-use App\Support\InstalledNodePackages;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\ServiceProvider;
 
@@ -84,8 +83,6 @@ class WorkflowServiceProvider extends ServiceProvider
         });
 
         $this->app->singleton(NodePackages::class);
-
-        InstalledNodePackages::load($this->app);
 
         $this->app->bind(TemplateEngine::class, ExpressionTemplateEngine::class);
     }

@@ -2,7 +2,7 @@
 
 Every trigger and action in wag.run is a PHP class that extends `App\Engine\Node`. The nodes that ship with the app are written against the same class, so anything they can do, yours can do too. This page shows how to write an action, a trigger, and a credential type to go with them.
 
-Custom nodes are for self-hosted installs. They are PHP code that runs in the app. Write them as a package in a [development checkout](#setting-up-a-checkout), then [install the package](../05-self-hosting/01-self-hosting.md#installing-node-packages) on your install by listing it in `.env`. [Publishing a node package](#publishing-a-node-package) covers publishing one and getting it approved.
+Custom nodes are PHP code that runs in the app. Write them as a package in a [development checkout](#setting-up-a-checkout). The published Docker image runs only the packages wag.run ships, so a package reaches other installs by being approved: [Publishing a node package](#publishing-a-node-package) covers publishing one and getting it approved.
 
 ## Setting up a checkout
 
@@ -798,7 +798,7 @@ Create the package in `packages/`, as in [Developing a package locally](#develop
 mkdir -p packages/acme-nodes/src
 ```
 
-Give it a `packages/acme-nodes/composer.json` with the type `wag-node-package`, which a self-hosted install checks for before it installs a package. It also names the package's service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
+Give it a `packages/acme-nodes/composer.json` with the type `wag-node-package`. It also names the package's service provider, so Laravel finds it without any change to `bootstrap/providers.php`:
 
 ```json
 {
@@ -918,9 +918,7 @@ Either way, install it with `composer update acme/wag-nodes`. Only install packa
 
 #### Running a package on a self-hosted install
 
-See [Publishing a node package](#publishing-a-node-package) for what a published package needs and how one gets approved.
-
-Publish the package to Packagist or a Git repository and tag a release. A self-hosted install then lists its name or its repository's address in `WAG_CUSTOM_NODES` and restarts: see [Installing node packages](../05-self-hosting/01-self-hosting.md#installing-node-packages). Its `composer.json` should require only what it needs beyond wag.run itself, at versions that fit the ones wag.run ships.
+The published Docker image can't install packages of its own: it runs the ones wag.run ships. To run your package there, get it approved, as [Publishing a node package](#publishing-a-node-package) describes.
 
 ## Publishing a node package
 
@@ -931,14 +929,14 @@ A node package is a Composer package that adds nodes, triggers, and credential t
 | Route | How | On the [Available nodes](../04-administration/02-administration.md#available-nodes) screen |
 |---|---|---|
 | Approved | wag.run's own `composer.json` requires it, so it ships in every image | Disabled until an admin enables it |
-| Installed by a self-hoster | Listed in [`WAG_CUSTOM_NODES`](../05-self-hosting/01-self-hosting.md#installing-node-packages) | **Manually installed**, always enabled |
+| Installed in a checkout | Required in `composer.local.json` from Packagist or a Git repository | **Manually installed**, always enabled |
 | In development | Installed from a folder through `composer.local.json` | **In development** |
 
 The hosted version of wag.run offers only approved packages.
 
 ### What every package needs
 
-- **The package type.** `"type": "wag-node-package"` in its `composer.json`. `WAG_CUSTOM_NODES` refuses a package without it.
+- **The package type.** `"type": "wag-node-package"` in its `composer.json`.
 - **A service provider that extends `App\Engine\NodePackage`**, named under `extra.laravel.providers`. Its `name()` is the package's Composer name, and its `label()` and `description()` are what the Available nodes screen shows.
 - **Its own language strings**, loaded in the provider's `boot()` under a namespace of its own, such as `__('acme::nodes.create_ticket')`, before `parent::boot()`.
 - **Tests** in its `tests` folder. They run inside a wag.run checkout, against wag.run's own `Tests\TestCase`. An approved package is disabled until enabled, so a test enables it first:
@@ -952,7 +950,7 @@ The hosted version of wag.run offers only approved packages.
 
 ### Versions
 
-- **Tag releases** with semantic versions, such as `v1.2.0`. `WAG_CUSTOM_NODES` takes the newest release unless the entry names a version.
+- **Tag releases** with semantic versions, such as `v1.2.0`.
 - **Never rename a node type or a credential key** once a release is out. Workflows save them, so a renamed one stops publishing and its steps fail. The same goes for field, output, and port names: see [Changing a node later](#changing-a-node-later).
 - **Breaking changes need a new major version** (a new minor version before 1.0), so installs that pinned the old one keep working.
 

@@ -66,7 +66,6 @@ docker compose up -d
 | `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | empty | Optional. Your GitHub OAuth app, so people can connect GitHub accounts in one click. See [Connecting GitHub and Google](#connecting-github-and-google). |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | empty | Your Google OAuth client, so workspaces can connect Google accounts |
 | `APP_NAME` | `wag.run` | The name shown in the app and in emails |
-| `WAG_CUSTOM_NODES` | empty | Node packages to install when the app starts. See [Installing node packages](#installing-node-packages). |
 | `QUEUE_WORKERS` | `2` | How many workers run workflow steps at once |
 | `WEB_WORKERS` | `20` | How many PHP processes answer web requests at once. Each busy one holds a database connection and some memory: a few MB for a webhook waiting on its workflow, more for a large upload. |
 | `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests and [MCP server](../02-building-workflows/02-triggers.md#mcp-server) calls can be held at once waiting for their [workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
@@ -336,37 +335,6 @@ docker run --rm -i --entrypoint tar -v wag_storage:/var/www/html/storage ghcr.io
 
 The [same rules about the key](#the-key-must-match) apply.
 
-## Installing node packages
-
-A node package adds nodes, triggers, and credential types that don't ship with wag.run. To install some, list them in `.env`, separated by spaces, and restart:
-
-```bash
-WAG_CUSTOM_NODES="acme/wag-nodes:^1.0 https://github.com/other/nodes"
-```
-
-```bash
-docker compose up -d
-```
-
-Each entry is one of two things:
-
-| Entry | Example | With a version |
-|---|---|---|
-| A package name on [Packagist](https://packagist.org) | `acme/wag-nodes` | `acme/wag-nodes:^1.0` |
-| The https address of a Git repository | `https://github.com/other/nodes` | `https://github.com/other/nodes#^1.0` |
-
-Leave the version out to take the newest release. A repository with no tagged release needs its branch, such as `#dev-main`. When the app starts, it downloads the packages into the storage volume and loads them. They appear under [Available nodes](../04-administration/02-administration.md#available-nodes) in Org settings, marked **Manually installed**, and are always enabled.
-
-- **Only install packages you trust.** A node package is PHP code that runs with the app's full access to its database, credentials, and secrets.
-- **Only node packages can be installed.** Each package you list must declare the type `wag-node-package` in its `composer.json`. Anything else is refused, and the packages you had stay as they were. The check is on what you list, not on what those packages depend on.
-- **A Git address must be https** and its repository must hold one Composer package. For a private repository, set Composer's own [`COMPOSER_AUTH`](https://getcomposer.org/doc/03-cli.md#composer-auth) variable.
-- **An unchanged list installs nothing.** The app downloads only when the list changes or wag.run is upgraded, so an ordinary restart doesn't need the internet.
-- **A failed install doesn't stop the app.** It logs the reason and starts with the packages it already had. Workflows that use a package that isn't there fail at that step. Check the log after changing the list: `docker compose logs app`.
-- **To remove a package,** take it out of the list and restart. An empty list removes them all.
-- **A package must fit the versions wag.run ships.** If it needs a different version of something the app already includes, the install fails and says which.
-
-To write a package of your own, see [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages).
-
 ## Building the image yourself
 
 To run your own changes, build the image from a checkout under a tag of your own, then point `WAG_VERSION` at that tag in `.env`:
@@ -385,9 +353,9 @@ Skip `docker compose pull` while you run it, or set `WAG_VERSION` back to a rele
 
 - Every process runs as an unprivileged user. Nothing starts as root, and the app refuses to start if you override it to run as root.
 - All Linux capabilities are dropped, and processes can't gain new privileges.
-- Root filesystems are read-only. The app writes only to its storage volume and to a `/tmp` that can't run programs. The application code is owned by root and the app can't change it. The one exception is yours to make: [node packages you install](#installing-node-packages) are code kept in the storage volume, which the app can write to.
+- Root filesystems are read-only. The app writes only to its storage volume and to a `/tmp` that can't run programs. The application code is owned by root and the app can't change it.
 - The database and Valkey have no published ports. They sit on an internal network that only the app can reach and that has no route to the internet.
-- The image contains only what runs the app, plus Composer, Git, and unzip for installing node packages: no compilers, development dependencies, tests, or `.env` files.
+- The image contains only what runs the app: no Composer, compilers, development dependencies, tests, or `.env` files.
 - Each container has memory and process limits, and the app's port is published only on the local machine unless you change `APP_BIND`.
 
 ## Running without Docker
