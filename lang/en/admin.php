@@ -212,6 +212,8 @@ return [
         'trust_email_addresses_from_this' => 'Trust email addresses from this provider',
         'title' => 'Sign-in options',
         'email_and_password' => 'Email and password',
+        'password_sign_in' => 'Password sign-in',
+        'set_up_two_factor' => 'Set up two-factor',
         'email_domains' => 'Email domains',
         'none' => 'None',
         'manage' => 'Manage',
