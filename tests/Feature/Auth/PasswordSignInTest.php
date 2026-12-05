@@ -54,6 +54,22 @@ class PasswordSignInTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'organization.settings_updated']);
     }
 
+    public function test_the_password_card_summarizes_what_is_saved_and_the_modal_starts_from_it(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
+            ->assertSeeHtml('data-test="two-factor-summary">Optional<')
+            ->set('twoFactor', 'required')
+            ->assertSeeHtml('data-test="two-factor-summary">Optional<')
+            ->call('editPasswordSettings')
+            ->assertSet('twoFactor', 'optional')
+            ->set('twoFactor', 'required')
+            ->call('saveSignInMethods')
+            ->assertHasNoErrors()
+            ->assertSeeHtml('data-test="two-factor-summary">Required<');
+    }
+
     public function test_password_sign_in_cant_be_turned_off_without_an_enabled_provider(): void
     {
         $this->provider->update(['enabled' => false]);
