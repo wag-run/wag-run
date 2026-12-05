@@ -285,10 +285,11 @@ new class extends Component {
 }; ?>
 
 <div>
-        <div class="mb-4 flex flex-wrap items-end justify-between gap-4">
-            <flux:text class="max-w-2xl">{{ __('delegated_access.admin.subheading', ['provider' => $this->provider->name]) }}</flux:text>
-            <flux:button icon="plus" wire:click="create" data-test="add-delegated-access">{{ __('delegated_access.admin.add') }}</flux:button>
+        <div class="mb-2 flex flex-wrap items-center justify-between gap-4">
+            <flux:heading>{{ __('delegated_access.title') }}</flux:heading>
+            <flux:button size="sm" icon="plus" class="-my-1.5" wire:click="create" data-test="add-delegated-access">{{ __('delegated_access.admin.add') }}</flux:button>
         </div>
+        <flux:text class="mb-4 max-w-2xl">{{ __('delegated_access.admin.subheading', ['provider' => $this->provider->name]) }}</flux:text>
 
         @if ($this->entries->isNotEmpty() && $this->readiness['ready'] < $this->readiness['total'])
             <flux:callout variant="warning" icon="exclamation-triangle" class="mb-4" data-test="readiness">

@@ -15,6 +15,33 @@ use Livewire\Attributes\Computed;
 new class extends SignInProviderPage {
     public function mount(): void
     {
+        $this->fillPasswordSettings();
+    }
+
+    /**
+     * Open the email and password modal with the saved settings, so a change
+     * cancelled earlier doesn't come back.
+     */
+    public function editPasswordSettings(): void
+    {
+        $this->authorize('org-admin');
+        $this->fillPasswordSettings();
+        $this->resetErrorBag();
+        Flux::modal('password-settings')->show();
+    }
+
+    public function saveSignInMethods(): void
+    {
+        $this->resetErrorBag();
+        parent::saveSignInMethods();
+
+        if ($this->getErrorBag()->isEmpty()) {
+            Flux::modal('password-settings')->close();
+        }
+    }
+
+    private function fillPasswordSettings(): void
+    {
         $this->passwordSignIn = Organization::current()->password_sign_in;
         $this->twoFactor = Organization::current()->twoFactorPolicy()->value;
     }
@@ -69,36 +96,41 @@ new class extends SignInProviderPage {
 }; ?>
 
 <section class="w-full">
-    <x-pages::admin.layout :heading="__('admin.sign_in_providers.title')" :subheading="__('admin.sign_in_providers.how_people_sign_in')">
-        <form wire:submit="saveSignInMethods" class="space-y-4 rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="password-card">
-            <flux:switch wire:model="passwordSignIn" :label="__('admin.sign_in_providers.email_and_password')"
-                :description="__('admin.sign_in_providers.people_sign_in_with_their')" data-test="password-sign-in" />
-
-            <div x-show="$wire.passwordSignIn" x-cloak class="flex flex-wrap items-center justify-between gap-4 border-t border-zinc-100 pt-4 dark:border-zinc-800">
+    <x-pages::admin.layout :heading="__('admin.sign_in_providers.built_in_auth')" :subheading="__('admin.sign_in_providers.how_people_sign_in')">
+        @php($organization = \App\Models\Organization::current())
+        <section class="rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="password-card">
+            <div class="flex flex-wrap items-start justify-between gap-4 px-5 pt-5 pb-4">
                 <div class="min-w-0 flex-1">
-                    <flux:heading>{{ __('common.two_factor_authentication') }}</flux:heading>
-                    <flux:text size="sm" class="mt-1">{{ __('admin.sign_in_providers.for_password_sign_ins_ignored') }}</flux:text>
-                    @if ($twoFactor === TwoFactorPolicy::Required->value)
-                        <flux:text size="sm" class="mt-2">{{ __('admin.sign_in_providers.people_without_it_set_it') }}</flux:text>
-                    @elseif ($twoFactor === TwoFactorPolicy::Disabled->value && $this->peopleWithTwoFactor > 0)
-                        <flux:text size="sm" class="mt-2">{{ trans_choice('admin.sign_in_providers.count_people_have_it_set', $this->peopleWithTwoFactor, ['count' => $this->peopleWithTwoFactor]) }}</flux:text>
-                    @endif
+                    <div class="flex items-center gap-2">
+                        <flux:heading>{{ __('admin.sign_in_providers.email_and_password') }}</flux:heading>
+                        @if ($organization->password_sign_in)
+                            <flux:badge size="sm" color="green">{{ __('admin.sign_in_providers.enabled') }}</flux:badge>
+                        @else
+                            <flux:badge size="sm">{{ __('admin.sign_in_providers.disabled') }}</flux:badge>
+                        @endif
+                    </div>
+                    <flux:text class="mt-2 max-w-3xl">{{ __('admin.sign_in_providers.people_sign_in_with_their') }}</flux:text>
                 </div>
-                <flux:radio.group wire:model.live="twoFactor" variant="segmented" :aria-label="__('common.two_factor_authentication')" data-test="two-factor-policy">
-                    @foreach (TwoFactorPolicy::cases() as $policy)
-                        <flux:radio :value="$policy->value">{{ $policy->label() }}</flux:radio>
-                    @endforeach
-                </flux:radio.group>
+                <flux:button size="sm" class="-my-1.5" wire:click="editPasswordSettings" data-test="edit-password-settings">{{ __('admin.sign_in_providers.manage') }}</flux:button>
             </div>
 
-            <div class="flex justify-end">
-                <flux:button size="sm" type="submit" variant="primary" data-test="save-sign-in-methods">{{ __('common.save_settings') }}</flux:button>
-            </div>
-        </form>
+            @if ($organization->password_sign_in)
+                <dl class="grid grid-cols-2 gap-3 border-t border-zinc-100 px-5 pt-4 pb-5 text-sm md:grid-cols-4 dark:border-zinc-800">
+                    <div>
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('common.two_factor_authentication') }}</dt>
+                        <dd data-test="two-factor-summary">{{ $organization->twoFactorPolicy()->label() }}</dd>
+                    </div>
+                    <div>
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('admin.sign_in_providers.set_up_two_factor') }}</dt>
+                        <dd>{{ trans_choice('admin.sign_in_providers.count_users', $this->peopleWithTwoFactor, ['count' => $this->peopleWithTwoFactor]) }}</dd>
+                    </div>
+                </dl>
+            @endif
+        </section>
 
         <div class="mt-10 mb-4 flex flex-wrap items-end justify-between gap-4">
             <div>
-                <flux:heading>{{ __('common.sign_in_providers') }}</flux:heading>
+                <flux:heading size="lg" level="2">{{ __('common.sign_in_providers') }}</flux:heading>
                 <flux:text class="mt-1">{{ __('admin.sign_in_providers.let_people_sign_in_with') }}</flux:text>
             </div>
             <flux:button icon="plus" wire:click="create" data-test="add-provider">{{ __('admin.sign_in_providers.add_provider') }}</flux:button>
@@ -164,6 +196,37 @@ new class extends SignInProviderPage {
                 <div class="rounded-lg border border-dashed border-zinc-300 p-6 text-center text-sm text-zinc-500 dark:border-zinc-600 dark:text-zinc-400">{{ __('admin.sign_in_providers.no_sign_in_providers_yet') }}</div>
             @endforelse
         </div>
+
+        <flux:modal name="password-settings" class="md:w-xl">
+            <form wire:submit="saveSignInMethods" class="space-y-6">
+                <flux:heading size="lg">{{ __('admin.sign_in_providers.email_and_password') }}</flux:heading>
+
+                <flux:switch wire:model="passwordSignIn" :label="__('admin.sign_in_providers.password_sign_in')"
+                    :description="__('admin.sign_in_providers.people_sign_in_with_their')" data-test="password-sign-in" />
+
+                <div x-show="$wire.passwordSignIn" x-cloak class="space-y-3 border-t border-zinc-100 pt-6 dark:border-zinc-800">
+                    <div>
+                        <flux:heading>{{ __('common.two_factor_authentication') }}</flux:heading>
+                        <flux:text size="sm" class="mt-1">{{ __('admin.sign_in_providers.for_password_sign_ins_ignored') }}</flux:text>
+                    </div>
+                    <flux:radio.group wire:model.live="twoFactor" variant="segmented" :aria-label="__('common.two_factor_authentication')" data-test="two-factor-policy">
+                        @foreach (TwoFactorPolicy::cases() as $policy)
+                            <flux:radio :value="$policy->value">{{ $policy->label() }}</flux:radio>
+                        @endforeach
+                    </flux:radio.group>
+                    @if ($twoFactor === TwoFactorPolicy::Required->value)
+                        <flux:text size="sm">{{ __('admin.sign_in_providers.people_without_it_set_it') }}</flux:text>
+                    @elseif ($twoFactor === TwoFactorPolicy::Disabled->value && $this->peopleWithTwoFactor > 0)
+                        <flux:text size="sm">{{ trans_choice('admin.sign_in_providers.count_people_have_it_set', $this->peopleWithTwoFactor, ['count' => $this->peopleWithTwoFactor]) }}</flux:text>
+                    @endif
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
+                    <flux:button type="submit" variant="primary" data-test="save-sign-in-methods">{{ __('common.save') }}</flux:button>
+                </div>
+            </form>
+        </flux:modal>
 
         <flux:modal name="provider-form" class="md:w-xl">
             <form wire:submit="save" class="space-y-6">
