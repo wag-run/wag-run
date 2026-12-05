@@ -12,6 +12,7 @@ use App\Models\Workspace;
 use App\Services\WorkflowApi;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Sleep;
 use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
@@ -287,6 +288,29 @@ class WorkflowMcpServerTest extends TestCase
         $this->assertStringContainsString('insufficient_scope', (string) $this->rpc($url, 'tools/list')->assertForbidden()->headers->get('WWW-Authenticate'));
     }
 
+    public function test_a_member_deactivated_in_the_organization_is_refused_though_their_token_still_works(): void
+    {
+        $url = $this->server();
+        $user = $this->signInAs();
+        // As for a real bearer token, which signs nobody in to the app itself.
+        Auth::shouldUse('web');
+
+        $this->rpc($url, 'tools/list')->assertOk();
+
+        $this->workspace->organization->users()->updateExistingPivot($user->id, ['deactivated_at' => now()]);
+
+        $this->rpc($url, 'tools/list')->assertForbidden();
+        $this->rpc($url, 'tools/call', ['name' => 'get_order', 'arguments' => ['order_id' => 'A-17']])->assertForbidden();
+        $this->assertSame(0, Execution::count());
+    }
+
+    public function test_every_tool_is_listed_at_once(): void
+    {
+        $url = $this->server(['access' => 'anyone', 'tools' => array_map(fn (int $n) => ['name' => "tool_{$n}", 'arguments' => []], range(1, 30))], edges: []);
+
+        $this->rpc($url, 'tools/list')->assertOk()->assertJsonCount(30, 'result.tools')->assertJsonMissingPath('result.nextCursor');
+    }
+
     public function test_a_sign_in_for_workflow_servers_cannot_manage_wag_run_through_the_apps_own_server(): void
     {
         $this->server();
@@ -372,14 +396,14 @@ class WorkflowMcpServerTest extends TestCase
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['server' => ['core.mcp_server_trigger', [
             'server_name' => 'Support Desk',
             'access' => 'members',
-            'tools' => [['name' => 'get_order', 'arguments' => []], ['name' => 'get_order', 'arguments' => [['name' => 'order id']]]],
-            'resources' => [['name' => 'Policy', 'uri' => 'refund-policy', 'source' => 'text', 'text' => 'x']],
+            'tools' => [['name' => 'get_order', 'arguments' => []], ['name' => 'get_order', 'arguments' => [['name' => 'order id']]], ['name' => 'refund_order', 'arguments' => [['name' => 'order.id']]]],
+            'resources' => [['name' => 'Policy', 'uri' => 'refund-policy', 'source' => 'text', 'text' => 'x'], ['name' => 'Order', 'uri' => 'orders://open'], ['name' => 'Order', 'uri' => 'orders://closed']],
             'skills' => [['name' => 'Handle Refunds', 'description' => 'x', 'instructions' => 'y']],
         ]]])]);
 
         $problems = rescue(fn () => app(Workflows::class)->publish($workflow), fn (ValidationException $e) => implode("\n", $e->errors()['graph']), report: false);
 
-        foreach (['its server name must be lowercase', 'two of its tools are called "get_order"', 'the arguments of the tool "get_order"', 'the resource "Policy" needs a name and an address', 'skill 1 needs a name'] as $expected) {
+        foreach (['its server name must be lowercase', 'two of its tools are called "get_order"', 'the arguments of the tool "get_order"', 'the arguments of the tool "refund_order"', 'the resource "Policy" needs a name and an address', 'two of its resources are called "Order"', 'skill 1 needs a name'] as $expected) {
             $this->assertStringContainsString($expected, $problems);
         }
     }

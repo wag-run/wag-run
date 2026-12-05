@@ -40,9 +40,15 @@ class McpServerTrigger extends Node
     public const MAX_SKILLS = 20;
 
     /**
-     * What a tool, argument or resource may be called.
+     * What a tool may be called.
      */
     protected const NAME_PATTERN = '/^[A-Za-z0-9_][A-Za-z0-9_.-]{0,63}$/';
+
+    /**
+     * What an argument may be called: a name a placeholder can read, such
+     * as trigger.arguments.order_id, so no dots or dashes.
+     */
+    protected const ARGUMENT_PATTERN = '/^[A-Za-z_][A-Za-z0-9_]{0,63}$/';
 
     /**
      * What a server or skill may be called: lowercase words joined by dashes.
@@ -250,9 +256,16 @@ class McpServerTrigger extends Node
 
             $names = array_column($tool['arguments'], 'name');
 
-            if (array_any($names, fn (string $name) => ! preg_match(self::NAME_PATTERN, $name)) || count($names) !== count(array_unique($names))) {
+            if (array_any($names, fn (string $name) => ! preg_match(self::ARGUMENT_PATTERN, $name)) || count($names) !== count(array_unique($names))) {
                 $problems[] = __('nodes.mcp_server.argument_names_are_not_valid', ['tool' => $tool['name'] !== '' ? $tool['name'] : $row]);
             }
+        }
+
+        // A read is sent down its resource's output by the resource's name.
+        $resourceNames = array_count_values(array_filter(array_column($resources, 'name'), fn (string $name) => $name !== ''));
+
+        foreach (array_keys(array_filter($resourceNames, fn (int $times) => $times > 1)) as $duplicate) {
+            $problems[] = __('nodes.mcp_server.two_resources_share_the_name', ['name' => $duplicate]);
         }
 
         foreach ($resources as $row => $resource) {

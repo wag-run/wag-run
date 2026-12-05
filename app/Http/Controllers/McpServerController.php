@@ -68,9 +68,11 @@ class McpServerController extends Controller
                 return $this->refused(403, __('api.token_missing_scope', ['scope' => WorkflowApi::SCOPE_MCP_SERVERS]), 'Bearer realm="mcp", error="insufficient_scope", resource_metadata="'.$metadata.'", scope="'.WorkflowApi::SCOPE_MCP_SERVERS.'"');
             }
 
-            $role = $caller->roleIn($trigger->workflow->workspace);
+            $workspace = $trigger->workflow->workspace;
+            $role = $caller->roleIn($workspace);
 
-            if ($caller->isDeactivated() || $role === null || $role === WorkspaceRole::Guest) {
+            // Checked against the workspace's own organization: a token request has no current one.
+            if (! $caller->isActiveIn($workspace->organization_id) || $role === null || $role === WorkspaceRole::Guest) {
                 return $this->refused(403, __('mcp_servers.not_allowed_to_use_this_server'));
             }
         }

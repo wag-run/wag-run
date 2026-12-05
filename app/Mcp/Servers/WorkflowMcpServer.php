@@ -23,6 +23,12 @@ use Laravel\Mcp\Server\Contracts\Transport;
 class WorkflowMcpServer extends Server
 {
     /**
+     * Enough for everything a trigger can list of one kind, so a client
+     * that never asks for a second page still sees all of it.
+     */
+    public int $defaultPaginationLength = 50;
+
+    /**
      * @param  User|null  $caller  the signed-in member, when the server asks people to sign in
      */
     public function __construct(Transport $transport, protected WorkflowTrigger $trigger, protected ?User $caller = null)
