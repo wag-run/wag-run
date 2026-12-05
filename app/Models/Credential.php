@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Credentials\CredentialType;
 use App\Credentials\CredentialTypeRegistry;
+use App\Services\DelegatedTokens;
 use Database\Factories\CredentialFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
@@ -11,6 +12,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use LogicException;
 
 /**
  * A reusable workspace authentication setting (HTTP Basic, API token, AI
@@ -18,6 +20,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  *
  * Nodes refer to a setting by its UUID, and people know it by its
  * description, which is unique in the workspace.
+ *
+ * A run makes an unsaved one for a delegated access entry, holding a token
+ * for the person it acts as ({@see DelegatedTokens}). Such a
+ * copy is never saved.
  *
  * @property string $id a UUID
  * @property int $workspace_id
@@ -32,6 +38,15 @@ class Credential extends Model
 {
     /** @use HasFactory<CredentialFactory> */
     use HasFactory, HasUuids;
+
+    protected static function booted(): void
+    {
+        static::saving(function (Credential $credential): void {
+            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE) {
+                throw new LogicException('A delegated access setting holds a person\'s token and cannot be saved.');
+            }
+        });
+    }
 
     protected function casts(): array
     {

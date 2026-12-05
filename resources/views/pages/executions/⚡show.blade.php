@@ -43,7 +43,7 @@ new class extends Component {
 
     public function mount(): void
     {
-        $this->execution->loadMissing(['workflow', 'version', 'triggeredBy', 'cancelledBy']);
+        $this->execution->loadMissing(['workflow', 'version', 'triggeredBy', 'actsAs', 'cancelledBy']);
         $this->drawnStatuses = app(RunCanvas::class)->statuses($this->steps);
         $this->drawnActiveEdges = app(RunCanvas::class)->activeEdges($this->execution, $this->canvas['edges'], $this->drawnStatuses);
     }
@@ -64,6 +64,28 @@ new class extends Component {
     public function canvas(): array
     {
         return app(RunCanvas::class)->toCanvas($this->execution, $this->steps);
+    }
+
+    /**
+     * The delegated access entry a step's authentication setting named, so
+     * the panel can say whom it acted as. Null for a step that used none.
+     *
+     * @return array{label: string, token_from: string|null}|null
+     */
+    public function delegatedAccessOf(ExecutionStep $step): ?array
+    {
+        $reference = collect(is_array($step->input) ? $step->input : [])->first(fn (mixed $value) => \App\Models\DelegatedAccess::idFromReference($value) !== null);
+
+        if ($reference === null) {
+            return null;
+        }
+
+        $entry = \App\Models\DelegatedAccess::query()->with('provider')->find(\App\Models\DelegatedAccess::idFromReference($reference));
+
+        return [
+            'label' => $entry?->label() ?? __('delegated_access.title'),
+            'token_from' => $entry ? __('delegated_access.run.token_from_value', ['provider' => $entry->provider->name, 'method' => $entry->method->label()]) : null,
+        ];
     }
 
     #[Computed]
@@ -485,6 +507,31 @@ new class extends Component {
                         <flux:callout.text>{{ $assignment->status->label() }}@if ($assignment->due_at && $assignment->isPending()) · {{ __('common.due_time', ['time' => $assignment->due_at->diffForHumans()]) }}@endif</flux:callout.text>
                     </flux:callout>
                 @endforeach
+
+                @if ($delegated = $this->delegatedAccessOf($step))
+                    <dl class="mb-4 grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-800/50" data-test="step-delegated-access">
+                        <div>
+                            <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('delegated_access.run.authentication') }}</dt>
+                            <dd class="font-medium">{{ $delegated['label'] }}</dd>
+                        </div>
+                        <div>
+                            <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('delegated_access.run.acted_as') }}</dt>
+                            <dd class="font-medium">
+                                @if ($execution->actsAs)
+                                    {{ $execution->actsAs->name }} <span class="font-normal text-zinc-500 dark:text-zinc-400">· {{ $execution->actsAs->email }}</span>
+                                @else
+                                    {{ __('delegated_access.run.nobody') }}
+                                @endif
+                            </dd>
+                        </div>
+                        @if ($delegated['token_from'])
+                            <div class="col-span-2">
+                                <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('delegated_access.run.token_from') }}</dt>
+                                <dd>{{ $delegated['token_from'] }}</dd>
+                            </div>
+                        @endif
+                    </dl>
+                @endif
 
                 @foreach ($step->childExecutions as $child)
                     <flux:link wire:key="child-{{ $child->id }}" class="mb-4 block text-sm" :href="route('workspaces.executions.show', [$workspace, $child])" wire:navigate>

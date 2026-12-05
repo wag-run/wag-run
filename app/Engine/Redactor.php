@@ -5,6 +5,7 @@ namespace App\Engine;
 use App\Engine\Masking\MaskPath;
 use App\Engine\Masking\MaskRules;
 use App\Models\Credential;
+use App\Models\DelegatedAccessToken;
 use App\Models\Execution;
 use App\Models\ExecutionMaskedValue;
 use App\Models\Organization;
@@ -187,7 +188,7 @@ class Redactor
      */
     public static function forExecution(Execution $execution): self
     {
-        $values = self::workspaceValues($execution->workspace);
+        $values = [...self::workspaceValues($execution->workspace), ...self::delegatedValues($execution)];
 
         foreach (ExecutionMaskedValue::query()->where('execution_id', $execution->id)->get() as $row) {
             foreach ($row->values ?? [] as $entry) {
@@ -744,6 +745,25 @@ class Redactor
         }
 
         return array_values($values);
+    }
+
+    /**
+     * The tokens issued for the person the run acts as, through delegated
+     * access.
+     *
+     * @return list<string>
+     */
+    protected static function delegatedValues(Execution $execution): array
+    {
+        if ($execution->acts_as === null) {
+            return [];
+        }
+
+        $tokens = DelegatedAccessToken::query()->where('user_id', $execution->acts_as)->get()
+            ->map(fn (DelegatedAccessToken $token) => $token->access_token)
+            ->all();
+
+        return array_values(array_filter($tokens, fn (string $token) => $token !== ''));
     }
 
     /**

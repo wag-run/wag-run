@@ -7,10 +7,12 @@ use App\Engine\Graph\GraphNode;
 use App\Engine\Templates\DataBag;
 use App\Engine\Templates\TemplateEngine;
 use App\Models\Credential;
+use App\Models\DelegatedAccess;
 use App\Models\Execution;
 use App\Models\ExecutionStep;
 use App\Models\WorkflowFile;
 use App\Models\Workspace;
+use App\Services\DelegatedTokens;
 use App\Services\WorkflowFiles;
 use Illuminate\Support\Str;
 use RuntimeException;
@@ -131,8 +133,21 @@ class NodeContext
         return $this->data['secrets'][$key] ?? null;
     }
 
+    /**
+     * One of the workspace's credentials, by id, or, for a delegated access
+     * entry ("delegated:<id>"), its service with a token for the person this
+     * run acts as.
+     *
+     * @throws RuntimeException when the run can't act as anyone with the entry: nobody started the run, that person has left, or their sign-in isn't accepted
+     */
     public function credential(?string $id): ?Credential
     {
+        $delegated = DelegatedAccess::idFromReference($id);
+
+        if ($delegated !== null) {
+            return Str::isUuid($delegated) ? app(DelegatedTokens::class)->credentialFor($delegated, $this->execution) : null;
+        }
+
         if (blank($id) || ! Str::isUuid($id)) {
             return null;
         }

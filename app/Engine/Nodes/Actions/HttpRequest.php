@@ -11,6 +11,7 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
+use App\Models\DelegatedAccess;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowFiles;
 use App\Support\Redirects;
@@ -81,7 +82,7 @@ class HttpRequest extends Node
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
             )),
             new Field('url', __('nodes.http_request.url'), Field::TEXT, required: true, templated: true),
-            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token']),
+            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token', DelegatedAccess::CREDENTIAL_TYPE]),
             new Field('query', __('common.query_parameters'), Field::KEY_VALUE, templated: true),
             new Field('headers', __('common.headers'), Field::KEY_VALUE, templated: true),
             new Field('body_type', __('common.body'), Field::SELECT, default: 'none', options: [

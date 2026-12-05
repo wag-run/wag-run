@@ -77,7 +77,7 @@ new class extends Component
 
         return array_filter(
             app(CredentialTypeRegistry::class)->all(),
-            fn (CredentialType $type) => $packages->offersCredentialType($type->key(), $this->workspace->organization),
+            fn (CredentialType $type) => $type->creatable() && $packages->offersCredentialType($type->key(), $this->workspace->organization),
         );
     }
 

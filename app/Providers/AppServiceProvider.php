@@ -6,6 +6,7 @@ use App\Credentials\CredentialTypeRegistry;
 use App\Credentials\Types\AiProvider;
 use App\Credentials\Types\ApiToken;
 use App\Credentials\Types\ChatWebhook;
+use App\Credentials\Types\DelegatedAccessType;
 use App\Credentials\Types\GenericOAuth;
 use App\Credentials\Types\HttpBasic;
 use App\Credentials\Types\McpOAuth;
@@ -55,6 +56,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new GenericOAuth);
             $registry->register(new McpOAuth);
             $registry->register(new WagRunApi);
+            $registry->register(new DelegatedAccessType);
 
             return $registry;
         });

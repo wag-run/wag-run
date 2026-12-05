@@ -465,9 +465,13 @@ new class extends Component {
             return;
         }
 
-        $credential = $credentialId === '' ? null : $this->workspace->credentials()->find($credentialId);
-
         try {
+            $credential = match (true) {
+                $credentialId === '' => null,
+                \App\Models\DelegatedAccess::idFromReference($credentialId) !== null => app(\App\Services\DelegatedTokens::class)->credentialForEditor($credentialId, $this->workspace, Auth::user()),
+                default => $this->workspace->credentials()->find($credentialId),
+            };
+
             $tools = $servers->tools($this->workspace, $url, $credential);
         } catch (\RuntimeException $e) {
             $this->mcpTools['error'] = $e->getMessage();
@@ -829,8 +833,13 @@ new class extends Component {
     {
         $credentials = $this->workspace->credentials()->orderBy('description')->get(['id', 'type', 'description']);
 
+        $delegated = \App\Models\DelegatedAccess::availableTo($this->workspace);
+
         return [
-            'credentials' => $credentials->mapWithKeys(fn ($credential) => [$credential->id => ['type' => $credential->type, 'label' => $credential->description]])->all(),
+            'credentials' => [
+                ...$credentials->mapWithKeys(fn ($credential) => [$credential->id => ['type' => $credential->type, 'label' => $credential->description]])->all(),
+                ...$delegated->mapWithKeys(fn ($entry) => [$entry->reference() => ['type' => \App\Models\DelegatedAccess::CREDENTIAL_TYPE, 'label' => $entry->label()]])->all(),
+            ],
             'secrets' => $this->workspace->secrets()->orderBy('key')->pluck('key', 'key')->all(),
             'storeEntries' => FieldFacts::storeEntries($this->workspace),
             'workflows' => $this->workspace->workflows()->whereKeyNot($this->workflow->id)->orderBy('name')->pluck('name', 'id')->all(),

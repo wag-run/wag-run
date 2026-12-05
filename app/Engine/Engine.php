@@ -74,6 +74,11 @@ class Engine
      * maximum chain depth the run is created already cancelled, which stops
      * loops such as A starting B starting A.
      *
+     * A run acts as the person who started it ($user): steps whose
+     * authentication is a delegated access entry get a token for that person.
+     * A run another workflow started acts as the same person as the run that
+     * started it. A run nobody started acts as no one.
+     *
      * A workflow may also start only so many runs a minute (its own limit, or
      * the organization's), which slows down loops the chain cannot see, such
      * as a workflow whose action fires its own trigger in another app. Runs
@@ -109,7 +114,7 @@ class Engine
         $parent = $parentStep === null ? $startedBy : $parentStep->execution;
         $chainDepth = ($parent === null ? 0 : $parent->chain_depth) + 1;
 
-        $execution = DB::transaction(function () use ($workflow, $version, $graph, $isTest, $input, $user, $triggerType, $triggerNodeId, $parentStep, $chainDepth) {
+        $execution = DB::transaction(function () use ($workflow, $version, $graph, $isTest, $input, $user, $triggerType, $triggerNodeId, $parentStep, $parent, $chainDepth) {
             Workflow::query()->lockForUpdate()->find($workflow->id);
 
             $redactor = Redactor::forWorkspace($workflow->workspace);
@@ -124,6 +129,7 @@ class Engine
                 'input' => $maskedInput,
                 'let_through' => $redactor->letThrough() ?: null,
                 'triggered_by' => $user?->id,
+                'acts_as' => $user->id ?? ($triggerType === 'workflow' ? $parent?->acts_as : null),
                 'parent_step_id' => $parentStep?->id,
                 'chain_depth' => $chainDepth,
                 'is_test' => $isTest,

@@ -8,6 +8,7 @@ use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Enums\NodeKind;
+use App\Models\DelegatedAccess;
 use App\Services\McpServers;
 use Laravel\Mcp\Client;
 use Laravel\Mcp\Client\Schema\ToolResult;
@@ -70,7 +71,7 @@ class McpToolCall extends Node
     {
         return [
             new Field('server_url', __('nodes.mcp_tool.server_url'), Field::TEXT, required: true, templated: true, description: __('nodes.mcp_tool.server_url_help')),
-            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['mcp_oauth', 'api_token', 'http_basic', 'oauth2']),
+            new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['mcp_oauth', 'api_token', 'http_basic', 'oauth2', DelegatedAccess::CREDENTIAL_TYPE]),
             new Field('tool', __('nodes.mcp_tool.tool'), Field::MCP_TOOL, required: true),
             new Field('arguments', __('nodes.mcp_tool.arguments'), Field::JSON, templated: true, description: __('nodes.mcp_tool.arguments_help')),
             new Field('fail_on_tool_error', __('nodes.mcp_tool.fail_on_tool_error'), Field::BOOLEAN, default: true, description: __('nodes.mcp_tool.fail_on_tool_error_help')),
