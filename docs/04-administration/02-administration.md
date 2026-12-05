@@ -2,7 +2,7 @@
 
 Organization admins look after the whole wag.run install: who has an account, which workspaces exist, how people sign in, and how email is sent. They also act as **Admin** in every workspace.
 
-The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in providers**, **Email**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
+The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in options**, **Email**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
 
 ## Workspaces
 
@@ -26,13 +26,13 @@ A deactivated person can't be chosen as an approver, assignee, or notification r
 
 ## Sign-in
 
-**Org settings → Sign-in providers** controls how people sign in.
+**Org settings → Sign-in options** controls how people sign in. It has a card for **Email and password**, and one for each [sign-in provider](#sign-in-providers) showing its email domains, whether it creates accounts, how many people have linked to it, and its [delegated access](#delegated-access). Click a provider's **Manage** to open its own page, with tabs for **Settings**, **Email domains**, and **Delegated access**, a **Check discovery** button, and a switch that turns it on or off.
 
 Only the install's first account registers itself. After that, people join by [invitation](#users), or through a sign-in provider that creates accounts for new people.
 
 ### Password sign-in
 
-**Password sign-in**, under **Sign-in methods**, is on by default. Turn it off and click **Save settings** to have people sign in only through a [sign-in provider](#sign-in-providers). First, you need at least one enabled provider, and to have signed in with one yourself, so you know it works.
+Password sign-in, the switch on the **Email and password** card, is on by default. Turn it off and click **Save settings** to have people sign in only through a [sign-in provider](#sign-in-providers). First, you need at least one enabled provider, and to have signed in with one yourself, so you know it works.
 
 wag.run won't turn password sign-in off, turn off or delete a provider, or add an email domain to one, while that would leave someone in the organization with no way to sign in: someone whose email address no remaining provider accepts, such as a person outside the providers' [email domains](#email-domains). It names them, so you can add or turn on a provider that accepts their email address, or deactivate them, first.
 
@@ -55,7 +55,7 @@ For a Docker install, run it as `docker compose exec app php artisan sign-in:ena
 
 ### Two-factor authentication
 
-**Two-factor authentication**, also under **Sign-in methods**, decides whether password sign-ins ask for a code from an authenticator app. Choose one and click **Save settings**:
+**Two-factor authentication**, on the same card, decides whether password sign-ins ask for a code from an authenticator app. Choose one and click **Save settings**:
 
 | Choice | What happens |
 |---|---|
@@ -85,9 +85,9 @@ To add one:
    | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone on one of the provider's [email domains](#email-domains) who isn't in the organization yet joins it when they sign in with the provider, as an organization Member with no workspace access. They get an account if they don't have one. It needs at least one email domain, and removing the provider's last domain turns it off. When off, only people already in the organization, or with a pending invitation, can sign in this way. |
    | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. |
 
-4. Click **Save**, then **Check discovery** to confirm wag.run can reach the provider.
+4. Click **Add provider**. Its page opens, where **Check discovery** confirms wag.run can reach the provider.
 
-The list shows how many people have linked their account to each provider. Changing a provider's **Issuer URL** unlinks everyone from it, because people's IDs differ from one provider to the next. Each person links again by email the next time they sign in with it, so their email at the new provider must match their account. Deleting a provider doesn't delete those accounts: people sign in with their password or another provider instead.
+To change a provider later, edit it on its **Settings** tab. Its card shows how many people have linked their account to it. Changing a provider's **Issuer URL** unlinks everyone from it, because people's IDs differ from one provider to the next. Each person links again by email the next time they sign in with it, so their email at the new provider must match their account. Deleting a provider doesn't delete those accounts: people sign in with their password or another provider instead.
 
 #### Redirect URI
 
@@ -209,7 +209,7 @@ The issuer must use `https`. Plain `http` works only for `localhost`.
 
 Email domains limit which email addresses a provider accepts. A provider with domains accepts only email addresses on them, checked every time someone signs in with it, including people who signed in before the domains were added. A provider with no domains accepts any email address.
 
-The providers table's **Domains** column shows each provider's first domain and how many more it has, or **Any**. Click it to open the provider's domains, then click **Add domain** and enter one, such as `acme.com`, or remove one with its delete button. Changes save straight away.
+A provider's card shows its first domain and how many more it has, or **Any**. To change them, open the provider's **Email domains** tab, then click **Add domain** and enter one, such as `acme.com`, or remove one with its delete button. Changes save straight away.
 
 Each domain belongs to one provider, so to move a domain, remove it from its provider and add it to the other. Domains match exactly: `acme.com` doesn't cover `eu.acme.com`, which needs adding too. Deleting a provider deletes its domains.
 
@@ -229,7 +229,7 @@ It works with services that accept tokens from your sign-in provider, such as yo
 
 Each sign-in provider has its own list, and workflow editors can only choose from it. To add to it:
 
-1. On **Sign-in providers**, click the provider's key button to open its **Delegated access**.
+1. On **Sign-in options**, click the provider's **Manage**, then open its **Delegated access** tab.
 2. Click **Add delegated access** and fill in the form:
 
    | Field | What to enter |

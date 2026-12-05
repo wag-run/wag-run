@@ -120,8 +120,7 @@ class DomainRecheckTest extends TestCase
         $this->travelTo(now()->setDate(2026, 11, 29));
         $this->domain->update(['record_missing_since' => now()]);
 
-        Livewire::actingAs($this->admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $this->domain->oidc_provider_id)
+        Livewire::actingAs($this->admin)->test('pages::admin.sign-in-provider', ['provider' => $this->domain->provider])
             ->assertSee('Record missing since Nov 29, 2026')
             ->assertSee('Verification is removed on Dec 6, 2026');
     }

@@ -48,8 +48,7 @@ class DomainVerificationTest extends TestCase
         $this->assertFalse($domain->isVerified());
 
         $this->dnsAnswers(['something-else']);
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $this->provider->id)
+        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
             ->assertSee('Pending verification')
             ->call('toggleVerification', $domain->id)
             ->assertSee($domain->txtRecordName())
@@ -72,8 +71,7 @@ class DomainVerificationTest extends TestCase
         OidcDomain::factory()->for($other, 'provider')->create(['domain' => 'gmail.com', 'verified_at' => now()]);
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $this->provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
             ->set('newDomain', 'gmail.com')
             ->call('addDomain')
             ->assertHasErrors(['newDomain' => 'Another organization has verified gmail.com.']);
@@ -112,8 +110,7 @@ class DomainVerificationTest extends TestCase
 
         $this->assertTrue($domain->isVerified());
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('manageDomains', $this->provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
             ->assertDontSee('Pending verification')
             ->assertDontSee('data-test="verify-acme.com"', false);
     }

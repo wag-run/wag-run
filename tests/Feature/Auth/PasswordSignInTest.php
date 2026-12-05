@@ -128,13 +128,13 @@ class PasswordSignInTest extends TestCase
         $this->turnPasswordsOff();
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSet('passwordSignIn', false)
-            ->call('edit', $this->provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
             ->set('name', 'Okta SSO')
             ->call('save')
-            ->assertHasNoErrors()
-            ->assertSet('passwordSignIn', false);
+            ->assertHasNoErrors();
+
+        $this->assertFalse($this->organization()->refresh()->password_sign_in);
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')->assertSet('passwordSignIn', false);
     }
 
     public function test_the_last_enabled_provider_cant_be_turned_off_or_deleted_while_passwords_are_off(): void
@@ -142,10 +142,8 @@ class PasswordSignInTest extends TestCase
         $this->turnPasswordsOff();
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('edit', $this->provider->id)
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
             ->set('enabled', false)
-            ->call('save')
             ->assertHasErrors('enabled')
             ->call('delete', $this->provider->id);
 

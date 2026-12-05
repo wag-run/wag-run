@@ -24,6 +24,10 @@
         </flux:navbar>
     </div>
 
+    @isset($back)
+        <div class="mb-2 text-sm">{{ $back }}</div>
+    @endisset
+
     <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
             <flux:heading size="lg" level="2">{{ $heading }}</flux:heading>
