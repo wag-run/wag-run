@@ -54,6 +54,17 @@ COPY --from=vendor /var/www/html ./
 RUN npm run build
 
 # ---------------------------------------------------------------------------
+# plugin-host: isolated-vm for the TypeScript plugin host. Its prebuilt
+# binaries cover linux amd64 and arm64 on musl, so no install scripts run
+# and no compiler is needed.
+# ---------------------------------------------------------------------------
+FROM node:24-alpine AS plugin-host
+
+WORKDIR /host
+COPY plugins/host/package.json plugins/host/package-lock.json ./
+RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit
+
+# ---------------------------------------------------------------------------
 # runtime
 # ---------------------------------------------------------------------------
 FROM base AS runtime
@@ -78,10 +89,17 @@ ENV VERSION=$VERSION \
     APP_ROUTES_CACHE=/tmp/cache/routes.php \
     APP_EVENTS_CACHE=/tmp/cache/events.php \
     QUEUE_WORKERS=2 \
+    PLUGIN_WORKERS=1 \
     WEB_WORKERS=20
 
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf
+
+# Node runs plugin steps: the queue worker starts one Node process per step,
+# which runs the plugin in an isolated-vm isolate. Only the node binary is
+# copied; npm never reaches the image.
+COPY --from=node:24-alpine /usr/local/bin/node /usr/local/bin/node
+RUN apk add --no-cache libstdc++ libgcc && node --version
 
 COPY docker/php.ini $PHP_INI_DIR/conf.d/zz-app.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-app.conf
@@ -93,6 +111,7 @@ COPY --chmod=0555 docker/entrypoint.sh /usr/local/bin/entrypoint
 # meant to be a volume, is writable.
 COPY --from=vendor /var/www/html ./
 COPY --from=assets /app/public/build ./public/build
+COPY --from=plugin-host /host/node_modules ./plugins/host/node_modules
 
 RUN rm -rf docker \
     && ln -s ../storage/app/public public/storage \

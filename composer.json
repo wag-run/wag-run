@@ -62,6 +62,7 @@
             "@php -r \"file_exists('storage/oauth-private.key') || passthru(escapeshellarg(PHP_BINARY).' artisan passport:keys --no-interaction');\"",
             "@php artisan migrate --force",
             "npm install",
+            "npm ci --prefix plugins/host --ignore-scripts",
             "npm run build"
         ],
         "dev": [

@@ -17,6 +17,7 @@ auth.json
 .DS_Store
 
 node_modules
+**/node_modules
 vendor
 # Builds resolve their own versions, not a lock file left in a checkout.
 composer.lock
@@ -40,8 +41,11 @@ docker-compose.yml
 docs
 README.md
 
-# Tests, code checks, and agent tooling never run in the image.
+# Tests, code checks, and agent tooling never run in the image. The plugin
+# SDK and the example plugin are for plugin authors.
 tests
+plugins/sdk
+plugins/examples
 phpunit.xml
 phpstan.neon
 pint.json
