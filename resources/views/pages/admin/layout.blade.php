@@ -30,10 +30,17 @@
 
     <div class="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-            <flux:heading size="lg" level="2">{{ $heading }}</flux:heading>
-            @if ($subheading)
+            <div class="flex flex-wrap items-center gap-2">
+                <flux:heading size="lg" level="2">{{ $heading }}</flux:heading>
+                @isset($badge)
+                    {{ $badge }}
+                @endisset
+            </div>
+            @isset($details)
+                <div class="mt-1">{{ $details }}</div>
+            @elseif ($subheading)
                 <flux:subheading>{{ $subheading }}</flux:subheading>
-            @endif
+            @endisset
         </div>
 
         @isset($actions)

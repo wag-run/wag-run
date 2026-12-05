@@ -107,14 +107,14 @@ new class extends SignInProviderPage {
         <div class="space-y-3">
             @forelse ($this->providers as $provider)
                 <div wire:key="provider-{{ $provider->id }}" class="rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="provider-{{ str($provider->name)->slug() }}">
-                    <div class="flex flex-wrap items-center justify-between gap-3 px-5 py-4">
+                    <div class="flex flex-wrap items-center justify-between gap-3 px-5 pt-5 pb-4">
                         <div class="min-w-0">
                             <div class="flex items-center gap-2">
                                 <span class="font-medium">{{ $provider->name }}</span>
                                 @if ($provider->enabled)
                                     <flux:badge size="sm" color="green">{{ __('admin.sign_in_providers.enabled') }}</flux:badge>
                                 @else
-                                    <flux:badge size="sm">{{ __('admin.sign_in_providers.off') }}</flux:badge>
+                                    <flux:badge size="sm">{{ __('admin.sign_in_providers.disabled') }}</flux:badge>
                                 @endif
                             </div>
                             <div class="mt-1 truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $provider->issuer }}</div>
@@ -122,7 +122,7 @@ new class extends SignInProviderPage {
                         <flux:button size="sm" :href="route('admin.sign-in-provider', $provider)" wire:navigate data-test="manage-{{ str($provider->name)->slug() }}">{{ __('admin.sign_in_providers.manage') }}</flux:button>
                     </div>
 
-                    <dl class="grid grid-cols-2 gap-3 border-t border-zinc-100 px-5 py-3 text-sm md:grid-cols-4 dark:border-zinc-800">
+                    <dl class="grid grid-cols-2 gap-3 border-t border-zinc-100 px-5 pt-4 pb-5 text-sm md:grid-cols-4 dark:border-zinc-800">
                         <div>
                             <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('admin.sign_in_providers.email_domains') }}</dt>
                             <dd>

@@ -108,4 +108,6 @@ return [
     'workspace' => 'Workspace',
     'workspaces' => 'Workspaces',
     'version_short' => 'v:n',
+    'no' => 'No',
+    'yes' => 'Yes',
 ];
