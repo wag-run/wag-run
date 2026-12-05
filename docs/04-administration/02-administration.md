@@ -221,6 +221,45 @@ Domains also shape the sign-in page. People enter their email first, and the pag
 
 Providers whose domains don't include the email are never offered. The email goes to the provider as a hint, so its sign-in page can fill it in. For an email on a provider's domain, the page is the same whether or not it has an account, so it can't be used to find out who has one.
 
+### Delegated access
+
+**Delegated access** lets a run call another service as the person who started it, instead of through a shared account. The service sees that person and applies their own access: a support agent who may refund up to $200 can't refund more through a workflow either.
+
+It works with services that accept tokens from your sign-in provider, such as your own APIs, Microsoft Graph, or anything behind the provider's forward authentication. Apps that only use the provider to sign people in and then issue their own tokens, such as many self-hosted apps, can't be called this way.
+
+Each sign-in provider has its own list, and workflow editors can only choose from it. To add to it:
+
+1. On **Sign-in providers**, click the provider's key button to open its **Delegated access**.
+2. Click **Add delegated access** and fill in the form:
+
+   | Field | What to enter |
+   |---|---|
+   | **Name** | Editors see it in a node's **Authentication** setting as **<name> (as the caller)** |
+   | **Description** | Optional. What runs can do with it. |
+   | **How to get a token for the caller** | See the methods below |
+   | **Scopes** | The service's scopes, separated by spaces |
+   | **Audience** and **Resource** | For a token exchange: who the token is for, and the service's address if the provider asks for one |
+   | **Workspaces that can use it** | All workspaces, or only the ones you pick |
+
+3. Click **Try it as me** to get a token as yourself with these settings, then save. Nothing is kept when you try.
+
+| Method | Use it for |
+|---|---|
+| **Refresh token** | Most providers, such as Microsoft Entra ID, Keycloak, Authentik, and Authelia. The person's sign-in is redeemed for the service's scopes. For Entra ID, write each scope with the service's application ID URI, such as `api://orders/Orders.Read`, and grant wag.run's app consent for them. |
+| **On-behalf-of (Microsoft Entra ID)** | Your own API registered in Entra ID, which then sees both wag.run and the person. |
+| **Token exchange (Okta, Keycloak)** | OAuth 2.0 Token Exchange (RFC 8693). Okta needs a custom authorization server. |
+| **Google scopes** | Google APIs. Google has no token exchange, so the scopes are asked for when people sign in, and adding a scope asks everyone to agree again. |
+
+While a provider has at least one entry, wag.run asks it for offline access when people sign in, and keeps each person's sign-in, encrypted, so runs can get tokens as them. People who signed in before you added the first entry need to sign in once more; the page shows how many are ready. Deleting the last entry deletes the kept sign-ins.
+
+When a step uses an entry, the run gets a token for the person who started it and keeps it until shortly before it expires. Nothing ever falls back to another account. The step fails, saying what to do, when:
+
+- nobody started the run, as with a schedule, a webhook, or an MCP server without sign-in;
+- the person has left the workspace; or
+- the provider no longer accepts their sign-in, because it expired or was revoked, or their account was turned off. They need to sign in to wag.run again.
+
+A sub-workflow acts as the same person as the run that started it. A test run from the editor acts as you. Each run's first use of a person's access is in the [audit log](#audit-log), and the run page shows whom each step acted as.
+
 ## Email
 
 **Org settings → Email** sets the SMTP server wag.run sends through: for invitations, password reset links, email confirmations, approval and task emails, notification emails, and **Send email** nodes. Workspaces can add their own SMTP server for **Send email** nodes under [Credentials](01-workspaces.md#credentials).
