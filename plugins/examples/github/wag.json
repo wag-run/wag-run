@@ -1,0 +1,326 @@
+{
+    "manifest": 1,
+    "name": "@wag-run/example-github",
+    "version": "0.1.0",
+    "label": "GitHub (example)",
+    "description": "Create GitHub issues and start workflows on new ones, with a personal access token.",
+    "sdk": "1",
+    "main": "dist/index.mjs",
+    "permissions": {
+        "hosts": [
+            "api.github.com"
+        ],
+        "credential_types": [
+            "token"
+        ]
+    },
+    "credentials": [
+        {
+            "key": "token",
+            "label": "GitHub personal access token",
+            "description": "A fine-grained token with read and write access to issues.",
+            "kind": "fields",
+            "fields": [
+                {
+                    "name": "token",
+                    "label": "Token",
+                    "type": "text",
+                    "secret": true,
+                    "required": true,
+                    "default": null,
+                    "help": null
+                }
+            ],
+            "authenticate": {
+                "type": "header",
+                "name": "Authorization",
+                "value": "Bearer {{token}}"
+            }
+        }
+    ],
+    "nodes": [
+        {
+            "key": "create_issue",
+            "label": "Create issue",
+            "description": "Open an issue in a GitHub repository.",
+            "icon": "exclamation-circle",
+            "category": "GitHub (example)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "GitHub token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": null,
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "owner",
+                    "label": "Owner",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "The user or organization, such as \"laravel\".",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "repo",
+                    "label": "Repository",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "The repository's name, such as \"framework\".",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "title",
+                    "label": "Title",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": null,
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "body",
+                    "label": "Description",
+                    "type": "textarea",
+                    "required": false,
+                    "default": null,
+                    "description": null,
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "labels",
+                    "label": "Labels",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "Separate labels with commas.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "id",
+                    "label": "ID",
+                    "type": "string",
+                    "description": "GitHub's id for the issue, as text.",
+                    "children": []
+                },
+                {
+                    "name": "number",
+                    "label": "Number",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "url",
+                    "label": "Link",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "state",
+                    "label": "State",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "author",
+                    "label": "Author",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "created_at",
+                    "label": "Created at",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        }
+    ],
+    "triggers": [
+        {
+            "key": "new_issue",
+            "label": "New issue",
+            "description": "Start a run for each issue opened in a GitHub repository.",
+            "icon": "exclamation-circle",
+            "category": "GitHub (example)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "GitHub token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": null,
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "owner",
+                    "label": "Owner",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "The user or organization, such as \"laravel\".",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "repo",
+                    "label": "Repository",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "The repository's name, such as \"framework\".",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "id",
+                    "label": "ID",
+                    "type": "string",
+                    "description": "GitHub's id for the issue, as text.",
+                    "children": []
+                },
+                {
+                    "name": "number",
+                    "label": "Number",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "title",
+                    "label": "Title",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "url",
+                    "label": "Link",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "state",
+                    "label": "State",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "author",
+                    "label": "Author",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "created_at",
+                    "label": "Created at",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "listens_by": "poll",
+            "poll_every": 300,
+            "signature": null
+        }
+    ]
+}

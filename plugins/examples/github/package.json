@@ -1,0 +1,16 @@
+{
+    "name": "@wag-run/example-github",
+    "version": "0.1.0",
+    "description": "An example wag plugin: create GitHub issues and start workflows on new ones, with a personal access token.",
+    "type": "module",
+    "private": true,
+    "license": "MIT",
+    "files": ["wag.json", "dist"],
+    "scripts": {
+        "build": "wag-plugin build src/index.ts",
+        "test": "node --test test/"
+    },
+    "devDependencies": {
+        "@wag-run/sdk": "file:../../sdk"
+    }
+}

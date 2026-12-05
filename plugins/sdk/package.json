@@ -1,0 +1,30 @@
+{
+    "name": "@wag-run/sdk",
+    "version": "0.1.0",
+    "description": "Define wag nodes and triggers in TypeScript, bundle them, and test them locally.",
+    "type": "module",
+    "license": "MIT",
+    "engines": {
+        "node": ">=22.0.0"
+    },
+    "exports": {
+        ".": {
+            "types": "./src/index.d.ts",
+            "default": "./src/index.js"
+        },
+        "./testing": {
+            "types": "./src/testing.d.ts",
+            "default": "./src/testing.js"
+        },
+        "./manifest": "./src/manifest.js"
+    },
+    "bin": {
+        "wag-plugin": "./bin/wag-plugin.mjs"
+    },
+    "scripts": {
+        "test": "node --test test/"
+    },
+    "dependencies": {
+        "esbuild": "0.28.2"
+    }
+}

@@ -1,0 +1,77 @@
+{
+    "description": "Fixture plugins with expected results. Every wag plugin host must pass these: the Node host today, a deno_core host later. Hosts are black boxes started per case and spoken to over the JSON-RPC protocol.",
+    "allowedGlobals": [
+        "globalThis", "Infinity", "NaN", "undefined", "eval", "isFinite", "isNaN", "parseFloat", "parseInt",
+        "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape",
+        "AggregateError", "Array", "ArrayBuffer", "BigInt", "BigInt64Array", "BigUint64Array", "Boolean", "DataView",
+        "Date", "Error", "EvalError", "FinalizationRegistry", "Float16Array", "Float32Array", "Float64Array", "Function",
+        "Int8Array", "Int16Array", "Int32Array", "Intl", "Iterator", "JSON", "Map", "Math", "Number", "Object", "Promise",
+        "Proxy", "RangeError", "ReferenceError", "Reflect", "RegExp", "Set", "String", "Symbol", "SyntaxError", "TypeError",
+        "Uint8Array", "Uint8ClampedArray", "Uint16Array", "Uint32Array", "URIError", "WeakMap", "WeakRef", "WeakSet",
+        "SuppressedError", "DisposableStack", "AsyncDisposableStack", "console"
+    ],
+    "cases": [
+        {
+            "name": "passes inputs, state, and resumption through and completes",
+            "fixture": "echo", "target": ["node", "echo"],
+            "args": { "inputs": { "name": "wag", "count": "12345678901234567890" }, "state": { "step": 1 }, "resumption": { "reason": "timer", "payload": null } },
+            "expect": { "value": { "$wag": "result", "kind": "complete", "port": "main", "output": { "inputs": { "name": "wag", "count": "12345678901234567890" }, "state": { "step": 1 }, "resumption": { "reason": "timer", "payload": null } } } }
+        },
+        { "name": "returns a plain value as is", "fixture": "echo", "target": ["node", "plain"], "expect": { "value": { "just": "data" } } },
+        { "name": "returns undefined as null", "fixture": "echo", "target": ["node", "nothing"], "expect": { "value": null } },
+        { "name": "completes on another port", "fixture": "echo", "target": ["node", "port"], "expect": { "value": { "kind": "complete", "port": "other" } } },
+        { "name": "fails with a retryable flag and output", "fixture": "echo", "target": ["node", "fail"], "expect": { "value": { "$wag": "result", "kind": "fail", "message": "no luck", "retryable": false, "output": { "why": "test" } } } },
+        { "name": "waits with serializable state", "fixture": "echo", "target": ["node", "wait"], "expect": { "value": { "$wag": "result", "kind": "wait", "until": "2030-01-01T00:00:00Z", "forResponse": false, "state": { "step": 2 } } } },
+        { "name": "reports a thrown error as a plugin error", "fixture": "echo", "target": ["node", "throws"], "expect": { "error": { "kind": "plugin_error", "message": { "$matches": "exploded" } } } },
+        { "name": "gives the plugin frozen inputs", "fixture": "echo", "target": ["node", "frozen"], "args": { "inputs": { "name": "wag" } }, "expect": { "value": { "name": "wag", "frozen": true } } },
+        { "name": "keeps nothing in globals between steps (1)", "fixture": "echo", "target": ["node", "counter"], "expect": { "value": { "count": 1 } } },
+        { "name": "keeps nothing in globals between steps (2)", "fixture": "echo", "target": ["node", "counter"], "expect": { "value": { "count": 1 } } },
+        { "name": "refuses BigInt in results", "fixture": "echo", "target": ["node", "bigint"], "expect": { "error": { "kind": "plugin_error", "message": { "$matches": "BigInt" } } } },
+        { "name": "refuses results over 5 MB", "fixture": "echo", "target": ["node", "huge"], "expect": { "error": { "kind": "output_too_large" } } },
+        { "name": "returns console output with the result", "fixture": "echo", "target": ["node", "logs"], "expect": { "logs": [{ "level": "log", "message": "hello {\"a\":1}" }, { "level": "error", "message": "oops" }] } },
+        { "name": "polls with a cursor", "fixture": "echo", "target": ["trigger", "items"], "call": "poll", "args": { "cursor": 41 }, "expect": { "value": { "items": [{ "n": 42 }], "cursor": 42 } } },
+        { "name": "refuses an entry point the plugin lacks", "fixture": "echo", "target": ["node", "missing"], "expect": { "error": { "kind": "bad_bundle" } } },
+        { "name": "refuses a plugin built for a newer SDK", "fixture": "echo", "target": ["node", "plain"], "sdk": "2", "expect": { "error": { "kind": "contract" } } },
+        { "name": "refuses another protocol version", "fixture": "echo", "target": ["node", "plain"], "protocol": 99, "expect": { "error": { "kind": "contract" } } },
+
+        {
+            "name": "sends ctx.http to the parent and returns its answer",
+            "fixture": "http", "target": ["node", "get"], "args": { "inputs": { "credential": "cred-1" } },
+            "answers": [{ "method": "http.request", "result": { "status": 200, "ok": true, "headers": {}, "body": { "items": [1, 2] } } }],
+            "expect": { "value": { "status": 200, "body": { "items": [1, 2] } }, "calls": [{ "method": "http.request", "params": { "method": "GET", "url": "https://api.example.com/items", "credential": "cred-1" } }] }
+        },
+        {
+            "name": "gives the plugin the parent's refusal as an error it can catch",
+            "fixture": "http", "target": ["node", "refused"],
+            "answers": [{ "method": "http.request", "error": { "code": 2001, "message": "The plugin may not reach elsewhere.example.net.", "data": { "kind": "host_not_allowed" } } }],
+            "expect": { "value": { "refused": true, "code": "host_not_allowed" } }
+        },
+        {
+            "name": "answers concurrent ctx calls by id",
+            "fixture": "http", "target": ["node", "parallel"], "answerInReverse": true,
+            "answers": [
+                { "method": "http.request", "match": { "url": "https://api.example.com/1" }, "result": { "status": 200, "ok": true, "headers": {}, "body": "one" } },
+                { "method": "http.request", "match": { "url": "https://api.example.com/2" }, "result": { "status": 200, "ok": true, "headers": {}, "body": "two" } },
+                { "method": "http.request", "match": { "url": "https://api.example.com/3" }, "result": { "status": 200, "ok": true, "headers": {}, "body": "three" } }
+            ],
+            "expect": { "value": ["one", "two", "three"] }
+        },
+
+        { "name": "hardening: only standard JavaScript globals", "fixture": "sandbox", "target": ["node", "globals"], "expect": { "value": { "names": { "$subsetOf": "allowedGlobals" } } } },
+        {
+            "name": "hardening: no environment, Node APIs, network, or timers",
+            "fixture": "sandbox", "target": ["node", "globals"],
+            "expect": { "value": { "process": "undefined", "require": "undefined", "module": "undefined", "Buffer": "undefined", "Deno": "undefined", "fetch": "undefined", "XMLHttpRequest": "undefined", "WebSocket": "undefined", "setTimeout": "undefined", "setInterval": "undefined", "queueMicrotask": "undefined", "WebAssembly": "undefined", "SharedArrayBuffer": "undefined", "Atomics": "undefined" } }
+        },
+        { "name": "hardening: dynamic imports are refused", "fixture": "sandbox", "target": ["node", "dynamicImport"], "expect": { "value": { "node:fs": "refused", "fs": "refused", "node:child_process": "refused", "https://example.com/x.mjs": "refused", "file:///etc/passwd": "refused" } } },
+        { "name": "hardening: constructor escapes find no host", "fixture": "sandbox", "target": ["node", "constructorEscape"], "expect": { "value": { "viaFunction": "undefined", "viaConstructor": "undefined" } } },
+        { "name": "hardening: static imports are refused", "fixture": "imports", "target": ["node", "read"], "expect": { "error": { "kind": "bad_bundle" } } },
+        { "name": "hardening: the host reads only the bundle it was started for", "fixture": "echo", "target": ["node", "globals"], "bundleOverride": "fixtures/sandbox.mjs", "expect": { "error": { "kind": "bad_bundle", "message": { "$matches": "could not be read" } } } },
+        { "name": "hardening: a synchronous loop is stopped at the timeout", "fixture": "limits", "target": ["node", "spin"], "limits": { "timeoutMs": 500 }, "expect": { "error": { "kind": "timeout" } }, "withinMs": 5000 },
+        { "name": "hardening: a loop after an await is stopped at the timeout", "fixture": "limits", "target": ["node", "spinLater"], "limits": { "timeoutMs": 500 }, "expect": { "error": { "kind": "timeout" } }, "withinMs": 5000 },
+        { "name": "hardening: a step that never settles is stopped at the timeout", "fixture": "limits", "target": ["node", "hang"], "limits": { "timeoutMs": 500 }, "expect": { "error": { "kind": "timeout" } }, "withinMs": 5000 },
+        { "name": "hardening: a loop while loading is stopped at the timeout", "fixture": "top-level-loop", "target": ["node", "any"], "limits": { "timeoutMs": 500 }, "expect": { "error": { "kind": "timeout" } }, "withinMs": 5000 },
+        { "name": "hardening: memory is capped", "fixture": "limits", "target": ["node", "hog"], "limits": { "memoryMb": 32, "timeoutMs": 20000 }, "expect": { "error": { "kind": "memory_limit" } }, "withinMs": 20000 },
+        { "name": "refuses a bundle that does not parse", "fixture": "broken", "target": ["node", "oops"], "expect": { "error": { "kind": "bad_bundle" } } }
+    ]
+}
