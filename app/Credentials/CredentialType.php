@@ -40,7 +40,8 @@ abstract class CredentialType
     }
 
     /**
-     * Default config values for a new setting of this type.
+     * Default config values for a new setting of this type. A select with
+     * no default starts on its first option, as the browser shows it.
      *
      * @return array<string, string|null>
      */
@@ -49,7 +50,7 @@ abstract class CredentialType
         $defaults = [];
 
         foreach ($this->fields() as $field) {
-            $defaults[$field->name] = $field->default;
+            $defaults[$field->name] = $field->default ?? ($field->type === 'select' && $field->options !== [] ? (string) array_key_first($field->options) : null);
         }
 
         return $defaults;

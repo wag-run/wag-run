@@ -7,6 +7,7 @@ use App\Engine\Editor\RunCanvas;
 use App\Engine\Graph\GraphValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Enums\WorkspaceRole;
+use App\Models\Credential;
 use App\Models\OidcProvider;
 use App\Models\User;
 use App\Models\Workflow;
@@ -405,21 +406,23 @@ class WorkflowEditorTest extends TestCase
             ->assertSee(['Server URL', 'claude mcp add --transport http desk '.$workflow->triggers()->sole()->url()]);
     }
 
-    public function test_an_mcp_server_trigger_offers_members_who_sign_in_with_each_of_the_organizations_turned_on_providers(): void
+    public function test_an_mcp_server_trigger_offers_members_who_use_each_company_sign_in_whose_provider_is_turned_on(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
         ));
         $okta = OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Okta']);
-        OidcProvider::factory()->for($workspace->organization)->disabled()->create(['name' => 'Old Okta']);
-        OidcProvider::factory()->create(['name' => 'Someone else\'s Entra']);
+        $oldOkta = OidcProvider::factory()->for($workspace->organization)->disabled()->create(['name' => 'Old Okta']);
+        $orders = Credential::factory()->for($workspace)->create(['description' => 'Orders API', 'type' => 'oidc_exchange', 'config' => ['provider' => $okta->id, 'method' => 'token_exchange']]);
+        Credential::factory()->for($workspace)->create(['description' => 'Billing API', 'type' => 'oidc_exchange', 'config' => ['provider' => $oldOkta->id, 'method' => 'token_exchange']]);
+        Credential::factory()->create(['description' => 'Someone else\'s API', 'type' => 'oidc_exchange', 'config' => ['provider' => $okta->id, 'method' => 'token_exchange']]);
 
         $this->editor($workspace, $workflow, $user)->call('selectNode', 'server')
-            ->assertSee('Members who sign in with Okta')
-            ->assertDontSee(['Members who sign in with Old Okta', 'Someone else\'s Entra'])
-            ->set('form.access', 'oidc:'.$okta->id);
+            ->assertSee('Members who use Orders API (Company sign-in)')
+            ->assertDontSee(['Members who use Billing API', 'Someone else\'s API'])
+            ->set('form.access', 'company_sign_in:'.$orders->id);
 
-        $this->assertSame('oidc:'.$okta->id, $workflow->refresh()->draft()->node('server')->config['access']);
+        $this->assertSame('company_sign_in:'.$orders->id, $workflow->refresh()->draft()->node('server')->config['access']);
     }
 
     public function test_trigger_other_workflow_does_not_offer_the_workflow_itself(): void

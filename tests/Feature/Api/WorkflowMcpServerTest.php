@@ -304,10 +304,11 @@ class WorkflowMcpServerTest extends TestCase
         $this->assertTrue($result['isError']);
     }
 
-    public function test_a_server_for_members_who_sign_in_with_a_provider_lets_in_only_those_whose_account_uses_it(): void
+    public function test_a_server_for_members_who_use_a_company_sign_in_lets_in_only_those_whose_account_uses_its_provider(): void
     {
         $provider = OidcProvider::factory()->for($this->workspace->organization)->create(['name' => 'Okta']);
-        $url = $this->server(['access' => 'oidc:'.$provider->id]);
+        $credential = $this->companySignIn($provider);
+        $url = $this->server(['access' => 'company_sign_in:'.$credential->id]);
         $user = $this->signInAs();
 
         $this->rpc($url, 'tools/list')->assertForbidden()->assertJson(['message' => __('mcp_servers.only_for_members_who_sign_in_with', ['name' => 'Okta'])]);
@@ -320,12 +321,17 @@ class WorkflowMcpServerTest extends TestCase
         $provider->update(['enabled' => false]);
 
         $this->rpc($url, 'tools/list')->assertForbidden()->assertJson(['message' => __('mcp_servers.sign_in_provider_is_gone')]);
+
+        $provider->update(['enabled' => true]);
+        $credential->delete();
+
+        $this->rpc($url, 'tools/list')->assertForbidden()->assertJson(['message' => __('mcp_servers.sign_in_provider_is_gone')]);
     }
 
-    public function test_signing_in_from_a_client_goes_straight_to_the_provider_the_server_is_for(): void
+    public function test_signing_in_from_a_client_goes_straight_to_the_provider_of_the_company_sign_in_the_server_is_for(): void
     {
         $provider = OidcProvider::factory()->for($this->workspace->organization)->create();
-        $providerServer = $this->server(['access' => 'oidc:'.$provider->id]);
+        $providerServer = $this->server(['access' => 'company_sign_in:'.$this->companySignIn($provider)->id]);
         $membersServer = $this->server();
         $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/callback'], confidential: false);
         $authorize = fn (?string $resource) => '/oauth/authorize?'.http_build_query(array_filter([
@@ -417,7 +423,7 @@ class WorkflowMcpServerTest extends TestCase
         });
         $provider = OidcProvider::factory()->for($this->workspace->organization)->create(['name' => 'Okta', 'issuer' => 'https://id.example.com']);
         $credential = Credential::factory()->for($this->workspace)->create(['description' => 'Orders API', 'type' => 'oidc_exchange', 'config' => ['provider' => $provider->id, 'method' => 'token_exchange', 'scope' => 'orders:read']]);
-        $url = $this->server(['access' => 'oidc:'.$provider->id], ['found' => ['core.http_request', ['url' => 'https://api.example.com/orders/{{ trigger.arguments.order_id }}', 'credential' => $credential->id]]]);
+        $url = $this->server(['access' => 'company_sign_in:'.$credential->id], ['found' => ['core.http_request', ['url' => 'https://api.example.com/orders/{{ trigger.arguments.order_id }}', 'credential' => $credential->id]]]);
         $sam = $this->signInAs();
         $identity = OidcIdentity::create(['oidc_provider_id' => $provider->id, 'user_id' => $sam->id, 'subject' => 'sam']);
 
@@ -464,5 +470,13 @@ class WorkflowMcpServerTest extends TestCase
         foreach (['its server name must be lowercase', 'two of its tools are called "get_order"', 'the arguments of the tool "get_order"', 'the resource "Policy" needs a name and an address', 'skill 1 needs a name'] as $expected) {
             $this->assertStringContainsString($expected, $problems);
         }
+    }
+
+    /**
+     * A Company sign-in credential in the workspace for this provider.
+     */
+    protected function companySignIn(OidcProvider $provider): Credential
+    {
+        return Credential::factory()->for($this->workspace)->create(['description' => 'Orders API', 'type' => 'oidc_exchange', 'config' => ['provider' => $provider->id, 'method' => 'token_exchange', 'scope' => 'orders:read']]);
     }
 }

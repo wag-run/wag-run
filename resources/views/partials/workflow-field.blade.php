@@ -14,12 +14,12 @@
         @foreach ($field->optionsFor($values ?? [], $siblings ?? []) as $optionValue => $optionLabel)
             <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
         @endforeach
-        @if ($field->offersSignInProviders)
-            @foreach ($choices['signInProviders'] ?? [] as $providerId => $providerName)
-                <flux:select.option :value="Field::SIGN_IN_PROVIDER.$providerId">{{ __('workflows.editor.members_who_sign_in_with', ['name' => $providerName]) }}</flux:select.option>
+        @if ($field->offersCompanySignIns)
+            @foreach ($choices['companySignIns'] ?? [] as $credentialId => $credentialName)
+                <flux:select.option :value="Field::COMPANY_SIGN_IN.$credentialId">{{ __('workflows.editor.members_who_use_company_sign_in', ['name' => $credentialName]) }}</flux:select.option>
             @endforeach
-            @if (is_string($value) && str_starts_with($value, Field::SIGN_IN_PROVIDER) && ! isset(($choices['signInProviders'] ?? [])[substr($value, strlen(Field::SIGN_IN_PROVIDER))]))
-                <flux:select.option :value="$value">{{ __('workflows.editor.missing_sign_in_provider') }}</flux:select.option>
+            @if (is_string($value) && str_starts_with($value, Field::COMPANY_SIGN_IN) && ! isset(($choices['companySignIns'] ?? [])[substr($value, strlen(Field::COMPANY_SIGN_IN))]))
+                <flux:select.option :value="$value">{{ __('workflows.editor.missing_company_sign_in') }}</flux:select.option>
             @endif
         @endif
     </flux:select>

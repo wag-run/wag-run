@@ -172,7 +172,7 @@ For this to work:
 
 Systems that don't trust your sign-in provider, such as GitHub or Slack, can't take a person's sign-in. Steps that call them use a shared credential.
 
-In the editor, these credentials are listed with "as whoever started the run". A workflow can mix them with shared ones: a step that looks something up can run as the caller, while a later step uses a shared service account after an [approval](../02-building-workflows/03-actions.md#approval).
+In the editor, these credentials are listed with "as whoever started the run". An [MCP server trigger](../02-building-workflows/02-triggers.md#who-can-connect) can also be limited to members who use one, so that everyone who calls it signs in with its provider. A workflow can mix them with shared ones: a step that looks something up can run as the caller, while a later step uses a shared service account after an [approval](../02-building-workflows/03-actions.md#approval).
 
 Who a run acts as:
 

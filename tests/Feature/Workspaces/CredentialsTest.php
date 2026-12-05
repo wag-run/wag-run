@@ -4,6 +4,7 @@ namespace Tests\Feature\Workspaces;
 
 use App\Enums\WorkspaceRole;
 use App\Models\Credential;
+use App\Models\OidcProvider;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -52,6 +53,22 @@ class CredentialsTest extends TestCase
             ->set('description', 'Intranet')
             ->call('save')
             ->assertHasErrors(['config.username' => 'required', 'config.password' => 'required']);
+    }
+
+    public function test_a_choice_left_on_the_first_option_is_saved_as_that_option(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
+        $provider = OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Okta']);
+
+        Livewire::actingAs($admin)
+            ->test('pages::workspaces.credentials', ['workspace' => $workspace])
+            ->set('type', 'oidc_exchange')
+            ->set('description', 'Orders API')
+            ->call('save')
+            ->assertHasNoErrors();
+
+        $this->assertSame((string) $provider->id, (string) Credential::firstWhere('description', 'Orders API')->config['provider']);
     }
 
     public function test_each_credential_shows_how_many_workspace_workflows_use_it_and_which(): void

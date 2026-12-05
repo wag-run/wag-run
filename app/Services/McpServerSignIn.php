@@ -2,26 +2,85 @@
 
 namespace App\Services;
 
+use App\Credentials\Types\OidcExchange;
 use App\Engine\Nodes\Triggers\McpServerTrigger;
+use App\Models\Credential;
 use App\Models\OidcProvider;
 use App\Models\WorkflowTrigger;
+use App\Models\Workspace;
 use Illuminate\Http\Request;
 use Illuminate\Routing\Router;
 use Symfony\Component\HttpKernel\Exception\HttpExceptionInterface;
 
 /**
- * Sends someone who isn't signed in straight to a sign-in provider when an
- * MCP client asks them to authorize it for a workflow's MCP server that
- * only members who sign in with that provider may use, instead of to the
- * usual sign-in page.
+ * Signing in to a workflow's MCP server that only members who use one of
+ * the workspace's Company sign-in credentials may connect to.
  *
- * Clients name the server they want access to in the authorization
- * request's "resource" parameter (RFC 8707), as MCP asks them to. Without
- * it, people sign in as usual, and the server still checks the provider.
+ * Such a server lets in only members whose account signs in with that
+ * credential's provider, so that the credential can swap their sign-in for
+ * tokens to other systems. Someone not yet signed in goes straight to that
+ * provider rather than the usual sign-in page, when the client names the
+ * server in its authorization request's "resource" parameter (RFC 8707),
+ * as MCP asks clients to. Without it, people sign in as usual, and the
+ * server still checks the provider.
  */
 class McpServerSignIn
 {
     public function __construct(protected Router $router) {}
+
+    /**
+     * The workspace's Company sign-in credentials whose provider is turned
+     * on, to offer a server to: id => description.
+     *
+     * @return array<string, string>
+     */
+    public function companySignIns(Workspace $workspace): array
+    {
+        $providers = $workspace->organization->oidcProviders()->where('enabled', true)->pluck('id')->map(fn (mixed $id) => (string) $id)->all();
+
+        return $workspace->credentials()
+            ->where('type', OidcExchange::KEY)
+            ->orderBy('description')
+            ->get()
+            ->filter(fn (Credential $credential) => in_array((string) ($credential->config['provider'] ?? ''), $providers, true))
+            ->mapWithKeys(fn (Credential $credential) => [$credential->id => $credential->description])
+            ->all();
+    }
+
+    /**
+     * The provider a server's callers must sign in with: that of the
+     * Company sign-in credential the server is for. Null when the server
+     * isn't for one, or when the credential or its provider is gone or
+     * turned off.
+     */
+    public function providerForServer(WorkflowTrigger $trigger): ?OidcProvider
+    {
+        $credentialId = McpServerTrigger::companySignIn($trigger->config());
+
+        if ($credentialId === null) {
+            return null;
+        }
+
+        $workspace = $trigger->workflow->workspace;
+
+        $credential = Credential::query()
+            ->whereKey($credentialId)
+            ->where('workspace_id', $workspace->id)
+            ->where('type', OidcExchange::KEY)
+            ->first();
+
+        $providerId = $credential?->config['provider'] ?? null;
+
+        if (! is_scalar($providerId) || (string) $providerId === '') {
+            return null;
+        }
+
+        return OidcProvider::query()
+            ->whereKey((string) $providerId)
+            ->where('organization_id', $workspace->organization_id)
+            ->where('enabled', true)
+            ->first();
+    }
 
     /**
      * The provider to sign in with for this authorization request, if it is
@@ -53,16 +112,6 @@ class McpServerSignIn
             ->with('workflow.workspace')
             ->first();
 
-        $providerId = $trigger ? McpServerTrigger::signInProvider($trigger->config()) : null;
-
-        if ($providerId === null) {
-            return null;
-        }
-
-        return OidcProvider::query()
-            ->whereKey($providerId)
-            ->where('organization_id', $trigger->workflow->workspace->organization_id)
-            ->where('enabled', true)
-            ->first();
+        return $trigger ? $this->providerForServer($trigger) : null;
     }
 }

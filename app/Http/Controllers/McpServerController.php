@@ -6,9 +6,9 @@ use App\Engine\Nodes\Triggers\McpServerTrigger;
 use App\Enums\WorkspaceRole;
 use App\Mcp\Servers\WorkflowMcpServer;
 use App\Models\OidcIdentity;
-use App\Models\OidcProvider;
 use App\Models\User;
 use App\Models\WorkflowTrigger;
+use App\Services\McpServerSignIn;
 use App\Services\WorkflowApi;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -26,9 +26,10 @@ use Symfony\Component\HttpFoundation\Response;
  *   app's own MCP server, or sends a personal access token. As with a
  *   form for members, anyone in the workspace but a guest may call: the
  *   workflow's author chose to offer it. Runs then act as them.
- * - Members who sign in with one of the organization's sign-in providers:
- *   as for members, but only those whose account uses that provider, and
- *   signing in from a client goes straight to it (McpServerSignIn).
+ * - Members who use one of the workspace's Company sign-in credentials: as
+ *   for members, but only those whose account signs in with that
+ *   credential's provider, and signing in from a client goes straight to
+ *   it (McpServerSignIn).
  * - A token: the caller sends one of the workspace's secrets as a bearer
  *   token. Runs act as nobody.
  * - Anyone: the address is the secret. Runs act as nobody.
@@ -39,6 +40,8 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class McpServerController extends Controller
 {
+    public function __construct(protected McpServerSignIn $signIn) {}
+
     public function __invoke(Request $request, string $key): Response
     {
         $trigger = WorkflowTrigger::query()
@@ -78,14 +81,8 @@ class McpServerController extends Controller
                 return $this->refused(403, __('mcp_servers.not_allowed_to_use_this_server'));
             }
 
-            $providerId = McpServerTrigger::signInProvider($config);
-
-            if ($providerId !== null) {
-                $provider = OidcProvider::query()
-                    ->whereKey($providerId)
-                    ->where('organization_id', $trigger->workflow->workspace->organization_id)
-                    ->where('enabled', true)
-                    ->first();
+            if (McpServerTrigger::companySignIn($config) !== null) {
+                $provider = $this->signIn->providerForServer($trigger);
 
                 if ($provider === null) {
                     return $this->refused(403, __('mcp_servers.sign_in_provider_is_gone'));
