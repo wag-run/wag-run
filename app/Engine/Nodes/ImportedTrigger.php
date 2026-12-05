@@ -78,7 +78,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     public function inputs(): array
     {
         return [
-            ...(new ImportedAction($this->action))->inputs(),
+            ...(new ImportedAction($this->action))->fields(withDelegatedAccess: false),
             new Field('newest_first', __('imports.trigger.newest_first'), Field::BOOLEAN, default: true, description: __('imports.trigger.newest_first_help')),
             new Field('poll_minutes', __('imports.trigger.check_every_minutes'), Field::NUMBER, default: 15),
         ];
