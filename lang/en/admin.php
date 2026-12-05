@@ -227,6 +227,10 @@ return [
         'check_discovery_help' => 'Check that :name\'s discovery document can be reached',
         'trusts_email_addresses' => 'Trusts email addresses',
         'delete_provider' => 'Delete provider',
+        'remove' => 'Remove',
+        'remove_verified_domain' => 'Remove verified domain',
+        'remove_domain_name_from_provider' => 'Remove :domain from :provider? If :provider has other domains, people with :domain addresses can no longer sign in with it.',
+        'remove_domain_name_from_provider_hosted' => 'Remove :domain from :provider? If :provider has other domains, people with :domain addresses can no longer sign in with it. Adding it back means verifying it again with a DNS record.',
     ],
     'users' => [
         'account_deleted' => 'Account deleted.',

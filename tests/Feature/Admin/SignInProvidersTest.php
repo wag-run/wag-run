@@ -193,6 +193,24 @@ class SignInProvidersTest extends TestCase
             ->assertRedirect('/admin/sign-in-providers/'.$provider->id.'#delegated-access');
     }
 
+    public function test_removing_a_verified_domain_asks_first_and_a_pending_one_does_not(): void
+    {
+        config(['app.self_hosted' => false]);
+        $admin = User::factory()->orgAdmin()->create();
+        $provider = OidcProvider::factory()->for($this->organization())->create(['name' => 'Acme ID']);
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'pending.example', 'verified_at' => null]);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertDontSee('Remove verified domain');
+
+        OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com', 'verified_at' => now()]);
+
+        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $provider])
+            ->assertSee('Remove verified domain')
+            ->assertSee('Remove acme.com from Acme ID?')
+            ->assertSee('Adding it back means verifying it again with a DNS record.');
+    }
+
     public function test_members_cannot_manage_providers(): void
     {
         $member = User::factory()->orgMember()->create();

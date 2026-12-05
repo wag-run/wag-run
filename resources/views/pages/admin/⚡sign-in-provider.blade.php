@@ -194,7 +194,18 @@ new class extends SignInProviderPage {
                                             {{ $verifyingDomainId === $domain->id ? __('admin.sign_in_providers.hide') : __('admin.sign_in_providers.verify') }}
                                         </flux:button>
                                     @endunless
-                                    <flux:button size="sm" variant="ghost" icon="trash" wire:click="deleteDomain('{{ $domain->id }}')" :aria-label="__('admin.sign_in_providers.remove_domain', ['domain' => $domain->domain])" />
+                                    @php
+                                        $remove = '$wire.deleteDomain('.\Illuminate\Support\Js::from($domain->id).')';
+                                        $removeDomain = $domain->isVerified()
+                                            ? '$confirm('.\Illuminate\Support\Js::from([
+                                                'title' => __('admin.sign_in_providers.remove_verified_domain'),
+                                                'message' => __(config('app.self_hosted') ? 'admin.sign_in_providers.remove_domain_name_from_provider' : 'admin.sign_in_providers.remove_domain_name_from_provider_hosted', ['domain' => $domain->domain, 'provider' => $this->domainsProvider->name]),
+                                                'confirm' => __('admin.sign_in_providers.remove'),
+                                                'danger' => true,
+                                            ]).').then((ok) => ok && '.$remove.')'
+                                            : $remove;
+                                    @endphp
+                                    <flux:button size="sm" variant="ghost" icon="trash" x-on:click="{{ $removeDomain }}" :aria-label="__('admin.sign_in_providers.remove_domain', ['domain' => $domain->domain])" />
                                 </flux:table.cell>
                             </flux:table.row>
                         @empty
