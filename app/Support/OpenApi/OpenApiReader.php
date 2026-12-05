@@ -341,7 +341,7 @@ class OpenApiReader
             } else {
                 $body = ['content_type' => $contentType, 'mode' => 'raw'];
                 $inputs[] = [
-                    'name' => $this->uniqueName('body', $inputs), 'label' => __('imports.body'), 'in' => 'body', 'param' => '',
+                    'name' => $this->uniqueName('body', $inputs), 'label' => __('common.body'), 'in' => 'body', 'param' => '',
                     'type' => $this->isJson($contentType) ? 'json' : 'textarea', 'required' => (bool) $requestBody->required,
                     'description' => __('imports.body_help', ['type' => $contentType]),
                 ];
@@ -473,8 +473,8 @@ class OpenApiReader
         $schema = $this->responseSchema($operation);
 
         return [
-            (new Output('status', __('imports.status'), 'number'))->toArray(),
-            (new Output('headers', __('imports.headers'), 'object'))->toArray(),
+            (new Output('status', __('common.status'), 'number'))->toArray(),
+            (new Output('headers', __('common.headers'), 'object'))->toArray(),
             $this->output('body', __('imports.response_body'), $schema, 0)->toArray(),
         ];
     }

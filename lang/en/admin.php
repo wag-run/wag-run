@@ -79,10 +79,8 @@ return [
         'auth_http_basic' => 'An HTTP Basic credential',
         'auth_oauth2' => 'An OAuth 2.0 credential',
         'import_tabs' => 'Import settings',
-        'actions' => 'Actions',
         'actions_help' => 'Each one you check is offered as a node. Workflows that use one you uncheck can\'t run it.',
         'select_all' => 'All',
-        'triggers' => 'Triggers',
         'triggers_help' => 'A GET action that lists items can start workflows for each new one. Say where the list is in the answer and which field identifies an item; they are filled in from the file where possible.',
         'trigger_list' => 'List',
         'trigger_needs_item_id' => 'Say which field identifies an item.',
@@ -216,7 +214,6 @@ return [
     ],
     'users' => [
         'account_deleted' => 'Account deleted.',
-        'delete_account' => 'Delete account',
         'delete_name_s_account_their' => 'Delete :name\'s account? Their workflows stay, without an owner, and this can\'t be undone.',
         'only_deactivated_managed_accounts_can' => 'Only deactivated accounts managed by this organization can be deleted.',
         'reset_two_factor' => 'Reset two-factor',

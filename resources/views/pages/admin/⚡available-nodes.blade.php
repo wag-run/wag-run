@@ -759,14 +759,14 @@ new class extends Component {
                         $editingImport && $errors->has('importFile') => 'file',
                         default => null,
                     })
-                    @php($tabLabels = ['actions' => __('admin.available_nodes.actions'), 'triggers' => __('admin.available_nodes.triggers'), 'file' => __('admin.available_nodes.openapi_file')])
+                    @php($tabLabels = ['actions' => __('common.actions'), 'triggers' => __('common.triggers'), 'file' => __('admin.available_nodes.openapi_file')])
                     <x-tabs :tabs="array_intersect_key($tabLabels, array_flip($importTabs))" :invalid="array_filter([$invalidTab])" :label="__('admin.available_nodes.import_tabs')"
                         wire:key="import-tabs-{{ $editingImport ?? 'new' }}-{{ $importKey ?? 'saved' }}" data-test="import-tabs">
                         <x-tabs.panel name="actions" class="space-y-2" data-test="import-panel-actions">
                             <div class="flex items-end justify-between gap-2">
                                 <div>
                                     @if (count($importTabs) === 1)
-                                        <flux:heading size="sm">{{ __('admin.available_nodes.actions') }}</flux:heading>
+                                        <flux:heading size="sm">{{ __('common.actions') }}</flux:heading>
                                     @endif
                                     <flux:text class="text-xs">{{ __('admin.available_nodes.actions_help') }}</flux:text>
                                 </div>

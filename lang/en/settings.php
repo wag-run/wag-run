@@ -99,6 +99,7 @@ return [
     'two_factor' => [
         '2fa_recovery_codes' => '2FA recovery codes',
         'each_recovery_code_can_be' => 'Each recovery code can be used once to access your account and will be removed after use. If you need more, click Regenerate codes above.',
+        'failed_to_load_recovery_codes' => 'Failed to load recovery codes.',
         'hide_recovery_codes' => 'Hide recovery codes',
         'recovery_codes' => 'Recovery codes',
         'recovery_codes_let_you_regain' => 'Recovery codes let you regain access if you lose your 2FA device. Store them in a secure password manager.',
@@ -106,8 +107,8 @@ return [
         'view_recovery_codes' => 'View recovery codes',
     ],
     'two_factor_setup_modal' => [
-        'back' => 'Back',
         'close' => 'Close',
+        'failed_to_fetch_setup_data' => 'Failed to fetch setup data.',
         'enable_two_factor_authentication' => 'Enable two-factor authentication',
         'enter_the_6_digit_code' => 'Enter the 6-digit code from your authenticator app.',
         'or_enter_the_code_manually' => 'or, enter the code manually',

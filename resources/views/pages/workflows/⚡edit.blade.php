@@ -2069,7 +2069,7 @@ new class extends Component {
     }
 }; ?>
 
-<div class="-m-6 flex h-screen flex-col lg:-m-8" x-data="wagEditorShortcuts(@js($this->canEdit), @js(['one' => __('workflows.edit.delete_node_question'), 'many' => __('workflows.edit.delete_count_nodes_question'), 'message' => __('workflows.edit.delete_nodes_message'), 'confirm' => __('workflows.edit.delete')]))" data-editor-root
+<div class="-m-6 flex h-screen flex-col lg:-m-8" x-data="wagEditorShortcuts(@js($this->canEdit), @js(['one' => __('workflows.edit.delete_node_question'), 'many' => __('workflows.edit.delete_count_nodes_question'), 'message' => __('workflows.edit.delete_nodes_message'), 'confirm' => __('common.delete')]))" data-editor-root
     x-on:wag-open-node="$wire.selectNode($event.detail.id); $store.editorLayout.showSettingsForNode()" x-on:wag-node-deselected.window="$store.editorLayout.nodeDeselected()"
     x-on:wag-draft-changed.window="$confirm({ title: $event.detail.title, message: $event.detail.message, confirm: @js(__('workflows.edit.reload_draft')), danger: false }).then((ok) => ok && $wire.reloadDraft())"
     x-on:wag-settings-changed.window="$confirm({ title: @js(__('workflows.edit.these_settings_have_changed')), message: @js(__('workflows.edit.settings_changed_so_not_saved')), confirm: @js(__('workflows.edit.reload_settings')), danger: false }).then((ok) => ok && $wire.reloadSettings())"
@@ -2306,7 +2306,7 @@ new class extends Component {
                         <button type="button" class="wag-menu-item is-danger" data-test="node-menu-delete"
                             @click="const ids = selectedNodes.has(contextMenu.node.id) ? [...selectedNodes] : [contextMenu.node.id]; closeContextMenu(); confirmNodeDelete(ids.length).then((ok) => ok && removeNodes(ids))">
                             <flux:icon.trash variant="micro" />
-                            <span class="flex-1">{{ __('workflows.edit.delete') }}</span>
+                            <span class="flex-1">{{ __('common.delete') }}</span>
                             <kbd class="wag-kbd">{{ __('workflows.edit.delete_keys') }}</kbd>
                         </button>
                         <div class="wag-menu-separator" role="separator"></div>
@@ -2330,7 +2330,7 @@ new class extends Component {
                         </button>
                         <button type="button" class="wag-menu-item is-danger" @click="const nodes = [...selectedNodes], edges = [...selectedEdges]; closeContextMenu(); (nodes.length ? confirmNodeDelete(nodes.length) : Promise.resolve(true)).then((ok) => { if (ok) { removeNodes(nodes); removeEdges(edges) } })">
                             <flux:icon.trash variant="micro" />
-                            <span class="flex-1">{{ __('workflows.edit.delete') }}</span>
+                            <span class="flex-1">{{ __('common.delete') }}</span>
                             <kbd class="wag-kbd">{{ __('workflows.edit.delete_keys') }}</kbd>
                         </button>
                     </x-flow-context-menu>
