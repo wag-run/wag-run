@@ -9,7 +9,7 @@ Self-hosted workflow automation app built for collaboration. Build workflows on 
 Built with Laravel 13, Livewire 4, Flux, and [WireFlow](https://github.com/getartisanflow/wireflow) for the canvas.
 
 > [!CAUTION]
-> This is still very early do not have a stable release yet. We're moving fast and breaking things. 
+> wag.run is still very early in development and does not have a stable release yet. We're moving fast and breaking things. 
 
 ## Features
 
@@ -17,11 +17,15 @@ Built with Laravel 13, Livewire 4, Flux, and [WireFlow](https://github.com/getar
 - **Drafts and versions**: edits stay in a draft until you publish. Each publish is a version, runs stay on the version they started with, and you can roll back or discard the draft.
 - **Triggers**: manual (with inputs to fill in), webhook (optionally verified by token, HMAC signature, or IP allowlist, and optionally answered by the workflow itself), schedule (interval or cron), public or members-only forms, new items in an RSS or Atom feed or a JSON API's list, and MCP server (the workflow becomes an MCP server of its own, with the tools, resources, prompts, and skills you design for AI assistants).
 - **Actions**: HTTP call, conditional logic, switch, for loop, while loop, wait, merge, terminate, respond to webhook, respond to MCP call, compose, filter, create file, update data store and update variable (set, append, and increment typed values that last between runs, or for one run), trigger another workflow, LLM call, MCP tool call (any tool on a remote MCP server), send email, send notification, and chat message (Slack, Mattermost, Teams, Discord, or Google Chat), upload to S3, and wag.run's own API (list workspaces, list workflows, get workflow).
+- **Add logic.** Branch on a condition, switch on a value, loop over or filter a list, wait, merge parallel branches, or end a run early.
 - **Imported APIs**: turn an API's OpenAPI file into action nodes, and its lists into triggers, without installing anything.
 - **People in the loop**: approvals (one or more approvers, with an "approvals needed" count) and tasks with a form to fill in. They show up in the assignee's inbox and, unless they've turned email off in their notification preferences, by email.
 - **Error handling**: per-node retries with backoff, and an optional "on error" output to catch a node that still fails.
 - **Runs**: a live view of each run on the canvas with every step's input, output, and error. Retention is configurable for the whole install, per workspace, and per workflow.
+- **See what happened.** Every run is recorded with each step's input, output, and error, shown on the same canvas you built it on.
 - **Workspaces and roles**: Admin, Editor, Viewer, and Guest roles per workspace, plus admins for the whole install. A data store of typed values, encrypted secrets, and reusable credentials (HTTP basic, API token, AI provider, SMTP, chat webhook, S3-compatible storage, wag.run API token, any OAuth 2.0 provider connected through OAuth, and MCP servers signed in to through OAuth) belong to a workspace.
+- **Change control.** Edits stay in a draft until you publish. Every publish is a numbered version, and you can test a draft, discard it, or roll back to an older version.
+- **Remember things.** Keep typed values in workflow variables for the length of a run, to total or collect as it goes, and in the workspace data store between runs, to share a setting, skip what you've already handled, pick up where the last run stopped, or count in a row.
 - **Sign-in**: email and password, two-factor authentication, and OpenID Connect providers.
 - **API and MCP server**: start and inspect runs from scripts with API tokens, or connect an AI assistant such as Claude to the MCP server through OAuth. The MCP tool call node goes the other way, calling tools on other MCP servers, and the MCP server trigger publishes a workflow as a server of its own.
 - **Audit log** of changes to workflows, secrets, members, and settings.
