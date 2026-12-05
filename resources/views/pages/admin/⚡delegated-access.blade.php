@@ -38,6 +38,8 @@ new class extends Component {
 
     public string $resource = '';
 
+    public string $addresses = '';
+
     public bool $allWorkspaces = true;
 
     /**
@@ -140,6 +142,7 @@ new class extends Component {
         $this->scopes = (string) $entry->scopes;
         $this->audience = (string) $entry->audience;
         $this->resource = (string) $entry->resource;
+        $this->addresses = implode("\n", $entry->addressList());
         $this->allWorkspaces = $entry->workspace_ids === null;
         $this->workspaceIds = array_map('strval', $entry->workspace_ids ?? []);
 
@@ -232,6 +235,13 @@ new class extends Component {
             'scopes' => [$method?->usesAudience() ? 'nullable' : 'required', 'string', 'max:2000'],
             'audience' => [$method?->usesAudience() ? 'required' : 'nullable', 'string', 'max:255'],
             'resource' => ['nullable', 'url', 'max:255'],
+            'addresses' => ['required', 'string', 'max:2000', function (string $attribute, mixed $value, Closure $fail) {
+                foreach (preg_split('/\s+/', trim((string) $value), flags: PREG_SPLIT_NO_EMPTY) ?: [] as $address) {
+                    if (! in_array(strtolower((string) parse_url($address, PHP_URL_SCHEME)), ['http', 'https'], true) || blank(parse_url($address, PHP_URL_HOST))) {
+                        $fail(__('delegated_access.admin.address_not_a_url', ['address' => $address]));
+                    }
+                }
+            }],
             'workspaceIds' => [$this->allWorkspaces ? 'nullable' : 'required', 'array'],
             'workspaceIds.*' => [Rule::in(array_map('strval', array_keys($this->workspaces)))],
         ];
@@ -251,13 +261,14 @@ new class extends Component {
             'scopes' => trim((string) preg_replace('/\s+/', ' ', $this->scopes)) ?: null,
             'audience' => $method->usesAudience() ? (trim($this->audience) ?: null) : null,
             'resource' => $method->usesAudience() ? (trim($this->resource) ?: null) : null,
+            'addresses' => implode("\n", preg_split('/\s+/', trim($this->addresses), flags: PREG_SPLIT_NO_EMPTY) ?: []),
             'workspace_ids' => $this->allWorkspaces ? null : array_values(array_map('intval', $this->workspaceIds)),
         ];
     }
 
     protected function resetForm(): void
     {
-        $this->reset('editingId', 'name', 'description', 'method', 'scopes', 'audience', 'resource', 'allWorkspaces', 'workspaceIds', 'tried');
+        $this->reset('editingId', 'name', 'description', 'method', 'scopes', 'audience', 'resource', 'addresses', 'allWorkspaces', 'workspaceIds', 'tried');
         $this->resetValidation();
     }
 
@@ -306,6 +317,9 @@ new class extends Component {
                         </flux:table.cell>
                         <flux:table.cell><flux:badge size="sm">{{ $entry->method->label() }}</flux:badge></flux:table.cell>
                         <flux:table.cell class="max-w-xs whitespace-normal break-all">
+                            @foreach ($entry->addressList() as $address)
+                                <div class="font-mono text-xs">{{ $address }}</div>
+                            @endforeach
                             @if ($entry->audience)
                                 <div class="font-mono text-xs">{{ $entry->audience }}</div>
                             @endif
@@ -359,6 +373,8 @@ new class extends Component {
                     DelegatedAccessMethod::TokenExchange => __('delegated_access.admin.scopes_help_exchange'),
                     default => __('delegated_access.admin.scopes_help'),
                 }" />
+
+                <flux:textarea class="font-mono" rows="2" wire:model.live.debounce.300ms="addresses" :label="__('delegated_access.admin.addresses')" :description="__('delegated_access.admin.addresses_help')" placeholder="https://graph.microsoft.com" required />
 
                 <flux:field>
                     <flux:label>{{ __('delegated_access.admin.workspaces') }}</flux:label>

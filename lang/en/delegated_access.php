@@ -3,6 +3,9 @@
 return [
     'admin' => [
         'add' => 'Add delegated access',
+        'addresses' => 'Sends tokens only to',
+        'addresses_help' => 'The service\'s addresses, one per line, such as https://graph.microsoft.com. A step can send the caller\'s token only to a URL under one of them, so a workflow can\'t send it anywhere else.',
+        'address_not_a_url' => ':address isn\'t an http or https address.',
         'all_workspaces' => 'All workspaces',
         'audience' => 'Audience',
         'audience_help' => 'Who the token is for, as the provider names the service.',
@@ -16,7 +19,7 @@ return [
         'for_provider' => 'For :provider',
         'heading' => ':provider delegated access',
         'how_to_get_a_token' => 'How to get a token for the caller',
-        'issues_tokens_for' => 'Issues tokens for',
+        'issues_tokens_for' => 'Tokens for',
         'method' => 'Method',
         'name_help' => 'Editors see this in a node\'s authentication setting as ":name (as the caller)".',
         'name_placeholder' => 'Name',
@@ -40,6 +43,7 @@ return [
     ],
     'credential_description' => 'A token your sign-in provider issues for the person who started the run.',
     'errors' => [
+        'address_not_allowed' => 'This delegated access sends tokens only to the addresses an admin set for it, and :url isn\'t one of them. Ask an org admin to add it, or call an address it allows.',
         'entry_gone' => 'The delegated access this step uses was deleted, or isn\'t offered to this workspace. Choose another authentication setting.',
         'person_left' => ':person no longer belongs to this workspace, so the run can\'t act as them.',
         'provider_off' => 'Sign-in with :provider is turned off, so runs can\'t act as anyone through it.',

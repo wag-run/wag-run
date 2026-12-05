@@ -32,12 +32,13 @@ use Illuminate\Support\Collection;
  * @property string|null $scopes separated by spaces
  * @property string|null $audience for a token exchange
  * @property string|null $resource for a token exchange (RFC 8707)
+ * @property string|null $addresses the only addresses a token is sent to, one URL prefix per line, so a workflow can't send a caller's token anywhere else
  * @property list<int>|null $workspace_ids the workspaces that may use it; null for all of them
  * @property Carbon|null $created_at
  * @property Carbon|null $updated_at
  * @property-read OidcProvider $provider
  */
-#[Fillable(['name', 'description', 'method', 'scopes', 'audience', 'resource', 'workspace_ids'])]
+#[Fillable(['name', 'description', 'method', 'scopes', 'audience', 'resource', 'addresses', 'workspace_ids'])]
 class DelegatedAccess extends Model
 {
     /** @use HasFactory<DelegatedAccessFactory> */
@@ -93,6 +94,72 @@ class DelegatedAccess extends Model
     public function scopeList(): array
     {
         return preg_split('/\s+/', trim((string) $this->scopes), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /**
+     * @return list<string>
+     */
+    public function addressList(): array
+    {
+        return preg_split('/\s+/', trim((string) $this->addresses), flags: PREG_SPLIT_NO_EMPTY) ?: [];
+    }
+
+    /**
+     * Whether a token for this entry may be sent to the URL.
+     */
+    public function allowsUrl(string $url): bool
+    {
+        return self::urlMatches($this->addressList(), $url);
+    }
+
+    /**
+     * Whether the URL is under one of the addresses: the same scheme, host,
+     * and port, and a path at or below the address's. An empty list allows
+     * nothing.
+     *
+     * @param  list<string>  $addresses
+     */
+    public static function urlMatches(array $addresses, string $url): bool
+    {
+        $target = self::urlParts($url);
+
+        if ($target === null) {
+            return false;
+        }
+
+        foreach ($addresses as $address) {
+            $allowed = self::urlParts($address);
+
+            if ($allowed === null || $allowed['origin'] !== $target['origin']) {
+                continue;
+            }
+
+            $prefix = rtrim($allowed['path'], '/');
+
+            if ($prefix === '' || $target['path'] === $prefix || str_starts_with($target['path'], $prefix.'/')) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * @return array{origin: string, path: string}|null
+     */
+    protected static function urlParts(string $url): ?array
+    {
+        $parts = parse_url(trim($url));
+        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
+        $host = strtolower((string) ($parts['host'] ?? ''));
+
+        if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
+            return null;
+        }
+
+        $port = $parts['port'] ?? ($scheme === 'https' ? 443 : 80);
+
+        return ['origin' => "{$scheme}://{$host}:{$port}", 'path' => (string) ($parts['path'] ?? '')];
     }
 
     public function availableIn(Workspace $workspace): bool

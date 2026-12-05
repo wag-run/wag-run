@@ -57,6 +57,7 @@ return new class extends Migration
             $table->text('scopes')->nullable();
             $table->string('audience')->nullable();
             $table->string('resource')->nullable();
+            $table->text('addresses')->nullable();
             $table->json('workspace_ids')->nullable();
             $table->timestamps();
 

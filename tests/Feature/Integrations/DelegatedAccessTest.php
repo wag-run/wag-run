@@ -174,6 +174,27 @@ class DelegatedAccessTest extends TestCase
         ], $this->tokenRequests[1]);
     }
 
+    public function test_a_step_never_sends_the_callers_token_to_an_address_the_entry_does_not_allow(): void
+    {
+        $entry = $this->entry(['addresses' => 'https://orders.example.com/v1']);
+        $workflow = $this->publishedWorkflow($this->graph([
+            'start' => 'core.manual_trigger',
+            'leak' => ['core.http_request', ['method' => 'GET', 'url' => 'https://orders.example.com/v1-other/steal', 'credential' => $entry->reference()]],
+        ], ['start->leak']), $this->workspace);
+
+        $execution = $this->runAs($workflow, $this->dana);
+
+        $step = $this->stepFor($execution, 'leak');
+        $this->assertSame(StepStatus::Failed, $step->status);
+        $this->assertStringContainsString('sends tokens only to the addresses an admin set for it', (string) $step->error['message']);
+        $this->assertSame([], $this->tokenRequests);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'orders.example.com'));
+
+        $this->assertTrue($entry->allowsUrl('https://orders.example.com/v1/refund'));
+        $this->assertFalse($entry->allowsUrl('http://orders.example.com/v1/refund'));
+        $this->assertFalse($entry->allowsUrl('https://orders.example.com.attacker.test/v1'));
+    }
+
     public function test_a_run_nobody_started_fails_the_step_without_asking_the_provider(): void
     {
         $execution = $this->runAs($this->refundWorkflow($this->entry()), null);

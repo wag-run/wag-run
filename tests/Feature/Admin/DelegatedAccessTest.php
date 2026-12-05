@@ -46,11 +46,12 @@ class DelegatedAccessTest extends TestCase
             ->set('method', DelegatedAccessMethod::TokenExchange->value)
             ->set('audience', 'api://orders')
             ->set('scopes', "orders:read \n orders:refund")
+            ->set('addresses', 'https://orders.example.com/v1')
             ->call('save')
             ->assertHasNoErrors();
 
         $entry = DelegatedAccess::sole();
-        $this->assertSame(['Orders API', DelegatedAccessMethod::TokenExchange, 'api://orders', 'orders:read orders:refund', null], [$entry->name, $entry->method, $entry->audience, $entry->scopes, $entry->workspace_ids]);
+        $this->assertSame(['Orders API', DelegatedAccessMethod::TokenExchange, 'api://orders', 'orders:read orders:refund', ['https://orders.example.com/v1'], null], [$entry->name, $entry->method, $entry->audience, $entry->scopes, $entry->addressList(), $entry->workspace_ids]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'delegated_access.created', 'subject_id' => $entry->id]);
 
         $editor = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
@@ -69,6 +70,7 @@ class DelegatedAccessTest extends TestCase
             ->call('create')
             ->set('name', 'Orders API')
             ->set('scopes', 'api://orders/Orders.Read')
+            ->set('addresses', 'https://orders.example.com')
             ->set('allWorkspaces', false)
             ->call('save')
             ->assertHasErrors('workspaceIds');
@@ -78,6 +80,21 @@ class DelegatedAccessTest extends TestCase
         $this->assertSame([$other->id], DelegatedAccess::sole()->workspace_ids);
         $this->assertCount(0, DelegatedAccess::availableTo($this->workspace));
         $this->assertCount(1, DelegatedAccess::availableTo($other));
+    }
+
+    public function test_an_entry_needs_addresses_that_are_web_addresses(): void
+    {
+        Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
+            ->call('create')
+            ->set('name', 'Orders API')
+            ->set('scopes', 'api://orders/Orders.Read')
+            ->call('save')
+            ->assertHasErrors(['addresses' => 'required'])
+            ->set('addresses', "https://orders.example.com\norders.example.com")
+            ->call('save')
+            ->assertHasErrors('addresses');
+
+        $this->assertSame(0, DelegatedAccess::count());
     }
 
     public function test_try_it_as_me_gets_a_token_for_the_form_as_it_stands_without_keeping_anything(): void
@@ -99,6 +116,7 @@ class DelegatedAccessTest extends TestCase
             ->call('create')
             ->set('name', 'Orders API')
             ->set('scopes', 'api://orders/Orders.Read')
+            ->set('addresses', 'https://orders.example.com')
             ->call('tryAsMe')
             ->assertSet('tried.ok', true)
             ->assertSee('Got a token as you, valid for 59 minutes.')

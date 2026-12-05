@@ -25,6 +25,7 @@ class DelegatedAccessFactory extends Factory
             'scopes' => 'api://orders/Orders.Read',
             'audience' => null,
             'resource' => null,
+            'addresses' => 'https://orders.example.com',
             'workspace_ids' => null,
         ];
     }

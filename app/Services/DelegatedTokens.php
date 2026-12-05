@@ -118,7 +118,7 @@ class DelegatedTokens
         $credential = new Credential([
             'type' => DelegatedAccess::CREDENTIAL_TYPE,
             'description' => $entry->label(),
-            'config' => ['access_token' => $token->access_token, 'scope' => $token->scope],
+            'config' => ['access_token' => $token->access_token, 'scope' => $token->scope, 'addresses' => $entry->addressList()],
         ]);
         $credential->workspace_id = $workspace->id;
         $credential->setRelation('workspace', $workspace);

@@ -152,6 +152,12 @@ class HttpRequest extends Node
      */
     protected function send(NodeContext $context, string $method, string $url, array $options, ?string $download): NodeResult
     {
+        $entryId = DelegatedAccess::idFromReference($context->input('credential'));
+
+        if ($entryId !== null && ! (DelegatedAccess::query()->find($entryId)?->allowsUrl($url) ?? true)) {
+            return NodeResult::fail(__('delegated_access.errors.address_not_allowed', ['url' => $url]), retryable: false);
+        }
+
         try {
             [$response, $url] = $context->input('follow_redirects', true)
                 ? Redirects::follow(fn (string $host, bool $trusted, bool $firstHop) => $this->request($context, $host, $trusted, $firstHop), $method, $url, $options)
@@ -212,6 +218,10 @@ class HttpRequest extends Node
 
             if (! $type instanceof HttpAuthenticator) {
                 throw new RuntimeException(__('nodes.http_request.credential_cannot_be_used_for_http', ['name' => $credential->description]));
+            }
+
+            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE && ! array_any((array) ($credential->config['addresses'] ?? []), fn (string $address) => strtolower((string) parse_url($address, PHP_URL_HOST)) === $host)) {
+                throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $host]));
             }
 
             $config = $type instanceof OAuthCredentialType

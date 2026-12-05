@@ -6,6 +6,7 @@ use App\Credentials\HttpAuthenticator;
 use App\Credentials\OAuthCredentialType;
 use App\Credentials\Types\McpOAuth;
 use App\Models\Credential;
+use App\Models\DelegatedAccess;
 use App\Models\Execution;
 use App\Models\Workspace;
 use App\Support\GuardedMcpTransport;
@@ -64,6 +65,10 @@ class McpServers
             if ($expected !== $host) {
                 throw new RuntimeException(__('credentials.mcp_oauth.wrong_server', ['name' => $credential->description, 'expected' => $expected, 'host' => $host]));
             }
+        }
+
+        if ($credential?->type === DelegatedAccess::CREDENTIAL_TYPE && ! DelegatedAccess::urlMatches(array_values(array_filter((array) ($credential->config['addresses'] ?? []), 'is_string')), $url)) {
+            throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $url]));
         }
 
         $authenticate = $this->authenticator($credential);
