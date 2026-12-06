@@ -104,7 +104,7 @@ new class extends Component {
                     @if ($assignment->status === AssignmentStatus::Pending)
                         <flux:badge size="sm" color="amber" data-test="action-needed">{{ __('inbox.index.action_needed') }}</flux:badge>
                     @elseif ($assignment->status === AssignmentStatus::Submitted)
-                        <flux:badge size="sm" color="green" data-test="done">{{ __('inbox.index.done') }}</flux:badge>
+                        <flux:badge size="sm" color="green" data-test="done">{{ __('common.done') }}</flux:badge>
                     @else
                         <flux:badge size="sm" :color="$assignment->status->color()" data-test="outcome">{{ $assignment->status->label() }}</flux:badge>
                     @endif

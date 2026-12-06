@@ -2,7 +2,6 @@
 
 return [
     '1s' => '<1s',
-    'draft' => 'Draft',
     'index' => [
         'any_status' => 'Any status',
         'duration' => 'Duration',

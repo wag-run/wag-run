@@ -6,7 +6,6 @@ return [
     'this_is_not_a_type' => 'This is not a :type.',
     'index' => [
         'action_needed' => 'Action needed',
-        'done' => 'Done',
         'mark_all_read' => 'Mark all read',
         'nothing_here_yet' => 'Nothing here yet.',
         'subheading' => 'Approvals and tasks assigned to you, failed runs of workflows you own, and messages from workflows.',

@@ -93,7 +93,7 @@ class DataPicker
      */
     protected function executionGroup(): array
     {
-        return ['label' => __('workflows.editor.run'), 'items' => [
+        return ['label' => __('common.run'), 'items' => [
             ['label' => __('common.run_id'), 'path' => 'execution.id', 'type' => 'string'],
             ['label' => __('workflows.editor.workflow_name'), 'path' => 'execution.workflow', 'type' => 'string'],
             ['label' => __('workflows.editor.started_at'), 'path' => 'execution.started_at', 'type' => 'string'],
@@ -244,8 +244,8 @@ class DataPicker
 
             if ($output->type === 'file') {
                 array_push($items, ...$this->flatten([
-                    new Output('name', __('run_files.name'), 'string'),
-                    new Output('mime', __('run_files.type'), 'string'),
+                    new Output('name', __('common.name'), 'string'),
+                    new Output('mime', __('common.type'), 'string'),
                     new Output('size', __('run_files.size_in_bytes'), 'number'),
                 ], $path, $label));
             }

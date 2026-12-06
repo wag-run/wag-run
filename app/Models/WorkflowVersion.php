@@ -42,7 +42,7 @@ class WorkflowVersion extends Model
      */
     public function shortLabel(): string
     {
-        return $this->is_draft ? __('runs.draft') : __('common.version_short', ['n' => $this->number]);
+        return $this->is_draft ? __('common.draft') : __('common.version_short', ['n' => $this->number]);
     }
 
     /**
@@ -50,7 +50,7 @@ class WorkflowVersion extends Model
      */
     public function label(): string
     {
-        return $this->is_draft ? __('runs.draft') : __('common.version_n', ['n' => $this->number]);
+        return $this->is_draft ? __('common.draft') : __('common.version_n', ['n' => $this->number]);
     }
 
     public function toGraph(): WorkflowGraph

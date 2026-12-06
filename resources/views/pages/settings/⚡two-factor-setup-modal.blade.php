@@ -67,7 +67,7 @@ new class extends Component {
             $this->qrCodeSvg = $user->twoFactorQrCodeSvg();
             $this->manualSetupKey = decrypt($user->two_factor_secret);
         } catch (Exception) {
-            $this->addError('setupData', 'Failed to fetch setup data.');
+            $this->addError('setupData', __('settings.two_factor_setup_modal.failed_to_fetch_setup_data'));
 
             $this->reset('qrCodeSvg', 'manualSetupKey');
         }
@@ -216,7 +216,7 @@ new class extends Component {
                             class="flex-1"
                             wire:click="resetVerification"
                         >
-                            {{ __('settings.two_factor_setup_modal.back') }}
+                            {{ __('common.back') }}
                         </flux:button>
 
                         <flux:button

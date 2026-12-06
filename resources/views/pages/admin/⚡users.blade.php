@@ -210,8 +210,8 @@ new class extends Component {
                                     @if ($membership->deactivated_at)
                                         <flux:menu.item wire:click="reactivate('{{ $listedUser->id }}')">{{ __('admin.users.reactivate') }}</flux:menu.item>
                                         @if ($listedUser->isManaged())
-                                            <flux:menu.item variant="danger" icon="trash" x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('admin.users.delete_account'), 'message' => __('admin.users.delete_name_s_account_their', ['name' => $listedUser->name]), 'confirm' => __('admin.users.delete_account')]) }}).then((ok) => ok && $wire.deleteAccount('{{ $listedUser->id }}'))">
-                                                {{ __('admin.users.delete_account') }}
+                                            <flux:menu.item variant="danger" icon="trash" x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('common.delete_account'), 'message' => __('admin.users.delete_name_s_account_their', ['name' => $listedUser->name]), 'confirm' => __('common.delete_account')]) }}).then((ok) => ok && $wire.deleteAccount('{{ $listedUser->id }}'))">
+                                                {{ __('common.delete_account') }}
                                             </flux:menu.item>
                                         @endif
                                     @else
