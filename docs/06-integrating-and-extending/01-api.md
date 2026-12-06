@@ -19,6 +19,8 @@ The MCP server is on unless the install's administrator turned it off with `MCP_
 
 The assistant then shows up under **Connected apps** on the same settings page. Choose **Disconnect** to take its access away. An install accepts up to 10 new assistant registrations a minute.
 
+![The wag.run page an AI assistant opens when it connects, asking you to approve it, with the Authorize button](../images/mcp-authorize.png)
+
 The assistant gets these tools:
 
 | Tool | What it does |
@@ -68,6 +70,8 @@ curl https://wag.example.com/api/v1/workspaces \
   -H "Authorization: Bearer $WAG_TOKEN" \
   -H "Accept: application/json"
 ```
+
+![Preferences › API tokens, with the MCP server URL and its copy button, the form for a new token with its name and scope checkboxes, the list of tokens with their expiry, and Connected apps](../images/api-tokens.png)
 
 Creating and revoking tokens is recorded in the audit log.
 

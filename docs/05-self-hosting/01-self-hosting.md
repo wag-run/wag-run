@@ -44,6 +44,8 @@ wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (
 
 5. As the admin, set up [email](../04-administration/02-administration.md#email) so invitations and approval requests reach people, then create a [workspace](../04-administration/02-administration.md#workspaces) and [invite your team](../04-administration/02-administration.md#users).
 
+![The registration page on a new install, with the account fields and the field for naming the organization](../images/register.png)
+
 ## Settings
 
 All settings live in `.env`, next to `docker-compose.yml`. After changing one, apply it with:

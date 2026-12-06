@@ -20,11 +20,15 @@ A test run uses the **draft** instead of the published version, so you can try c
 
 A test run does everything a real run does, **including sending emails, posting messages, and calling other services**. It's marked **Test** in the run list.
 
+![The Test draft dialog for a webhook-triggered workflow, with sample JSON such as {"body": {"order_id": 1042}} marked valid, the Format button, and Start test run](../images/test-draft-dialog.png)
+
 Webhooks, forms, and schedules keep using the published version while you test.
 
 ## The run list
 
 **Runs** in the sidebar lists every run in the workspace, newest first, with its workflow, status, trigger, start time, and duration. The list updates by itself as runs start, are queued, and finish. A queued run shows **Queued** with the time it was queued in place of a start time. Filter it by workflow or by status. The **Runs** button in the editor opens the list filtered to that workflow.
+
+![The Runs list with runs of several workflows in different statuses, one marked Test, the workflow and status filters at the top, and the stop button beside a running run](../images/runs-list.png)
 
 ## The run page
 
@@ -42,6 +46,8 @@ Inputs and outputs are shown as JSON. Use the arrows beside an object or array t
 
 Click **Back to all steps** to return to the list.
 
+![A run page with the run drawn on the canvas, each node showing its status, and an HTTP call step selected beside it, showing its Input with Show placeholders, its Output as folding JSON, and its Attempts](../images/run-page.png)
+
 Also on the page:
 
 - **Trigger input**: what the trigger received.
@@ -54,6 +60,8 @@ Also on the page:
 ### Loops
 
 Nodes inside a [For loop](../02-building-workflows/03-actions.md#for-loop) run once per item, and nodes inside a [While loop](../02-building-workflows/03-actions.md#while-loop) once per iteration. Select one, then use **Previous iteration** and **Next iteration** to step through them and see each one's input and output. A For loop's are labelled **Iteration 1 of 3**. A While loop's are labelled **Iteration 1**, with no total, since the loop doesn't know how many times it will run.
+
+![A step inside a For loop selected on the run page, labelled Iteration 2 of 3, with the Previous iteration and Next iteration buttons and that iteration's input and output](../images/run-loop-iterations.png)
 
 ### Waiting runs
 

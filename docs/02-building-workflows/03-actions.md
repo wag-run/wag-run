@@ -59,6 +59,8 @@ Outputs, on **done**:
 - `count`: how many iterations ran.
 - `last`: the final iteration on its own, like one entry of `results`. Empty if the list had no items.
 
+![A For loop on the canvas with two steps connected to its each item output and a Send notification connected to its done output, with the loop's Items setting in the panel](../images/for-loop.png)
+
 For a loop `each` whose body has a node `line`:
 
 | Placeholder | What it holds |
