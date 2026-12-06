@@ -217,6 +217,19 @@ class ImportedTriggerTest extends TestCase
         }
     }
 
+    public function test_a_choice_setting_is_sent_as_chosen_and_never_read_as_a_placeholder(): void
+    {
+        Http::fake(['eu.helpdesk.example.com/*' => Http::response([])]);
+
+        $workflow = $this->publishWith($this->triggerType($this->helpdesk, 'list_tickets'), [
+            'credential' => $this->settingId('helpdesk'),
+            'status' => '{{ trigger.id }}',
+        ]);
+        $this->poll($workflow);
+
+        Http::assertSent(fn (Request $request) => str_contains(urldecode($request->url()), 'status={{ trigger.id }}'));
+    }
+
     public function test_check_now_shows_the_newest_items_with_the_panels_settings_and_starts_nothing(): void
     {
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
