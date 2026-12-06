@@ -49,7 +49,7 @@ The editor opens with three areas:
 - **Canvas** in the middle, where you arrange and connect nodes.
 - **Settings panel** on the right, which shows the selected node's settings, or the workflow's settings when nothing is selected.
 
-![The editor with its four areas labelled: the node palette on the left, the canvas in the middle, the settings panel on the right, and the toolbar along the top showing Draft saved](../images/editor-layout.png)
+![The editor with the node palette on the left, the canvas in the middle, the settings panel on the right, and the toolbar along the top showing Draft saved](../images/editor-layout.png)
 
 Your changes save to a draft as you go. The toolbar shows **Draft saved** with the time.
 
