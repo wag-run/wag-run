@@ -72,9 +72,9 @@ Click a node to select it. Right-click a node for **Copy**, **Cut**, **Delete**,
 |---|---|
 | Undo | ⌘Z or Ctrl+Z |
 | Redo | ⇧⌘Z or Ctrl+Y |
-| Copy | ⌘C |
-| Cut | ⌘X |
-| Paste | ⌘V |
+| Copy | ⌘C or Ctrl+C |
+| Cut | ⌘X or Ctrl+X |
+| Paste | ⌘V or Ctrl+V |
 | Delete selected | ⌫ |
 
 ## Sticky notes

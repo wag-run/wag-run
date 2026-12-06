@@ -80,6 +80,7 @@ To handle a Slack slash command, choose **Slack signing secret**, set **Respond*
 | `404` | The address doesn't exist, or the workflow has no published version |
 | `405` | The request used a method the trigger doesn't accept |
 | `409` | The workflow is [disabled](01-editor.md#workflow-settings). No run is recorded. |
+| `413` | A file sent with the request is larger than the file limit, 50 MB by default (see `WORKFLOW_FILES_MAX_MB`). No run is recorded. |
 | `429` | Too many requests: each caller can send up to 120 webhook requests a minute, and each workflow can have only 1,000 runs queued behind its [runs per minute](../03-running-workflows/01-runs.md#runs-per-minute). A run refused for a full queue is still recorded, as **Cancelled**. |
 
 ### Waiting for the workflow's response
@@ -106,7 +107,7 @@ Every answer a workflow sets is sent with `Content-Security-Policy: sandbox` and
 |---|---|
 | `trigger.body` | The request body: decoded JSON, form fields, or else the raw text |
 | `trigger.query` | Query string parameters |
-| `trigger.headers` | Request headers, by lowercase name. Cookies, the `Authorization` header, and the token or signature headers are left out. |
+| `trigger.headers` | Request headers, by lowercase name. Cookies and the `Authorization`, `X-Webhook-Token`, `X-Signature`, and `X-Slack-Signature` headers are left out. A header you name in **Header** is not. |
 | `trigger.method` | The HTTP method |
 | `trigger.ip` | The caller's IP address |
 | `trigger.files` | Files sent with the request, by field name, such as `{{ trigger.files.report }}`. A field sent more than once is a list. See [Files](04-data-and-placeholders.md#files). |
@@ -161,7 +162,7 @@ What the run receives:
 |---|---|
 | `trigger.values.<key>` | Each field's answer, such as `{{ trigger.values.email }}` |
 | `trigger.submitted_at` | When the form was sent |
-| `trigger.submitted_by` | The user ID of the person who sent it, for a members-only form. Empty for a public form. |
+| `trigger.submitted_by` | The user ID of the person who sent it, if they were signed in. Always set for a members-only form, and empty when someone who isn't signed in sends a public form. |
 
 Form answers and a manual trigger's inputs are both under `trigger.values`. When another workflow starts this one with [Trigger other workflow](03-actions.md#trigger-other-workflow) and the form is the workflow's first trigger, it must give an answer for every **Required** field, the same as for a [manual trigger](#manual).
 
@@ -186,11 +187,11 @@ In the settings panel, each entry folds to one line with a short summary, such a
 
 ![An MCP server trigger selected, with its settings panel listing two tools folded to one line each with summaries such as Only reads data · 2 arguments, and the trigger on the canvas with one output per tool](../images/mcp-server-trigger.png)
 
-Tools, resources, prompts, and skills each need a name of their own, and resources an address of their own. Argument names, for tools and prompts, use letters, numbers, and underscores, so that placeholders can read them.
+**Server name** is what clients list the server as: lowercase letters and numbers with dashes between words, such as `support-desk`. A server needs at least one tool, resource, prompt, or skill, and can offer at most 30 tools, 30 resources, 20 prompts, and 20 skills. Tools, resources, prompts, and skills each need a name of their own, and resources an address of their own. Argument names, for tools and prompts, use letters, numbers, and underscores, so that placeholders can read them.
 
 Each tool, and each resource the workflow answers, gets its own output on the trigger. A call starts a run down that output, so connect each one to the steps that do its work.
 
-An address with `{placeholders}`, as in `orders://{id}`, answers every address of that shape, and the run gets the values. Names are letters, numbers, dashes, dots, and underscores. A skill's name is lowercase words joined by dashes, such as `handle-refunds`.
+An address with `{placeholders}`, as in `orders://{id}`, answers every address of that shape, and the run gets the values. Placeholder names use letters, numbers, and underscores. Tool and prompt names use letters, numbers, dashes, dots, and underscores. A skill's name is lowercase words joined by dashes, such as `handle-refunds`.
 
 **Instructions for the assistant** go to every client that connects. Use them to say what the server is for and how its tools fit together.
 
@@ -226,6 +227,7 @@ The caller waits for the run, for up to 30 seconds:
 - **A [Respond to MCP call](03-actions.md#respond-to-mcp-call) node answers**, if the run reaches one. The run carries on after it.
 - **Otherwise, when the run completes**, the caller gets the output of the last step on the path. If the path forked, it gets each last step's output by node ID. This is the output as the run page shows it, with [masked](../04-administration/02-administration.md#masking) values still masked.
 - **When the run fails**, the caller gets the error, as an error. That includes a step that another system refused, so the assistant can say why.
+- **When the workflow has already started as many [runs that minute](../03-running-workflows/01-runs.md#runs-per-minute) as it may**, the run is queued. The caller is told so at once, with the run's ID, and nothing more is sent to it when the run later starts.
 - **When the run is still going**, for example waiting on an approval, the caller is told so, with the run's ID, and the run carries on. Signed-in members get a link to the run too.
 
 A call with a missing or mistyped argument is answered with what's wrong, and starts no run. So is a call while the workflow is disabled.
@@ -252,7 +254,7 @@ The run starts for each new item in an RSS or Atom feed, or in a list a JSON API
 |---|---|
 | **URL** | The feed's or API's address |
 | **Format** | **RSS or Atom feed**, or **List in a JSON answer** |
-| **Authentication** | Optional. A **Basic auth** or **API token** credential. |
+| **Authentication** | Optional. An **HTTP Basic** or **API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). |
 | **Headers** | Optional headers to send, such as an API key |
 | **List** | For JSON: where the list is in the answer, in dot notation, such as `data.items`. Leave it empty when the answer is the list. |
 | **Item ID** | For JSON: which field of an item identifies it, such as `id`. Pick one that never changes, or the item starts a run again. |

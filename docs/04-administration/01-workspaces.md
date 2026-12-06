@@ -55,7 +55,7 @@ Each value lives in an **entry** that you declare on the **Data store** page. Wo
 
 Click **Add entry** and give it:
 
-- A **Name**, with letters, numbers, and underscores. It's what comes after `store.` in a placeholder.
+- A **Name** of up to 100 letters, numbers, and underscores that doesn't start with a number. It's what comes after `store.` in a placeholder.
 - A **Type**: String, Number, Boolean, Object, Array, or Date & time.
 - What it **Holds**: a single value, or a collection.
 - Its **Current value**, for a single value. Left empty, it starts as empty text, 0, false, an empty object or array, or no date. An Object or an Array is written as JSON, in an editor that underlines what isn't valid as you type; **Format** indents it.
@@ -125,14 +125,14 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 
 | Type | Used by | Fields |
 |---|---|---|
-| **HTTP Basic** | HTTP call, MCP tool call | **Username** and **Password** |
-| **API token** | HTTP call, MCP tool call | **Header name** (defaults to `Authorization`), **Value prefix** (defaults to `Bearer`; leave it empty to send the token alone) and **Token** |
-| **AI provider** | LLM call | **Provider**, **API key** (not needed for a local Ollama server), and **Base URL** (optional, but needed for an OpenAI-compatible endpoint) |
+| **HTTP Basic** | HTTP call, MCP tool call, New item in a feed or list trigger, imported API actions | **Username** and **Password** |
+| **API token** | HTTP call, MCP tool call, New item in a feed or list trigger, imported API actions | **Header name** (defaults to `Authorization`), **Value prefix** (defaults to `Bearer`; leave it empty to send the token alone) and **Token** |
+| **AI provider key** | LLM call | **Provider**, **API key** (not needed for a local Ollama server), and **Base URL** (optional, but needed for an OpenAI-compatible endpoint) |
 | **SMTP server** | Send email | **Host**, **Port**, **Encryption**, **Username**, **Password**, **From address**, and **From name**. Lets a workspace send email through its own server instead of the organization's. |
 | **Chat webhook** | Chat message | **Service** (Slack or Mattermost, Microsoft Teams, Discord, or Google Chat) and **Webhook URL**. See [Chat webhooks](../02-building-workflows/03-actions.md#setting-up-a-chat-webhook) for getting one from each app. |
 | **S3-compatible storage** | Upload to S3 | **Access key ID**, **Secret access key**, **Region** (defaults to `us-east-1`; Cloudflare R2 uses `auto`), **Endpoint** (leave empty for Amazon S3), and **Address style**: **Virtual-hosted** (the default, usual for Amazon S3) or **Path-style** (usual for MinIO) |
 | **wag.run API token** | wag.run nodes | **Address** (leave empty for this install) and **Token**: a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope |
-| **OAuth 2.0** | HTTP call, MCP tool call | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
+| **OAuth 2.0** | MCP tool call, imported API actions | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
 | **MCP server (OAuth)** | MCP tool call | **Server URL**, and optionally **Scopes**, **Client ID**, and **Client secret**. See [MCP servers](#mcp-servers). |
 
 Node packages on [Available nodes](02-administration.md#available-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
@@ -154,7 +154,7 @@ Either way, you approve the connection at the provider, and wag.run describes th
 
 **OAuth 2.0** settings are added under **Add credential**, with the provider's app details. When you save one, wag.run sends you to the provider to approve the connection, then back to **Credentials**, where the setting shows the account it's connected as.
 
-The connection acts as the account that approved it, so use an account with access to everything the workflows need, such as a bot account. wag.run refreshes the access token on its own when the provider gives it a refresh token, as Google does. An HTTP call that uses one of these settings sends its access token as a bearer token.
+The connection acts as the account that approved it, so use an account with access to everything the workflows need, such as a bot account. wag.run refreshes the access token on its own when the provider gives it a refresh token, as Google does. An MCP tool call that uses one of these settings sends its access token as a bearer token.
 
 For GitHub and Google, an administrator sets up the install's OAuth apps (see [Connecting GitHub and Google](../05-self-hosting/01-self-hosting.md#connecting-github-and-google)), and their package's docs cover the rest. For an OAuth 2.0 setting, register an app with the provider using the **Callback URL** shown in the form. Its token URL follows the same [internal-address rules](#workspace-settings) as an HTTP call.
 
@@ -181,8 +181,8 @@ Admins can change these under **Settings**:
 
 ## Audit log
 
-**Audit log** lists changes to this workspace: workflows created, imported, published, rolled back, or deleted; paths added to or removed from a node's [masking](../02-building-workflows/01-editor.md#masking); data store entries and items added, changed, or deleted by people; secrets and credentials created, changed, deleted, or revealed; members added, removed, or given a new role; invitations; and approvals and tasks answered from their email. Each entry shows who did it and when.
+**Audit log** lists changes to this workspace: workflows created, imported, published, rolled back, or deleted; paths added to or removed from a node's [masking](../02-building-workflows/01-editor.md#masking); data store entries and items added, changed, or deleted by people; secrets and credentials created, changed, deleted, connected, or revealed; delegated access added, changed, deleted, or used by a run; members added, removed, or given a new role; invitations; and approvals and tasks answered from their email. Each entry shows who did it and when.
 
-Admins can read it. The dropdown at the top switches between the workspaces whose log you can read, and the action filter narrows entries by type. Organization admins also see **Org-wide**: every entry in the organization, including those that belong to no workspace, such as sign-ins (with how each person signed in), users promoted or deactivated, single sign-on, organization settings, and deleted workspaces.
+Admins can read it. The dropdown at the top switches between the workspaces whose log you can read, and the action filter narrows entries by type. Organization admins also see **Org-wide**: every entry in the organization, including those that belong to no workspace, such as sign-ins (with how each person signed in), users promoted, demoted, deactivated, or reactivated, sign-in providers, organization settings, and deleted workspaces.
 
 ![The workspace Audit log with entries such as a workflow published, a secret revealed, and a member added, with the workspace dropdown and the action filter at the top](../images/audit-log.png)

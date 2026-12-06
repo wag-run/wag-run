@@ -338,7 +338,7 @@ An action that starts another workflow in the same workspace, either waiting for
 
 ### Trigger URLs
 
-The section of the [workflow settings](#workflow-settings) that shows a published workflow's webhook and form addresses, and the status of its triggers on other apps' events. See [The workflow editor › Workflow settings](../02-building-workflows/01-editor.md#workflow-settings).
+The **Webhook URL**, **Form URL**, or MCP **Server URL** a published trigger shows under its name when you select it, and the status of a trigger on another app's events. See [The workflow editor › Configuring a node](../02-building-workflows/01-editor.md#configuring-a-node).
 
 ## V
 
@@ -374,7 +374,7 @@ A graph of connected [nodes](#node) that starts at a [trigger](#trigger) and mov
 
 ### Workflow settings
 
-The settings for a whole workflow, shown in the [settings panel](#settings-panel) when no node is selected: **Enabled**, name and description, [concurrent runs](#concurrent-runs), retention and run limit overrides, [trigger URLs](#trigger-urls), and [variables](#variable). See [The workflow editor › Workflow settings](../02-building-workflows/01-editor.md#workflow-settings).
+The settings for a whole workflow, shown in the [settings panel](#settings-panel) when no node is selected: **Enabled**, name and description, [concurrent runs](#concurrent-runs), retention and run limit overrides, and [variables](#variable). See [The workflow editor › Workflow settings](../02-building-workflows/01-editor.md#workflow-settings).
 
 ### Workspace
 

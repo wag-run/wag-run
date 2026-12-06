@@ -4,7 +4,7 @@ Actions are the nodes that do the work after a trigger. They're grouped in the p
 
 Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](04-data-and-placeholders.md).
 
-Every action also has **Retries**, **Backoff (s)**, and **Add an "on error" output** in its settings. See [Retries and error outputs](../03-running-workflows/01-runs.md#retries-and-error-outputs).
+Every action can retry on failure: turn on **Retry on failure**, then set **Retries** and **Backoff (s)**. Every action except Merge, Terminate, Respond to webhook, and Respond to MCP call can also **Add an "on error" output**. See [Retries and error outputs](../03-running-workflows/01-runs.md#retries-and-error-outputs).
 
 ## Flow
 
@@ -51,6 +51,7 @@ Inside the loop, nodes can read:
 | `item` | The current item |
 | `loop.index` | Its position, starting at 0 |
 | `loop.count` | How many items there are |
+| `loop.item` | The current item, the same as `item`. Use it where `item` means something else, such as in a Filter's condition |
 
 Outputs, on **done**:
 
@@ -275,7 +276,7 @@ Keeps the items of a list that match a condition.
 
 | Setting | What it does |
 |---|---|
-| **List** | One placeholder for a list, such as `{{ nodes.fetch.output.body.items }}` |
+| **Array** | One placeholder for a list, such as `{{ nodes.fetch.output.body.items }}` |
 | **Condition** | One placeholder checked for each item, such as `{{ item.amount > 100 }}`. `item` is the item and `index` its position. Inside a For loop, the loop's own item is `loop.item`. |
 
 Outputs: `items` (the ones that match), `count` (how many match), and `removed` (the ones that don't).
@@ -382,7 +383,7 @@ Makes an HTTP request.
 | **Body** | **None**, **JSON**, **Form fields**, **Raw text**, or **A file** |
 | **File** | For **A file**: one placeholder for a file, such as `{{ nodes.make.output.file }}`. It's sent as the body, with the file's content type unless you set a `Content-Type` header. |
 | **JSON or raw body** | For **JSON**, a JSON editor: it says whether the JSON is valid as you type, and **Format** indents it. Placeholders count as values, so `{"id": {{ trigger.id }}}` is valid. |
-| **Timeout (s)** | How long to wait for an answer. Defaults to 30. |
+| **Timeout (seconds)** | How long to wait for an answer. Defaults to 30. |
 | **Save the response as a file** | Off by default. For downloads such as images, zips, and backups, and for any body over 1 MB. The response comes back as `file`. |
 | **Follow redirects** | Follow up to 5 redirects. On by default. The authentication and headers are sent only to the host in the URL, and never over plain HTTP when the URL is HTTPS, so a redirect elsewhere doesn't get your token or password. Query parameters go with the first request only; a redirect's address is used as it is. |
 | **Fail on an error status (4xx or 5xx)** | On by default. Turn it off to handle error responses yourself, for example with a condition on `status`. |
@@ -466,14 +467,14 @@ Sends a prompt to a large language model and returns its answer.
 
 | Setting | What it does |
 |---|---|
-| **AI provider key** | An **AI provider** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials) |
+| **AI provider key** | An **AI provider key** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials) |
 | **Model** | The provider's model name, such as `claude-sonnet-5-5` |
 | **Instructions** | Optional. A system prompt that sets how the model should behave. |
 | **Prompt** | What to ask, with placeholders for data, such as `Summarize this ticket: {{ trigger.body.description }}` |
 | **Images and documents** | Optional. One placeholder for a [file](04-data-and-placeholders.md#files) or a list of files for the model to read: images, PDFs, or text files. Any other kind of file fails the step. |
 | **Response** | **Free text**, or **Structured data** |
 | **Structured fields** | For structured data: the fields the model must return. For each, a **Key**, a **Type** (**Text**, **Number**, **Whole number**, **Yes/no**, or **List of text**), a **Description** to guide the model, and whether it's **Required**. |
-| **Timeout (s)** | Defaults to 120 |
+| **Timeout (seconds)** | Defaults to 120 |
 
 Outputs:
 
@@ -494,11 +495,11 @@ Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and ret
 | Setting | What it does |
 |---|---|
 | **Server URL** | The server's streamable HTTP endpoint, such as `https://mcp.example.com/mcp`. Placeholders can be used. |
-| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP basic**, or **OAuth 2.0** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), sent with every request to the server, or an entry marked **(as the caller)** ([delegated access](../04-administration/02-administration.md#delegated-access)). Most hosted MCP servers sign in with an [MCP server (OAuth)](../04-administration/01-workspaces.md#mcp-servers) setting, which needs only the server's URL. |
+| **Authentication** | Optional. An **MCP server (OAuth)**, **API token**, **HTTP Basic**, or **OAuth 2.0** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), sent with every request to the server, or an entry marked **(as the caller)** ([delegated access](../04-administration/02-administration.md#delegated-access)). Most hosted MCP servers sign in with an [MCP server (OAuth)](../04-administration/01-workspaces.md#mcp-servers) setting, which needs only the server's URL. |
 | **Tool** | The tool's name, such as `search_issues` |
 | **Arguments** | A JSON object of the tool's arguments, with placeholders for data, such as `{"query": "{{ trigger.values.query }}", "limit": 10}` |
 | **Fail when the tool reports an error** | On by default. Turn it off to carry on with the tool's error message as its output, with `is_error` true. |
-| **Timeout (s)** | Defaults to 60 |
+| **Timeout (seconds)** | Defaults to 60 |
 
 **Load tools**, under **Tool**, lists the server's tools, using the node's server URL and authentication. Pick one from **Choose a tool** to see what it does and its parameters. If **Arguments** is empty, it's filled in with the tool's required parameters to start from. Loading tools needs a server URL without placeholders.
 

@@ -72,6 +72,7 @@ docker compose up -d
 | `WEB_WORKERS` | `20` | How many PHP processes answer web requests at once. Each busy one holds a database connection and some memory: a few MB for a webhook waiting on its workflow, more for a large upload. |
 | `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests and [MCP server](../02-building-workflows/02-triggers.md#mcp-server) calls can be held at once waiting for their [workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
+| `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`, empty, `587`, empty, empty, `hello@example.com` | Optional. Send email through your own SMTP server from `.env`, for example with `MAIL_MAILER=smtp`. You can also set email in the app under **Org settings → Email**, without touching `.env`. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
 | `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for the app and database containers |
 | `VALKEY_MEMORY_LIMIT` | `256m` | Memory limit for the Valkey container |
@@ -163,7 +164,7 @@ Requests to the app, such as webhook calls and form uploads, can be up to 55 MB,
 
 ### WebSockets
 
-Open pages stay up to date over a WebSocket connection: the unread count on the account menu changes as items arrive, and people editing the same workflow see each other's changes. The browser connects to the same address as the app, under `/app/`, so there is no extra port to publish.
+Open pages stay up to date over a WebSocket connection: the unread count on the account menu and the Inbox change as items arrive, the Runs list updates as runs start and finish, and people editing the same workflow see each other's changes. The browser connects to the same address as the app, under `/app/`, so there is no extra port to publish.
 
 Your reverse proxy must pass WebSocket upgrades through to the app. Caddy and Traefik do this without any settings. nginx needs these lines in the `location` that forwards to the app:
 
@@ -175,7 +176,7 @@ proxy_set_header Connection "upgrade";
 
 If the proxy blocks WebSockets, the app still works, but pages only show changes after a reload.
 
-The WebSocket server handles one app container. To run more than one, set `REVERB_SCALING_ENABLED=true`, so the containers share messages through [Valkey](#valkey).
+The WebSocket server handles one app container. To run more than one, set `REVERB_SCALING_ENABLED=true` in the app's environment, so the containers share messages through [Valkey](#valkey). The Compose file doesn't pass this setting on, so first add `REVERB_SCALING_ENABLED: ${REVERB_SCALING_ENABLED:-false}` under the app's `environment:` in `docker-compose.yml`.
 
 ## The encryption key
 
@@ -192,7 +193,7 @@ The WebSocket server handles one app container. To run more than one, set `REVER
 
 ## Data and backups
 
-Two Docker volumes hold everything:
+Three Docker volumes hold the install. Back up the first two:
 
 | Volume | What's in it |
 |---|---|
@@ -218,7 +219,7 @@ If the API token keys are lost, new ones are generated on the next start, and ev
 
 ### Restoring
 
-Restore into a fresh install, before its app has started for the first time. On first start, the app creates empty tables and a new `APP_KEY`, which would clash with the backup's. If you've already started it, remove it with `docker compose down -v`, which deletes both of its volumes, and start again from step 2.
+Restore into a fresh install, before its app has started for the first time. On first start, the app creates empty tables and a new `APP_KEY`, which would clash with the backup's. If you've already started it, remove it with `docker compose down -v`, which deletes all three of its volumes, and start again from step 2.
 
 1. Make a folder and download `docker-compose.yml` into it, as in [Install](#install), but don't download the settings file. Copy your backed-up `.env`, `backup.sql`, and `storage.tar.gz` into the folder instead.
 
@@ -372,7 +373,7 @@ composer install --no-dev --optimize-autoloader
 cp .env.example .env
 ```
 
-In `.env`, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and the database settings: `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`. Then generate the encryption key and the keys that sign API tokens, create the database tables, and build the front-end assets:
+In `.env`, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and the database settings: `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`. Also remove the `REVERB_BROWSER_PORT` line, which is only for development without a proxy in front, and set `LOG_LEVEL=info`. `.env.example` keeps the queue, cache, and sessions in the database; to use Valkey or Redis instead, set `QUEUE_CONNECTION`, `CACHE_STORE`, and `SESSION_DRIVER` to `redis`. Then generate the encryption key and the keys that sign API tokens, create the database tables, and build the front-end assets:
 
 ```bash
 php artisan key:generate --force
@@ -400,7 +401,7 @@ Besides the web server, which serves the `public` folder, it needs:
   php artisan queue:work --queue=workflows,default --tries=1 --timeout=0
   ```
 
-  Keep `--tries=1 --timeout=0`, as the Docker image does. With the queue in Valkey or Redis (`REDIS_HOST` set), add `--sleep=0` too: the worker already waits for jobs inside Valkey, so it doesn't need to sleep between checks. wag.run retries steps and times them out itself, using each node's own settings. Without `--timeout=0`, the worker stops any step that takes longer than 60 seconds, such as a slow HTTP or LLM call, and then exits.
+  Keep `--tries=1 --timeout=0`, as the Docker image does. With the queue in Valkey or Redis (`QUEUE_CONNECTION=redis`), add `--sleep=0` too: the worker already waits for jobs inside Valkey, so it doesn't need to sleep between checks. wag.run retries steps and times them out itself, using each node's own settings. Without `--timeout=0`, the worker stops any step that takes longer than 60 seconds, such as a slow HTTP or LLM call, and then exits.
 
 - **The scheduler**, run every minute. It starts scheduled workflows, wakes up waiting steps, times out approvals and tasks, and removes run logs past their retention period.
 

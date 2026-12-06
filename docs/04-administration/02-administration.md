@@ -2,7 +2,7 @@
 
 Organization admins look after the whole wag.run install: who has an account, which workspaces exist, how people sign in, and how email is sent. They also act as **Admin** in every workspace.
 
-The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in options**, **Email**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
+The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in options**, **Email**, **Available nodes**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
 
 ## Workspaces
 
@@ -34,7 +34,7 @@ Only the install's first account registers itself. After that, people join by [i
 
 ### Password sign-in
 
-Password sign-in, the switch on the **Email and password** card, is on by default. Turn it off and click **Save settings** to have people sign in only through a [sign-in provider](#sign-in-providers). First, you need at least one enabled provider, and to have signed in with one yourself, so you know it works.
+Password sign-in is on by default. On the **Email and password** card, click **Manage**, turn **Password sign-in** off, and click **Save** to have people sign in only through a [sign-in provider](#sign-in-providers). First, you need at least one enabled provider, and to have signed in with one yourself, so you know it works.
 
 wag.run won't turn password sign-in off, turn off or delete a provider, or add an email domain to one, while that would leave someone in the organization with no way to sign in: someone whose email address no remaining provider accepts, such as a person outside the providers' [email domains](#email-domains). It names them, so you can add or turn on a provider that accepts their email address, or deactivate them, first.
 
@@ -57,7 +57,7 @@ For a Docker install, run it as `docker compose exec app php artisan sign-in:ena
 
 ### Two-factor authentication
 
-**Two-factor authentication**, on the same card, decides whether password sign-ins ask for a code from an authenticator app. Choose one and click **Save settings**:
+**Two-factor authentication**, in the same **Manage** dialog on the **Email and password** card, decides whether password sign-ins ask for a code from an authenticator app. Choose one and click **Save**:
 
 | Choice | What happens |
 |---|---|
@@ -83,7 +83,7 @@ To add one:
    | **Issuer URL** | The provider's base address, the one that serves `/.well-known/openid-configuration` |
    | **Client ID** and **Client secret** | From the provider. When editing, leave the secret empty to keep the current one. |
    | **Scopes** | Defaults to `openid email profile` |
-   | **Show on the sign-in page** | Whether the button appears |
+   | **Show on the sign-in page** | Whether the provider is on. Off, nobody can sign in with it and steps that use its delegated access fail. After adding it, turn it on or off with the switch beside its name on its page. |
    | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone on one of the provider's [email domains](#email-domains) who isn't in the organization yet joins it when they sign in with the provider, as an organization Member with no workspace access. They get an account if they don't have one. It needs at least one email domain, and removing the provider's last domain turns it off. When off, only people already in the organization, or with a pending invitation, can sign in this way. |
    | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. |
 
@@ -260,8 +260,11 @@ While a provider has at least one entry, wag.run asks it for offline access when
 When a step uses an entry, the run gets a token for the person who started it and keeps it until shortly before it expires. Nothing ever falls back to another account. The step fails, saying what to do, when:
 
 - nobody started the run, as with a schedule, a webhook, or an MCP server without sign-in;
-- the person has left the workspace; or
-- the provider no longer accepts their sign-in, because it expired or was revoked, or their account was turned off. They need to sign in to wag.run again.
+- the person has left the workspace;
+- the provider no longer accepts their sign-in, because it expired or was revoked, or their account was turned off. They need to sign in to wag.run again;
+- the provider is turned off, or the entry was deleted or isn't offered to this workspace;
+- the person hasn't signed in with the provider since you added the first entry; or
+- the step's URL isn't under one of the entry's **Sends tokens only to** addresses.
 
 A sub-workflow acts as the same person as the run that started it. A test run from the editor acts as you. Each run's first use of a person's access is in the [audit log](#audit-log), and the run page shows whom each step acted as.
 
@@ -270,7 +273,7 @@ A sub-workflow acts as the same person as the run that started it. A test run fr
 **Org settings → Email** sets the SMTP server wag.run sends through: for invitations, password reset links, email confirmations, approval and task emails, notification emails, and **Send email** nodes. Workspaces can add their own SMTP server for **Send email** nodes under [Credentials](01-workspaces.md#credentials).
 
 1. Turn on **Send through my SMTP server**.
-2. Enter the **Host**, **Port**, **Encryption** (**STARTTLS**, usually port 587, or **SSL/TLS**, usually port 465), **Username**, **Password**, **From address**, and **From name**.
+2. Enter the **Host**, **Port**, **Encryption** (**STARTTLS**, usually port 587, the default; **SSL/TLS**, usually port 465; or **None**), **Username**, **Password**, **From address**, and **From name**.
 3. Click **Save settings**, then **Send test email**. The test goes to your own address, using the saved settings.
 
 When **Send through my SMTP server** is off, email uses the server's own mail configuration. On a fresh install, that writes email to the log instead of sending it. For a Docker install, you can also set email in `.env`; see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings).
