@@ -23,7 +23,8 @@ The sidebar shows the current workspace at the top. Use it to switch workspaces.
 | **Workflows** | Create, import, and open workflows |
 | **Runs** | Every run in the workspace, newest first, filterable by status |
 | **Data store**, **Secrets**, **Credentials** | Shared values and sign-in details your workflows use |
-| **Members**, **Settings**, **Audit log** | Workspace administration (Admins) |
+| **Members** | Who's in the workspace and their roles. Admins add, change, and remove people |
+| **Settings**, **Audit log** | Workspace administration (Admins) |
 
 On a wide screen, drag the sidebar's right edge to make it wider or narrower. Drag it all the way in to shrink it to icons, and drag it back out, or double-click the edge, to open it again. wag.run remembers the width in your browser.
 
@@ -136,7 +137,7 @@ The run's status changes to **Waiting**. Open **Inbox** from the account menu, o
 |---|---|
 | Undo | ⌘Z or Ctrl+Z |
 | Redo | ⇧⌘Z or Ctrl+Y |
-| Copy, cut, paste | ⌘C, ⌘X, ⌘V |
+| Copy, cut, paste | ⌘C, ⌘X, ⌘V or Ctrl+C, Ctrl+X, Ctrl+V |
 | Delete selected | ⌫ |
 
 Right-click a node or the canvas for the same actions.

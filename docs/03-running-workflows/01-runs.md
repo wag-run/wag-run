@@ -24,7 +24,7 @@ Webhooks, forms, and schedules keep using the published version while you test.
 
 ## The run list
 
-**Runs** in the sidebar lists every run in the workspace, newest first, with its workflow, status, trigger, start time, and duration. Filter it by workflow or by status. The **Runs** button in the editor opens the list filtered to that workflow.
+**Runs** in the sidebar lists every run in the workspace, newest first, with its workflow, status, trigger, start time, and duration. The list updates by itself as runs start, are queued, and finish. A queued run shows **Queued** with the time it was queued in place of a start time. Filter it by workflow or by status. The **Runs** button in the editor opens the list filtered to that workflow.
 
 ## The run page
 

@@ -255,7 +255,8 @@ Reload the editor and the node is in the palette under **Acme**.
 | `Field::VARIABLE` | The workflow's variables | The variable's name. Read its value with `$context->variable($name)`. |
 | `Field::USER`, `Field::USERS` | A person, or several | A user ID, or a list of them |
 | `Field::CRON`, `Field::TIMEZONE` | A cron expression put into words, and a time zone list | Text |
-| `Field::DURATION`, `Field::SCHEMA` | Used by built-in nodes (timeouts, the LLM call's structured output) | See `Approval` and `LlmCall` for how they are read |
+| `Field::SCHEMA` | Used by the LLM call's structured output | See `LlmCall` for how it is read |
+| `Field::MCP_TOOL` | A tool on an MCP server, picked from the tools the server lists. The sibling fields `server_url` and `credential` name the server | The tool's name. See `McpToolCall` |
 
 Other arguments:
 
