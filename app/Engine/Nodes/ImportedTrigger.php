@@ -118,10 +118,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function configProblems(array $config): array
     {
-        $templated = collect($this->action->inputs)
-            ->filter(fn (array $input) => $input['type'] !== 'boolean' && $input['type'] !== 'select')
-            ->map(fn (array $input) => $config[$input['name']] ?? null)
-            ->all();
+        $templated = array_map(fn (string $name) => $config[$name] ?? null, $this->templatedInputNames());
 
         return app(TriggerTemplates::class)->readsRunData($templated) ? [__('imports.trigger.only_store_and_secrets')] : [];
     }
@@ -129,6 +126,20 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     public function execute(NodeContext $context): NodeResult
     {
         return NodeResult::complete($context->triggerInput());
+    }
+
+    /**
+     * The action's inputs whose placeholders are filled in, as the action
+     * node's own fields mark them, so the trigger checks and sends exactly
+     * what the action would.
+     *
+     * @return list<string>
+     */
+    protected function templatedInputNames(): array
+    {
+        $fields = array_filter((new ImportedAction($this->action))->fields(), fn (Field $field) => $field->templated);
+
+        return array_values(array_map(fn (Field $field) => $field->name, $fields));
     }
 
     public function listensBy(array $config): string
@@ -216,11 +227,12 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     protected function fetch(array $config, Workspace $workspace): array
     {
         $templates = app(TriggerTemplates::class);
+        $templated = $this->templatedInputNames();
         $values = [];
 
         foreach ($this->action->inputs as $input) {
             $value = $config[$input['name']] ?? null;
-            $values[$input['name']] = is_string($value) && $input['type'] !== 'select' ? $templates->render($value, $workspace) : $value;
+            $values[$input['name']] = is_string($value) && in_array($input['name'], $templated, true) ? $templates->render($value, $workspace) : $value;
         }
 
         $credentialId = $config['credential'] ?? null;
