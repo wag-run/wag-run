@@ -8,7 +8,7 @@ You need an account on a wag.run install and the **Editor** or **Admin** role in
 
 Open your wag.run address, enter your email, and choose **Continue**. Then sign in with your password, or with a sign-in provider button such as **Sign in with Okta** if your install has one set up. If you're in more than one organization, you first choose which to sign in to. **Not you?** takes you back to change the email.
 
-![The sign-in page after entering an email and choosing Continue, with the password field, a Sign in with Okta button, and the Not you? link](../images/sign-in.png)
+![The sign-in page after entering an email and choosing Continue, with the password field, a 'Sign in with SSO' button, and the Not you? link](../images/sign-in.png)
 
 - **Invited by email?** Open the invitation link to create your account and join. If your install has a sign-in provider, you can also just sign in with it: that accepts the invitation too. If you weren't invited to a workspace, you get one of your own when you first sign in, unless your organization has turned that off. Invitations expire, so ask for a new one if yours no longer works.
 - **First person on a new install?** Register an account, and give your organization a name, or leave it blank to name it after you, such as "Ada's organization". The first account becomes the organization admin, gets a workspace named after it, such as "Ada's workspace", and its email address counts as confirmed. To set up an install, see [Self-hosting](../05-self-hosting/01-self-hosting.md).
