@@ -6,6 +6,8 @@
 
 Self-hosted workflow automation app built for collaboration. Build workflows on a visual canvas from triggers and actions, publish them as versions, and follow every run step-by-step. People participate in runs through approvals and tasks that land in their inbox.
 
+![The workflow editor with the Refund approval demo workflow open: the node palette on the left, the workflow on the canvas with an approval node branching into approved and rejected paths, and an action node's settings in the panel on the right](docs/images/editor-overview.png)
+
 Built with Laravel 13, Livewire 4, Flux, and [WireFlow](https://github.com/getartisanflow/wireflow) for the canvas.
 
 > [!CAUTION]

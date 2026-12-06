@@ -85,6 +85,8 @@ Items are newest first. Ones you've opened are greyed out, and **Mark all read**
 | **Expired** | Nobody answered before the timeout |
 | **Withdrawn** | No longer needed, because the decision was already made or the run ended, for example because it was cancelled |
 
+![The Inbox with a mix of items, newest first: an approval marked Action needed, a task marked Done, an approval marked Approved, a failed run, and a notification, with read items greyed out and Mark all read at the top](../images/inbox.png)
+
 ## Responding to a request
 
 Open an approval or task from your Inbox, or from the link in its email.
@@ -92,12 +94,18 @@ Open an approval or task from your Inbox, or from the link in its email.
 - **An approval** shows its details, who else was asked, how many approvals it has so far, and when it must be answered by. Add an optional comment, then click **Approve** or **Reject**.
 - **A task** shows its instructions and form. Fill it in and click **Submit**.
 
+![An approval request opened from the Inbox, showing its details, who else was asked, how many approvals it has so far, when it must be answered by, a comment box, and the Approve and Reject buttons](../images/approval-request.png)
+
+![A task opened from the Inbox, showing its instructions and a form with a few fields and the Submit button](../images/task-request.png)
+
 ### Answering from the email
 
 You can answer a request from its email without signing in.
 
 - **An approval's email** has **Approve** and **Reject** buttons. Each opens a short form with the request's details, an optional comment, and both answers, so you can still change your mind there. Your answer is recorded when you click **Approve** or **Reject** on the form.
 - **A task's email** has an **Open task** button, which opens the task's instructions and form. Fill it in and click **Submit**.
+
+![The short form that opens from the Approve button in an approval email, without signing in, with the request's details, an optional comment, and the Approve and Reject buttons](../images/approval-email-form.png)
 
 Opening the email or the form decides nothing by itself.
 

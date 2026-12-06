@@ -14,6 +14,8 @@ Import an API's OpenAPI file and each request it describes becomes an action, wi
     - **Triggers**, a tab: every GET action, to offer as a [trigger](#triggers-from-list-actions). The ones that look like lists are checked, with **List** and **Item ID** filled in from the file.
 4. Choose **Import**.
 
+![The Import an API form after choosing an OpenAPI file, showing the Name, Base URL, and Signs in with it found, and the Actions tab with checkboxes beside the actions, next to the Triggers tab](../images/import-api.png)
+
 If the file holds something wag.run leaves out, such as a cookie parameter, a note above the name says so.
 
 A file can't be imported when it is a Swagger 2.0 file, larger than 2 MB, has more than 500 actions, or refers to another file or address with a `$ref`. Convert a Swagger 2.0 file to OpenAPI 3 first, for example with the [Swagger Editor](https://editor.swagger.io).

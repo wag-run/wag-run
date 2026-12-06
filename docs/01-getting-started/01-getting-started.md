@@ -8,6 +8,8 @@ You need an account on a wag.run install and the **Editor** or **Admin** role in
 
 Open your wag.run address, enter your email, and choose **Continue**. Then sign in with your password, or with a sign-in provider button such as **Sign in with Okta** if your install has one set up. If you're in more than one organization, you first choose which to sign in to. **Not you?** takes you back to change the email.
 
+![The sign-in page after entering an email and choosing Continue, with the password field, a Sign in with Okta button, and the Not you? link](../images/sign-in.png)
+
 - **Invited by email?** Open the invitation link to create your account and join. If your install has a sign-in provider, you can also just sign in with it: that accepts the invitation too. If you weren't invited to a workspace, you get one of your own when you first sign in, unless your organization has turned that off. Invitations expire, so ask for a new one if yours no longer works.
 - **First person on a new install?** Register an account, and give your organization a name, or leave it blank to name it after you, such as "Ada's organization". The first account becomes the organization admin, gets a workspace named after it, such as "Ada's workspace", and its email address counts as confirmed. To set up an install, see [Self-hosting](../05-self-hosting/01-self-hosting.md).
 
@@ -31,6 +33,8 @@ Organization admins also see **Org settings** in the account menu, for workspace
 
 Your **Inbox** is in the account menu at the bottom of the sidebar. It collects approvals and tasks assigned to you, failed runs of workflows you own, and messages from workflows, across all your workspaces. A red dot on your avatar means something in it is unread.
 
+![The sidebar with the workspace menu at the top, the Overview, Workflows, Runs, Data store, Secrets, Credentials, Members, Settings, and Audit log items, and the account menu open at the bottom showing Inbox with an unread count, Preferences, and Org settings](../images/sidebar.png)
+
 > **Tip:** If your workspace has the demo workflows (**Refund approval**, **Order status updates**, **New hire onboarding**, **Daily post digest**, and **Expense report**), open one to see a finished workflow before building your own.
 
 ## 3. Create a workflow
@@ -43,6 +47,8 @@ The editor opens with three areas:
 - **Node palette** on the left. Click a node to add it after the selected one or drag it onto the canvas.
 - **Canvas** in the middle, where you arrange and connect nodes.
 - **Settings panel** on the right, which shows the selected node's settings, or the workflow's settings when nothing is selected.
+
+![The editor with its four areas labelled: the node palette on the left, the canvas in the middle, the settings panel on the right, and the toolbar along the top showing Draft saved](../images/editor-layout.png)
 
 Your changes save to a draft as you go. The toolbar shows **Draft saved** with the time.
 
@@ -59,6 +65,8 @@ Every workflow starts with a trigger. A new workflow already has one: the **Run 
    | `amount` | Amount | Number | Yes |
 
 Whoever runs the workflow fills in these inputs. Later nodes can read them as `trigger.values.customer` and `trigger.values.amount`.
+
+![The Run manually trigger selected, with its settings panel showing Inputs to ask for: a required Text input with the key customer and a required Number input with the key amount](../images/manual-trigger-inputs.png)
 
 ## 5. Add a condition
 
@@ -84,6 +92,8 @@ Instead of typing placeholders, you can click **Insert data** on a field and pic
 
 Leave the **false** output unconnected. When the amount is 500 or less, the run takes that output and finishes there.
 
+![The Large order alert workflow on the canvas: Run manually connected to Conditional logic, whose true output connects to Send notification and whose false output is left unconnected](../images/large-order-alert-canvas.png)
+
 ## 7. Test the draft
 
 Try the workflow before publishing it.
@@ -94,6 +104,8 @@ Try the workflow before publishing it.
 A test run does everything a real run does, including sending emails and calling other services, so be careful with workflows that contact people outside your team.
 
 You land on the run page. The canvas shows how far the run got, and you can click any step to see its input, output, and any error. You should also have a new item in your Inbox.
+
+![The run page for a completed test run of Large order alert, marked Test, with every step complete on the canvas and the Send notification step selected, showing its input and output](../images/large-order-alert-test-run.png)
 
 Run another test with an amount under 500. This time the run stops after the condition and no notification is sent.
 
