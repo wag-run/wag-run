@@ -205,7 +205,7 @@ async function invoke(ivm, params, ctxCall) {
     const translate = (error) => {
         if (error instanceof HostError) return error;
         if (timedOut) return new HostError(ERRORS.timeout, 'timeout', `The step took longer than ${timeoutMs} ms.`);
-        if (isolate.isDisposed || /memory limit/i.test(String(error?.message))) {
+        if (isolate.isDisposed || /memory limit|array buffer allocation failed/i.test(String(error?.message))) {
             return new HostError(ERRORS.memoryLimit, 'memory_limit', `The step used more than ${memoryMb} MB of memory.`);
         }
         if (/Script execution timed out/i.test(String(error?.message))) {

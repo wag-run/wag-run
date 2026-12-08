@@ -72,6 +72,7 @@
         { "name": "hardening: a step that never settles is stopped at the timeout", "fixture": "limits", "target": ["node", "hang"], "limits": { "timeoutMs": 500 }, "expect": { "error": { "kind": "timeout" } }, "withinMs": 5000 },
         { "name": "hardening: a loop while loading is stopped at the timeout", "fixture": "top-level-loop", "target": ["node", "any"], "limits": { "timeoutMs": 500 }, "expect": { "error": { "kind": "timeout" } }, "withinMs": 5000 },
         { "name": "hardening: memory is capped", "fixture": "limits", "target": ["node", "hog"], "limits": { "memoryMb": 32, "timeoutMs": 20000 }, "expect": { "error": { "kind": "memory_limit" } }, "withinMs": 20000 },
+        { "name": "hardening: ArrayBuffers count against the memory cap", "fixture": "limits", "target": ["node", "buffers"], "limits": { "memoryMb": 32, "timeoutMs": 20000 }, "expect": { "error": { "kind": "memory_limit" } }, "withinMs": 20000 },
         { "name": "refuses a bundle that does not parse", "fixture": "broken", "target": ["node", "oops"], "expect": { "error": { "kind": "bad_bundle" } } }
     ]
 }
