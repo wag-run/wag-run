@@ -1,0 +1,16 @@
+{
+    "name": "@wag-run/example-google-sheets",
+    "version": "0.1.0",
+    "description": "An example wag plugin: watch a Google Sheet for new rows, and read, add, and update rows, ported from the Google Sheets nodes in wag-run/managed-nodes.",
+    "type": "module",
+    "private": true,
+    "license": "MIT",
+    "files": ["wag.json", "dist"],
+    "scripts": {
+        "build": "wag-plugin build src/index.ts",
+        "test": "node --test test/"
+    },
+    "devDependencies": {
+        "@wag-run/sdk": "file:../../sdk"
+    }
+}

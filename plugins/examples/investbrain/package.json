@@ -1,0 +1,16 @@
+{
+    "name": "@wag-run/example-investbrain",
+    "version": "0.1.0",
+    "description": "An example wag plugin: portfolios, holdings, transactions, and quotes in Investbrain, ported from the investbrainapp/investbrain-wag-nodes PHP package.",
+    "type": "module",
+    "private": true,
+    "license": "MIT",
+    "files": ["wag.json", "dist"],
+    "scripts": {
+        "build": "wag-plugin build src/index.ts",
+        "test": "node --test test/"
+    },
+    "devDependencies": {
+        "@wag-run/sdk": "file:../../sdk"
+    }
+}

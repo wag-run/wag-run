@@ -1,0 +1,940 @@
+{
+    "manifest": 1,
+    "name": "@wag-run/example-investbrain",
+    "version": "0.1.0",
+    "label": "Investbrain (plugin)",
+    "description": "Portfolios, holdings, transactions, and quotes in Investbrain Cloud.",
+    "sdk": "1",
+    "main": "dist/index.mjs",
+    "permissions": {
+        "hosts": [
+            "investbra.in"
+        ],
+        "credential_types": [
+            "token"
+        ]
+    },
+    "credentials": [
+        {
+            "key": "token",
+            "label": "Investbrain API token",
+            "description": "An API token for Investbrain Cloud. Create one in Investbrain under API Tokens in the user menu.",
+            "kind": "fields",
+            "fields": [
+                {
+                    "name": "token",
+                    "label": "Token",
+                    "type": "text",
+                    "secret": true,
+                    "required": true,
+                    "default": null,
+                    "help": "The nodes act as you in Investbrain: they see and change every portfolio you can."
+                }
+            ],
+            "authenticate": {
+                "type": "header",
+                "name": "Authorization",
+                "value": "Bearer {{token}}"
+            }
+        }
+    ],
+    "nodes": [
+        {
+            "key": "add_transaction",
+            "label": "Add transaction",
+            "description": "Records a buy or a sale in an Investbrain portfolio.",
+            "icon": "plus-circle",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "portfolio",
+                    "label": "Portfolio",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "The portfolio's ID or its address in Investbrain, such as {{ trigger.portfolio_id }}.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "transaction_type",
+                    "label": "Type",
+                    "type": "select",
+                    "required": true,
+                    "default": "BUY",
+                    "description": null,
+                    "templated": false,
+                    "options": {
+                        "BUY": "Buy",
+                        "SELL": "Sale"
+                    },
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "A ticker symbol, such as AAPL.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "quantity",
+                    "label": "Shares",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": null,
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "price",
+                    "label": "Price per share",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "What each share cost for a buy, or fetched for a sale.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "currency",
+                    "label": "Currency",
+                    "type": "text",
+                    "required": true,
+                    "default": "USD",
+                    "description": "The currency the price is in, such as USD.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "date",
+                    "label": "Date",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "Such as 2026-11-25. Leave empty for today.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "id",
+                    "label": "ID",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "transaction_type",
+                    "label": "Type",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "quantity",
+                    "label": "Shares",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "cost_basis",
+                    "label": "Cost per share",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "sale_price",
+                    "label": "Sale price per share",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "currency",
+                    "label": "Currency",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "date",
+                    "label": "Date",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "portfolio_id",
+                    "label": "Portfolio ID",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "get_quote",
+            "label": "Get quote",
+            "description": "Gets a symbol's price and fundamentals from Investbrain's market data.",
+            "icon": "currency-dollar",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "A ticker symbol, such as AAPL.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "name",
+                    "label": "Name",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "market_value",
+                    "label": "Price",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "fifty_two_week_low",
+                    "label": "52-week low",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "fifty_two_week_high",
+                    "label": "52-week high",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "dividend_yield",
+                    "label": "Dividend yield",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "market_cap",
+                    "label": "Market cap",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "trailing_pe",
+                    "label": "Trailing P/E",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "forward_pe",
+                    "label": "Forward P/E",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "updated_at",
+                    "label": "When the market data was updated",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "get_holding",
+            "label": "Get holding",
+            "description": "Gets a holding in an Investbrain portfolio, with its cost, gains, and dividends.",
+            "icon": "chart-bar",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "portfolio",
+                    "label": "Portfolio",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "The portfolio's ID or its address in Investbrain, such as {{ trigger.portfolio_id }}.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "A ticker symbol, such as AAPL.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "quantity",
+                    "label": "Shares",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "average_cost_basis",
+                    "label": "Average cost per share",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "total_market_value",
+                    "label": "Market value",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "market_gain_dollars",
+                    "label": "Market gain",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "dividends_earned",
+                    "label": "Dividends earned",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "portfolio_id",
+                    "label": "Portfolio ID",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "list_portfolios",
+            "label": "List portfolios",
+            "description": "Lists your Investbrain portfolios, with their holdings.",
+            "icon": "briefcase",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "portfolios",
+                    "label": "Portfolios",
+                    "type": "array",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "count",
+                    "label": "How many",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "list_holdings",
+            "label": "List holdings",
+            "description": "Lists the holdings in every Investbrain portfolio, or in one.",
+            "icon": "chart-pie",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "portfolio",
+                    "label": "Portfolio",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A portfolio's ID or its address in Investbrain. Leave empty for every portfolio.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A ticker symbol, such as AAPL. Leave empty for every symbol.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "include_sold",
+                    "label": "Include sold holdings",
+                    "type": "boolean",
+                    "required": false,
+                    "default": false,
+                    "description": "Investbrain keeps a holding after its last share is sold. Turn this on to list those too.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "holdings",
+                    "label": "Holdings",
+                    "type": "array",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "count",
+                    "label": "How many",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "list_transactions",
+            "label": "List transactions",
+            "description": "Lists Investbrain transactions, newest first.",
+            "icon": "queue-list",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "portfolio",
+                    "label": "Portfolio",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A portfolio's ID or its address in Investbrain. Leave empty for every portfolio.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A ticker symbol, such as AAPL. Leave empty for every symbol.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "transaction_type",
+                    "label": "Type",
+                    "type": "select",
+                    "required": false,
+                    "default": "",
+                    "description": null,
+                    "templated": false,
+                    "options": {
+                        "": "Buys and sales",
+                        "BUY": "Buys",
+                        "SELL": "Sales"
+                    },
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "limit",
+                    "label": "At most",
+                    "type": "number",
+                    "required": false,
+                    "default": 100,
+                    "description": "How many transactions to list, newest first, up to 1000.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "transactions",
+                    "label": "Transactions",
+                    "type": "array",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "count",
+                    "label": "How many",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        }
+    ],
+    "triggers": [
+        {
+            "key": "new_transaction",
+            "label": "New transaction",
+            "description": "Starts the workflow when a buy or a sale is added in Investbrain.",
+            "icon": "arrows-right-left",
+            "category": "Investbrain (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "API token",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An \"Investbrain API token\" setting. Add one under Credentials.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "token"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "portfolio",
+                    "label": "Portfolio",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A portfolio's ID or its address in Investbrain. Leave empty for every portfolio.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A ticker symbol, such as AAPL. Leave empty for every symbol.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "transaction_type",
+                    "label": "Type",
+                    "type": "select",
+                    "required": false,
+                    "default": "",
+                    "description": null,
+                    "templated": false,
+                    "options": {
+                        "": "Buys and sales",
+                        "BUY": "Buys",
+                        "SELL": "Sales"
+                    },
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "include_automatic",
+                    "label": "Include splits and reinvested dividends",
+                    "type": "boolean",
+                    "required": false,
+                    "default": false,
+                    "description": "Investbrain adds transactions of its own for stock splits and reinvested dividends. Turn this on to start runs for them too.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "id",
+                    "label": "ID",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "symbol",
+                    "label": "Symbol",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "transaction_type",
+                    "label": "Type",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "quantity",
+                    "label": "Shares",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "cost_basis",
+                    "label": "Cost per share",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "sale_price",
+                    "label": "Sale price per share",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "currency",
+                    "label": "Currency",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "date",
+                    "label": "Date",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "portfolio_id",
+                    "label": "Portfolio ID",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "split",
+                    "label": "Whether Investbrain added it for a stock split",
+                    "type": "boolean",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "reinvested_dividend",
+                    "label": "Whether Investbrain added it to reinvest a dividend",
+                    "type": "boolean",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "created_at",
+                    "label": "When it was added",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "listens_by": "poll",
+            "poll_every": 300,
+            "signature": null
+        }
+    ]
+}

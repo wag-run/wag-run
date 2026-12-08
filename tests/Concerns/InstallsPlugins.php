@@ -28,7 +28,7 @@ trait InstallsPlugins
         {
             public function resolve(string $host): array
             {
-                return in_array($host, ['api.github.com', 'api.example.com', 'elsewhere.example.net'], true) ? ['93.184.215.14'] : parent::resolve($host);
+                return in_array($host, ['api.github.com', 'api.example.com', 'elsewhere.example.net', 'investbra.in', 'sheets.googleapis.com'], true) ? ['93.184.215.14'] : parent::resolve($host);
             }
         });
     }
@@ -43,6 +43,16 @@ trait InstallsPlugins
     protected function exampleGitHubPlugin(): string
     {
         return base_path('plugins/examples/github');
+    }
+
+    protected function exampleInvestbrainPlugin(): string
+    {
+        return base_path('plugins/examples/investbrain');
+    }
+
+    protected function exampleGoogleSheetsPlugin(): string
+    {
+        return base_path('plugins/examples/google-sheets');
     }
 
     protected function probePlugin(): string

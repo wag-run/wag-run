@@ -1,0 +1,548 @@
+{
+    "manifest": 1,
+    "name": "@wag-run/example-google-sheets",
+    "version": "0.1.0",
+    "label": "Google Sheets (plugin)",
+    "description": "Watch a Google Sheet for new rows, and read, add, and update rows.",
+    "sdk": "1",
+    "main": "dist/index.mjs",
+    "permissions": {
+        "hosts": [
+            "sheets.googleapis.com"
+        ],
+        "credential_types": [
+            "oauth2"
+        ]
+    },
+    "credentials": [],
+    "nodes": [
+        {
+            "key": "read_sheet_rows",
+            "label": "Read rows from sheet",
+            "description": "Reads the rows of a Google Sheets spreadsheet as a list.",
+            "icon": "table-cells",
+            "category": "Google Sheets (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "Google account",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "oauth2"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "spreadsheet",
+                    "label": "Spreadsheet",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "Its URL or ID.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "sheet",
+                    "label": "Sheet",
+                    "type": "text",
+                    "required": true,
+                    "default": "Sheet1",
+                    "description": null,
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "cells",
+                    "label": "Cells",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "Such as A:D or A1:D100. Leave empty for the whole sheet.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "headers",
+                    "label": "First row is headers",
+                    "type": "boolean",
+                    "required": false,
+                    "default": true,
+                    "description": "Names each value by its column's header. Turned off, values are named by column letter, such as A.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "match_column",
+                    "label": "Only rows where column",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A header, or a column letter such as C. Leave it empty to read every row.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "match_value",
+                    "label": "Equals",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "Keeps the rows whose value in that column is exactly this. Leave it empty to keep the rows where that column is empty.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "rows",
+                    "label": "Rows",
+                    "type": "array",
+                    "description": "Each row's number as row, and its values by header as value.",
+                    "children": []
+                },
+                {
+                    "name": "count",
+                    "label": "Row count",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "headers",
+                    "label": "Headers",
+                    "type": "array",
+                    "description": "The name each column's values are under.",
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "append_sheet_row",
+            "label": "Add row to sheet",
+            "description": "Adds a row to a Google Sheets spreadsheet.",
+            "icon": "table-cells",
+            "category": "Google Sheets (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "Google account",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "oauth2"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "spreadsheet",
+                    "label": "Spreadsheet",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "Its URL or ID.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "sheet",
+                    "label": "Sheet",
+                    "type": "text",
+                    "required": true,
+                    "default": "Sheet1",
+                    "description": null,
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "values",
+                    "label": "Values",
+                    "type": "list",
+                    "required": true,
+                    "default": [
+                        {
+                            "value": ""
+                        }
+                    ],
+                    "description": "One per column, from the first column.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [
+                        {
+                            "name": "value",
+                            "label": "Value",
+                            "type": "text",
+                            "required": false,
+                            "default": null,
+                            "description": null,
+                            "templated": true,
+                            "options": {},
+                            "credential_types": [],
+                            "fields": [],
+                            "visible_when": {},
+                            "json_when": {},
+                            "options_when": {},
+                            "fold_rows": false,
+                            "add_label": null
+                        }
+                    ],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "range",
+                    "label": "Updated range",
+                    "type": "string",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "rows",
+                    "label": "Rows added",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        },
+        {
+            "key": "update_sheet_row",
+            "label": "Update row in sheet",
+            "description": "Changes cells in a row of a Google Sheets spreadsheet.",
+            "icon": "table-cells",
+            "category": "Google Sheets (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "Google account",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "oauth2"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "spreadsheet",
+                    "label": "Spreadsheet",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "Its URL or ID.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "sheet",
+                    "label": "Sheet",
+                    "type": "text",
+                    "required": true,
+                    "default": "Sheet1",
+                    "description": null,
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "find_by",
+                    "label": "Find the row by",
+                    "type": "select",
+                    "required": true,
+                    "default": "number",
+                    "description": null,
+                    "templated": false,
+                    "options": {
+                        "number": "Its row number",
+                        "value": "A value in a column"
+                    },
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "row",
+                    "label": "Row number",
+                    "type": "number",
+                    "required": false,
+                    "default": null,
+                    "description": "Such as {{ item.row }} from Read rows from sheet, or {{ trigger.row }} from New row in sheet.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {
+                        "find_by": "number"
+                    },
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "match_column",
+                    "label": "Where column",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "A header, or a column letter such as C.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {
+                        "find_by": "value"
+                    },
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "match_value",
+                    "label": "Equals",
+                    "type": "text",
+                    "required": false,
+                    "default": null,
+                    "description": "Every row whose value in that column is exactly this is changed.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {
+                        "find_by": "value"
+                    },
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "values",
+                    "label": "New values",
+                    "type": "key_value",
+                    "required": true,
+                    "default": null,
+                    "description": "A column's header, or its letter, and the value to put in it. Columns left out keep their values.",
+                    "templated": true,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "rows",
+                    "label": "Rows updated",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "row_numbers",
+                    "label": "Row numbers",
+                    "type": "array",
+                    "description": null,
+                    "children": []
+                }
+            ],
+            "timeout": null
+        }
+    ],
+    "triggers": [
+        {
+            "key": "new_sheet_row",
+            "label": "New row in sheet",
+            "description": "Starts the workflow when a row is added to a Google Sheets spreadsheet.",
+            "icon": "table-cells",
+            "category": "Google Sheets (plugin)",
+            "inputs": [
+                {
+                    "name": "credential",
+                    "label": "Google account",
+                    "type": "credential",
+                    "required": true,
+                    "default": null,
+                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [
+                        "oauth2"
+                    ],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "spreadsheet",
+                    "label": "Spreadsheet",
+                    "type": "text",
+                    "required": true,
+                    "default": null,
+                    "description": "Its URL or ID.",
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                },
+                {
+                    "name": "sheet",
+                    "label": "Sheet",
+                    "type": "text",
+                    "required": true,
+                    "default": "Sheet1",
+                    "description": null,
+                    "templated": false,
+                    "options": {},
+                    "credential_types": [],
+                    "fields": [],
+                    "visible_when": {},
+                    "json_when": {},
+                    "options_when": {},
+                    "fold_rows": false,
+                    "add_label": null
+                }
+            ],
+            "outputs": [
+                {
+                    "name": "row",
+                    "label": "Row number",
+                    "type": "number",
+                    "description": null,
+                    "children": []
+                },
+                {
+                    "name": "value",
+                    "label": "Values",
+                    "type": "object",
+                    "description": "The row's values by its column's header, such as trigger.value.Email.",
+                    "children": []
+                }
+            ],
+            "listens_by": "poll",
+            "poll_every": 300,
+            "signature": null
+        }
+    ]
+}

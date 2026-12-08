@@ -51,5 +51,7 @@ jobs:
           node plugins/conformance/run.mjs
           WAG_PLUGIN_HOST_COMMAND='["plugins/host-go/bin/wag-plugin-host", "--bundle", "{bundle}"]' node plugins/conformance/run.mjs
           npm ci --prefix plugins/sdk --ignore-scripts
-          npm ci --prefix plugins/examples/github --ignore-scripts
-          npm test --prefix plugins/examples/github
+          for example in github investbrain google-sheets; do
+            npm ci --prefix plugins/examples/$example --ignore-scripts
+            npm test --prefix plugins/examples/$example
+          done
