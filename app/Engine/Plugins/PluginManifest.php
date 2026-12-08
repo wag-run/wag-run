@@ -25,9 +25,10 @@ final readonly class PluginManifest
 
     /**
      * Built-in credential types a plugin may ask to use, besides its own.
-     * Each authenticates a request without the plugin seeing the secret.
+     * Each authenticates a request without the plugin seeing the secret:
+     * oauth2 sends a connection's access token, refreshed when it expires.
      */
-    public const BUILT_IN_CREDENTIAL_TYPES = ['api_token', 'http_basic'];
+    public const BUILT_IN_CREDENTIAL_TYPES = ['api_token', 'http_basic', 'oauth2'];
 
     public const FIELD_TYPES = [
         Field::TEXT, Field::TEXTAREA, Field::NUMBER, Field::BOOLEAN, Field::SELECT, Field::JSON, Field::LIST,
@@ -37,7 +38,6 @@ final readonly class PluginManifest
     public const OUTPUT_TYPES = ['string', 'number', 'boolean', 'object', 'array', 'file', 'any'];
 
     public const AUTHENTICATIONS = ['header', 'query', 'basic'];
-
 
     /**
      * Request-signing schemes, such as AWS SigV4, that the host applies by

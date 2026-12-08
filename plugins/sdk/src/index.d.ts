@@ -217,7 +217,7 @@ export interface PluginDefinition {
     description?: string;
     /** Hosts ctx.http may reach: exact names, or "*.example.com" for its subdomains. */
     hosts?: string[];
-    /** Built-in credential types the plugin's nodes accept, such as "api_token". */
+    /** Built-in credential types the plugin's nodes accept: "api_token", "http_basic", or "oauth2" (an OAuth 2.0 connection's access token). */
     credentialTypes?: string[];
     credentials?: Array<ReturnType<typeof defineCredential> | ReturnType<typeof defineOAuthCredential>>;
     nodes?: NodeDefinition<any>[];

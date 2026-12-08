@@ -22,6 +22,11 @@ export function hostAllowed(patterns, host) {
     });
 }
 
+// Built-in credential types a plugin may use, as the harness applies them.
+const BUILT_IN = {
+    oauth2: { authenticate: { type: 'header', name: 'Authorization', value: 'Bearer {{access_token}}' } },
+};
+
 const fill = (template, config) => String(template).replace(/\{\{\s*([a-z0-9_]+)\s*\}\}/gi, (_, name) => String(config[name] ?? ''));
 
 /** Apply a declared authentication to a URL and headers, as the host does. */
@@ -43,6 +48,8 @@ export function authenticate(authentication, config, url, headers) {
 
 /**
  * @param {import('./index').Plugin} plugin
+ * Credentials are keyed by id. An oauth2 credential's config holds its access_token.
+ *
  * @param {{ credentials?: Record<string, { type: string, config: Record<string, string> }>, fetch?: typeof fetch }} options
  */
 export function createHarness(plugin, options = {}) {
@@ -81,7 +88,8 @@ export function createHarness(plugin, options = {}) {
                     throw Object.assign(new Error('That credential is not one of this step\'s inputs.'), { code: 'credential_not_allowed' });
                 }
 
-                const type = plugin.credentials[credential.type];
+                const type = plugin.credentials[credential.type]
+                    ?? (plugin.credentialTypes.includes(credential.type) ? BUILT_IN[credential.type] : undefined);
 
                 if (!type) {
                     throw Object.assign(new Error(`The plugin declares no credential type "${credential.type}".`), { code: 'credential_not_allowed' });
