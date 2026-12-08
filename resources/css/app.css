@@ -107,8 +107,21 @@ select:focus[data-flux-control] {
     background-color: #00324e;
 }
 
+/* In dark mode, the marketing site's page colour */
 .dark .wag-brand-backdrop {
-    background-color: #0a2230;
+    background-color: #0b1b24;
+}
+
+/* The card on that backdrop: white in light mode; in dark mode, the marketing site's product window, a navy gradient */
+.wag-brand-card {
+    border-color: transparent;
+    background-color: var(--color-white);
+}
+
+.dark .wag-brand-card {
+    border-color: #305468;
+    background: linear-gradient(140deg, rgb(22 56 75 / 0.92) 0%, rgb(15 44 60 / 0.94) 45%, rgb(11 35 49 / 0.96) 100%);
+    box-shadow: 0 24px 60px rgb(0 0 0 / 0.45);
 }
 
 /* The handle on the desktop sidebar's edge. It sits outside the sidebar, whose scrolling would clip its knob, centred on the sidebar's border */
