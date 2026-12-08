@@ -18,6 +18,7 @@ auth.json
 
 node_modules
 **/node_modules
+plugins/host-go/bin
 vendor
 # Builds resolve their own versions, not a lock file left in a checkout.
 composer.lock
@@ -29,6 +30,7 @@ bootstrap/cache/*.php
 storage/app/private/*
 storage/app/public/*
 storage/framework/cache/*
+storage/framework/plugin-host-cache
 storage/framework/sessions/*
 storage/framework/testing/*
 storage/framework/views/*

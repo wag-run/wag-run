@@ -80,17 +80,24 @@ return [
     | TypeScript plugins
     |--------------------------------------------------------------------------
     |
-    | Plugin steps run in a Node child process, one per step, in an
-    | isolated-vm isolate. node is the Node binary (24 or newer); host is the
-    | folder with plugin-host.mjs and its node_modules; bundled holds the
-    | plugins every install has; storage is where installed plugins' files are
-    | kept. timeout (seconds) and memory (MB) cap each step. Plugin steps go
-    | to their own queue, so a busy plugin can't hold up the engine.
+    | Plugin steps run in a child process, one per step. driver picks it:
+    | "node" runs plugin-host.mjs in Node (24 or newer) with an isolated-vm
+    | isolate; "go" runs the static Go host (plugins/host-go) with QuickJS
+    | in WebAssembly, for machines that can't install isolated-vm. node is
+    | the Node binary; host is the folder with plugin-host.mjs and its
+    | node_modules; go_binary is the Go host, built by plugins/host-go/build.sh;
+    | go_cache keeps QuickJS compiled for this machine. bundled holds the
+    | plugins every install has; storage is where installed plugins' files
+    | are kept. timeout (seconds) and memory (MB) cap each step. Plugin steps
+    | go to their own queue, so a busy plugin can't hold up the engine.
     |
     */
     'plugins' => [
+        'driver' => (string) env('WAG_PLUGINS_HOST', 'node'),
         'node' => (string) env('WAG_PLUGINS_NODE', 'node'),
         'host' => base_path('plugins/host'),
+        'go_binary' => (string) env('WAG_PLUGINS_GO_BINARY', base_path('plugins/host-go/bin/wag-plugin-host')),
+        'go_cache' => storage_path('framework/plugin-host-cache'),
         'bundled' => base_path('plugins/bundled'),
         'storage' => storage_path('app/plugins'),
         'timeout' => (int) env('WAG_PLUGINS_STEP_TIMEOUT', 60),

@@ -10,9 +10,9 @@ use Closure;
  * ctx.http) comes back to PHP through $answer, so credentials and the
  * database stay on this side.
  *
- * The Node host ({@see NodeProcessHost}) is today's implementation; a host
- * in a Laravel Rust binary using deno_core would implement the same
- * contract and pass the same conformance suite (plugins/conformance).
+ * The Node host ({@see NodeProcessHost}) and the Go host ({@see GoProcessHost})
+ * implement it and pass the same conformance suite (plugins/conformance); a
+ * host in a Laravel Rust binary using deno_core would too.
  */
 interface PluginHost
 {
@@ -27,4 +27,9 @@ interface PluginHost
      * @throws PluginFailure
      */
     public function invoke(InstalledPlugin $plugin, string $kind, string $key, string $call, array $args, Closure $answer, array $limits = []): array;
+
+    /**
+     * Whether this machine can run plugins with this host.
+     */
+    public static function available(): bool;
 }

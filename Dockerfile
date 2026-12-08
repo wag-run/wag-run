@@ -65,6 +65,16 @@ COPY plugins/host/package.json plugins/host/package-lock.json ./
 RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit
 
 # ---------------------------------------------------------------------------
+# go-plugin-host: the Go plugin host, a static binary that runs plugins in
+# QuickJS on wazero. Steps use it when WAG_PLUGINS_HOST=go.
+# ---------------------------------------------------------------------------
+FROM golang:1.26-alpine AS go-plugin-host
+
+WORKDIR /src
+COPY plugins/host-go ./
+RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /wag-plugin-host .
+
+# ---------------------------------------------------------------------------
 # runtime
 # ---------------------------------------------------------------------------
 FROM base AS runtime
@@ -112,6 +122,7 @@ COPY --chmod=0555 docker/entrypoint.sh /usr/local/bin/entrypoint
 COPY --from=vendor /var/www/html ./
 COPY --from=assets /app/public/build ./public/build
 COPY --from=plugin-host /host/node_modules ./plugins/host/node_modules
+COPY --from=go-plugin-host /wag-plugin-host ./plugins/host-go/bin/wag-plugin-host
 
 RUN rm -rf docker \
     && ln -s ../storage/app/public public/storage \

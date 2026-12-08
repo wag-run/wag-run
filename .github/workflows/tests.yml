@@ -31,8 +31,17 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Setup Go
+        uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: plugins/host-go/go.mod
+          cache-dependency-path: plugins/host-go/go.sum
+
       - name: Setup Application
         run: composer setup
+
+      - name: Build the Go plugin host
+        run: plugins/host-go/build.sh
 
       - name: Run CI Checks
         run: composer ci:check
@@ -40,6 +49,7 @@ jobs:
       - name: Plugin host conformance and SDK tests
         run: |
           node plugins/conformance/run.mjs
+          WAG_PLUGIN_HOST_COMMAND='["plugins/host-go/bin/wag-plugin-host", "--bundle", "{bundle}"]' node plugins/conformance/run.mjs
           npm ci --prefix plugins/sdk --ignore-scripts
           npm ci --prefix plugins/examples/github --ignore-scripts
           npm test --prefix plugins/examples/github
