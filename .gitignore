@@ -41,3 +41,4 @@ yarn-error.log
 # Local Composer packages, such as custom nodes (see "Creating nodes" in docs/).
 /composer.local.json
 composer.lock
+/plugins/host-go/bin
