@@ -55,7 +55,7 @@ The product is **wag.run**: lowercase, with the dot, even at the start of a sent
 | Tan | `#ab977d` | End of the logo gradient |
 | Tile grey | `#e6e6e6` | Behind the mark on the tile |
 
-These stay in the logo and outward-facing material (README, social images). They are **not** used in the app's interface.
+These stay in the logo and outward-facing material (README, social images). They are **not** used in the app's interface, with one exception: the auth layout (sign-in, sign-up, password resets, invitations, forms and other pages people reach from outside the app) puts its card on the navy with the sidebar's film grain, `wag-brand-backdrop wag-noise`, as the marketing site's band does. In dark mode the navy deepens to `#0a2230`. The card itself, and everything on it, stays greyscale.
 
 ### Interface colours
 

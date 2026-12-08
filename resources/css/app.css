@@ -102,6 +102,15 @@ select:focus[data-flux-control] {
     background-image: url('../images/noise.svg');
 }
 
+/* Behind the sign-in, sign-up and other auth pages: the logo's navy, as on the marketing site's band. Pair it with wag-noise */
+.wag-brand-backdrop {
+    background-color: #00324e;
+}
+
+.dark .wag-brand-backdrop {
+    background-color: #0a2230;
+}
+
 /* The handle on the desktop sidebar's edge. It sits outside the sidebar, whose scrolling would clip its knob, centred on the sidebar's border */
 .wag-sidebar-handle {
     inset-inline-start: calc(var(--wag-sidebar-width, 16rem) - 0.375rem);
