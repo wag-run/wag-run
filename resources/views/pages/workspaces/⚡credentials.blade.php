@@ -114,6 +114,17 @@ new class extends Component
         $this->redirect($connections->beginForWorkspace($type, $this->workspace, Auth::user()));
     }
 
+    /**
+     * The workspace's settings a credential field may name, ID => description.
+     *
+     * @param  list<string>  $types
+     * @return array<string, string>
+     */
+    public function credentialOptions(array $types): array
+    {
+        return $this->credentials->whereIn('type', $types)->pluck('description', 'id')->all();
+    }
+
     #[Computed]
     public function canManage(): bool
     {
@@ -180,6 +191,13 @@ new class extends Component
                 if ($field->secret) {
                     $rules["config.{$field->name}"] = ['nullable', ...array_slice($field->rules(), 1)];
                 }
+            }
+        }
+        foreach ($type->fields() as $field) {
+            if ($field->type === 'credential') {
+                $rules["config.{$field->name}"][] = Rule::exists('credentials', 'id')
+                    ->where('workspace_id', $this->workspace->id)
+                    ->whereIn('type', $field->credentialTypes);
             }
         }
         if ($rules !== []) {
@@ -302,6 +320,8 @@ new class extends Component
                                         @endif
                                     @elseif ($field->type === 'select')
                                         {{ $field->options[$credential->config[$field->name] ?? ''] ?? '—' }}
+                                    @elseif ($field->type === 'credential')
+                                        {{ $this->credentials->firstWhere('id', $credential->config[$field->name] ?? null)?->description ?? '—' }}
                                     @else
                                         <span class="font-mono">{{ $credential->config[$field->name] ?? '—' }}</span>
                                     @endif
@@ -392,6 +412,12 @@ new class extends Component
                     @if ($field->type === 'select')
                         <flux:select wire:model="config.{{ $field->name }}" :label="$field->label">
                             @foreach ($field->options as $optionValue => $optionLabel)
+                                <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
+                            @endforeach
+                        </flux:select>
+                    @elseif ($field->type === 'credential')
+                        <flux:select wire:model="config.{{ $field->name }}" :label="$field->label" :description="$field->help" :placeholder="__('common.choose')">
+                            @foreach ($this->credentialOptions($field->credentialTypes) as $optionValue => $optionLabel)
                                 <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
                             @endforeach
                         </flux:select>

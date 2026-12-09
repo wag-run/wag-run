@@ -136,8 +136,10 @@ class ManifestChecker
             $this->problem("{$path}.key", 'needs_permission');
         }
 
-        if (($credential['kind'] ?? null) === 'oauth2') {
-            $this->problems[] = __('plugins.errors.oauth_not_yet');
+        $oauth = ($credential['kind'] ?? null) === 'oauth2';
+
+        if ($oauth) {
+            $this->oauth($credential, $path);
         } elseif (($credential['kind'] ?? null) !== 'fields') {
             $this->problem("{$path}.kind", 'kind');
         }
@@ -156,6 +158,11 @@ class ManifestChecker
 
         $authentication = $credential['authenticate'] ?? null;
         $type = is_array($authentication) ? ($authentication['type'] ?? null) : null;
+
+        // An OAuth connection's authentication may use its tokens too.
+        if ($oauth) {
+            $names = [...$names, 'access_token'];
+        }
 
         if ($type === 'scheme') {
             if (! in_array($authentication['name'] ?? null, PluginManifest::signingSchemes(), true)) {
@@ -176,6 +183,33 @@ class ManifestChecker
         }
 
         return $key;
+    }
+
+    /**
+     * An OAuth 2.0 credential's provider: https URLs for its consent page
+     * and tokens, and its scopes and consent parameters as text.
+     *
+     * @param  array<string, mixed>  $credential
+     */
+    protected function oauth(array $credential, string $path): void
+    {
+        foreach (['authorize_url', 'token_url'] as $url) {
+            if (! is_string($credential[$url] ?? null) || ! str_starts_with($credential[$url], 'https://')) {
+                $this->problem("{$path}.{$url}", 'https_url');
+            }
+        }
+
+        $scopes = $credential['scopes'] ?? [];
+
+        if (! is_array($scopes) || ! array_is_list($scopes) || array_filter($scopes, fn (mixed $scope) => ! is_string($scope)) !== []) {
+            $this->problem("{$path}.scopes", 'must_be_list');
+        }
+
+        $parameters = $credential['authorize_parameters'] ?? [];
+
+        if (! is_array($parameters) || array_filter($parameters, fn (mixed $value, mixed $name) => ! is_string($name) || ! is_string($value), ARRAY_FILTER_USE_BOTH) !== []) {
+            $this->problem("{$path}.authorize_parameters", 'string_map');
+        }
     }
 
     /**

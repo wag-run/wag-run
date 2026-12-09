@@ -104,15 +104,25 @@ export interface CredentialDefinition {
     authenticate: Authentication;
 }
 
+/**
+ * A provider people connect their account to with OAuth 2.0. wag runs the
+ * flow through an "OAuth app" credential that holds the client ID and
+ * secret, keeps the tokens, and refreshes them; the plugin never sees them.
+ */
 export interface OAuthCredentialDefinition {
     key: string;
     label: string;
     description?: string;
+    /** The provider's consent page. https; may use the extra fields as {{name}}. */
     authorizeUrl: string;
+    /** The provider's token endpoint. https; may use the extra fields as {{name}}. */
     tokenUrl: string;
     scopes?: string[];
+    /** Extra query parameters for the consent page, such as Google's { access_type: 'offline' }. */
+    authorizeParameters?: Record<string, string>;
     /** Extra fields people fill in, such as a subdomain the URLs use. */
     fields?: CredentialField[];
+    /** How requests are authenticated: a bearer {{access_token}} by default. */
     authenticate?: Authentication;
 }
 

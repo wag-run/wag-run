@@ -8,9 +8,10 @@ namespace App\Credentials;
 final readonly class CredentialField
 {
     /**
-     * @param  'text'|'url'|'select'  $type
+     * @param  'text'|'url'|'select'|'credential'  $type
      * @param  array<string, string>  $options  value => label, for select fields
      * @param  bool  $multiline  edited in a text area, for a value with line breaks such as a private key
+     * @param  list<string>  $credentialTypes  for credential fields: the types of the workspace's settings it may name
      */
     public function __construct(
         public string $name,
@@ -22,6 +23,7 @@ final readonly class CredentialField
         public ?string $default = null,
         public ?string $help = null,
         public bool $multiline = false,
+        public array $credentialTypes = [],
     ) {}
 
     public static function text(string $name, string $label, bool $required = true, ?string $default = null, ?string $help = null): self
@@ -45,6 +47,17 @@ final readonly class CredentialField
     public static function select(string $name, string $label, array $options, ?string $default = null): self
     {
         return new self($name, $label, type: 'select', options: $options, default: $default);
+    }
+
+    /**
+     * Another of the workspace's settings, of one of $types, chosen from a
+     * list: its ID is kept. The settings page checks it's the workspace's own.
+     *
+     * @param  list<string>  $types
+     */
+    public static function credential(string $name, string $label, array $types, bool $required = true, ?string $help = null): self
+    {
+        return new self($name, $label, type: 'credential', required: $required, help: $help, credentialTypes: $types);
     }
 
     /**

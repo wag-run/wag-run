@@ -2,6 +2,7 @@
 
 namespace App\Engine\Plugins;
 
+use App\Credentials\CredentialType;
 use App\Engine\Graph\WorkflowGraph;
 use App\Models\Execution;
 use App\Models\Organization;
@@ -251,7 +252,7 @@ class Plugins
     /**
      * The credential types an organization's plugins declare.
      *
-     * @return list<PluginCredentialType>
+     * @return list<CredentialType>
      */
     public function credentialTypesFor(Organization $organization): array
     {
@@ -259,7 +260,7 @@ class Plugins
 
         foreach ($this->forOrganization($organization) as $plugin) {
             foreach ($plugin->manifest->credentials() as $definition) {
-                $types[] = new PluginCredentialType($plugin->manifest, $definition);
+                $types[] = PluginCredentialType::make($plugin->manifest, $definition);
             }
         }
 
@@ -270,7 +271,7 @@ class Plugins
      * For the credential type registry: a plugin's credential type by its
      * key, from a bundled plugin or any organization's active version.
      */
-    public function anyCredentialType(string $key): ?PluginCredentialType
+    public function anyCredentialType(string $key): ?CredentialType
     {
         if (! self::isPluginType($key)) {
             return null;
@@ -289,6 +290,6 @@ class Plugins
 
         $definition = $plugin ? collect($plugin->manifest->credentials())->firstWhere('key', $credential) : null;
 
-        return $definition ? new PluginCredentialType($plugin->manifest, $definition) : null;
+        return $definition ? PluginCredentialType::make($plugin->manifest, $definition) : null;
     }
 }

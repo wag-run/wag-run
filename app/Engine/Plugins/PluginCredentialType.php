@@ -14,6 +14,8 @@ use Illuminate\Http\Client\PendingRequest;
  */
 class PluginCredentialType extends CredentialType implements HttpAuthenticator
 {
+    use AppliesManifestAuthentication;
+
     /**
      * @param  array<string, mixed>  $definition  one of the manifest's credentials
      */
@@ -36,30 +38,39 @@ class PluginCredentialType extends CredentialType implements HttpAuthenticator
 
     public function fields(): array
     {
-        return array_map(fn (array $field) => match (true) {
-            (bool) ($field['secret'] ?? false) => CredentialField::secret($field['name'], $field['label'], (bool) ($field['required'] ?? true), $field['help'] ?? null),
-            ($field['type'] ?? 'text') === 'url' => CredentialField::url($field['name'], $field['label'], (bool) ($field['required'] ?? false), $field['help'] ?? null),
-            default => CredentialField::text($field['name'], $field['label'], (bool) ($field['required'] ?? true), $field['default'] ?? null, $field['help'] ?? null),
-        }, array_values((array) ($this->definition['fields'] ?? [])));
+        return self::manifestFields($this->definition);
     }
 
     public function authenticate(PendingRequest $request, array $config): PendingRequest
     {
-        $authentication = (array) $this->definition['authenticate'];
-
-        return match ($authentication['type']) {
-            'header' => $request->withHeaders([$authentication['name'] => $this->fill($authentication['value'], $config)]),
-            'query' => $request->withQueryParameters([$authentication['name'] => $this->fill($authentication['value'], $config)]),
-            'basic' => $request->withBasicAuth($this->fill($authentication['username'], $config), $this->fill($authentication['password'], $config)),
-            default => throw new InvalidPlugin([__('plugins.errors.unknown_scheme', ['scheme' => (string) ($authentication['name'] ?? $authentication['type'])])]),
-        };
+        return $this->applyAuthentication($request, (array) $this->definition['authenticate'], $config);
     }
 
     /**
-     * @param  array<string, mixed>  $config
+     * The credential's fields as the manifest declares them.
+     *
+     * @param  array<string, mixed>  $definition
+     * @return list<CredentialField>
      */
-    protected function fill(string $template, array $config): string
+    public static function manifestFields(array $definition): array
     {
-        return (string) preg_replace_callback('/\{\{\s*([a-z0-9_]+)\s*\}\}/i', fn (array $match) => (string) ($config[$match[1]] ?? ''), $template);
+        return array_map(fn (array $field) => match (true) {
+            (bool) ($field['secret'] ?? false) => CredentialField::secret($field['name'], $field['label'], (bool) ($field['required'] ?? true), $field['help'] ?? null),
+            ($field['type'] ?? 'text') === 'url' => CredentialField::url($field['name'], $field['label'], (bool) ($field['required'] ?? false), $field['help'] ?? null),
+            default => CredentialField::text($field['name'], $field['label'], (bool) ($field['required'] ?? true), $field['default'] ?? null, $field['help'] ?? null),
+        }, array_values((array) ($definition['fields'] ?? [])));
+    }
+
+    /**
+     * The credential type a plugin's manifest declares: one people fill in,
+     * or one connected through OAuth 2.0.
+     *
+     * @param  array<string, mixed>  $definition  one of the manifest's credentials
+     */
+    public static function make(PluginManifest $manifest, array $definition): CredentialType
+    {
+        return ($definition['kind'] ?? 'fields') === 'oauth2'
+            ? new PluginOAuthCredentialType($manifest, $definition)
+            : new self($manifest, $definition);
     }
 }

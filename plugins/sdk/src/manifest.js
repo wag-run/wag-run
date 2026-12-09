@@ -25,7 +25,12 @@ export function buildManifest(plugin, pkg, main = 'dist/index.mjs') {
         kind: credential.kind,
         fields: credential.fields ?? [],
         authenticate: credential.authenticate,
-        ...(credential.kind === 'oauth2' ? { authorize_url: credential.authorizeUrl, token_url: credential.tokenUrl, scopes: credential.scopes ?? [] } : {}),
+        ...(credential.kind === 'oauth2' ? {
+            authorize_url: credential.authorizeUrl,
+            token_url: credential.tokenUrl,
+            scopes: credential.scopes ?? [],
+            authorize_parameters: credential.authorizeParameters ?? {},
+        } : {}),
     }));
 
     const nodes = Object.values(plugin.nodes).map((node) => {

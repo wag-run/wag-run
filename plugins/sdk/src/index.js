@@ -171,7 +171,8 @@ export function defineCredential(definition) {
 }
 
 /**
- * A credential type wag connects with OAuth 2. wag runs the flow, stores the
+ * A credential type wag connects with OAuth 2, through an "OAuth app"
+ * credential holding the client ID and secret. wag runs the flow, stores the
  * tokens and refreshes them; the plugin never sees them.
  *
  * @param {import('./index').OAuthCredentialDefinition} definition

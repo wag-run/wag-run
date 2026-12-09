@@ -28,7 +28,7 @@ trait InstallsPlugins
         {
             public function resolve(string $host): array
             {
-                return in_array($host, ['api.github.com', 'api.example.com', 'elsewhere.example.net', 'investbra.in', 'sheets.googleapis.com'], true) ? ['93.184.215.14'] : parent::resolve($host);
+                return in_array($host, ['api.github.com', 'api.example.com', 'elsewhere.example.net', 'investbra.in', 'sheets.googleapis.com', 'accounts.google.com', 'oauth2.googleapis.com'], true) ? ['93.184.215.14'] : parent::resolve($host);
             }
         });
     }

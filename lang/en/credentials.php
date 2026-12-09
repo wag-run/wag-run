@@ -11,6 +11,15 @@ return [
         'separated_by_spaces' => 'Separated by spaces.',
         'token_url' => 'Token URL',
     ],
+    'oauth_app' => [
+        'description' => 'An OAuth app you registered at a provider, such as Google. Plugin connections connect through it, so each person connects their own account.',
+        'label' => 'OAuth app',
+    ],
+    'plugin_oauth' => [
+        'app' => 'OAuth app',
+        'app_help' => 'The OAuth app registered at :provider that this connection goes through. Add one under Credentials as an "OAuth app".',
+        'app_missing' => 'The OAuth app this connection goes through is no longer in this workspace. Choose another, then connect again.',
+    ],
     'mcp_oauth' => [
         'client_id_help' => 'Leave empty to register automatically, which most MCP servers support. Fill in for a server that gave you a client ID.',
         'could_not_find_sign_in' => 'Could not find how to sign in to this MCP server: :message',

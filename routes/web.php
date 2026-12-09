@@ -58,7 +58,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::post('organizations/{organization}/switch', SwitchOrganizationController::class)->name('organizations.switch');
     Route::post('organizations/{organization}/sign-in', SignInElsewhereController::class)->name('organizations.sign-in');
+    // A plugin's credential type, such as @acme/plugin:google, holds a slash.
     Route::get('integrations/oauth/{type}/callback', [OAuthConnectionController::class, 'callback'])
+        ->where('type', '.+')
         ->middleware('throttle:30,1')->name('integrations.oauth.callback');
     Route::livewire('inbox', 'pages::inbox.index')->name('inbox');
     Route::livewire('workflows/install/{token}', 'pages::workflows.install')
