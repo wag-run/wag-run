@@ -8,7 +8,7 @@
     "files": ["wag.json", "dist"],
     "scripts": {
         "build": "wag-plugin build src/index.ts",
-        "test": "node --test test/"
+        "test": "node --test test/*.test.mjs"
     },
     "devDependencies": {
         "@wag-run/sdk": "file:../../sdk"
