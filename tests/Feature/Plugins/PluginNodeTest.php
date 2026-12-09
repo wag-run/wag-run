@@ -21,7 +21,7 @@ use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 /**
- * TypeScript plugin nodes running for real: in the Node host, in an
+ * TypeScript plugin nodes running for real: in the plugin host, in a
  * isolate, with ctx.http answered by PHP.
  */
 class PluginNodeTest extends TestCase

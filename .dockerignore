@@ -18,7 +18,7 @@ auth.json
 
 node_modules
 **/node_modules
-plugins/host-go/bin
+plugins/host/bin
 vendor
 # Builds resolve their own versions, not a lock file left in a checkout.
 composer.lock

@@ -4,8 +4,7 @@
 // of the plugin's entry points with a fresh ctx, and deliver() hands it PHP's
 // answer to a ctx call.
 //
-// It matches the Node host's bootstrap (plugins/host/plugin-host.mjs), with
-// ctx calls sent through __wagSend and the outcome through __wagDone.
+// ctx calls go out through __wagSend, and the outcome through __wagDone.
 (function (hostSend, hostDone) {
     'use strict';
 

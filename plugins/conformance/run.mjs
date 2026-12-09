@@ -6,7 +6,7 @@
 //   node plugins/conformance/run.mjs
 //   WAG_PLUGIN_HOST_COMMAND='["./my-host", "--bundle", "{bundle}"]' node plugins/conformance/run.mjs
 //
-// The default command is the Node host as the PHP worker starts it: an empty
+// The default command is the plugin host as the PHP worker starts it: an empty
 // environment, and reads limited to the host's folder and the one bundle.
 
 import { spawn } from 'node:child_process';
@@ -26,7 +26,7 @@ function command(bundle) {
         return JSON.parse(process.env.WAG_PLUGIN_HOST_COMMAND).map((part) => part.replaceAll('{bundle}', bundle).replaceAll('{hostDir}', hostDir));
     }
 
-    return [process.execPath, '--no-node-snapshot', '--permission', `--allow-fs-read=${hostDir}`, `--allow-fs-read=${bundle}`, '--allow-addons', join(hostDir, 'plugin-host.mjs')];
+    return [join(hostDir, 'bin', 'wag-plugin-host'), '--bundle', bundle];
 }
 
 function matches(expected, actual, path = '') {

@@ -54,24 +54,13 @@ COPY --from=vendor /var/www/html ./
 RUN npm run build
 
 # ---------------------------------------------------------------------------
-# plugin-host: isolated-vm for the TypeScript plugin host. Its prebuilt
-# binaries cover linux amd64 and arm64 on musl, so no install scripts run
-# and no compiler is needed.
+# plugin-host: the TypeScript plugin host, a static Go binary that runs each
+# plugin step in QuickJS on wazero. The queue worker starts one per step.
 # ---------------------------------------------------------------------------
-FROM node:24-alpine AS plugin-host
-
-WORKDIR /host
-COPY plugins/host/package.json plugins/host/package-lock.json ./
-RUN npm ci --omit=dev --ignore-scripts --no-fund --no-audit
-
-# ---------------------------------------------------------------------------
-# go-plugin-host: the Go plugin host, a static binary that runs plugins in
-# QuickJS on wazero. Steps use it when WAG_PLUGINS_HOST=go.
-# ---------------------------------------------------------------------------
-FROM golang:1.26-alpine AS go-plugin-host
+FROM golang:1.26-alpine AS plugin-host
 
 WORKDIR /src
-COPY plugins/host-go ./
+COPY plugins/host ./
 RUN CGO_ENABLED=0 go build -trimpath -ldflags='-s -w' -o /wag-plugin-host .
 
 # ---------------------------------------------------------------------------
@@ -105,11 +94,6 @@ ENV VERSION=$VERSION \
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf
 
-# Node runs plugin steps: the queue worker starts one Node process per step,
-# which runs the plugin in an isolated-vm isolate. Only the node binary is
-# copied; npm never reaches the image.
-COPY --from=node:24-alpine /usr/local/bin/node /usr/local/bin/node
-RUN apk add --no-cache libstdc++ libgcc && node --version
 
 COPY docker/php.ini $PHP_INI_DIR/conf.d/zz-app.ini
 COPY docker/php-fpm.conf /usr/local/etc/php-fpm.d/zzz-app.conf
@@ -121,8 +105,7 @@ COPY --chmod=0555 docker/entrypoint.sh /usr/local/bin/entrypoint
 # meant to be a volume, is writable.
 COPY --from=vendor /var/www/html ./
 COPY --from=assets /app/public/build ./public/build
-COPY --from=plugin-host /host/node_modules ./plugins/host/node_modules
-COPY --from=go-plugin-host /wag-plugin-host ./plugins/host-go/bin/wag-plugin-host
+COPY --from=plugin-host /wag-plugin-host ./plugins/host/bin/wag-plugin-host
 
 RUN rm -rf docker \
     && ln -s ../storage/app/public public/storage \

@@ -1,5 +1,5 @@
 {
-    "description": "Fixture plugins with expected results. Every wag plugin host must pass these: the Node host today, a deno_core host later. Hosts are black boxes started per case and spoken to over the JSON-RPC protocol.",
+    "description": "Fixture plugins with expected results. Every wag plugin host must pass these: the Go host today, a deno_core host if one is built. Hosts are black boxes started per case and spoken to over the JSON-RPC protocol.",
     "allowedGlobals": [
         "globalThis", "Infinity", "NaN", "undefined", "eval", "isFinite", "isNaN", "parseFloat", "parseInt",
         "decodeURI", "decodeURIComponent", "encodeURI", "encodeURIComponent", "escape", "unescape",

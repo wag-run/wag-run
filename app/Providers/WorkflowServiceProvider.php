@@ -14,7 +14,6 @@ use App\Engine\Nodes\Triggers;
 use App\Engine\Nodes\Variables;
 use App\Engine\Nodes\WagRun;
 use App\Engine\Plugins\GoProcessHost;
-use App\Engine\Plugins\NodeProcessHost;
 use App\Engine\Plugins\PluginHost;
 use App\Engine\Plugins\Plugins;
 use App\Engine\Templates\ExpressionTemplateEngine;
@@ -89,7 +88,7 @@ class WorkflowServiceProvider extends ServiceProvider
 
         $this->app->singleton(NodePackages::class);
         $this->app->singleton(Plugins::class);
-        $this->app->bind(PluginHost::class, fn ($app) => $app->make(config('workflows.plugins.driver') === 'go' ? GoProcessHost::class : NodeProcessHost::class));
+        $this->app->bind(PluginHost::class, GoProcessHost::class);
 
         $this->app->bind(TemplateEngine::class, ExpressionTemplateEngine::class);
     }

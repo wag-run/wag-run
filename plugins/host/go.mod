@@ -1,4 +1,4 @@
-module github.com/wag-run/wag-run/plugins/host-go
+module github.com/wag-run/wag-run/plugins/host
 
 go 1.26
 

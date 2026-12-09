@@ -1,4 +1,4 @@
-// Command wag-plugin-host is the Go host for wag plugins: a static binary that
+// Command wag-plugin-host is the host for wag plugins: a static binary that
 // runs one plugin step in QuickJS, compiled to WebAssembly and run by wazero.
 // It needs no Node, no native addon, and no cgo.
 //
@@ -7,9 +7,8 @@
 //
 //	wag-plugin-host --bundle /path/to/dist/index.mjs [--cache-dir /path/to/cache]
 //
-// It speaks the same line-delimited JSON-RPC 2.0 over stdin and stdout as the
-// Node host (plugins/host/plugin-host.mjs), and passes the same conformance
-// suite (plugins/conformance):
+// It speaks line-delimited JSON-RPC 2.0 over stdin and stdout, and passes the
+// host conformance suite (plugins/conformance):
 //
 //	PHP  -> host  {"id":1,"method":"invoke","params":{...}}            one per process
 //	host -> PHP   {"id":"c1","method":"http.request","params":{...}}   a ctx call
@@ -482,8 +481,7 @@ func samePath(a, b string) bool {
 	return resolve(a) == resolve(b)
 }
 
-// leadingInt reads the major version the way the Node host does: the
-// integer a string or number starts with.
+// leadingInt reads a major version: the integer a string or number starts with.
 func leadingInt(value any) (int, bool) {
 	text := strings.TrimSpace(fmt.Sprint(value))
 	if value == nil {

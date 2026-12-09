@@ -10,9 +10,9 @@ use Closure;
  * ctx.http) comes back to PHP through $answer, so credentials and the
  * database stay on this side.
  *
- * The Node host ({@see NodeProcessHost}) and the Go host ({@see GoProcessHost})
- * implement it and pass the same conformance suite (plugins/conformance); a
- * host in a Laravel Rust binary using deno_core would too.
+ * The Go host ({@see GoProcessHost}) implements it and passes the host
+ * conformance suite (plugins/conformance); a host in a Laravel Rust binary
+ * using deno_core could implement the same contract and pass the same suite.
  */
 interface PluginHost
 {

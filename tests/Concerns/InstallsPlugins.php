@@ -61,17 +61,13 @@ trait InstallsPlugins
     }
 
     /**
-     * Skip a test that runs plugin code when this machine lacks the
-     * configured host: Node 24 with isolated-vm in plugins/host
-     * (npm ci --prefix plugins/host), or the Go host's binary
-     * (plugins/host-go/build.sh).
+     * Skip a test that runs plugin code when this machine has no plugin
+     * host binary (plugins/host/build.sh).
      */
     protected function requirePluginHost(): void
     {
         if (! $this->app->make(PluginHost::class)::available()) {
-            $this->markTestSkipped(config('workflows.plugins.driver') === 'go'
-                ? 'Running plugins with the Go host needs plugins/host-go/build.sh.'
-                : 'Running plugins needs Node 24 or newer and `npm ci --prefix plugins/host`.');
+            $this->markTestSkipped('Running plugins needs the plugin host: run plugins/host/build.sh.');
         }
     }
 }
