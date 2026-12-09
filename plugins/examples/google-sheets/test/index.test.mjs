@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { createHarness } from '@wag-run/sdk/testing';
 import plugin from '../dist/index.mjs';
 
-const credentials = { 'google-1': { type: 'oauth2', config: { access_token: 'ya29.test' } } };
+const credentials = { 'google-1': { type: 'google', config: { access_token: 'ya29.test' } } };
 const sheet = (more = {}) => ({ inputs: { credential: 'google-1', spreadsheet: 'https://docs.google.com/spreadsheets/d/abc123_-X/edit#gid=0', sheet: 'Orders', ...more } });
 
 const SHEET = [

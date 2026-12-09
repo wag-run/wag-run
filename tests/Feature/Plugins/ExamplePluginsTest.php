@@ -54,10 +54,12 @@ class ExamplePluginsTest extends TestCase
 
     private function googleConnection(): Credential
     {
+        $app = Credential::factory()->for($this->workspace)->create(['type' => 'oauth_app', 'description' => 'Google app', 'config' => ['client_id' => 'client', 'client_secret' => 'secret']]);
+
         return Credential::factory()->for($this->workspace)->create([
-            'type' => 'oauth2',
+            'type' => '@wag-run/example-google-sheets:google',
             'description' => 'Google',
-            'config' => ['authorize_url' => 'https://accounts.google.com/o/oauth2/v2/auth', 'token_url' => 'https://oauth2.googleapis.com/token', 'access_token' => 'ya29.secret'],
+            'config' => ['app' => $app->id, 'access_token' => 'ya29.secret'],
         ]);
     }
 

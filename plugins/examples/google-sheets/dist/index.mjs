@@ -100,6 +100,18 @@ var output = {
   file: makeOutput("file"),
   any: makeOutput("any")
 };
+var auth = {
+  header: (name, value) => ({ type: "header", name, value }),
+  bearer: (field2 = "token") => ({ type: "header", name: "Authorization", value: `Bearer {{${field2}}}` }),
+  query: (name, value) => ({ type: "query", name, value }),
+  basic: (username = "username", password = "password") => ({ type: "basic", username: `{{${username}}}`, password: `{{${password}}}` }),
+  /** A request-signing scheme built into the host, such as "aws_sigv4". */
+  scheme: (name, settings = {}) => ({ type: "scheme", name, settings })
+};
+function defineOAuthCredential(definition) {
+  assertKey("credential", definition.key);
+  return { kind: "oauth2", description: "", fields: [], scopes: [], authenticate: auth.bearer("access_token"), ...definition };
+}
 
 // src/index.ts
 var API = "https://sheets.googleapis.com/v4/spreadsheets";
@@ -115,8 +127,8 @@ var Problem = class extends Error {
 var sheetInputs = (templated = true) => [
   field.credential("credential", "Google account", {
     required: true,
-    credentialTypes: ["oauth2"],
-    description: "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope."
+    credentialTypes: ["google"],
+    description: "The Google account the node acts as."
   }),
   field.text("spreadsheet", "Spreadsheet", { required: true, templated, description: "Its URL or ID." }),
   field.text("sheet", "Sheet", { required: true, default: "Sheet1", templated })
@@ -389,7 +401,18 @@ var index_default = definePlugin({
   label: "Google Sheets (plugin)",
   description: "Watch a Google Sheet for new rows, and read, add, and update rows.",
   hosts: ["sheets.googleapis.com"],
-  credentialTypes: ["oauth2"],
+  credentials: [
+    defineOAuthCredential({
+      key: "google",
+      label: "Google account",
+      description: "A Google account, connected through an OAuth app registered in Google Cloud with the Google Sheets API enabled.",
+      authorizeUrl: "https://accounts.google.com/o/oauth2/v2/auth",
+      tokenUrl: "https://oauth2.googleapis.com/token",
+      scopes: ["https://www.googleapis.com/auth/spreadsheets"],
+      // A refresh token, so the connection keeps working after an hour.
+      authorizeParameters: { access_type: "offline", prompt: "consent" }
+    })
+  ],
   nodes: [readRows, addRow, updateRow],
   triggers: [newRow]
 });

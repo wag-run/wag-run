@@ -11,10 +11,32 @@
             "sheets.googleapis.com"
         ],
         "credential_types": [
-            "oauth2"
+            "google"
         ]
     },
-    "credentials": [],
+    "credentials": [
+        {
+            "key": "google",
+            "label": "Google account",
+            "description": "A Google account, connected through an OAuth app registered in Google Cloud with the Google Sheets API enabled.",
+            "kind": "oauth2",
+            "fields": [],
+            "authenticate": {
+                "type": "header",
+                "name": "Authorization",
+                "value": "Bearer {{access_token}}"
+            },
+            "authorize_url": "https://accounts.google.com/o/oauth2/v2/auth",
+            "token_url": "https://oauth2.googleapis.com/token",
+            "scopes": [
+                "https://www.googleapis.com/auth/spreadsheets"
+            ],
+            "authorize_parameters": {
+                "access_type": "offline",
+                "prompt": "consent"
+            }
+        }
+    ],
     "nodes": [
         {
             "key": "read_sheet_rows",
@@ -29,11 +51,11 @@
                     "type": "credential",
                     "required": true,
                     "default": null,
-                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "description": "The Google account the node acts as.",
                     "templated": false,
                     "options": {},
                     "credential_types": [
-                        "oauth2"
+                        "google"
                     ],
                     "fields": [],
                     "visible_when": {},
@@ -183,11 +205,11 @@
                     "type": "credential",
                     "required": true,
                     "default": null,
-                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "description": "The Google account the node acts as.",
                     "templated": false,
                     "options": {},
                     "credential_types": [
-                        "oauth2"
+                        "google"
                     ],
                     "fields": [],
                     "visible_when": {},
@@ -301,11 +323,11 @@
                     "type": "credential",
                     "required": true,
                     "default": null,
-                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "description": "The Google account the node acts as.",
                     "templated": false,
                     "options": {},
                     "credential_types": [
-                        "oauth2"
+                        "google"
                     ],
                     "fields": [],
                     "visible_when": {},
@@ -476,11 +498,11 @@
                     "type": "credential",
                     "required": true,
                     "default": null,
-                    "description": "An OAuth 2.0 connection to the Google account the node acts as, with the https://www.googleapis.com/auth/spreadsheets scope.",
+                    "description": "The Google account the node acts as.",
                     "templated": false,
                     "options": {},
                     "credential_types": [
-                        "oauth2"
+                        "google"
                     ],
                     "fields": [],
                     "visible_when": {},
