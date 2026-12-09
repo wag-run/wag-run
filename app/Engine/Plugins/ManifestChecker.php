@@ -66,7 +66,7 @@ class ManifestChecker
         $own = [];
 
         foreach ($this->list($data, 'credentials') as $index => $credential) {
-            $own[] = $this->credential($credential, "credentials.{$index}", $credentialTypes);
+            $own[] = $this->credential($credential, "credentials.{$index}", $credentialTypes, $hosts !== null && array_is_list($hosts) ? $hosts : []);
         }
 
         foreach ($credentialTypes as $type) {
@@ -119,8 +119,9 @@ class ManifestChecker
 
     /**
      * @param  list<mixed>  $allowed
+     * @param  list<mixed>  $hosts  the hosts the plugin asks to reach
      */
-    protected function credential(mixed $credential, string $path, array $allowed): ?string
+    protected function credential(mixed $credential, string $path, array $allowed, array $hosts): ?string
     {
         if (! is_array($credential)) {
             $this->problem($path, 'must_be_object');
@@ -139,7 +140,7 @@ class ManifestChecker
         $oauth = ($credential['kind'] ?? null) === 'oauth2';
 
         if ($oauth) {
-            $this->oauth($credential, $path);
+            $this->oauth($credential, $path, $hosts);
         } elseif (($credential['kind'] ?? null) !== 'fields') {
             $this->problem("{$path}.kind", 'kind');
         }
@@ -187,15 +188,29 @@ class ManifestChecker
 
     /**
      * An OAuth 2.0 credential's provider: https URLs for its consent page
-     * and tokens, and its scopes and consent parameters as text.
+     * and tokens, on hosts in permissions.hosts, since the token request
+     * carries the OAuth app's client secret; and its scopes and consent
+     * parameters as text. A host filled in from the connection's fields is
+     * checked when the URL is used.
      *
      * @param  array<string, mixed>  $credential
+     * @param  list<mixed>  $hosts
      */
-    protected function oauth(array $credential, string $path): void
+    protected function oauth(array $credential, string $path, array $hosts): void
     {
         foreach (['authorize_url', 'token_url'] as $url) {
-            if (! is_string($credential[$url] ?? null) || ! str_starts_with($credential[$url], 'https://')) {
+            $value = $credential[$url] ?? null;
+
+            if (! is_string($value) || ! str_starts_with($value, 'https://')) {
                 $this->problem("{$path}.{$url}", 'https_url');
+
+                continue;
+            }
+
+            $host = (string) parse_url($value, PHP_URL_HOST);
+
+            if (! str_contains($host, '{{') && ! PluginHttp::hostAllowed(array_values(array_filter($hosts, 'is_string')), $host)) {
+                $this->problem("{$path}.{$url}", 'oauth_host_not_permitted', ['host' => $host]);
             }
         }
 

@@ -20,7 +20,9 @@ use RuntimeException;
  * never sees a token.
  *
  * The URLs may use the connection's own fields as {{name}} placeholders, so
- * they pass the network guard like an HTTP call's.
+ * they pass the network guard like an HTTP call's, and their hosts must be
+ * among those the plugin was approved to reach: the token request carries
+ * the OAuth app's client secret.
  */
 class PluginOAuthCredentialType extends OAuthCredentialType
 {
@@ -59,14 +61,36 @@ class PluginOAuthCredentialType extends OAuthCredentialType
         ];
     }
 
+    /**
+     * @throws RuntimeException when its host isn't one the plugin may reach
+     */
     public function authorizeUrl(array $config): string
     {
-        return $this->fill((string) $this->definition['authorize_url'], $config);
+        return $this->approved($this->fill((string) $this->definition['authorize_url'], $config));
     }
 
+    /**
+     * @throws RuntimeException when its host isn't one the plugin may reach
+     */
     public function tokenUrl(array $config): string
     {
-        return $this->fill((string) $this->definition['token_url'], $config);
+        return $this->approved($this->fill((string) $this->definition['token_url'], $config));
+    }
+
+    /**
+     * $url, when it's https on a host the plugin was approved to reach.
+     *
+     * @throws RuntimeException when it isn't
+     */
+    protected function approved(string $url): string
+    {
+        $host = strtolower((string) parse_url($url, PHP_URL_HOST));
+
+        if (parse_url($url, PHP_URL_SCHEME) !== 'https' || ! PluginHttp::hostAllowed($this->manifest->permissions()['hosts'], $host)) {
+            throw new RuntimeException(__('plugins.http.host_not_allowed', ['host' => $host]));
+        }
+
+        return $url;
     }
 
     public function clientId(array $config): ?string

@@ -8,6 +8,8 @@
     "main": "dist/index.mjs",
     "permissions": {
         "hosts": [
+            "accounts.google.com",
+            "oauth2.googleapis.com",
             "sheets.googleapis.com"
         ],
         "credential_types": [

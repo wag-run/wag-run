@@ -47,6 +47,7 @@ return [
         'sdk_format' => 'must be the SDK major version as text, such as "1"',
         'main_format' => 'must be the bundle\'s relative path, ending in .mjs or .js',
         'https_url' => 'must be an https URL',
+        'oauth_host_not_permitted' => 'reaches :host, which is not in permissions.hosts',
         'must_be_list' => 'must be a list',
         'must_be_object' => 'must be an object',
         'string_map' => 'must map names to text',

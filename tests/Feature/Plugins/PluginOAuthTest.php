@@ -121,19 +121,71 @@ class PluginOAuthTest extends TestCase
         Http::assertNothingSent();
     }
 
-    public function test_a_plugin_whose_oauth_urls_are_not_https_is_refused(): void
+    /**
+     * A copy of the Google Sheets plugin, as another version, with its
+     * manifest's Google credential changed by $change.
+     *
+     * @param  callable(array<string, mixed>): array<string, mixed>  $change
+     */
+    private function sheetsPluginWith(callable $change): string
     {
         $folder = storage_path('framework/testing/plugin-oauth-'.uniqid());
         File::copyDirectory($this->exampleGoogleSheetsPlugin(), $folder);
         File::deleteDirectory("{$folder}/node_modules");
-        File::put("{$folder}/wag.json", str_replace('"https://oauth2.googleapis.com/token"', '"http://oauth2.googleapis.com/token"', File::get("{$folder}/wag.json")));
+        $manifest = json_decode(File::get("{$folder}/wag.json"), true);
+        $manifest['version'] = '0.2.0';
+        $manifest['credentials'][0] = $change($manifest['credentials'][0]);
+        File::put("{$folder}/wag.json", json_encode($manifest));
         $this->beforeApplicationDestroyed(fn () => File::deleteDirectory($folder));
 
+        return $folder;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function stagingProblems(string $folder): array
+    {
         try {
             app(PluginInstaller::class)->stage($folder);
-            $this->fail('The plugin was staged.');
         } catch (InvalidPlugin $e) {
-            $this->assertSame([__('plugins.manifest.problem', ['path' => 'credentials.0.token_url', 'problem' => __('plugins.manifest.https_url')])], $e->problems);
+            return $e->problems;
         }
+
+        $this->fail('The plugin was staged.');
+    }
+
+    public function test_a_plugin_whose_oauth_urls_are_not_https_is_refused(): void
+    {
+        $folder = $this->sheetsPluginWith(fn (array $google) => [...$google, 'token_url' => 'http://oauth2.googleapis.com/token']);
+
+        $this->assertSame([__('plugins.manifest.problem', ['path' => 'credentials.0.token_url', 'problem' => __('plugins.manifest.https_url')])], $this->stagingProblems($folder));
+    }
+
+    public function test_a_plugin_cannot_send_the_oauth_apps_secret_to_a_host_it_was_not_approved_for(): void
+    {
+        $folder = $this->sheetsPluginWith(fn (array $google) => [...$google, 'token_url' => 'https://attacker.example/token']);
+
+        $this->assertSame([__('plugins.manifest.problem', [
+            'path' => 'credentials.0.token_url',
+            'problem' => __('plugins.manifest.oauth_host_not_permitted', ['host' => 'attacker.example']),
+        ])], $this->stagingProblems($folder));
+    }
+
+    public function test_a_token_url_whose_host_a_connection_fills_in_must_still_be_approved(): void
+    {
+        $this->installPlugin($this->workspace->organization, $this->sheetsPluginWith(fn (array $google) => [
+            ...$google,
+            'token_url' => 'https://{{token_host}}/token',
+            'fields' => [['name' => 'token_host', 'label' => 'Token host', 'type' => 'text', 'secret' => false, 'required' => true, 'default' => null, 'help' => null]],
+        ]));
+        $connection = Credential::factory()->for($this->workspace)->create(['type' => self::GOOGLE, 'description' => 'Google', 'config' => ['app' => $this->oauthApp()->id, 'token_host' => 'attacker.example']]);
+
+        $location = (string) $this->actingAs($this->admin)->get(route('workspaces.credentials.connect', [$this->workspace, $connection]))->headers->get('Location');
+        parse_str((string) parse_url($location, PHP_URL_QUERY), $query);
+
+        $this->get($query['redirect_uri'].'?'.http_build_query(['state' => $query['state'], 'code' => 'google-code']))
+            ->assertSessionHas('oauth_error', __('plugins.http.host_not_allowed', ['host' => 'attacker.example']));
+        Http::assertNothingSent();
     }
 }

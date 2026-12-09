@@ -400,7 +400,9 @@ var newRow = defineTrigger({
 var index_default = definePlugin({
   label: "Google Sheets (plugin)",
   description: "Watch a Google Sheet for new rows, and read, add, and update rows.",
-  hosts: ["sheets.googleapis.com"],
+  // Google's consent page and token endpoint, as well as the API: an
+  // OAuth credential's URLs must be on hosts the plugin may reach.
+  hosts: ["sheets.googleapis.com", "accounts.google.com", "oauth2.googleapis.com"],
   credentials: [
     defineOAuthCredential({
       key: "google",
