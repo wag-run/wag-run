@@ -17,15 +17,14 @@ abstract class NodePackage extends ServiceProvider
 {
     /**
      * The package's Composer name, such as "acme/wag-nodes". A Composer
-     * package that offers several groups of nodes, each enabled on its own,
-     * names each one under it, such as "acme/wag-nodes/tickets", and says
-     * which Composer package it is part of in composerPackage().
+     * package that offers several groups of nodes names each one under it,
+     * such as "acme/wag-nodes/tickets", and says which Composer package it
+     * is part of in composerPackage().
      */
     abstract public function name(): string;
 
     /**
-     * The Composer package this ships in, which decides whether it is
-     * approved, its version, and whether it is in development.
+     * The Composer package this ships in.
      */
     public function composerPackage(): string
     {
@@ -65,8 +64,6 @@ abstract class NodePackage extends ServiceProvider
     {
         $nodes = $this->app->make(NodeRegistry::class);
         $credentialTypes = $this->app->make(CredentialTypeRegistry::class);
-
-        $this->app->make(NodePackages::class)->add($this);
 
         foreach ($this->nodes() as $node) {
             $nodes->register($node, $this->name());

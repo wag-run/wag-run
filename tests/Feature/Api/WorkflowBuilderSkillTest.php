@@ -5,7 +5,6 @@ namespace Tests\Feature\Api;
 use App\Engine\Definitions\Field;
 use App\Engine\Editor\WorkflowExport;
 use App\Engine\Graph\WorkflowGraph;
-use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Engine\Templates\ExpressionTemplateEngine;
 use App\Engine\Templates\SafeExpressionLanguage;
@@ -77,7 +76,6 @@ class WorkflowBuilderSkillTest extends TestCase
     public function test_an_example_imports_and_can_be_published_once_its_people_and_settings_are_chosen(string $path): void
     {
         $workspace = Workspace::factory()->create();
-        $workspace->organization->forceFill(['enabled_node_packages' => array_keys(app(NodePackages::class)->approved())])->save();
         $people = User::factory()->count(2)->memberOf($workspace, WorkspaceRole::Editor)->create();
         $credentials = [
             'api_token' => Credential::factory()->for($workspace)->create(),

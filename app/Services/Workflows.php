@@ -8,7 +8,6 @@ use App\Engine\Graph\StoreReferenceValidator;
 use App\Engine\Graph\VariableValidator;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\ImportedApis;
-use App\Engine\NodePackages;
 use App\Enums\ConcurrencyPolicy;
 use App\Exceptions\DraftChanged;
 use App\Models\User;
@@ -31,7 +30,6 @@ class Workflows
         protected StoreReferenceValidator $storeReferences,
         protected VariableValidator $variables,
         protected TriggerSync $triggers,
-        protected NodePackages $packages,
         protected ImportedApis $importedApis,
     ) {}
 
@@ -229,8 +227,6 @@ class Workflows
                 $turnedOff[] = __('workflows.editor.node_name_has_an_unknown', ['name' => $node->name, 'type' => $node->type]);
             } elseif ($unavailable === 'disabled') {
                 $turnedOff[] = __('workflows.editor.node_name_action_disabled', ['name' => $node->name]);
-            } elseif ($package = $this->packages->turnedOffFor($node->type, $organization)) {
-                $turnedOff[] = __('workflows.editor.node_name_package_disabled', ['name' => $node->name, 'package' => $package]);
             }
         }
 

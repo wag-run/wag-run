@@ -7,7 +7,6 @@ use App\Engine\Engine;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\ImportedApis;
 use App\Engine\Node;
-use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Enums\ExecutionStatus;
 use App\Enums\NodeKind;
@@ -67,7 +66,6 @@ class WorkflowApi
         protected Engine $engine,
         protected Workflows $workflowDrafts,
         protected NodeRegistry $nodes,
-        protected NodePackages $packages,
         protected ImportedApis $importedApis,
     ) {}
 
@@ -152,11 +150,7 @@ class WorkflowApi
     {
         $this->authorize($user, self::SCOPE_WORKFLOWS_READ, WorkspacePermission::ViewWorkflows, $workspace);
 
-        $offered = array_filter(
-            [...$this->nodes->all(), ...$this->importedApis->nodesFor($workspace->organization)],
-            fn (Node $node, string $type) => $this->packages->offersNode($type, $workspace->organization),
-            ARRAY_FILTER_USE_BOTH,
-        );
+        $offered = [...$this->nodes->all(), ...$this->importedApis->nodesFor($workspace->organization)];
 
         if ($types === []) {
             $listed = array_filter($offered, fn (Node $node) => $node->kind() !== NodeKind::Note);

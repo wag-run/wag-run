@@ -5,7 +5,6 @@ namespace App\Providers;
 use App\Engine\Events\ExecutionFinished;
 use App\Engine\ImportedApis;
 use App\Engine\Node;
-use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Engine\Nodes\Actions;
 use App\Engine\Nodes\Note;
@@ -81,8 +80,6 @@ class WorkflowServiceProvider extends ServiceProvider
 
             return $registry;
         });
-
-        $this->app->singleton(NodePackages::class);
 
         $this->app->bind(TemplateEngine::class, ExpressionTemplateEngine::class);
     }
