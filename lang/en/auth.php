@@ -37,7 +37,6 @@ return [
         'organization_name_placeholder' => 'Leave blank to name it after you',
         'register' => 'Register',
         'registration_is_by_invitation_only_2' => 'Registration is by invitation only. Ask an admin to invite you.',
-        'you_can_rename_it_later' => 'You can rename it later.',
     ],
     'reset_password' => [
         'please_enter_your_new_password' => 'Please enter your new password below',

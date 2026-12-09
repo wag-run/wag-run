@@ -39,7 +39,6 @@
                 maxlength="100"
                 autocomplete="organization"
                 :placeholder="__('auth.register.organization_name_placeholder')"
-                :description:trailing="__('auth.register.you_can_rename_it_later')"
             />
 
             <!-- Password -->
