@@ -262,7 +262,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"name\": {{ json_encode(trigger.values.vendor) }}, \"website\": {{ json_encode(trigger.values.website) }}, \"data_access\": {{ json_encode(trigger.values.data_access) }}, \"security_rating\": {{ json_encode(nodes.security_review.output.values.rating) }}, \"privacy_rating\": {{ json_encode(nodes.privacy_review.output.values.rating) }}, \"decision\": {{ json_encode(default(nodes.declined.output.value, nodes.approved.output.value)) }}}"
+          "body": "{\"name\": {{ trigger.values.vendor.json_encode() }}, \"website\": {{ trigger.values.website.json_encode() }}, \"data_access\": {{ trigger.values.data_access.json_encode() }}, \"security_rating\": {{ nodes.security_review.output.values.rating.json_encode() }}, \"privacy_rating\": {{ nodes.privacy_review.output.values.rating.json_encode() }}, \"decision\": {{ nodes.declined.output.value.default(nodes.approved.output.value).json_encode() }}}"
         },
         "position": {
           "x": 2240,
@@ -294,9 +294,9 @@
         "name": "Tell the business owner",
         "config": {
           "to": "{{ trigger.values.owner_email }}",
-          "subject": "Vendor review for {{ trigger.values.vendor }}: {{ default(nodes.declined.output.value, nodes.approved.output.value) }}",
+          "subject": "Vendor review for {{ trigger.values.vendor }}: {{ nodes.declined.output.value.default(nodes.approved.output.value) }}",
           "format": "text",
-          "body": "The review of {{ trigger.values.vendor }} is finished: {{ default(nodes.declined.output.value, nodes.approved.output.value) }}.\n\nSecurity: {{ nodes.security_review.output.values.findings }}\n\nPrivacy: {{ nodes.privacy_review.output.values.findings }}{{ nodes.privacy_review.output.values.dpa_needed ? '\n\nA data processing agreement is needed before signing.' : '' }}"
+          "body": "The review of {{ trigger.values.vendor }} is finished: {{ nodes.declined.output.value.default(nodes.approved.output.value) }}.\n\nSecurity: {{ nodes.security_review.output.values.findings }}\n\nPrivacy: {{ nodes.privacy_review.output.values.findings }}{{ nodes.privacy_review.output.values.dpa_needed ? '\n\nA data processing agreement is needed before signing.' : '' }}"
         },
         "position": {
           "x": 2560,

@@ -155,7 +155,7 @@
         "config": {
           "recipients": [],
           "title": "{{ trigger.tag }} announcement rejected",
-          "message": "{{ default(nodes.approve.output.comment, 'No comment.') }}"
+          "message": "{{ nodes.approve.output.comment.default('No comment.') }}"
         },
         "position": {
           "x": 1280,

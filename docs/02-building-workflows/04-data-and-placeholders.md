@@ -3,7 +3,7 @@
 Each node can use data from the trigger, from the nodes that ran before it, and from the workspace. You bring that data into a node's settings with **placeholders**: expressions between double braces.
 
 ```text
-Hi {{ trigger.values.name }}, your order of {{ length(trigger.values.items) }} items is on its way.
+Hi {{ trigger.values.name }}, your order of {{ trigger.values.items.length() }} items is on its way.
 ```
 
 ## The data picker
@@ -17,9 +17,9 @@ Fields that accept placeholders have an **Insert data** button. It lists everyth
 - **Variables** of the workflow, and **Data store** entries and **Secrets** of the workspace.
 - **Run:** the run's ID, workflow name, and start time, and the trigger's ID, type, and settings.
 
-Pick a value to insert its placeholder at the cursor. If the cursor is already inside a placeholder, such as between the parentheses of `{{ upper() }}`, the value goes in without braces, as part of that expression. The picker only lists nodes that come before this one on a path to it, because those are the only ones whose output can exist when it runs. A node marked **No input**, because no trigger leads to it, isn't listed either.
+Pick a value to insert its placeholder at the cursor. If the cursor is already inside a placeholder, such as between the parentheses of `{{ trigger.values.note.default() }}`, the value goes in without braces, as part of that expression. The picker only lists nodes that come before this one on a path to it, because those are the only ones whose output can exist when it runs. A node marked **No input**, because no trigger leads to it, isn't listed either.
 
-Below the data, **Functions** lists the [helper functions](#helper-functions) by category, each with how it's called and what it does. Picking one inserts the call with the cursor between its parentheses; text you had selected becomes its argument.
+Below the data, **Functions** lists the [helper functions](#helper-functions) by category, each with how it's called and what it does. Picking one adds the call to the value it works on: the text you had selected, the value the cursor follows inside a placeholder, or the placeholder the cursor is right after. So picking a value and then `text.upper()` gives `{{ trigger.values.name.upper() }}`, and picking another function after that adds it to the same placeholder. If the function takes anything more, the cursor lands between its parentheses. With no value there yet, the call goes in with the cursor before its dot, ready for you to pick or type one.
 
 To see what an output really contains, run the workflow once (a [test run](../03-running-workflows/01-runs.md#test-runs) will do) and open the step on the run page.
 
@@ -27,7 +27,7 @@ To see what an output really contains, run the workflow once (a [test run](../03
 
 In fields that accept placeholders, each `{{ }}` placeholder is highlighted, with function names and quoted text in their own colours. A placeholder that is never closed is underlined in red.
 
-As you type inside a placeholder, the field suggests the data and functions that **Insert data** lists: keep typing to narrow the list, and press Enter or Tab to take a suggestion. Typing `{{` opens the list and adds the closing `}}` for you. Cmd/Ctrl+Z takes back your last change, including something **Insert data** put in. In a field with room for several lines, such as a message, a prompt, or a request body, Cmd/Ctrl+F searches the text.
+As you type inside a placeholder, the field suggests the data and functions that **Insert data** lists: keep typing to narrow the list, and press Enter or Tab to take a suggestion. After a value, typing a dot suggests the functions you can call on it. Typing `{{` opens the list and adds the closing `}}` for you. Cmd/Ctrl+Z takes back your last change, including something **Insert data** put in. In a field with room for several lines, such as a message, a prompt, or a request body, Cmd/Ctrl+F searches the text.
 
 A JSON field also numbers its lines, closes brackets and quotes as you type, folds objects and arrays from the arrows beside the line numbers, and underlines the place where the JSON stops being valid. Hover over the underline to read what's wrong. **Format** under the field indents the JSON, and placeholders count as values, so a body such as `{"id": {{ trigger.body.id }}}` is still checked.
 
@@ -56,7 +56,7 @@ Use dots to reach inside objects, and square brackets for list positions or keys
 {{ trigger.headers['x-request-id'] }}
 ```
 
-A path to data that doesn't exist, such as a field the response didn't include or a node on a branch that didn't run, reads as empty instead of failing the run. Use `default()` to supply a fallback: `{{ default(trigger.note, "No note") }}`.
+A path to data that doesn't exist, such as a field the response didn't include or a node on a branch that didn't run, reads as empty instead of failing the run. Use `default()` to supply a fallback: `{{ trigger.note.default("No note") }}`.
 
 ### Nodes inside results
 
@@ -97,65 +97,78 @@ Conditions, such as those of **Conditional logic** and **Filter**, must be a sin
 {{ trigger.values.amount > 100 and 'vip' in trigger.values.tags }}
 ```
 
-An expression can't call a method on a value, as in `nodes.fetch.output.items.count()`. Use a [helper function](#helper-functions) instead, such as `length(nodes.fetch.output.items)`.
-
 If an expression can't be worked out, for example because of a typo, the step fails with an "Expression error" message that says what went wrong.
 
 ## Helper functions
 
-Call these inside placeholders, such as `{{ upper(trigger.code) }}`.
+Call a helper function on the value it works on, such as `{{ trigger.code.upper() }}`. What comes back is a value too, so you can call another on it, and a chain reads from left to right:
+
+```text
+{{ trigger.values.name.trim().title() }}
+{{ nodes.fetch.output.body.items.column('price').sum().round(2) }}
+```
+
+A function can follow a path, another call, quoted text, a list, an object, or a decimal number. Put anything else in parentheses first, such as arithmetic or a whole number: `{{ (trigger.price * trigger.quantity).round(2) }}` or `{{ (42).string() }}`.
+
+Only the functions listed here can be called. Anything else after a value, as in `nodes.fetch.output.items.count()`, fails with an "Expression error".
+
+Called on data that doesn't exist, a function works on an empty value, so `{{ trigger.note.upper() }}` is empty text when there's no note. Write `?.` before the function to skip it instead: `{{ trigger.note?.upper() ?? 'No note' }}`.
+
+`now()` has no value to work on, so it's always written on its own.
+
+You can also write a call as a function with the value as its first argument: `{{ upper(trigger.code) }}` means the same as `{{ trigger.code.upper() }}`, and `{{ round(sum(column(trigger.values.items, 'price')), 2) }}` the same as the second example above. Both forms work, and you can mix them. The tables below show the one called on a value.
 
 ### Text
 
 | Function | What it does | Example | Result |
 |---|---|---|---|
-| `lower(text)` | Lowercase | `lower('ABC')` | `abc` |
-| `upper(text)` | Uppercase | `upper('abc')` | `ABC` |
-| `capitalize(text)` | First letter uppercase, the rest lowercase | `capitalize('hELLO')` | `Hello` |
-| `title(text)` | Each word capitalized | `title('jane doe')` | `Jane Doe` |
-| `trim(text)` | Removes spaces at both ends | `trim('  hi ')` | `hi` |
-| `replace(text, search, with)` | Replaces every match | `replace('a-b-c', '-', '/')` | `a/b/c` |
-| `split(text, separator, limit)` | Splits into a list. The separator defaults to a comma. | `split('a,b,c')` | `['a', 'b', 'c']` |
-| `slug(text)` | Makes a URL-friendly slug | `slug('Hello World!')` | `hello-world` |
-| `format(pattern, values…)` | Fills a `sprintf` pattern | `format('%05d', 42)` | `00042` |
-| `escape(text)` | Escapes HTML, for HTML emails | `escape('<b>')` | `&lt;b&gt;` |
-| `strip_tags(text)` | Removes HTML tags | `strip_tags('<p>Hi</p>')` | `Hi` |
-| `url_encode(value)` | Encodes for a URL. An object becomes a query string. | `url_encode('a b')` | `a%20b` |
+| `text.lower()` | Lowercase | `'ABC'.lower()` | `abc` |
+| `text.upper()` | Uppercase | `'abc'.upper()` | `ABC` |
+| `text.capitalize()` | First letter uppercase, the rest lowercase | `'hELLO'.capitalize()` | `Hello` |
+| `text.title()` | Each word capitalized | `'jane doe'.title()` | `Jane Doe` |
+| `text.trim()` | Removes spaces at both ends | `'  hi '.trim()` | `hi` |
+| `text.replace(search, with)` | Replaces every match | `'a-b-c'.replace('-', '/')` | `a/b/c` |
+| `text.split(separator, limit)` | Splits into a list. The separator defaults to a comma. | `'a,b,c'.split()` | `['a', 'b', 'c']` |
+| `text.slug()` | Makes a URL-friendly slug | `'Hello World!'.slug()` | `hello-world` |
+| `pattern.format(values…)` | Fills a `sprintf` pattern | `'%05d'.format(42)` | `00042` |
+| `text.escape()` | Escapes HTML, for HTML emails | `'<b>'.escape()` | `&lt;b&gt;` |
+| `text.strip_tags()` | Removes HTML tags | `'<p>Hi</p>'.strip_tags()` | `Hi` |
+| `value.url_encode()` | Encodes for a URL. An object becomes a query string. | `'a b'.url_encode()` | `a%20b` |
 
 ### Numbers
 
 | Function | What it does | Example | Result |
 |---|---|---|---|
-| `int(value)`, `float(value)` | Converts to a whole or decimal number | `int('42')` | `42` |
-| `round(number, decimals)` | Rounds | `round(3.14159, 2)` | `3.14` |
-| `abs(number)` | Absolute value | `abs(-5)` | `5` |
-| `min(a, b, …)`, `max(a, b, …)` | Smallest or largest | `max(3, 7)` | `7` |
-| `number_format(number, decimals, point, thousands)` | Formats for display | `number_format(1234.5, 2)` | `1,234.50` |
+| `value.int()`, `value.float()` | Converts to a whole or decimal number | `'42'.int()` | `42` |
+| `number.round(decimals)` | Rounds | `3.14159.round(2)` | `3.14` |
+| `number.abs()` | Absolute value | `(-5).abs()` | `5` |
+| `a.min(b, …)`, `a.max(b, …)` | Smallest or largest of the values. Called on a list, the smallest or largest in it. | `[3, 7].max()` | `7` |
+| `number.number_format(decimals, point, thousands)` | Formats for display | `1234.5.number_format(2)` | `1,234.50` |
 
 ### Lists and objects
 
 | Function | What it does | Example | Result |
 |---|---|---|---|
-| `length(value)` | Number of items, or characters in text | `length([1, 2, 3])` | `3` |
-| `first(list)`, `last(list)` | First or last item | `first(['a', 'b'])` | `a` |
-| `slice(list, start, length)` | Part of a list or text | `slice([1, 2, 3, 4], 1, 2)` | `[2, 3]` |
-| `join(list, glue)` | Joins into text | `join(['a', 'b'], ', ')` | `a, b` |
-| `column(list, key)` | One field from each object in a list | `column(nodes.fetch.output.body.items, 'id')` | `[1, 2, 3]` |
-| `sum(list)` | Adds up the numbers | `sum(column(trigger.values.items, 'price'))` | `59.97` |
-| `sort(list)`, `reverse(list)`, `unique(list)` | Sorts, reverses, or removes duplicates | `unique([1, 1, 2])` | `[1, 2]` |
-| `merge(a, b)` | Combines two lists or objects | `merge([1], [2])` | `[1, 2]` |
-| `keys(object)`, `values(object)` | An object's keys or values | `keys({'a': 1})` | `['a']` |
-| `empty(value)` | True for empty text, lists, and nothing | `empty([])` | `true` |
-| `default(value, fallback)` | The fallback when the value is empty | `default(null, 'n/a')` | `n/a` |
+| `value.length()` | Number of items, or characters in text | `[1, 2, 3].length()` | `3` |
+| `list.first()`, `list.last()` | First or last item | `['a', 'b'].first()` | `a` |
+| `list.slice(start, length)` | Part of a list or text | `[1, 2, 3, 4].slice(1, 2)` | `[2, 3]` |
+| `list.join(glue)` | Joins into text | `['a', 'b'].join(', ')` | `a, b` |
+| `list.column(key)` | One field from each object in a list | `nodes.fetch.output.body.items.column('id')` | `[1, 2, 3]` |
+| `list.sum()` | Adds up the numbers | `trigger.values.items.column('price').sum()` | `59.97` |
+| `list.sort()`, `list.reverse()`, `list.unique()` | Sorts, reverses, or removes duplicates | `[1, 1, 2].unique()` | `[1, 2]` |
+| `a.merge(b)` | Combines two lists or objects | `[1].merge([2])` | `[1, 2]` |
+| `object.keys()`, `object.values()` | An object's keys or values | `{'a': 1}.keys()` | `['a']` |
+| `value.empty()` | True for empty text, lists, and nothing | `[].empty()` | `true` |
+| `value.default(fallback)` | The fallback when the value is empty | `''.default('n/a')` | `n/a` |
 
 ### Dates
 
 | Function | What it does | Example |
 |---|---|---|
 | `now()` | The current time, as ISO 8601 | `2026-11-22T14:05:00+00:00` |
-| `date(value, format, timezone)` | Formats a date or timestamp. With no value, the current time. The format defaults to `Y-m-d H:i:s`. | `date(trigger.created_at, 'j M Y', 'Europe/Paris')` |
-| `add_days(value, days)` | A date some days later, or earlier with a negative number | `add_days(now(), 7)` |
-| `timestamp(value)` | Seconds since 1970. With no value, now. | `timestamp('2026-01-01')` |
+| `value.date(format, timezone)` | Formats a date or timestamp. The format defaults to `Y-m-d H:i:s`. | `trigger.created_at.date('j M Y', 'Europe/Paris')` |
+| `value.add_days(days)` | A date some days later, or earlier with a negative number | `now().add_days(7)` |
+| `value.timestamp()` | Seconds since 1970 | `'2026-01-01'.timestamp()` |
 
 Date formats use [PHP's format letters](https://www.php.net/manual/en/datetime.format.php), such as `Y-m-d` for `2026-11-22` or `D, j M` for `Sun, 22 Nov`.
 
@@ -163,20 +176,20 @@ Date formats use [PHP's format letters](https://www.php.net/manual/en/datetime.f
 
 | Function | What it does |
 |---|---|
-| `json_encode(value)` | Turns a value into JSON text |
-| `json_decode(text)` | Reads JSON text into a value |
-| `string(value)` | Turns a value into text. Lists and objects become JSON. |
-| `base64_encode(text)`, `base64_decode(text)` | Base64 |
-| `sha256(text)` | SHA-256 hash, in hex |
+| `value.json_encode()` | Turns a value into JSON text |
+| `text.json_decode()` | Reads JSON text into a value |
+| `value.string()` | Turns a value into text. Lists and objects become JSON. |
+| `text.base64_encode()`, `text.base64_decode()` | Base64 |
+| `text.sha256()` | SHA-256 hash, in hex |
 
 ### Reading files
 
 | Function | What it does |
 |---|---|
-| `text(file)` | Reads a [file](#files) as text. Fails if the file isn't text. |
-| `base64(file)` | Reads a file's bytes as base64 text |
+| `file.text()` | Reads a [file](#files) as text. Fails if the file isn't text. |
+| `file.base64()` | Reads a file's bytes as base64 text |
 
-`{{ text(nodes.fetch.output.file) }}` is the file's text, and `{{ base64(nodes.fetch.output.file) }}` its bytes as base64. They read the file into the run's data, so they work only on files up to 1 MB, and `text()` fails on a file that isn't text.
+`{{ nodes.fetch.output.file.text() }}` is the file's text, and `{{ nodes.fetch.output.file.base64() }}` its bytes as base64. They read the file into the run's data, so they work only on files up to 1 MB, and `text()` fails on a file that isn't text.
 
 To go the other way, [Create file](03-actions.md#create-file) turns text or base64 into a file.
 

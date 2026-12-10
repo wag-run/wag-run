@@ -79,7 +79,7 @@
         "type": "core.compose",
         "name": "Response due",
         "config": {
-          "template": "{{ date(add_days(now(), vars.response_days), 'j F Y') }}",
+          "template": "{{ now().add_days(vars.response_days).date('j F Y') }}",
           "parse_json": false
         },
         "position": {
@@ -331,7 +331,7 @@
         "config": {
           "assignee": "",
           "title": "Legal asked for changes: {{ trigger.values.name }}",
-          "instructions": "{{ default(nodes.legal.output.comment, 'See legal.') }}\n\nUpdate the response with legal, then fulfil it by {{ nodes.due.output.value }}.",
+          "instructions": "{{ nodes.legal.output.comment.default('See legal.') }}\n\nUpdate the response with legal, then fulfil it by {{ nodes.due.output.value }}.",
           "fields": [
             {
               "name": "response",

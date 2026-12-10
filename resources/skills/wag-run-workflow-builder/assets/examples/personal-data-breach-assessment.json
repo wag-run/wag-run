@@ -87,7 +87,7 @@
         "type": "core.compose",
         "name": "Risk indicators",
         "config": {
-          "template": "{\"elevated\": {{ json_encode(trigger.values.special_category or not trigger.values.encrypted or trigger.values.records >= vars.high_volume_threshold) }}, \"aware_on\": {{ json_encode(date(trigger.values.discovered_on, \"j M Y\")) }}, \"window_ends\": {{ json_encode(date(add_days(trigger.values.discovered_on, vars.regulator_window_hours / 24), \"j M Y\")) }}}",
+          "template": "{\"elevated\": {{ (trigger.values.special_category or not trigger.values.encrypted or trigger.values.records >= vars.high_volume_threshold).json_encode() }}, \"aware_on\": {{ trigger.values.discovered_on.date(\"j M Y\").json_encode() }}, \"window_ends\": {{ trigger.values.discovered_on.add_days(vars.regulator_window_hours / 24).date(\"j M Y\").json_encode() }}}",
           "parse_json": true
         },
         "position": {
@@ -306,7 +306,7 @@
         "config": {
           "assignee": "",
           "title": "Counsel asked for changes: {{ trigger.values.incident_ref }}",
-          "instructions": "{{ default(nodes.counsel.output.comment, 'See counsel.') }}\n\nRevise the assessment with counsel and run this workflow again.",
+          "instructions": "{{ nodes.counsel.output.comment.default('See counsel.') }}\n\nRevise the assessment with counsel and run this workflow again.",
           "fields": [],
           "timeout_hours": 12
         },

@@ -1,7 +1,7 @@
-{{-- Data picker: inserts a reference to an earlier output or workspace value,
-     or a call to a helper function, at the cursor of the sibling
-     x-ref="input" field. Inside an existing {{ }} placeholder they go in
-     bare. A code editor beside it reads the items' data attributes to
+{{-- Data picker: inserts a reference to an earlier output or workspace value
+     at the cursor of the sibling x-ref="input" field, or a call to a helper
+     function on the value there. Inside an existing {{ }} placeholder they
+     go in bare. A code editor beside it reads the items' data attributes to
      suggest the same things as the person types. $inRow: the button sits
      in a row of buttons, so it takes no space above it. --}}
 @php
@@ -37,8 +37,9 @@
                             data-function="{{ $function['name'] }}"
                             data-signature="{{ $function['signature'] }}"
                             data-description="{{ $function['description'] }}"
-                            data-takes-arguments="{{ str_ends_with($function['signature'], '()') ? 'false' : 'true' }}"
-                            x-on:click="insertFunction($el.dataset.function, $el.dataset.takesArguments === 'true')"
+                            data-on-value="{{ $function['on_value'] ? 'true' : 'false' }}"
+                            data-takes-arguments="{{ $function['takes_arguments'] ? 'true' : 'false' }}"
+                            x-on:click="insertFunction($el.dataset.function, $el.dataset.onValue === 'true', $el.dataset.takesArguments === 'true')"
                         >
                             <span class="min-w-0">
                                 <span class="block font-mono text-xs">{{ $function['signature'] }}</span>

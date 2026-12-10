@@ -130,7 +130,7 @@
         "config": {
           "credential": "",
           "bucket": "{{ vars.bucket }}",
-          "key": "{{ vars.folder }}/{{ date(execution.started_at, 'Y-m-d') }}/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json",
+          "key": "{{ vars.folder }}/{{ execution.started_at.date('Y-m-d') }}/{{ nodes.workflows.output.workspace }}/{{ item.name.slug() }}-{{ item.id }}.workflow.json",
           "content": "{{ item.definition }}",
           "content_type": "application/json"
         },
@@ -177,7 +177,7 @@
         "type": "core.conditional",
         "name": "Anything fail?",
         "config": {
-          "condition": "{{ length(vars.failures) > 0 }}"
+          "condition": "{{ vars.failures.length() > 0 }}"
         },
         "position": {
           "x": 840,
@@ -190,8 +190,8 @@
         "name": "Report failures",
         "config": {
           "recipients": [],
-          "title": "Workflow backup: {{ length(vars.failures) }} problem(s)",
-          "message": "{{ vars.saved }} workflow(s) from {{ nodes.each_workspace.output.count }} workspace(s) were saved to {{ vars.bucket }}, but these failed:\n\n{{ join(vars.failures, '\\n') }}"
+          "title": "Workflow backup: {{ vars.failures.length() }} problem(s)",
+          "message": "{{ vars.saved }} workflow(s) from {{ nodes.each_workspace.output.count }} workspace(s) were saved to {{ vars.bucket }}, but these failed:\n\n{{ vars.failures.join('\\n') }}"
         },
         "position": {
           "x": 1120,
@@ -204,7 +204,7 @@
         "name": "Backup complete",
         "config": {
           "status": "complete",
-          "output": "Saved {{ vars.saved }} workflow(s) from {{ nodes.each_workspace.output.count }} workspace(s) to {{ vars.bucket }}/{{ vars.folder }}/{{ date(execution.started_at, 'Y-m-d') }}."
+          "output": "Saved {{ vars.saved }} workflow(s) from {{ nodes.each_workspace.output.count }} workspace(s) to {{ vars.bucket }}/{{ vars.folder }}/{{ execution.started_at.date('Y-m-d') }}."
         },
         "position": {
           "x": 1120,

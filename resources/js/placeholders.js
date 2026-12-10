@@ -86,6 +86,31 @@ export function expressionParts(expression) {
 }
 
 /**
+ * Whether an expression needs brackets around it before a helper function
+ * is called on it. A path, a call, a list, an object, quoted text, and a
+ * decimal don't: anything else, such as a + b or a whole number, does.
+ */
+export function needsBrackets(expression) {
+    let rest = expression.trim().replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '');
+    let before;
+
+    do {
+        before = rest;
+        rest = rest.replace(/\([^()[\]{}]*\)|\[[^()[\]{}]*\]|\{[^()[\]{}]*\}/g, '');
+    } while (rest !== before);
+
+    return ! /^(?:[A-Za-z_][\w.]*|\d+\.\d+)?$/.test(rest);
+}
+
+/**
+ * Whether the inside of a placeholder, up to the cursor, ends with a value
+ * a helper function can be called on, and not with an operator or nothing.
+ */
+export function endsWithValue(expression) {
+    return /[\w)\]'"]$/.test(expression) && ! /(?:^|[^\w.])(?:and|or|xor|not|in|matches|contains|with)$/.test(expression);
+}
+
+/**
  * Whether a position in $text is inside a placeholder that hasn't closed
  * before it.
  */

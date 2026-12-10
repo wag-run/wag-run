@@ -58,5 +58,5 @@ If a block you expected isn't in the list, the workspace doesn't have it. Say so
 - **Form fields** (a form or manual trigger's `fields`, a task's `fields`) look like `[{"name": "key", "label": "Label", "type": "text", "required": true}]`. A `select` also has `"options": {"value": "Label"}`. What was entered is read as `trigger.values.<name>`, or `nodes.<task id>.output.values.<name>`.
 - **People** named in an approval, task or notification need an active account and a role in the workspace. Guest is enough.
 - **Conditions** (Conditional logic, Filter, While loop) must be exactly one `{{ }}`.
-- **A loop's results** are keyed by node id for each pass: `column(column(column(nodes.each.output.results, 'line'), 'output'), 'value')` gives the value of the `line` step from every pass.
+- **A loop's results** are keyed by node id for each pass: `nodes.each.output.results.column('line').column('output').column('value')` gives the value of the `line` step from every pass.
 - **A block's `description` is one line.** When it doesn't settle how a block behaves, find the closest workflow in `examples.md` and read how that file uses it, then prove it with a test run.

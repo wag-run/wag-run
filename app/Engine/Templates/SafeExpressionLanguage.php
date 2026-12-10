@@ -8,10 +8,12 @@ use Carbon\CarbonImmutable;
 use Illuminate\Support\Str;
 use ReflectionFunction;
 use RuntimeException;
-use Symfony\Component\Cache\Adapter\ArrayAdapter;
 use Symfony\Component\ExpressionLanguage\Expression;
 use Symfony\Component\ExpressionLanguage\ExpressionFunction;
 use Symfony\Component\ExpressionLanguage\ExpressionLanguage;
+use Symfony\Component\ExpressionLanguage\Lexer;
+use Symfony\Component\ExpressionLanguage\Node\ConstantNode;
+use Symfony\Component\ExpressionLanguage\Node\FunctionNode;
 use Symfony\Component\ExpressionLanguage\Node\GetAttrNode;
 use Symfony\Component\ExpressionLanguage\Node\Node;
 use Symfony\Component\ExpressionLanguage\ParsedExpression;
@@ -21,9 +23,14 @@ use TypeError;
 /**
  * ExpressionLanguage without the built-in constant() and enum() functions,
  * which would let an expression read PHP constants, plus helpers for
- * working with text, lists, numbers and dates. Expressions cannot call
- * methods on PHP objects: an expression with a method call in it is
- * refused when it is parsed. Run data is wrapped in read-only DataBags.
+ * working with text, lists, numbers and dates. A helper can be called on
+ * the value it works on, as in name.trim().upper(), or as a function with
+ * that value first, as in upper(trim(name)). The two mean the same.
+ *
+ * Expressions cannot call methods on PHP objects. What looks like a method
+ * call is turned into a call to the helper of that name when the
+ * expression is parsed, and refused if there is no such helper. Run data
+ * is wrapped in read-only DataBags.
  */
 class SafeExpressionLanguage extends ExpressionLanguage
 {
@@ -32,51 +39,111 @@ class SafeExpressionLanguage extends ExpressionLanguage
      */
     protected array $helperNames = [];
 
-    public function __construct()
-    {
-        parent::__construct(new ArrayAdapter(deepClone: false, maxItems: 500));
-    }
+    /**
+     * The helpers that can be called on a value: every one that takes a
+     * value to work on, so all but now().
+     *
+     * @var list<string>
+     */
+    protected array $methodNames = [];
 
     /**
-     * Parse as usual, then refuse any method call, wherever it is in the
-     * expression, and make every property and item access lenient, so a
-     * path into data that is not there (nodes.skipped.output.id) reads as
-     * null instead of failing, the way templates have always behaved.
+     * Expressions already parsed, by what was parsed and how. The oldest
+     * is dropped once there are REMEMBERED of them.
      *
-     * A method call is refused here, not when it runs, because run data
-     * and what its methods return are PHP objects, and some of their
-     * methods take the name of a function to call.
+     * @var array<string, ParsedExpression>
+     */
+    protected array $parsed = [];
+
+    protected const REMEMBERED = 500;
+
+    protected ExpressionParser $expressionParser;
+
+    /**
+     * Parse with our own parser, then turn every value.helper(arguments)
+     * into the helper called with that value first, and make every
+     * property and item access lenient, so a path into data that is not
+     * there (nodes.skipped.output.id) reads as null instead of failing,
+     * the way templates have always behaved.
+     *
+     * No method call is left for the expression to make. That is settled
+     * here, not when it runs, because run data and what its methods return
+     * are PHP objects, and some of their methods take the name of a
+     * function to call.
      *
      * @param  array<int|string, string>  $names
      * @param  int-mask-of<Parser::IGNORE_*>  $flags
      *
-     * @throws TemplateError when the expression calls a method
+     * @throws TemplateError when the expression calls something on a value that is not a helper
      */
     public function parse(Expression|string $expression, array $names, int $flags = 0): ParsedExpression
     {
-        $parsed = parent::parse($expression, $names, $flags);
-        $this->makeSafeAndLenient($parsed->getNodes());
+        if ($expression instanceof ParsedExpression) {
+            return new ParsedExpression((string) $expression, $this->withHelperCalls($expression->getNodes()));
+        }
 
-        return $parsed;
+        $key = $expression.'//'.json_encode($names).'//'.$flags;
+
+        if (isset($this->parsed[$key])) {
+            return $this->parsed[$key];
+        }
+
+        if (count($this->parsed) >= self::REMEMBERED) {
+            unset($this->parsed[array_key_first($this->parsed)]);
+        }
+
+        $this->expressionParser ??= new ExpressionParser($this->functions);
+
+        return $this->parsed[$key] = new ParsedExpression((string) $expression, $this->withHelperCalls(
+            $this->expressionParser->parse((new Lexer)->tokenize((string) $expression), $names, $flags),
+        ));
     }
 
-    protected function makeSafeAndLenient(Node $node): void
+    /**
+     * The node to use in place of $node, with the same done to everything
+     * under it. A helper called on a value becomes a function node named
+     * ".helper", or "?.helper" when it was written value?.helper(), which
+     * is null for a value that is null. Those names cannot be typed as
+     * function names, so only this puts them in an expression.
+     *
+     * The parser's arguments node holds a key and then a value for each
+     * argument, so the values are every second node of it.
+     */
+    protected function withHelperCalls(Node $node): Node
     {
-        if ($node instanceof GetAttrNode) {
-            if ($node->attributes['type'] === GetAttrNode::METHOD_CALL) {
-                throw new TemplateError(__('engine.expression_error_message', [
-                    'message' => __('engine.expressions_cannot_call_methods', ['method' => $node->nodes['attribute']->attributes['value'] ?? '']),
-                ]));
-            }
-
-            $node->attributes['is_null_coalesce'] = true;
-        }
-
-        foreach ($node->nodes as $child) {
+        foreach ($node->nodes as $key => $child) {
             if ($child instanceof Node) {
-                $this->makeSafeAndLenient($child);
+                $node->nodes[$key] = $this->withHelperCalls($child);
             }
         }
+
+        if (! $node instanceof GetAttrNode) {
+            return $node;
+        }
+
+        if ($node->attributes['type'] !== GetAttrNode::METHOD_CALL) {
+            $node->attributes['is_null_coalesce'] = true;
+
+            return $node;
+        }
+
+        $attribute = $node->nodes['attribute'];
+        $name = (string) ($attribute->attributes['value'] ?? '');
+
+        if (! in_array($name, $this->methodNames, true)) {
+            throw new TemplateError(__('engine.expression_error_message', [
+                'message' => in_array($name, $this->helperNames, true)
+                    ? __('engine.function_takes_no_value', ['function' => $name])
+                    : __('engine.no_function_to_call_on_a_value', ['function' => $name]),
+            ]));
+        }
+
+        $arguments = array_column(array_chunk($node->nodes['arguments']->nodes, 2), 1);
+
+        return new FunctionNode(
+            ($attribute instanceof ConstantNode && $attribute->isNullSafe ? '?.' : '.').$name,
+            new Node([$node->nodes['node'], ...$arguments]),
+        );
     }
 
     /**
@@ -87,6 +154,16 @@ class SafeExpressionLanguage extends ExpressionLanguage
     public function helperNames(): array
     {
         return $this->helperNames;
+    }
+
+    /**
+     * The names of the helpers that can be called on a value.
+     *
+     * @return list<string>
+     */
+    public function methodNames(): array
+    {
+        return $this->methodNames;
     }
 
     /**
@@ -194,29 +271,43 @@ class SafeExpressionLanguage extends ExpressionLanguage
         $this->helperNames = array_keys($helpers);
 
         foreach ($helpers as $name => $helper) {
-            $this->addFunction(new ExpressionFunction(
-                $name,
-                fn () => throw new TemplateError("Expressions cannot be compiled to PHP ({$name})."),
-                fn (array $variables, mixed ...$arguments) => $this->callHelper($name, $helper, $arguments),
-            ));
+            $this->addHelper($name, fn (mixed ...$arguments): mixed => $this->callHelper($name, $helper, $arguments));
+
+            if ((new ReflectionFunction($helper(...)))->getNumberOfParameters() === 0) {
+                continue;
+            }
+
+            $this->methodNames[] = $name;
+            $this->addHelper(".{$name}", fn (mixed ...$arguments): mixed => $this->callHelper($name, $helper, $arguments, onValue: true));
+            $this->addHelper("?.{$name}", fn (mixed ...$arguments): mixed => $arguments[0] === null ? null : $this->callHelper($name, $helper, $arguments, onValue: true));
         }
+    }
+
+    protected function addHelper(string $name, callable $helper): void
+    {
+        $this->addFunction(new ExpressionFunction(
+            $name,
+            fn () => throw new TemplateError("Expressions cannot be compiled to PHP ({$name})."),
+            fn (array $variables, mixed ...$arguments) => $helper(...$arguments),
+        ));
     }
 
     /**
      * Call a helper, putting a call with missing or wrongly typed arguments
-     * into words instead of PHP's message, which names server paths.
+     * into words instead of PHP's message, which names server paths. For a
+     * helper called on a value, the value is not counted as an argument.
      *
      * @param  array<mixed>  $arguments
      */
-    protected function callHelper(string $name, callable $helper, array $arguments): mixed
+    protected function callHelper(string $name, callable $helper, array $arguments, bool $onValue = false): mixed
     {
         try {
             return $helper(...$arguments);
         } catch (ArgumentCountError) {
-            $needed = (new ReflectionFunction($helper(...)))->getNumberOfRequiredParameters();
+            $needed = (new ReflectionFunction($helper(...)))->getNumberOfRequiredParameters() - (int) $onValue;
 
             throw new TemplateError(__('engine.expression_error_message', [
-                'message' => trans_choice('engine.function_needs_arguments', $needed, ['function' => $name, 'given' => count($arguments)]),
+                'message' => trans_choice('engine.function_needs_arguments', $needed, ['function' => $name, 'given' => count($arguments) - (int) $onValue]),
             ]));
         } catch (TypeError $e) {
             $message = preg_match('/Argument #\d+ \(\$(\w+)\) must be of type (\S+), (\S+) given/', $e->getMessage(), $match)

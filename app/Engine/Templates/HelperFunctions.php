@@ -4,8 +4,9 @@ namespace App\Engine\Templates;
 
 /**
  * The helper functions placeholders can call, grouped the way the docs
- * group them, with how each is called. The data picker lists them, so a
- * helper added to SafeExpressionLanguage belongs here too.
+ * group them, with how each is called: on the value it works on, as in
+ * text.upper(), or on its own, as in now(). The data picker lists them, so
+ * a helper added to SafeExpressionLanguage belongs here too.
  */
 class HelperFunctions
 {
@@ -16,70 +17,71 @@ class HelperFunctions
      */
     public const SIGNATURES = [
         'text' => [
-            'lower' => 'lower(text)',
-            'upper' => 'upper(text)',
-            'capitalize' => 'capitalize(text)',
-            'title' => 'title(text)',
-            'trim' => 'trim(text)',
-            'replace' => 'replace(text, search, with)',
-            'split' => 'split(text, separator, limit)',
-            'slug' => 'slug(text)',
-            'format' => 'format(pattern, values…)',
-            'escape' => 'escape(text)',
-            'strip_tags' => 'strip_tags(text)',
-            'url_encode' => 'url_encode(value)',
+            'lower' => 'text.lower()',
+            'upper' => 'text.upper()',
+            'capitalize' => 'text.capitalize()',
+            'title' => 'text.title()',
+            'trim' => 'text.trim()',
+            'replace' => 'text.replace(search, with)',
+            'split' => 'text.split(separator, limit)',
+            'slug' => 'text.slug()',
+            'format' => 'pattern.format(values…)',
+            'escape' => 'text.escape()',
+            'strip_tags' => 'text.strip_tags()',
+            'url_encode' => 'value.url_encode()',
         ],
         'numbers' => [
-            'int' => 'int(value)',
-            'float' => 'float(value)',
-            'round' => 'round(number, decimals)',
-            'abs' => 'abs(number)',
-            'min' => 'min(a, b, …)',
-            'max' => 'max(a, b, …)',
-            'number_format' => 'number_format(number, decimals, point, thousands)',
+            'int' => 'value.int()',
+            'float' => 'value.float()',
+            'round' => 'number.round(decimals)',
+            'abs' => 'number.abs()',
+            'min' => 'a.min(b, …)',
+            'max' => 'a.max(b, …)',
+            'number_format' => 'number.number_format(decimals, point, thousands)',
         ],
         'lists' => [
-            'length' => 'length(value)',
-            'first' => 'first(list)',
-            'last' => 'last(list)',
-            'slice' => 'slice(list, start, length)',
-            'join' => 'join(list, glue)',
-            'column' => 'column(list, key)',
-            'sum' => 'sum(list)',
-            'sort' => 'sort(list)',
-            'reverse' => 'reverse(list)',
-            'unique' => 'unique(list)',
-            'merge' => 'merge(a, b)',
-            'keys' => 'keys(object)',
-            'values' => 'values(object)',
-            'empty' => 'empty(value)',
-            'default' => 'default(value, fallback)',
+            'length' => 'value.length()',
+            'first' => 'list.first()',
+            'last' => 'list.last()',
+            'slice' => 'list.slice(start, length)',
+            'join' => 'list.join(glue)',
+            'column' => 'list.column(key)',
+            'sum' => 'list.sum()',
+            'sort' => 'list.sort()',
+            'reverse' => 'list.reverse()',
+            'unique' => 'list.unique()',
+            'merge' => 'a.merge(b)',
+            'keys' => 'object.keys()',
+            'values' => 'object.values()',
+            'empty' => 'value.empty()',
+            'default' => 'value.default(fallback)',
         ],
         'dates' => [
             'now' => 'now()',
-            'date' => 'date(value, format, timezone)',
-            'add_days' => 'add_days(value, days)',
-            'timestamp' => 'timestamp(value)',
+            'date' => 'value.date(format, timezone)',
+            'add_days' => 'value.add_days(days)',
+            'timestamp' => 'value.timestamp()',
         ],
         'encoding' => [
-            'json_encode' => 'json_encode(value)',
-            'json_decode' => 'json_decode(text)',
-            'string' => 'string(value)',
-            'base64_encode' => 'base64_encode(text)',
-            'base64_decode' => 'base64_decode(text)',
-            'sha256' => 'sha256(text)',
+            'json_encode' => 'value.json_encode()',
+            'json_decode' => 'text.json_decode()',
+            'string' => 'value.string()',
+            'base64_encode' => 'text.base64_encode()',
+            'base64_decode' => 'text.base64_decode()',
+            'sha256' => 'text.sha256()',
         ],
         'files' => [
-            'text' => 'text(file)',
-            'base64' => 'base64(file)',
+            'text' => 'file.text()',
+            'base64' => 'file.base64()',
         ],
     ];
 
     /**
      * The helpers for the data picker, by category, each with its name,
-     * how it is called and what it does.
+     * how it is called, whether that is on a value, whether it takes
+     * anything between its parentheses, and what it does.
      *
-     * @return list<array{label: string, items: list<array{name: string, signature: string, description: string}>}>
+     * @return list<array{label: string, items: list<array{name: string, signature: string, on_value: bool, takes_arguments: bool, description: string}>}>
      */
     public static function catalog(): array
     {
@@ -89,7 +91,13 @@ class HelperFunctions
             $items = [];
 
             foreach ($functions as $name => $signature) {
-                $items[] = ['name' => $name, 'signature' => $signature, 'description' => __("engine.functions.{$name}")];
+                $items[] = [
+                    'name' => $name,
+                    'signature' => $signature,
+                    'on_value' => str_contains($signature, ".{$name}("),
+                    'takes_arguments' => ! str_ends_with($signature, '()'),
+                    'description' => __("engine.functions.{$name}"),
+                ];
             }
 
             $groups[] = ['label' => __("engine.function_categories.{$category}"), 'items' => $items];

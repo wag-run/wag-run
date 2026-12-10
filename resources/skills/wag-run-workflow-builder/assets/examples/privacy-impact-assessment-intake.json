@@ -92,7 +92,7 @@
         "name": "Privacy screening",
         "config": {
           "assignee": "",
-          "title": "Screen {{ trigger.values.project }} (launch {{ date(trigger.values.launch, 'j M Y') }})",
+          "title": "Screen {{ trigger.values.project }} (launch {{ trigger.values.launch.date('j M Y') }})",
           "instructions": "{{ trigger.values.description }}\n\nData: {{ trigger.values.data }}\nSpecial category: {{ trigger.values.special_category ? 'yes' : 'no' }} \u00b7 Profiling: {{ trigger.values.profiling ? 'yes' : 'no' }} \u00b7 New vendor: {{ trigger.values.new_vendor ? 'yes' : 'no' }}\n\nDecide whether a full DPIA is needed (confirm the criteria with counsel).",
           "fields": [
             {
@@ -226,7 +226,7 @@
           "to": "{{ trigger.values.owner_email }}",
           "subject": "Privacy review for {{ trigger.values.project }}: not signed off",
           "format": "text",
-          "body": "The DPIA was not signed off: {{ default(nodes.dpia_signoff.output.comment, 'privacy will be in touch') }}.\n\nPlease don't launch until it is."
+          "body": "The DPIA was not signed off: {{ nodes.dpia_signoff.output.comment.default('privacy will be in touch') }}.\n\nPlease don't launch until it is."
         },
         "position": {
           "x": 1600,
@@ -240,7 +240,7 @@
         "config": {
           "recipients": [],
           "title": "PIA done: {{ trigger.values.project }}",
-          "message": "DPIA: {{ nodes.screen.output.values.dpia_needed }}. Risk: {{ default(nodes.dpia.output.values.residual_risk, nodes.screen.output.values.risk) }}. Add it to the processing register."
+          "message": "DPIA: {{ nodes.screen.output.values.dpia_needed }}. Risk: {{ nodes.dpia.output.values.residual_risk.default(nodes.screen.output.values.risk) }}. Add it to the processing register."
         },
         "position": {
           "x": 1920,

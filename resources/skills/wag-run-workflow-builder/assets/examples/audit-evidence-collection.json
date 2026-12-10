@@ -41,7 +41,7 @@
         "name": "Access control evidence",
         "config": {
           "assignee": "",
-          "title": "Audit evidence: Access control for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "title": "Audit evidence: Access control for the quarter ending {{ trigger.scheduled_at.add_days(-1).date('j M Y') }}",
           "instructions": "Upload: User access review sign-off and the joiner, mover and leaver tickets for the period.\n\nIf the control did not operate as designed, say so here instead of leaving it out.",
           "fields": [
             {
@@ -77,7 +77,7 @@
         "name": "Change management evidence",
         "config": {
           "assignee": "",
-          "title": "Audit evidence: Change management for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "title": "Audit evidence: Change management for the quarter ending {{ trigger.scheduled_at.add_days(-1).date('j M Y') }}",
           "instructions": "Upload: A sample of production changes with approvals and test evidence.\n\nIf the control did not operate as designed, say so here instead of leaving it out.",
           "fields": [
             {
@@ -113,7 +113,7 @@
         "name": "Backup and recovery evidence",
         "config": {
           "assignee": "",
-          "title": "Audit evidence: Backup and recovery for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "title": "Audit evidence: Backup and recovery for the quarter ending {{ trigger.scheduled_at.add_days(-1).date('j M Y') }}",
           "instructions": "Upload: Backup success reports and the latest restore test.\n\nIf the control did not operate as designed, say so here instead of leaving it out.",
           "fields": [
             {
@@ -160,7 +160,7 @@
         "config": {
           "approvers": [],
           "required_approvals": 1,
-          "title": "Approve audit evidence for the quarter ending {{ date(add_days(trigger.scheduled_at, -1), 'j M Y') }}",
+          "title": "Approve audit evidence for the quarter ending {{ trigger.scheduled_at.add_days(-1).date('j M Y') }}",
           "message": "Access control: {{ nodes.evidence_access.output.values.operated ? 'operated' : 'EXCEPTION' }} ({{ nodes.evidence_access.output.responded_by_name }}) {{ nodes.evidence_access.output.values.notes }}\nChange management: {{ nodes.evidence_change.output.values.operated ? 'operated' : 'EXCEPTION' }} ({{ nodes.evidence_change.output.responded_by_name }}) {{ nodes.evidence_change.output.values.notes }}\nBackup and recovery: {{ nodes.evidence_backup.output.values.operated ? 'operated' : 'EXCEPTION' }} ({{ nodes.evidence_backup.output.responded_by_name }}) {{ nodes.evidence_backup.output.values.notes }}\n\nOpen each task from the run page to see the files.",
           "timeout_hours": 120
         },
@@ -191,7 +191,7 @@
         "config": {
           "assignee": "",
           "title": "Audit evidence needs changes",
-          "instructions": "The reviewer said: {{ default(nodes.review.output.comment, 'see the reviewer') }}\n\nFix the evidence with the control owners and upload the corrected set.",
+          "instructions": "The reviewer said: {{ nodes.review.output.comment.default('see the reviewer') }}\n\nFix the evidence with the control owners and upload the corrected set.",
           "fields": [
             {
               "name": "evidence",

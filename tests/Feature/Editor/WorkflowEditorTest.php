@@ -460,7 +460,7 @@ class WorkflowEditorTest extends TestCase
 
         $editor->call('selectNode', 'build')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ execution.id }}"');
         $editor->call('selectNode', 'check')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ nodes.build.output.value }}"');
-        $editor->assertSeeHtml('data-test="function-picker"')->assertSeeHtml('data-function="upper"')->assertSee('upper(text)');
+        $editor->assertSeeHtml('data-test="function-picker"')->assertSeeHtml('data-function="upper"')->assertSee('text.upper()');
     }
 
     public function test_rows_of_a_templated_list_offer_the_data_picker_and_preview_but_other_lists_do_not(): void
@@ -490,7 +490,7 @@ class WorkflowEditorTest extends TestCase
         $editor->assertSeeHtml('data-test="json-editor"')->assertSeeHtml('data-test="json-format"')->assertSeeHtml('data-test="data-picker"')
             ->assertSeeHtml('style="display: none" x-show="state === \'valid\'"')
             ->assertSeeHtml('style="display: none" x-show="state === \'invalid\'"')
-            ->assertSeeHtml('data-signature="trim(text)"')
+            ->assertSeeHtml('data-signature="text.trim()"')
             ->assertSeeHtmlInOrder(['data-test="template-editor"', 'wire:model.live.debounce.600ms="form.url"', 'wag-code-single']);
 
         $editor->set('form.body_type', 'raw')

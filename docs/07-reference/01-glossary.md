@@ -144,7 +144,7 @@ The workspace [role](#role) for people who only answer requests, such as a manag
 
 ### Helper function
 
-A function you call inside a [placeholder](#placeholder), such as `upper()`, `length()`, `date()`, or `default()`, for working with text, numbers, lists, dates, encodings, and files. See [Data and placeholders › Helper functions](../02-building-workflows/04-data-and-placeholders.md#helper-functions).
+A function you call on a value inside a [placeholder](#placeholder), such as `upper()`, `length()`, `date()`, or `default()`, as in `{{ trigger.values.name.upper() }}`, for working with text, numbers, lists, dates, encodings, and files. See [Data and placeholders › Helper functions](../02-building-workflows/04-data-and-placeholders.md#helper-functions).
 
 ## I
 
