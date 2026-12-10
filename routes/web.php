@@ -120,7 +120,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::redirect('sign-in-providers/{provider}/delegated-access', '/admin/sign-in-providers/{provider}#delegated-access')->name('delegated-access');
             Route::livewire('email', 'pages::admin.email')->name('email');
             Route::livewire('masking', 'pages::admin.masking')->name('masking');
-            Route::livewire('available-nodes', 'pages::admin.available-nodes')->name('available-nodes');
+            Route::livewire('custom-nodes', 'pages::admin.custom-nodes')->name('custom-nodes');
             Route::get('audit', function (Request $request) {
                 $workspaces = $request->user()->accessibleWorkspaces();
                 $workspace = $workspaces->firstWhere('id', $request->user()->current_workspace_id) ?? $workspaces->first();

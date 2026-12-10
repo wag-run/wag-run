@@ -32,7 +32,7 @@ class ImportedApisScreenTest extends TestCase
 
     private function page(): Testable
     {
-        return Livewire::actingAs($this->admin)->test('pages::admin.available-nodes');
+        return Livewire::actingAs($this->admin)->test('pages::admin.custom-nodes');
     }
 
     private function helpdesk(): string
@@ -98,8 +98,8 @@ class ImportedApisScreenTest extends TestCase
     public function test_only_org_admins_can_import_and_only_their_own_organizations_apis_are_listed(): void
     {
         $member = User::factory()->orgMember()->create();
-        $this->actingAs($member)->get(route('admin.available-nodes'))->assertForbidden();
-        Livewire::actingAs($member)->test('pages::admin.available-nodes')->call('startImport')->assertForbidden();
+        $this->actingAs($member)->get(route('admin.custom-nodes'))->assertForbidden();
+        Livewire::actingAs($member)->test('pages::admin.custom-nodes')->call('startImport')->assertForbidden();
 
         $other = ApiImport::factory()->create(['name' => 'Someone else\'s API']);
 
@@ -142,7 +142,7 @@ class ImportedApisScreenTest extends TestCase
             ->assertDontSeeHtml('data-tabs-opens="triggers"')
             ->set('apiTriggers.get_ticket.offered', true)
             ->call('saveImport')
-            ->assertHasErrors(['apiTriggers.get_ticket.id_path' => __('admin.available_nodes.trigger_needs_item_id')])
+            ->assertHasErrors(['apiTriggers.get_ticket.id_path' => __('admin.custom_nodes.trigger_needs_item_id')])
             ->assertSeeHtml('data-tabs-opens="triggers"')
             ->set('apiTriggers.get_ticket.offered', false)
             ->set('apiTriggers.list_tickets.id_path', 'subject')

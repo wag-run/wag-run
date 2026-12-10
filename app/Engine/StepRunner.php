@@ -26,7 +26,6 @@ class StepRunner
         protected ContextBuilder $contexts,
         protected TemplateEngine $templates,
         protected MaskedValues $masked,
-        protected NodePackages $packages,
         protected ImportedApis $importedApis,
         protected Plugins $plugins,
     ) {}
@@ -117,12 +116,6 @@ class StepRunner
         if ($unavailable !== null) {
             $message = $unavailable === 'disabled' ? __('engine.imported_action_disabled') : __('engine.node_type_type_is_not', ['type' => $step->node_type]);
             $this->coordinator->apply($step, $token, NodeResult::fail($message, retryable: false));
-
-            return;
-        }
-
-        if ($package = $this->packages->turnedOffFor($step->node_type, $execution->workspace->organization)) {
-            $this->coordinator->apply($step, $token, NodeResult::fail(__('engine.node_package_disabled', ['package' => $package]), retryable: false));
 
             return;
         }
