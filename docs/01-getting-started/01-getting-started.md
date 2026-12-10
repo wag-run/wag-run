@@ -105,7 +105,7 @@ If something is wrong, the editor lists what to fix under **Fix these before tes
 1. Back in the editor, click **Publish**. The workflow becomes version 1, and the toolbar shows **Published v1**.
 2. Click **Run**, which now appears in the toolbar, fill in the inputs, and click **Start run**.
 
-This time the run uses the published version. You can also start it from **Run manually** on the **Workflows** list.
+This time the run uses the published version.
 
 From now on, your edits go into a new draft. The published version keeps running unchanged until you publish again. If you change your mind, use **Discard draft** to go back to the published version.
 
