@@ -101,7 +101,7 @@
           "follow_redirects": true,
           "fail_on_error": true,
           "query": {
-            "domain": "{{ last(split(trigger.values.email, '@')) }}"
+            "domain": "{{ trigger.values.email.split('@').last() }}"
           }
         },
         "position": {
@@ -119,7 +119,7 @@
         "type": "core.compose",
         "name": "Score the lead",
         "config": {
-          "template": "{\"employees\": {{ json_encode(default(nodes.enrich.output.body.employees, {\"1-50\": 25, \"51-200\": 120, \"201-1000\": 500, \"1000+\": 2000}[trigger.values.size])) }}, \"industry\": {{ json_encode(default(nodes.enrich.output.body.industry, \"unknown\")) }}, \"route\": {{ json_encode(default(nodes.enrich.output.body.employees, {\"1-50\": 25, \"51-200\": 120, \"201-1000\": 500, \"1000+\": 2000}[trigger.values.size]) >= vars.big_company_size ? \"account_executive\" : \"self_serve\") }}}",
+          "template": "{\"employees\": {{ nodes.enrich.output.body.employees.default({\"1-50\": 25, \"51-200\": 120, \"201-1000\": 500, \"1000+\": 2000}[trigger.values.size]).json_encode() }}, \"industry\": {{ nodes.enrich.output.body.industry.default(\"unknown\").json_encode() }}, \"route\": {{ (nodes.enrich.output.body.employees.default({\"1-50\": 25, \"51-200\": 120, \"201-1000\": 500, \"1000+\": 2000}[trigger.values.size]) >= vars.big_company_size ? \"account_executive\" : \"self_serve\").json_encode() }}}",
           "parse_json": true
         },
         "position": {
@@ -146,7 +146,7 @@
         "config": {
           "assignee": "",
           "title": "New lead: {{ trigger.values.name }} at {{ trigger.values.company }}",
-          "instructions": "{{ trigger.values.email }}, {{ nodes.lead.output.value.employees }} employees ({{ nodes.lead.output.value.industry }}). Interested in: {{ trigger.values.interest }}.\n\n{{ default(trigger.values.message, '') }}\n\nReach out within one business day.",
+          "instructions": "{{ trigger.values.email }}, {{ nodes.lead.output.value.employees }} employees ({{ nodes.lead.output.value.industry }}). Interested in: {{ trigger.values.interest }}.\n\n{{ trigger.values.message.default('') }}\n\nReach out within one business day.",
           "fields": [
             {
               "name": "outcome",
@@ -213,7 +213,7 @@
           "sheet": "Leads",
           "values": [
             {
-              "value": "{{ date(now(), 'Y-m-d H:i') }}"
+              "value": "{{ now().date('Y-m-d H:i') }}"
             },
             {
               "value": "{{ trigger.values.name }}"
@@ -231,7 +231,7 @@
               "value": "{{ nodes.lead.output.value.route }}"
             },
             {
-              "value": "{{ default(trigger.values.message, '') }}"
+              "value": "{{ trigger.values.message.default('') }}"
             }
           ]
         },

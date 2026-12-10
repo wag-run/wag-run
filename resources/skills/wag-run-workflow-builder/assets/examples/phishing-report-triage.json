@@ -107,7 +107,7 @@
         "config": {
           "assignee": "",
           "title": "Triage phishing report: {{ trigger.values.subject }}",
-          "instructions": "Reported by {{ trigger.values.reporter_email }}{{ trigger.values.clicked ? ' (they interacted with it)' : '' }}.\nSender: {{ trigger.values.sender }}\n\n{{ default(trigger.values.notes, '') }}\n\nCheck the headers, links and attachments in the .eml attached to the report.",
+          "instructions": "Reported by {{ trigger.values.reporter_email }}{{ trigger.values.clicked ? ' (they interacted with it)' : '' }}.\nSender: {{ trigger.values.sender }}\n\n{{ trigger.values.notes.default('') }}\n\nCheck the headers, links and attachments in the .eml attached to the report.",
           "fields": [
             {
               "name": "verdict",
@@ -175,8 +175,8 @@
         "config": {
           "approvers": [],
           "required_approvals": 1,
-          "title": "Block {{ trigger.values.sender }} and {{ length(split(trim(default(nodes.triage.output.values.urls, '')), '\\n')) }} URL(s)?",
-          "message": "{{ nodes.triage.output.values.analysis }}\n\nURLs:\n{{ default(nodes.triage.output.values.urls, 'none') }}",
+          "title": "Block {{ trigger.values.sender }} and {{ nodes.triage.output.values.urls.default('').trim().split('\\n').length() }} URL(s)?",
+          "message": "{{ nodes.triage.output.values.analysis }}\n\nURLs:\n{{ nodes.triage.output.values.urls.default('none') }}",
           "timeout_hours": 4
         },
         "position": {
@@ -199,7 +199,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"senders\": [{{ json_encode(trigger.values.sender) }}], \"urls\": {{ json_encode(empty(trim(default(nodes.triage.output.values.urls, \"\"))) ? [] : split(trim(nodes.triage.output.values.urls), \"\\n\")) }}, \"reason\": {{ json_encode(\"Phishing report \" ~ execution.id) }}}"
+          "body": "{\"senders\": [{{ trigger.values.sender.json_encode() }}], \"urls\": {{ (nodes.triage.output.values.urls.default(\"\").trim().empty() ? [] : nodes.triage.output.values.urls.trim().split(\"\\n\")).json_encode() }}, \"reason\": {{ (\"Phishing report \" ~ execution.id).json_encode() }}}"
         },
         "position": {
           "x": 1600,
@@ -230,7 +230,7 @@
         "type": "core.conditional",
         "name": "Other recipients?",
         "config": {
-          "condition": "{{ not empty(trim(default(nodes.triage.output.values.other_recipients, ''))) }}"
+          "condition": "{{ not nodes.triage.output.values.other_recipients.default('').trim().empty() }}"
         },
         "position": {
           "x": 1920,

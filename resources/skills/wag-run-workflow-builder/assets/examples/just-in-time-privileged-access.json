@@ -144,7 +144,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"email\": {{ json_encode(trigger.values.requester_email) }}, \"reason\": {{ json_encode(trigger.values.ticket) }}}"
+          "body": "{\"email\": {{ trigger.values.requester_email.json_encode() }}, \"reason\": {{ trigger.values.ticket.json_encode() }}}"
         },
         "position": {
           "x": 1280,
@@ -162,7 +162,7 @@
         "name": "Tell requester: granted",
         "config": {
           "to": "{{ trigger.values.requester_email }}",
-          "subject": "Admin access granted until {{ date(timestamp() + trigger.values.hours * 3600, 'H:i T, j M') }}",
+          "subject": "Admin access granted until {{ (now().timestamp() + trigger.values.hours * 3600).date('H:i T, j M') }}",
           "format": "text",
           "body": "You have {{ trigger.values.system }} access for {{ trigger.values.hours }} hours (approved by {{ nodes.approve.output.responded_by_name }}). It will be removed automatically."
         },
@@ -191,7 +191,7 @@
         "name": "Remove access",
         "config": {
           "method": "DELETE",
-          "url": "https://idp.example.com/api/v1/groups/{{ nodes.group.output.value }}/members/{{ url_encode(trigger.values.requester_email) }}",
+          "url": "https://idp.example.com/api/v1/groups/{{ nodes.group.output.value }}/members/{{ trigger.values.requester_email.url_encode() }}",
           "headers": {
             "Accept": "application/json"
           },
@@ -270,7 +270,7 @@
           "to": "{{ trigger.values.requester_email }}",
           "subject": "Admin access request not approved",
           "format": "text",
-          "body": "Your request for {{ trigger.values.system }} access was not approved: {{ default(nodes.approve.output.comment, 'no reason given') }}."
+          "body": "Your request for {{ trigger.values.system }} access was not approved: {{ nodes.approve.output.comment.default('no reason given') }}."
         },
         "position": {
           "x": 960,

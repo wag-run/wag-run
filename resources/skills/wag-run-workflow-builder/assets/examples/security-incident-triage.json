@@ -82,7 +82,7 @@
         "type": "core.compose",
         "name": "Normalise the report",
         "config": {
-          "template": "{\"title\": {{ json_encode(default(trigger.values.title, default(trigger.body.title, \"Untitled alert\"))) }}, \"description\": {{ json_encode(default(trigger.values.description, default(trigger.body.description, \"\"))) }}, \"assets\": {{ json_encode(default(trigger.values.affected_assets, default(trigger.body.affected_assets, \"\"))) }}, \"reporter\": {{ json_encode(default(trigger.values.reporter_email, default(trigger.body.reporter_email, \"\"))) }}, \"source\": {{ json_encode(execution.trigger.type == \"core.form_trigger\" ? \"Staff report\" : default(trigger.body.source, \"SIEM\")) }}}",
+          "template": "{\"title\": {{ trigger.values.title.default(trigger.body.title.default(\"Untitled alert\")).json_encode() }}, \"description\": {{ trigger.values.description.default(trigger.body.description.default(\"\")).json_encode() }}, \"assets\": {{ trigger.values.affected_assets.default(trigger.body.affected_assets.default(\"\")).json_encode() }}, \"reporter\": {{ trigger.values.reporter_email.default(trigger.body.reporter_email.default(\"\")).json_encode() }}, \"source\": {{ (execution.trigger.type == \"core.form_trigger\" ? \"Staff report\" : trigger.body.source.default(\"SIEM\")).json_encode() }}}",
           "parse_json": true
         },
         "position": {
@@ -104,7 +104,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"title\": {{ json_encode(nodes.incident.output.value.title) }}, \"description\": {{ json_encode(nodes.incident.output.value.description) }}, \"source\": {{ json_encode(nodes.incident.output.value.source) }}, \"wag_run_execution\": {{ json_encode(execution.id) }}}"
+          "body": "{\"title\": {{ nodes.incident.output.value.title.json_encode() }}, \"description\": {{ nodes.incident.output.value.description.json_encode() }}, \"source\": {{ nodes.incident.output.value.source.json_encode() }}, \"wag_run_execution\": {{ execution.id.json_encode() }}}"
         },
         "position": {
           "x": 640,
@@ -137,7 +137,7 @@
         "config": {
           "assignee": "",
           "title": "Triage: {{ nodes.incident.output.value.title }}",
-          "instructions": "Source: {{ nodes.incident.output.value.source }}\nTicket: {{ default(nodes.ticket.output.body.id, 'not opened') }}\n\n{{ nodes.incident.output.value.description }}\n\nAffected: {{ default(nodes.incident.output.value.assets, 'not given') }}\n\nName an incident commander and propose a severity using your severity matrix.",
+          "instructions": "Source: {{ nodes.incident.output.value.source }}\nTicket: {{ nodes.ticket.output.body.id.default('not opened') }}\n\n{{ nodes.incident.output.value.description }}\n\nAffected: {{ nodes.incident.output.value.assets.default('not given') }}\n\nName an incident commander and propose a severity using your severity matrix.",
           "fields": [
             {
               "name": "commander",
@@ -199,7 +199,7 @@
         "config": {
           "approvers": [],
           "required_approvals": 1,
-          "title": "Confirm {{ upper(nodes.assign.output.values.severity) }}: {{ nodes.incident.output.value.title }}",
+          "title": "Confirm {{ nodes.assign.output.values.severity.upper() }}: {{ nodes.incident.output.value.title }}",
           "message": "Commander: {{ nodes.assign.output.values.commander }}\n\n{{ nodes.assign.output.values.summary }}\n\nApprove to confirm the proposed severity, or reject with the severity you think is right in the comment.",
           "timeout_hours": 4
         },
@@ -237,7 +237,7 @@
         "config": {
           "assignee": "",
           "title": "Contain: {{ nodes.incident.output.value.title }}",
-          "instructions": "Isolate the affected hosts or accounts ({{ default(nodes.incident.output.value.assets, 'see ticket') }}). Preserve evidence before wiping anything.",
+          "instructions": "Isolate the affected hosts or accounts ({{ nodes.incident.output.value.assets.default('see ticket') }}). Preserve evidence before wiping anything.",
           "fields": [
             {
               "name": "actions",
@@ -300,7 +300,7 @@
         "name": "Brief stakeholders",
         "config": {
           "to": "{{ vars.stakeholder_emails }}",
-          "subject": "[{{ upper(nodes.assign.output.values.severity) }}] {{ nodes.incident.output.value.title }} contained",
+          "subject": "[{{ nodes.assign.output.values.severity.upper() }}] {{ nodes.incident.output.value.title }} contained",
           "format": "text",
           "body": "Incident commander: {{ nodes.assign.output.values.commander }} ({{ nodes.assign.output.values.commander_email }})\n\nContainment:\n{{ nodes.isolate.output.values.actions }}\n\nCredentials rotated:\n{{ nodes.credentials.output.values.rotated }}\n\nThe incident commander will send the next update."
         },
@@ -359,7 +359,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"severity\": {{ json_encode(nodes.assign.output.values.severity) }}, \"commander\": {{ json_encode(nodes.assign.output.values.commander) }}, \"status\": \"contained\"}"
+          "body": "{\"severity\": {{ nodes.assign.output.values.severity.json_encode() }}, \"commander\": {{ nodes.assign.output.values.commander.json_encode() }}, \"status\": \"contained\"}"
         },
         "position": {
           "x": 2880,
@@ -392,7 +392,7 @@
         "config": {
           "assignee": "",
           "title": "Severity not confirmed: {{ nodes.incident.output.value.title }}",
-          "instructions": "The approver rejected {{ upper(nodes.assign.output.values.severity) }}: {{ default(nodes.confirm_severity.output.comment, 'no comment') }}. Agree the right severity with them and run the matching playbook by hand.",
+          "instructions": "The approver rejected {{ nodes.assign.output.values.severity.upper() }}: {{ nodes.confirm_severity.output.comment.default('no comment') }}. Agree the right severity with them and run the matching playbook by hand.",
           "fields": [
             {
               "name": "agreed_severity",
@@ -422,7 +422,7 @@
         "config": {
           "recipients": [],
           "title": "Severity not confirmed in time: {{ nodes.incident.output.value.title }}",
-          "message": "Treat it as {{ upper(nodes.assign.output.values.severity) }} until someone confirms. {{ error.message }}"
+          "message": "Treat it as {{ nodes.assign.output.values.severity.upper() }} until someone confirms. {{ error.message }}"
         },
         "position": {
           "x": 1600,

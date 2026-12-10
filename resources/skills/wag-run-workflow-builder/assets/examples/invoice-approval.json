@@ -143,8 +143,8 @@
         "config": {
           "approvers": [],
           "required_approvals": 2,
-          "title": "{{ trigger.values.currency }} {{ number_format(trigger.values.amount, 2) }} from {{ trigger.values.supplier }}",
-          "message": "Invoice {{ trigger.values.invoice_number }}, due {{ date(trigger.values.due_date, 'j M Y') }}. Cost center {{ trigger.values.cost_center }}. PO: {{ default(trigger.values.po_number, 'none') }}.\nSubmitted by {{ trigger.values.submitter_email }}.",
+          "title": "{{ trigger.values.currency }} {{ trigger.values.amount.number_format(2) }} from {{ trigger.values.supplier }}",
+          "message": "Invoice {{ trigger.values.invoice_number }}, due {{ trigger.values.due_date.date('j M Y') }}. Cost center {{ trigger.values.cost_center }}. PO: {{ trigger.values.po_number.default('none') }}.\nSubmitted by {{ trigger.values.submitter_email }}.",
           "timeout_hours": 72
         },
         "position": {
@@ -160,8 +160,8 @@
         "config": {
           "approvers": [],
           "required_approvals": 1,
-          "title": "{{ trigger.values.currency }} {{ number_format(trigger.values.amount, 2) }} from {{ trigger.values.supplier }}",
-          "message": "Invoice {{ trigger.values.invoice_number }}, due {{ date(trigger.values.due_date, 'j M Y') }}. Cost center {{ trigger.values.cost_center }}. PO: {{ default(trigger.values.po_number, 'none') }}.\nSubmitted by {{ trigger.values.submitter_email }}.",
+          "title": "{{ trigger.values.currency }} {{ trigger.values.amount.number_format(2) }} from {{ trigger.values.supplier }}",
+          "message": "Invoice {{ trigger.values.invoice_number }}, due {{ trigger.values.due_date.date('j M Y') }}. Cost center {{ trigger.values.cost_center }}. PO: {{ trigger.values.po_number.default('none') }}.\nSubmitted by {{ trigger.values.submitter_email }}.",
           "timeout_hours": 72
         },
         "position": {
@@ -184,7 +184,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"supplier\": {{ json_encode(trigger.values.supplier) }}, \"reference\": {{ json_encode(trigger.values.invoice_number) }}, \"amount\": {{ trigger.values.amount }}, \"currency\": {{ json_encode(trigger.values.currency) }}, \"due_date\": {{ json_encode(trigger.values.due_date) }}, \"cost_center\": {{ json_encode(trigger.values.cost_center) }}, \"po_number\": {{ json_encode(default(trigger.values.po_number, null)) }}}"
+          "body": "{\"supplier\": {{ trigger.values.supplier.json_encode() }}, \"reference\": {{ trigger.values.invoice_number.json_encode() }}, \"amount\": {{ trigger.values.amount }}, \"currency\": {{ trigger.values.currency.json_encode() }}, \"due_date\": {{ trigger.values.due_date.json_encode() }}, \"cost_center\": {{ trigger.values.cost_center.json_encode() }}, \"po_number\": {{ trigger.values.po_number.default(null).json_encode() }}}"
         },
         "position": {
           "x": 1280,
@@ -204,7 +204,7 @@
           "to": "{{ trigger.values.submitter_email }}",
           "subject": "Invoice {{ trigger.values.invoice_number }} from {{ trigger.values.supplier }} approved",
           "format": "text",
-          "body": "It's been entered for payment by {{ date(trigger.values.due_date, 'j M Y') }} (bill {{ default(nodes.bill.output.body.id, 'pending') }})."
+          "body": "It's been entered for payment by {{ trigger.values.due_date.date('j M Y') }} (bill {{ nodes.bill.output.body.id.default('pending') }})."
         },
         "position": {
           "x": 1600,
@@ -233,7 +233,7 @@
           "to": "{{ trigger.values.submitter_email }}",
           "subject": "Invoice {{ trigger.values.invoice_number }} from {{ trigger.values.supplier }} was not approved",
           "format": "text",
-          "body": "Reason: {{ default(nodes.finance_ok.output.comment, default(nodes.owner_ok.output.comment, 'not given')) }}.\n\nReply to this email if you have questions."
+          "body": "Reason: {{ nodes.finance_ok.output.comment.default(nodes.owner_ok.output.comment.default('not given')) }}.\n\nReply to this email if you have questions."
         },
         "position": {
           "x": 1280,
@@ -247,7 +247,7 @@
         "config": {
           "recipients": [],
           "title": "Invoice {{ trigger.values.invoice_number }} wasn't approved in time",
-          "message": "Due {{ date(trigger.values.due_date, 'j M Y') }}. {{ error.message }}"
+          "message": "Due {{ trigger.values.due_date.date('j M Y') }}. {{ error.message }}"
         },
         "position": {
           "x": 1280,

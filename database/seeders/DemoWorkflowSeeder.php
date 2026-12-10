@@ -69,8 +69,8 @@ class DemoWorkflowSeeder extends Seeder
             $this->node('approve', 'core.approval', 'Manager approval', 600, 80, [
                 'approvers' => [$admin->id, $editor->id],
                 'required_approvals' => 1,
-                'title' => 'Refund {{ number_format(trigger.values.amount, 2) }} for {{ trigger.values.customer }}',
-                'message' => '{{ default(trigger.values.reason, "No reason given.") }}',
+                'title' => 'Refund {{ trigger.values.amount.number_format(2) }} for {{ trigger.values.customer }}',
+                'message' => '{{ trigger.values.reason.default("No reason given.") }}',
                 'timeout_hours' => 48,
             ], errorPath: true),
             $this->node('auto', 'core.compose', 'Auto-approve', 600, 360, [
@@ -78,9 +78,9 @@ class DemoWorkflowSeeder extends Seeder
             ]),
             $this->node('approved_email', 'core.send_email', 'Tell customer: approved', 960, 120, [
                 'to' => '{{ trigger.values.email }}',
-                'subject' => 'Your refund of {{ number_format(trigger.values.amount, 2) }} is on its way',
+                'subject' => 'Your refund of {{ trigger.values.amount.number_format(2) }} is on its way',
                 'format' => 'text',
-                'body' => "Hi {{ trigger.values.customer }},\n\nGood news: your refund of {{ number_format(trigger.values.amount, 2) }} has been approved.\n\nThanks for your patience.",
+                'body' => "Hi {{ trigger.values.customer }},\n\nGood news: your refund of {{ trigger.values.amount.number_format(2) }} has been approved.\n\nThanks for your patience.",
             ]),
             $this->node('rejected_email', 'core.send_email', 'Tell customer: declined', 960, -60, [
                 'to' => '{{ trigger.values.email }}',
@@ -175,7 +175,7 @@ class DemoWorkflowSeeder extends Seeder
             $this->node('setup', 'core.task', 'IT setup', 300, 200, [
                 'assignee' => $editor->id,
                 'title' => 'Set up accounts and a laptop for {{ trigger.values.name }}',
-                'instructions' => 'Starts {{ date(trigger.values.start_date, "l j F") }} on the {{ trigger.values.team }} team.',
+                'instructions' => 'Starts {{ trigger.values.start_date.date("l j F") }} on the {{ trigger.values.team }} team.',
                 'fields' => [
                     ['name' => 'laptop', 'label' => 'Laptop serial number', 'type' => 'text', 'required' => true],
                     ['name' => 'notes', 'label' => 'Notes', 'type' => 'textarea', 'required' => false],
@@ -186,7 +186,7 @@ class DemoWorkflowSeeder extends Seeder
                 'to' => '{{ trigger.values.email }}',
                 'subject' => 'Welcome aboard, {{ trigger.values.name }}!',
                 'format' => 'text',
-                'body' => "Hi {{ trigger.values.name }},\n\nWe are excited to have you start on {{ date(trigger.values.start_date, 'l j F') }}. Your laptop is ready for you.",
+                'body' => "Hi {{ trigger.values.name }},\n\nWe are excited to have you start on {{ trigger.values.start_date.date('l j F') }}. Your laptop is ready for you.",
             ]),
             $this->node('announce', 'core.send_notification', 'Tell the admin', 620, 320, [
                 'recipients' => [$admin->id],
@@ -195,7 +195,7 @@ class DemoWorkflowSeeder extends Seeder
             ]),
             $this->node('join', 'core.merge', 'Both done', 920, 200),
             $this->node('summary', 'core.compose', 'Summary', 1200, 200, [
-                'template' => '{{ trigger.values.name }} onboarded: welcome email sent to {{ join(nodes.welcome.output.to, ", ") }}.',
+                'template' => '{{ trigger.values.name }} onboarded: welcome email sent to {{ nodes.welcome.output.to.join(", ") }}.',
             ]),
         ], [
             ['start', 'main', 'setup'],
@@ -227,12 +227,12 @@ class DemoWorkflowSeeder extends Seeder
             ]),
             $this->node('each', 'core.for_loop', 'Each post', 600, 200, ['items' => '{{ nodes.fetch.output.body }}']),
             $this->node('line', 'core.compose', 'Format post', 900, 80, [
-                'template' => '{{ item.id }}. {{ capitalize(item.title) }}',
+                'template' => '{{ item.id }}. {{ item.title.capitalize() }}',
             ]),
             $this->node('digest', 'core.send_notification', 'Send digest', 900, 320, [
                 'recipients' => [$admin->id],
                 'title' => '{{ nodes.each.output.count }} new posts',
-                'message' => "{{ join(column(column(column(nodes.each.output.results, 'line'), 'output'), 'value'), '\\n') }}",
+                'message' => "{{ nodes.each.output.results.column('line').column('output').column('value').join('\\n') }}",
             ]),
         ], [
             ['start', 'main', 'fetch'],
@@ -258,22 +258,22 @@ class DemoWorkflowSeeder extends Seeder
                     ['name' => 'amounts', 'label' => 'Amounts, separated by commas', 'type' => 'text', 'required' => true],
                 ],
             ]),
-            $this->node('each', 'core.for_loop', 'Each amount', 300, 200, ['items' => '{{ split(trigger.values.amounts, ",") }}']),
+            $this->node('each', 'core.for_loop', 'Each amount', 300, 200, ['items' => '{{ trigger.values.amounts.split(",") }}']),
             $this->node('add', 'core.variable_update', 'Add to total', 600, 80, [
                 'variable' => 'total',
                 'operation' => 'increment',
-                'amount' => '{{ trim(item) }}',
+                'amount' => '{{ item.trim() }}',
             ]),
-            $this->node('check', 'core.conditional', 'Over the limit?', 900, 80, ['condition' => '{{ float(trim(item)) > vars.limit }}']),
+            $this->node('check', 'core.conditional', 'Over the limit?', 900, 80, ['condition' => '{{ item.trim().float() > vars.limit }}']),
             $this->node('note', 'core.variable_update', 'Note it', 1200, 80, [
                 'variable' => 'over_limit',
                 'operation' => 'append',
-                'value' => '{{ trim(item) }}',
+                'value' => '{{ item.trim() }}',
             ]),
             $this->node('summary', 'core.send_notification', 'Send the total', 600, 340, [
                 'recipients' => [$admin->id],
-                'title' => '{{ trigger.values.employee }} claimed {{ number_format(vars.total, 2) }}',
-                'message' => 'Amounts: {{ length(nodes.each.output.results) }}. Over {{ vars.limit }}: {{ length(vars.over_limit) > 0 ? join(vars.over_limit, ", ") : "none" }}.',
+                'title' => '{{ trigger.values.employee }} claimed {{ vars.total.number_format(2) }}',
+                'message' => 'Amounts: {{ nodes.each.output.results.length() }}. Over {{ vars.limit }}: {{ vars.over_limit.length() > 0 ? vars.over_limit.join(", ") : "none" }}.',
             ]),
         ], [
             ['start', 'main', 'each'],

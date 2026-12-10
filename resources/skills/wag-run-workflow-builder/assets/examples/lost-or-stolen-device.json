@@ -87,7 +87,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"owner_email\": {{ json_encode(trigger.values.email) }}, \"serial\": {{ json_encode(default(trigger.values.serial, null)) }}, \"device_type\": {{ json_encode(trigger.values.device) }}, \"message\": \"This device is lost. Please return it to the IT desk.\"}"
+          "body": "{\"owner_email\": {{ trigger.values.email.json_encode() }}, \"serial\": {{ trigger.values.serial.default(null).json_encode() }}, \"device_type\": {{ trigger.values.device.json_encode() }}, \"message\": \"This device is lost. Please return it to the IT desk.\"}"
         },
         "position": {
           "x": 320,
@@ -105,7 +105,7 @@
         "name": "Revoke sessions",
         "config": {
           "method": "POST",
-          "url": "https://idp.example.com/api/v1/users/{{ url_encode(trigger.values.email) }}/sessions/revoke",
+          "url": "https://idp.example.com/api/v1/users/{{ trigger.values.email.url_encode() }}/sessions/revoke",
           "headers": {
             "Accept": "application/json"
           },
