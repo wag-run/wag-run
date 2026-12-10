@@ -3,20 +3,21 @@
 use App\Engine\ImportedApis;
 use App\Models\ApiImport;
 use App\Models\Organization;
+use App\Models\Workflow;
+use App\Support\Audit;
 use App\Support\OpenApi\OpenApiReader;
+use Flux\Flux;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
-use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
-use App\Models\Workflow;
-use App\Support\Audit;
-use Flux\Flux;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
+use Livewire\Features\SupportFileUploads\TemporaryUploadedFile;
 use Livewire\WithFileUploads;
 
-new class extends Component {
+new class extends Component
+{
     use WithFileUploads;
 
     /**
@@ -366,15 +367,11 @@ new class extends Component {
 }; ?>
 
 <section class="w-full">
-    <x-pages::admin.layout :heading="__('admin.custom_nodes.title')" :subheading="__('admin.custom_nodes.subheading')">
+    <x-pages::admin.layout :heading="__('admin.custom_nodes.imported_apis')" :subheading="__('admin.custom_nodes.imported_apis_help')">
         <div class="space-y-4" data-test="imported-apis">
-            <div class="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                    <flux:heading size="lg" level="2">{{ __('admin.custom_nodes.imported_apis') }}</flux:heading>
-                    <flux:subheading>{{ __('admin.custom_nodes.imported_apis_help') }}</flux:subheading>
-                </div>
+            <x-slot:actions>
                 <flux:button variant="primary" icon="arrow-up-tray" wire:click="startImport" data-test="import-api">{{ __('admin.custom_nodes.import_an_api') }}</flux:button>
-            </div>
+            </x-slot:actions>
 
             <flux:table>
                 <flux:table.columns>
