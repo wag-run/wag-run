@@ -178,7 +178,7 @@ The label on the [version](#version) new runs use, in the editor's **Versions** 
 
 ### Manual trigger
 
-A [trigger](#trigger) that someone starts from inside wag.run, with **Run** in the editor or **Run manually** on the **Workflows** list, after filling in its [inputs](#inputs). See [Triggers › Manual](../02-building-workflows/02-triggers.md#manual).
+A [trigger](#trigger) that someone starts from inside wag.run, with **Run** in the editor, after filling in its [inputs](#inputs). See [Triggers › Manual](../02-building-workflows/02-triggers.md#manual).
 
 ### Masking
 

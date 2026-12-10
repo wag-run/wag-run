@@ -10,7 +10,7 @@ A workflow can have more than one trigger, for example a **Webhook** for another
 
 ## Manual
 
-Someone starts the run from inside wag.run: with **Run** in the editor, or **Run manually** on the **Workflows** list. Starting a run needs the **Editor** or **Admin** role.
+Someone starts the run from inside wag.run, with **Run** in the editor. A new workflow's Manual trigger is named **Run manually**. Starting a run needs the **Editor** or **Admin** role.
 
 **Inputs to ask for** lists the fields the person fills in before the run starts. For each input, set:
 
@@ -141,13 +141,13 @@ If a run is still going when the next one is due, the workflow's **Concurrent ru
 
 ## Form
 
-People start the run by filling in a web form. After you publish, select the trigger, copy its **Form URL** from the [settings panel](01-editor.md#configuring-a-node), and share it.
+People start the run by filling in a web form. In the palette it's named **Form submitted**. After you publish, select the trigger, copy its **Form URL** from the [settings panel](01-editor.md#configuring-a-node), and share it.
 
 | Setting | What it does |
 |---|---|
 | **Form title** and **Description** | Shown at the top of the form |
 | **Fields** | The questions, set up the same way as a manual trigger's [inputs](#manual) |
-| **Who can submit** | **Anyone with the link**, or **Signed-in members of this workspace**. People who aren't signed in are sent to the sign-in page first. |
+| **Who can submit** | **Anyone with the link**, or **Signed-in members of this workspace**, which leaves out guests. People who aren't signed in are sent to the sign-in page first. |
 | **Message after submitting** | What people see once they've sent the form |
 
 What the run receives:
@@ -172,8 +172,8 @@ A workflow can have one MCP server trigger. It can have other triggers next to i
 
 | List | What each entry is | Starts a run |
 |---|---|---|
-| **Tools** | Something the assistant can call, with a **Name**, a **Description** that tells the assistant when to use it, the **Arguments** it takes, and **What it does**: **Only reads data**, **Changes data**, or **Deletes or overwrites data**. Clients use that to decide whether to ask the person first. | Yes |
-| **Resources** | Something a client can read by its **Address (URI)**, such as `orders://{id}`. **Answered by** is **The workflow** or **Fixed text**. | Only when the workflow answers it |
+| **Tools** | Something the assistant can call, with a **Name**, a **Description** that tells the assistant when to use it, the **Arguments** it takes (each with a **Type**: **Text**, **Number**, **Whole number**, **True or false**, **List**, or **Object**), and **What it does**: **Only reads data**, **Changes data**, or **Deletes or overwrites data**. Clients use that to decide whether to ask the person first. | Yes |
+| **Resources** | Something a client can read by its **Address (URI)**, such as `orders://{id}`. **Answered by** is **The workflow** or **Fixed text**, whose **Text** is sent as is. **Content type** defaults to `text/plain`. | Only when the workflow answers it |
 | **Prompts** | A message a person picks in their client, often as a slash command: a **Name**, a **Description**, the **Arguments** the person types, and the **Message**. `{order_id}` in the message is replaced with what they typed for `order_id`. | No |
 | **Skills** | Instructions an assistant loads when a task calls for them, such as how to handle a refund: a **Name**, a **Description**, and the **Instructions**. | No |
 

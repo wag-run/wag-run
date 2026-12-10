@@ -6,7 +6,7 @@ A run is one time a workflow runs, from its trigger to the last step. wag.run re
 
 Runs start when a workflow's trigger fires: a webhook call, a schedule, a form submission, another workflow, or someone clicking **Run**. Every run uses the workflow's **published** version and stays on that version until it finishes, even if a newer one is published while it's going.
 
-To run a workflow by hand, it needs a [Manual trigger](../02-building-workflows/02-triggers.md#manual). Click **Run** in the editor, or **Run manually** on the **Workflows** list, fill in the inputs, and click **Start run**. You need the **Editor** or **Admin** role.
+To run a workflow by hand, it needs a [Manual trigger](../02-building-workflows/02-triggers.md#manual). Click **Run** in the editor, fill in the inputs, and click **Start run**. You need the **Editor** or **Admin** role.
 
 ## Test runs
 
