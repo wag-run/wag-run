@@ -1,6 +1,6 @@
 # Actions
 
-Actions are the nodes that do the work after a trigger. They're grouped in the palette as **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. Node packages an admin has enabled on [Available nodes](../04-administration/02-administration.md#available-nodes), such as GitHub and Google, add groups of their own and are documented with their package. So do [imported APIs](../06-integrating-and-extending/02-importing-apis.md), whose actions come from an OpenAPI file.
+Actions are the nodes that do the work after a trigger. They're grouped in the palette as **Flow**, **Data**, **Integrations**, **Storage**, **wag.run**, **AI**, **Messaging**, and **People**. [Node packages](../04-administration/02-administration.md#custom-nodes), such as GitHub and Google, add groups of their own and are documented with their package. So do [imported APIs](../06-integrating-and-extending/02-importing-apis.md), whose actions come from an OpenAPI file.
 
 Each node's outputs are available to the nodes after it as `nodes.<id>.output`, where `<id>` is shown in the node's settings under **Reference its output as**. For example, the status code of an HTTP call with the id `fetch` is `{{ nodes.fetch.output.status }}`. See [Data and placeholders](04-data-and-placeholders.md).
 

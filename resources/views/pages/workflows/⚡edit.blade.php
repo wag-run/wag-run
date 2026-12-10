@@ -18,7 +18,6 @@ use App\Engine\Masking\MaskPath;
 use App\Engine\Masking\MaskRules;
 use App\Engine\Node;
 use App\Engine\ImportedApis;
-use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Engine\PreviewableTrigger;
 use App\Engine\Nodes\Triggers\FormTrigger;
@@ -737,11 +736,10 @@ new class extends Component {
     {
         $entries = ['triggers' => [], 'actions' => []];
 
-        $packages = app(NodePackages::class);
         $nodes = [...app(NodeRegistry::class)->all(), ...app(ImportedApis::class)->nodesFor($this->workspace->organization)];
 
         foreach ($nodes as $type => $node) {
-            if ($node->kind() === NodeKind::Note || ! $packages->offersNode($type, $this->workspace->organization)) {
+            if ($node->kind() === NodeKind::Note) {
                 continue;
             }
 
@@ -1415,7 +1413,7 @@ new class extends Component {
         $this->authorize('edit-workflows', $this->workspace);
 
         $registry = app(NodeRegistry::class);
-        abort_unless($registry->has($type) && app(NodePackages::class)->offersNode($type, $this->workspace->organization) && app(ImportedApis::class)->availableTo($type, $this->workspace->organization), 404);
+        abort_unless($registry->has($type) && app(ImportedApis::class)->availableTo($type, $this->workspace->organization), 404);
 
         $definition = $registry->make($type);
         $graph = $this->graph;

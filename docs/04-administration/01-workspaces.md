@@ -135,7 +135,7 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 | **OAuth 2.0** | MCP tool call, imported API actions | **Authorization URL**, **Token URL**, **Client ID**, **Client secret**, and **Scopes**, from the OAuth app you registered with the provider |
 | **MCP server (OAuth)** | MCP tool call | **Server URL**, and optionally **Scopes**, **Client ID**, and **Client secret**. See [MCP servers](#mcp-servers). |
 
-Node packages on [Available nodes](02-administration.md#available-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package. They are listed here once an admin enables the package.
+[Node packages](02-administration.md#custom-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package.
 
 The **Used by** column shows how many of the workspace's workflows use each credential, in their draft or their published version. Hover over the count to see which workflows, and click one to open it. A credential no workflow uses is marked **Unused**, which helps before deleting it.
 

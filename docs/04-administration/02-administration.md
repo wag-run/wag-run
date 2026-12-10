@@ -2,7 +2,7 @@
 
 Organization admins look after the whole wag.run install: who has an account, which workspaces exist, how people sign in, and how email is sent. They also act as **Admin** in every workspace.
 
-The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in options**, **Email**, **Available nodes**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
+The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in options**, **Email**, **Custom nodes**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
 
 ## Workspaces
 
@@ -289,31 +289,11 @@ When **Send through my SMTP server** is off, email uses the server's own mail co
 
 Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](../02-building-workflows/01-editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike, and the value then stays unmasked for the rest of that run. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
 
-## Available nodes
+## Custom nodes
 
-**Org settings → Available nodes** lists the node packages in this install: nodes, triggers, and credential types that come from a package, not from the app itself. For each one it shows the version, what it adds, which workflows use it, and an **Enabled** switch. Hover the workflow count to see them and open one.
+**Org settings → Custom nodes** is where your organization adds nodes of its own. Under **Imported APIs**, import an API from an OpenAPI file and choose which of its actions and triggers are offered as nodes. See [Importing APIs](../06-integrating-and-extending/02-importing-apis.md).
 
-- **Approved packages** ship with wag.run. Each one is disabled until you enable it. Approved so far: GitHub and Google, from [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes), each enabled on its own, and [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions; its own page documents them.
-- **Manually installed** packages, marked with a badge, were added by whoever runs the install (see [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages)). They are always enabled, and their switch can't be changed.
-- **In development** packages, marked with their own badge, are installed from a folder on the machine, which is how a package is worked on (see [Developing a package locally](../06-integrating-and-extending/03-custom-nodes.md#developing-a-package-locally)). One that isn't approved is always enabled.
-
-Enabled packages are listed first. Search by name, filter by enabled or disabled and by approved, manually installed, or in development, and click a column heading to sort.
-
-![Org settings › Available nodes, listing approved and manually installed packages with their version, what they add, the workflows using them, their badges, and Enabled switches, and Imported APIs below](../images/available-nodes.png)
-
-While a package is disabled:
-
-| Where | What happens |
-|---|---|
-| The editor's palette and the credential form | Its nodes and credential types aren't offered |
-| A draft that uses one of its nodes | Publishing and test runs are refused, with a message that names the package |
-| A published workflow that uses one of its nodes | That step fails without a retry. Steps before it still run |
-| Its triggers | They start no runs until the package is enabled again |
-| Credentials of its types | They are kept |
-
-Disabling a package asks you to confirm first when workflows use it. Each change saves right away and is recorded in the audit log.
-
-**Imported APIs**, below the packages, are APIs imported from an OpenAPI file. See [Importing APIs](../06-integrating-and-extending/02-importing-apis.md).
+Node packages installed with wag.run are on for every organization, with nothing to turn on: their nodes and credential types are in the editor's palette and the credential form. That includes the packages that ship with wag.run, such as GitHub and Google from [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes) and [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions; packages added by whoever runs the install (see [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages)); and packages in development. Each package's own page documents its nodes.
 
 ## General settings
 
