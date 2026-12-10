@@ -1,6 +1,6 @@
 import AlpineFlow from '../../vendor/getartisanflow/wireflow/dist/alpineflow.bundle.esm.js';
 import './echo';
-import { insidePlaceholder, placeholderRanges } from './placeholders';
+import { endsWithValue, insidePlaceholder, needsBrackets, placeholderRanges } from './placeholders';
 
 document.addEventListener('alpine:init', () => {
     window.Alpine.plugin(AlpineFlow);
@@ -72,23 +72,59 @@ const insertsText = {
     },
 
     /**
-     * Inserts a call to a helper function. Selected text becomes its
-     * argument; otherwise the cursor lands between the parentheses.
+     * Inserts a call to a helper function. One that works on a value goes
+     * after that value, as in name.upper(): after the selected text, after
+     * what the cursor follows inside a placeholder, or onto the
+     * placeholder the cursor is right behind, so picking data and then a
+     * function, or one function after another, builds one expression. With
+     * no value there yet, the cursor lands before the dot, ready for one;
+     * otherwise between the parentheses, if the function takes more.
      */
-    insertFunction(name, takesArguments = true) {
+    insertFunction(name, onValue = true, takesArguments = false) {
         if (! this.field()) {
             return;
         }
 
-        const { start, end } = this.caret();
-        const selected = this.text().slice(start, end);
-        const inside = this.insideExpression();
-        const call = `${name}(${selected})`;
+        const text = this.text();
+        const caret = this.caret();
+        let { start: from, end: to } = caret;
+        let bare = this.insideExpression();
 
-        this.insert(inside ? call : `{{ ${call} }}`);
+        if (! onValue) {
+            return this.insert(bare ? `${name}()` : `{{ ${name}() }}`);
+        }
 
-        if (takesArguments && selected === '') {
-            this.moveCaret(this.caret().end - (inside ? 1 : 4));
+        let follows = false;
+
+        if (from === to && bare) {
+            const before = text.slice(0, from).trimEnd();
+
+            if (endsWithValue(before.slice(before.lastIndexOf('{{') + 2))) {
+                follows = true;
+                from = before.length;
+            }
+        } else if (from === to) {
+            const behind = placeholderRanges(text).closed.find(([, close]) => close === from);
+
+            if (behind) {
+                const inner = text.slice(behind[0] + 2, from - 2);
+
+                bare = true;
+                from = behind[0] + 2 + inner.length - inner.trimStart().length;
+                to = caret.start - 2 - (inner.length - inner.trimEnd().length);
+            }
+        }
+
+        const value = text.slice(from, to).trim();
+        const call = `${needsBrackets(value) ? `(${value})` : value}.${name}()`;
+        const callStart = from + (bare ? 0 : 3);
+
+        this.insert(bare ? call : `{{ ${call} }}`, from, to);
+
+        if (value === '' && ! follows) {
+            this.moveCaret(callStart);
+        } else if (takesArguments) {
+            this.moveCaret(callStart + call.length - 1);
         }
     },
 };
@@ -487,6 +523,7 @@ document.addEventListener('alpine:init', () => {
                         name: item.dataset.function,
                         signature: item.dataset.signature ?? '',
                         description: item.dataset.description ?? '',
+                        onValue: item.dataset.onValue === 'true',
                         takesArguments: item.dataset.takesArguments === 'true',
                     })),
                 };
