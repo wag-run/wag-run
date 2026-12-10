@@ -4,7 +4,6 @@ namespace App\Http\Controllers;
 
 use App\Engine\Engine;
 use App\Engine\EventTrigger;
-use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Models\WorkflowTrigger;
 use Illuminate\Http\JsonResponse;
@@ -18,7 +17,7 @@ use Illuminate\Http\Request;
  */
 class EventWebhookController extends Controller
 {
-    public function __invoke(Request $request, string $key, NodeRegistry $registry, Engine $engine, NodePackages $packages): JsonResponse
+    public function __invoke(Request $request, string $key, NodeRegistry $registry, Engine $engine): JsonResponse
     {
         $trigger = WorkflowTrigger::query()
             ->where('type', WorkflowTrigger::SUBSCRIPTION)
@@ -33,7 +32,7 @@ class EventWebhookController extends Controller
             ? $registry->make($graph->node($trigger->node_id)->type)
             : null;
 
-        abort_unless($node instanceof EventTrigger && $packages->offersNode($node::type(), $trigger->workflow->workspace->organization), 404);
+        abort_unless($node instanceof EventTrigger, 404);
 
         $events = $node->receive($trigger->config(), $request, (string) $trigger->state['secret']);
 

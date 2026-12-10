@@ -852,7 +852,7 @@ class AcmeServiceProvider extends NodePackage
 }
 ```
 
-`name()` is the package's Composer name. Override `label()` and `description()` to say what the package is on the [Available nodes](../04-administration/02-administration.md#available-nodes) screen, where a package you install this way is marked **In development** and is always enabled. A provider that has its own `boot()` method must call `parent::boot()` in it.
+`name()` is the package's Composer name. Override `label()` and `description()` to name and describe the package. Its nodes are on for every organization as soon as it's installed. A provider that has its own `boot()` method must call `parent::boot()` in it.
 
 The node and credential classes go beside the provider in `src/`, in the package's namespace. They are otherwise the classes shown above.
 
@@ -927,24 +927,22 @@ A node package is a Composer package that adds nodes, triggers, and credential t
 
 ### How a package reaches an install
 
-| Route | How | On the [Available nodes](../04-administration/02-administration.md#available-nodes) screen |
-|---|---|---|
-| Approved | wag.run's own `composer.json` requires it, so it ships in every image | Disabled until an admin enables it |
-| Installed in a checkout | Required in `composer.local.json` from Packagist or a Git repository | **Manually installed**, always enabled |
-| In development | Installed from a folder through `composer.local.json` | **In development** |
+| Route | How |
+|---|---|
+| Approved | wag.run's own `composer.json` requires it, so it ships in every image |
+| Installed in a checkout | Required in `composer.local.json` from Packagist or a Git repository |
+| In development | Installed from a folder through `composer.local.json` |
+
+Whichever way a package arrives, its nodes and credential types are on for every organization.
 
 The hosted version of wag.run offers only approved packages.
 
 ### What every package needs
 
 - **The package type.** `"type": "wag-node-package"` in its `composer.json`.
-- **A service provider that extends `App\Engine\NodePackage`**, named under `extra.laravel.providers`. Its `name()` is the package's Composer name, and its `label()` and `description()` are what the Available nodes screen shows.
+- **A service provider that extends `App\Engine\NodePackage`**, named under `extra.laravel.providers`. Its `name()` is the package's Composer name, and its `label()` and `description()` name and describe it.
 - **Its own language strings**, loaded in the provider's `boot()` under a namespace of its own, such as `__('acme::nodes.create_ticket')`, before `parent::boot()`.
-- **Tests** in its `tests` folder. They run inside a wag.run checkout, against wag.run's own `Tests\TestCase`. An approved package is disabled until enabled, so a test enables it first:
-
-  ```php
-  $this->workspace->organization->update(['enabled_node_packages' => ['acme/wag-nodes']]);
-  ```
+- **Tests** in its `tests` folder. They run inside a wag.run checkout, against wag.run's own `Tests\TestCase`.
 
 - **A README** that says what the nodes do and lists what each outputs. wag.run's own docs don't describe a package's nodes.
 - **Nothing in `require` that wag.run already ships at a different version.** The package is installed beside the app and can't bring its own copy of Laravel or any other package the app uses.
@@ -973,7 +971,7 @@ Then the approval is one pull request to wag.run:
 
 1. Require the package in `composer.json` at an exact version, such as `"acme/wag-nodes": "1.2.0"`. wag.run keeps no lock file, so each image build takes the newest version a constraint allows; an exact version means each new release is reviewed before it ships.
 2. Run its tests in that checkout.
-3. Mention it in the [Available nodes](../04-administration/02-administration.md#available-nodes) docs, linking to its README.
+3. Mention it in the [Custom nodes](../04-administration/02-administration.md#custom-nodes) docs, linking to its README.
 
 Updating an approved package is the same pull request with the new version, after the same checks on what changed.
 

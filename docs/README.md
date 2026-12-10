@@ -27,7 +27,7 @@
 | Page | What it covers |
 |---|---|
 | [Workspaces](04-administration/01-workspaces.md) | Members and roles, the data store, secrets, credentials, workspace settings, and the audit log |
-| [Organization administration](04-administration/02-administration.md) | Users, workspaces, sign-in, sign-in providers (with guides for Authentik, Authelia, Keycloak, Microsoft Entra ID, and Google Workspace), delegated access, email, masking, available nodes, organization defaults, and the audit log |
+| [Organization administration](04-administration/02-administration.md) | Users, workspaces, sign-in, sign-in providers (with guides for Authentik, Authelia, Keycloak, Microsoft Entra ID, and Google Workspace), delegated access, email, masking, custom nodes, organization defaults, and the audit log |
 
 ### Self-hosting
 

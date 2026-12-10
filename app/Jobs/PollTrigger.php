@@ -5,7 +5,6 @@ namespace App\Jobs;
 use App\Engine\Engine;
 use App\Engine\EventTrigger;
 use App\Engine\ImportedApis;
-use App\Engine\NodePackages;
 use App\Engine\NodeRegistry;
 use App\Models\WorkflowTrigger;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -31,7 +30,7 @@ class PollTrigger implements ShouldQueue
 
     public function __construct(public int $triggerId) {}
 
-    public function handle(NodeRegistry $registry, Engine $engine, NodePackages $packages, ImportedApis $importedApis): void
+    public function handle(NodeRegistry $registry, Engine $engine, ImportedApis $importedApis): void
     {
         $trigger = WorkflowTrigger::query()->with('workflow.publishedVersion', 'workflow.workspace')->find($this->triggerId);
 
@@ -44,7 +43,7 @@ class PollTrigger implements ShouldQueue
         $organization = $trigger->workflow->workspace->organization;
         $node = $type !== '' && $registry->has($type) ? $registry->make($type) : null;
 
-        if (! $node instanceof EventTrigger || ! $packages->offersNode($node::type(), $organization) || ! $importedApis->availableTo($type, $organization)) {
+        if (! $node instanceof EventTrigger || ! $importedApis->availableTo($type, $organization)) {
             return;
         }
 
