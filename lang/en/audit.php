@@ -79,6 +79,9 @@ return [
             'deleted' => 'Secret deleted',
             'revealed' => 'Secret revealed',
         ],
+        'run' => [
+            'rerun' => 'Run re-run from the failed step',
+        ],
         'user' => [
             'promoted' => 'User promoted',
             'demoted' => 'User demoted',

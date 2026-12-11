@@ -7,10 +7,12 @@ use App\Engine\NodeRegistry;
 use App\Engine\Redactor;
 use App\Engine\RunVariables;
 use App\Engine\Scope;
+use App\Enums\ExecutionStatus;
 use App\Models\Assignment;
 use App\Models\Execution;
 use App\Models\ExecutionStep;
 use App\Models\Workspace;
+use App\Support\Audit;
 use ArtisanFlow\WireFlow\Concerns\WithWireFlow;
 use Flux\Flux;
 use Illuminate\Support\Collection;
@@ -145,6 +147,25 @@ new class extends Component {
     public function canCancel(): bool
     {
         return $this->execution->isUnfinished() && Auth::user()->can('cancel-executions', $this->workspace);
+    }
+
+    /**
+     * Whether to offer re-running the run from the step that failed: it
+     * failed, and the person may start runs here.
+     */
+    #[Computed]
+    public function offersRerun(): bool
+    {
+        return $this->execution->status === ExecutionStatus::Failed && Auth::user()->can('run-workflows', $this->workspace);
+    }
+
+    /**
+     * Why the failed run cannot be re-run, or null when it can.
+     */
+    #[Computed]
+    public function rerunProblem(): ?string
+    {
+        return app(Engine::class)->rerunProblem($this->execution);
     }
 
     /**
@@ -290,12 +311,34 @@ new class extends Component {
     }
 
     /**
+     * Re-run the failed run from the step that failed. Finished steps keep
+     * their results; the run carries on as the person it first acted as.
+     */
+    public function rerun(Engine $engine): void
+    {
+        $this->authorize('run-workflows', $this->workspace);
+
+        try {
+            $engine->rerun($this->execution->refresh());
+        } catch (\InvalidArgumentException $e) {
+            Flux::toast(variant: 'danger', text: $e->getMessage());
+            $this->refreshRun();
+
+            return;
+        }
+
+        Audit::record('run.rerun', $this->execution, $this->workspace, ['workflow' => $this->execution->workflow->name], label: Execution::reference($this->execution->id));
+        Flux::toast(variant: 'success', text: __('runs.show.run_started_again'));
+        $this->refreshRun();
+    }
+
+    /**
      * Pick up progress while the run is in progress.
      */
     public function refreshRun(): void
     {
         $this->execution->refresh();
-        unset($this->steps, $this->canvas, $this->step, $this->notRun, $this->canCancel, $this->loopResults, $this->repeatingLoops);
+        unset($this->steps, $this->canvas, $this->step, $this->notRun, $this->canCancel, $this->offersRerun, $this->rerunProblem, $this->loopResults, $this->repeatingLoops);
 
         $runCanvas = app(RunCanvas::class);
         $statuses = $runCanvas->statuses($this->steps);
@@ -414,6 +457,17 @@ new class extends Component {
         <flux:callout variant="danger" icon="exclamation-triangle" class="m-3" :heading="$execution->error['message'] ?? __('common.run_failed')">
             @if (isset($execution->error['node_id']))
                 <flux:callout.text>{{ __('runs.show.at_node', ['node' => $this->nodeNames[$execution->error['node_id']] ?? $execution->error['node_id']]) }}</flux:callout.text>
+            @endif
+            @if ($this->offersRerun && $this->rerunProblem === null)
+                <x-slot:actions>
+                    <flux:button size="sm" icon="arrow-path" data-test="rerun-button"
+                        x-on:click="$confirm({{ \Illuminate\Support\Js::from(['title' => __('runs.show.rerun_question'), 'message' => __('runs.show.rerun_message'), 'confirm' => __('runs.show.rerun_from_failed_step'), 'danger' => false]) }}).then((ok) => ok && $wire.rerun())">{{ __('runs.show.rerun_from_failed_step') }}</flux:button>
+                </x-slot:actions>
+                @if ($execution->real_values_until)
+                    <flux:callout.text class="text-xs" data-test="rerun-until">{{ __('runs.show.rerun_until', ['time' => $execution->real_values_until->diffForHumans()]) }}</flux:callout.text>
+                @endif
+            @elseif ($this->offersRerun)
+                <flux:callout.text class="text-xs" data-test="rerun-problem">{{ $this->rerunProblem }}</flux:callout.text>
             @endif
         </flux:callout>
     @elseif ($execution->cancelledBy)
