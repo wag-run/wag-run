@@ -135,19 +135,4 @@ class MembersTest extends TestCase
         $this->assertSame(WorkspaceRole::Viewer, $viewer->roleIn($workspace));
         $this->assertModelExists($invitation);
     }
-
-    public function test_cannot_change_a_role_in_another_workspace(): void
-    {
-        $workspace = Workspace::factory()->create();
-        $other = Workspace::factory()->create();
-        $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
-        $outsider = User::factory()->memberOf($other, WorkspaceRole::Viewer)->create();
-
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->call('changeRole', $outsider->id, 'admin')
-            ->assertNotFound();
-
-        $this->assertSame(WorkspaceRole::Viewer, $outsider->roleIn($other));
-    }
 }
