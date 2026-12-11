@@ -10,6 +10,7 @@
         avatar:badge:circle
         avatar:badge:position="top right"
         :aria-label="$unread ? trans_choice('navigation.account_menu_unread', $unread, ['count' => $unread]) : null"
+        class="not-in-data-flux-sidebar-collapsed-desktop:ps-3!"
         data-test="sidebar-menu-button"
     />
 

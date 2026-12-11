@@ -35,7 +35,7 @@
                 <flux:dropdown position="bottom" align="start" class="w-full">
                     <flux:button
                         variant="subtle"
-                        class="w-full justify-between! truncate in-data-flux-sidebar-collapsed-desktop:w-10 in-data-flux-sidebar-collapsed-desktop:justify-center! in-data-flux-sidebar-collapsed-desktop:px-0!"
+                        class="w-full justify-between! truncate not-in-data-flux-sidebar-collapsed-desktop:ps-3! in-data-flux-sidebar-collapsed-desktop:w-10 in-data-flux-sidebar-collapsed-desktop:justify-center! in-data-flux-sidebar-collapsed-desktop:px-0!"
                         :aria-label="$activeWorkspace?->name ?? __('navigation.choose_a_workspace')"
                         data-test="workspace-switcher"
                     >
