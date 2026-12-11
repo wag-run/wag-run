@@ -35,6 +35,8 @@ Under **Add or invite by email**, enter an email address, choose a role, and cli
 
 To change someone's role, pick a new one next to their name. To take away their access, click **Remove**. Removing someone from a workspace doesn't delete their account.
 
+![The Members page with several people and their roles, the Add or invite by email form with its role picker, and an invitation under Pending invitations with Revoke](../images/workspace-members.png)
+
 ## Data store
 
 The data store keeps typed values for the whole workspace between runs. Use it for settings people type in, such as a base URL or a threshold, and for data workflows write, such as the time of the last fetch, tickets already handled, or a count of failures in a row.
@@ -46,6 +48,8 @@ Each value lives in an **entry** that you declare on the **Data store** page. Wo
 ```text
 {{ store.api_base_url }}/orders/{{ trigger.order_id }}
 ```
+
+![The Data store page with entries of several types, one marked Read-only, one collection showing its item count, and how many values the workspace has used](../images/data-store.png)
 
 ### Adding an entry
 
@@ -135,6 +139,8 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 
 The **Used by** column shows how many of the workspace's workflows use each credential, in their draft or their published version. Hover over the count to see which workflows, and click one to open it. A credential no workflow uses is marked **Unused**, which helps before deleting it.
 
+![The Credentials page with several credentials of different types, the Used by count on one hovered to show which workflows use it, one marked Unused, and the Add credential button](../images/credentials.png)
+
 ### Connecting an account
 
 OAuth 2.0 and MCP server (OAuth) settings, and some credential types from node packages, such as GitHub's and Google's, connect to an account instead of holding a password.
@@ -178,3 +184,5 @@ Admins can change these under **Settings**:
 **Audit log** lists changes to this workspace: workflows created, imported, published, rolled back, or deleted; paths added to or removed from a node's [masking](../02-building-workflows/01-editor.md#masking); data store entries and items added, changed, or deleted by people; secrets and credentials created, changed, deleted, connected, or revealed; delegated access added, changed, deleted, or used by a run; members added, removed, or given a new role; invitations; and approvals and tasks answered from their email. Each entry shows who did it and when.
 
 Admins can read it. The dropdown at the top switches between the workspaces whose log you can read, and the action filter narrows entries by type. Organization admins also see **Org-wide**: every entry in the organization, including those that belong to no workspace, such as sign-ins (with how each person signed in), users promoted, demoted, deactivated, or reactivated, sign-in providers, organization settings, and deleted workspaces.
+
+![The workspace Audit log with entries such as a workflow published, a secret revealed, and a member added, with the workspace dropdown and the action filter at the top](../images/audit-log.png)

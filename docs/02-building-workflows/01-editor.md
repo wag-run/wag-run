@@ -9,6 +9,8 @@ You build workflows in the editor, which opens when you open a workflow from **W
 - **Settings panel** on the right. It shows the selected node's settings, or the workflow's settings when nothing is selected. Hide it with the panel button in the toolbar to make more room for the canvas.
 - **Toolbar** along the top, with undo and redo, **Runs**, **Versions**, **Export**, **Run** or **Test draft**, and **Publish**.
 
+![The editor with its four areas labelled: the node palette on the left, the canvas in the middle, the settings panel on the right, and the toolbar along the top](../images/editor-layout.png)
+
 ## Adding nodes
 
 - **Click** a node in the palette to add it after the selected node, already connected. With nothing selected, it's added to the right of the existing nodes.
@@ -29,6 +31,8 @@ Drag from a node's output on its right edge to another node's input on its left 
 
 To remove a connection, right-click it and choose **Delete connection**.
 
+![A workflow on the canvas showing a Conditional logic node with true and false outputs, one output connected to two nodes running in parallel that meet at a Merge, and a faded node with a dashed border marked No input](../images/editor-connections.png)
+
 ## Configuring a node
 
 Select a node to see its settings in the settings panel. Its **Name**, what the node is called on the canvas and on the run page, is at the top. **Reference its output as**, under the name, is how later nodes refer to this node's output in placeholders, such as `nodes.http_request.output`. The ID in it is set when you add the node and doesn't change when you change the **Name**. To change it, click the pencil beside it, type a new ID, and click **Save** (or press Enter; Esc cancels). An ID starts with a letter or underscore and uses only letters, numbers, and underscores, and no two nodes can share one. Saving moves the node's connections and updates every placeholder in the draft that read the old ID, such as `nodes.fetch.output` or `nodes['fetch']`. **Undo** puts the old ID back. Triggers keep the ID they were added with, because their webhook URL, form link, schedule, or subscription is tied to it; they show **Reference its data as** `trigger` instead. Once the workflow is published, a webhook or form trigger shows its **Webhook URL** or **Form URL** under that, ready to copy, an MCP server trigger shows its **Server URL** and a **Connect a client** button (see [MCP server](02-triggers.md#mcp-server)), and a trigger on another app's events, such as a GitHub or Google Sheets trigger, shows when it last checked, or whether its webhook is registered, and what's wrong if it isn't working.
@@ -43,6 +47,8 @@ Below them, the panel lists anything that would stop the workflow from publishin
 - **Outputs**: what the node produces, which later nodes can use.
 - **Masking**: what the node's output masks in run logs. Nodes without outputs don't have this tab. See [Masking](#masking).
 
+![The settings panel for a selected HTTP call node, showing its Name, Reference its output as with the pencil beside the ID, and the Settings, Behavior, Outputs, and Masking tabs with the Settings tab open and an Insert data button on a field](../images/node-settings-panel.png)
+
 Changes save to the draft as you type.
 
 ### Masking
@@ -55,6 +61,8 @@ Values a node receives or sends that are secret, such as tokens, cookies, and ke
 - **Never mask** takes places that look secret but aren't, by name, such as `body.next_page_token`, or by value, such as a sample `Bearer …` string in a workflow definition. The path names one place on this node, and what it lets through stays unmasked for the rest of that run: in later nodes' inputs and outputs, and in the items a loop goes through. To mask it on a later node, add its place there to **Always mask**. A workspace secret, a credential, or a value the run masked somewhere else is masked anyway.
 
 The paths are saved with the node, so they show in version history and in exports. Adding or removing one is recorded in the workspace's [audit log](../04-administration/01-workspaces.md#audit-log).
+
+![A node's Masking · 2 tab, listing two places masked in the last run with their reasons and a Don't mask button beside each, above the Always mask and Never mask lists](../images/node-masking-tab.png)
 
 ## Selecting, copying, and deleting
 
@@ -79,6 +87,8 @@ Add one by right-clicking the canvas and choosing **Add sticky note**. Select it
 - **Color**: **Yellow**, **Blue**, **Green**, **Pink**, **Gray**, or a hex code such as `#fde68a`.
 - **Opacity**: how see-through the note is.
 
+![A yellow sticky note with bold text and a short list on the canvas beside a workflow, selected so its Text, Color, and Opacity settings show in the panel](../images/sticky-note.png)
+
 ## Drafts and publishing
 
 Every change you make goes into the workflow's **draft**. The toolbar shows when the draft was last saved, and **Unpublished draft** when it differs from the published version.
@@ -87,11 +97,15 @@ The draft doesn't run on its own. Webhooks, forms, schedules, and **Run** always
 
 When you click **Publish**, the editor checks the workflow first. If something needs fixing, such as a required setting left empty or a condition without `{{ }}`, it lists the problems under **Fix these before publishing**. Otherwise the draft becomes a new numbered version, and new runs use it straight away. Runs already going stay on the version they started with.
 
+![The editor after clicking Publish on a workflow with problems, listing them under Fix these before publishing, such as a required setting left empty and a condition without {{ }}](../images/publish-problems.png)
+
 To throw away your changes, click **Discard draft**. The draft goes back to the published version. You can undo a discard until you leave the editor.
 
 ### Working on a workflow with other people
 
 The toolbar shows everyone else who has the workflow open. People who can only view it have an eye on their picture. When someone opens a node's settings, their picture appears on that node.
+
+![The editor toolbar showing the pictures of two other people who have the workflow open, one with an eye for view-only, and one of their pictures on the node whose settings they have open](../images/editor-collaborators.png)
 
 Two people can change the same draft. Moving, adding, connecting, and deleting nodes from both editors are all kept, and each person's canvas updates about a second after the other's change. An update waits while you are dragging or typing.
 
@@ -106,6 +120,8 @@ Catching up with someone else's change clears your undo history. If you have a n
 **Versions** lists every published version, newest first, with who published it and when. The one new runs use is marked **Live**.
 
 To go back to an old version, click **Roll back** next to it. This publishes a copy of that version as a new version, so history is never rewritten. Your current draft is replaced.
+
+![The Versions list with several published versions, newest first, each with who published it and when, the current one marked Live, and a Roll back button beside the older ones](../images/versions.png)
 
 ## Workflow settings
 
@@ -136,6 +152,8 @@ Under **Variables** in the workflow settings, click **Add variable** and give it
 - A **Name**, with letters, numbers, and underscores. Nodes read it as `{{ vars.<name> }}`. The name can't change later.
 - A **Type**: String, Number, Boolean, Object, Array, or Date & time.
 - A **Starting value**, worked out once when a run starts. It can be plain, such as `0`, or use placeholders that read the trigger, the data store, or the run, such as `{{ trigger.values.customer }}` or `{{ store.cursor }}`. It can't read other variables, node outputs, or secrets. **Insert data** under the field lists what it can read, along with the helper functions. While you type a placeholder, a **Preview** under it shows what the variable would start as, already converted to its type, using the latest run's trigger input and the data store as it is now. If the starting value would stop a run from starting, the preview shows why. Left empty, or when it reads something that isn't there, the variable starts as empty text, 0, false, an empty object or array, or no date.
+
+![The Variables section of the workflow settings with two variables, one Number with a starting value of 0 and one String whose starting value is a placeholder, with the Preview under it showing the value it would start as](../images/workflow-variables.png)
 
 Change a variable during a run with the [Update variable](03-actions.md#update-variable) node.
 

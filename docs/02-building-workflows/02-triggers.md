@@ -38,6 +38,8 @@ Another system starts the run by sending an HTTP request to the workflow's own a
 https://wag.example.com/hooks/9f2c…
 ```
 
+![A published workflow's Webhook trigger selected, with the Webhook URL and its copy button under Reference its data as, and the Method, Verify requests by, and Respond settings](../images/webhook-trigger.png)
+
 ### Settings
 
 | Setting | What it does |
@@ -135,6 +137,8 @@ A cron expression has five parts: minute, hour, day of the month, month, and day
 
 Under the expression, the editor puts the schedule into words, such as **At 09:00 on weekdays**, and lists its next three runs in the chosen time zone. A schedule with both a day of the month and a day of the week runs on either, as cron does: `30 6 5 * 4` reads **At 06:30 on day 5 of the month or on Thursday**. A schedule it can't put into words, such as one with steps in the day fields (`*/2`), still shows its next runs. An expression that isn't valid, or a time zone the server doesn't know, is flagged there and stops the workflow from being published.
 
+![A Schedule trigger set to On a cron schedule with 0 9 * * 1-5 and a time zone of Europe → London, showing At 09:00 on weekdays and the next three runs under the expression](../images/schedule-trigger.png)
+
 `{{ trigger.scheduled_at }}` holds the time the run was due.
 
 If a run is still going when the next one is due, the workflow's **Concurrent runs** setting decides what happens. See [workflow settings](01-editor.md#workflow-settings).
@@ -149,6 +153,8 @@ People start the run by filling in a web form. In the palette it's named **Form 
 | **Fields** | The questions, set up the same way as a manual trigger's [inputs](#manual) |
 | **Who can submit** | **Anyone with the link**, or **Signed-in members of this workspace**, which leaves out guests. People who aren't signed in are sent to the sign-in page first. |
 | **Message after submitting** | What people see once they've sent the form |
+
+![A form trigger's public form as a person filling it in sees it, with the form title, description, a few fields of different types, and the submit button](../images/form-trigger.png)
 
 What the run receives:
 
@@ -178,6 +184,8 @@ A workflow can have one MCP server trigger. It can have other triggers next to i
 | **Skills** | Instructions an assistant loads when a task calls for them, such as how to handle a refund: a **Name**, a **Description**, and the **Instructions**. | No |
 
 In the settings panel, each entry folds to one line with a short summary, such as "Only reads data · 2 arguments". Select it to open it.
+
+![An MCP server trigger selected, with its settings panel listing two tools folded to one line each with summaries such as Only reads data · 2 arguments, and the trigger on the canvas with one output per tool](../images/mcp-server-trigger.png)
 
 **Server name** is what clients list the server as: lowercase letters and numbers with dashes between words, such as `support-desk`. A server needs at least one tool, resource, prompt, or skill, and can offer at most 30 tools, 30 resources, 20 prompts, and 20 skills. Tools, resources, prompts, and skills each need a name of their own, and resources an address of their own. Argument names, for tools and prompts, use letters, numbers, and underscores, so that placeholders can read them.
 
@@ -256,6 +264,8 @@ The run starts for each new item in an RSS or Atom feed, or in a list a JSON API
 The URL and headers are filled in at each check, before any run exists, so their placeholders can read only the [data store](04-data-and-placeholders.md) and secrets, such as `{{ store.feed_url }}` or `{{ secrets.api_key }}`. A placeholder that reads anything else, such as `trigger` or `nodes`, stops the workflow from publishing. The authentication and headers go only to the URL's own host: a redirect to another host, or from HTTPS to plain HTTP, gets neither.
 
 **Check now**, in the trigger's settings, fetches the address with the settings in the panel, saved or not, and shows how many items it found and the newest three, as a run would receive them. It points out items without an ID. It starts no runs. When test runs of the draft start at this trigger, **Use as test sample** makes an item the sample data for [Test draft](../03-running-workflows/01-runs.md#test-runs).
+
+![A New item in a feed or list trigger after clicking Check now, showing how many items it found and the newest three, with Use as test sample on each](../images/feed-check-now.png)
 
 What the run receives from a feed:
 

@@ -28,6 +28,8 @@ A deactivated person can't be chosen as an approver, assignee, or notification r
 
 **Org settings → Sign-in options** controls how people sign in. It has a card for **Email and password**, and one for each [sign-in provider](#sign-in-providers) showing its email domains, whether it creates accounts, how many people have linked to it, and its [delegated access](#delegated-access). Click a provider's **Manage** to open its own page, with sections for **Settings**, **Email domains**, and **Delegated access**, a check-discovery button (the signal icon) that confirms wag.run can reach the provider, and a switch that turns it on or off.
 
+![Org settings › Sign-in options, with the Email and password card showing the password sign-in switch and two-factor choice, and a card for one sign-in provider showing its email domains and how many people have linked to it](../images/sign-in-options.png)
+
 Only the install's first account registers itself. After that, people join by [invitation](#users), or through a sign-in provider that creates accounts for new people.
 
 ### Password sign-in
@@ -88,6 +90,8 @@ To add one:
 4. Click **Add provider**. Its page opens, where the check-discovery button (the signal icon) confirms wag.run can reach the provider.
 
 To change a provider later, click **Edit** in its **Settings** section. Its card shows how many people have linked their account to it. Changing a provider's **Issuer URL** unlinks everyone from it, because people's IDs differ from one provider to the next. Each person links again by email the next time they sign in with it, so their email at the new provider must match their account. Deleting a provider doesn't delete those accounts: people sign in with their password or another provider instead.
+
+![The Add provider form, with the Redirect URI and its copy button at the top, and the Name, Issuer URL, Client ID, Client secret, Scopes, and switches filled in](../images/sign-in-provider-form.png)
 
 #### Redirect URI
 
