@@ -6,12 +6,17 @@ use App\Models\Credential;
 use App\Models\WorkflowFile;
 use App\Support\AddressAllowlist;
 use App\Support\NetworkGuard;
+use Aws\Exception\AwsException;
+use Aws\S3\S3Client;
+use DateTimeInterface;
 use Illuminate\Contracts\Filesystem\Filesystem;
+use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
+use LogicException;
 use RuntimeException;
 
 /**
- * Writes to a bucket through an S3-compatible storage setting. The
+ * Reads and writes a bucket through an S3-compatible storage setting. The
  * address the SDK connects to is vetted like any HTTP call's, and pinned so
  * it cannot change between the check and the request.
  */
@@ -56,6 +61,91 @@ class ObjectStorage
         }
 
         return $this->written($bucket, $disk, $key, $file->size);
+    }
+
+    /**
+     * Save an object to a file on local disk, streaming it, so an object
+     * over the limit is refused before its bytes are fetched.
+     *
+     * @return array{size: int, content_type: string|null}
+     *
+     * @throws RuntimeException when the object is larger than $maxBytes
+     * @throws AwsException when the service refuses, such as with NoSuchKey
+     */
+    public function download(Credential $credential, AddressAllowlist $allowlist, string $bucket, string $key, string $path, int $maxBytes): array
+    {
+        $result = $this->client($credential, $allowlist, $bucket)->getObject(['Bucket' => $bucket, 'Key' => $key, '@http' => ['stream' => true]]);
+        $tooLarge = fn () => new RuntimeException(__('run_files.too_large', ['limit' => round($maxBytes / 1048576).' MB']));
+
+        if ((int) ($result['ContentLength'] ?? 0) > $maxBytes) {
+            throw $tooLarge();
+        }
+
+        $source = $result['Body']->detach();
+        $target = fopen($path, 'wb') ?: throw new RuntimeException(__('run_files.no_temporary_file'));
+        $size = 0;
+
+        try {
+            while (is_resource($source) && ! feof($source) && ($chunk = fread($source, 1048576)) !== false) {
+                $size += strlen($chunk);
+
+                if ($size > $maxBytes) {
+                    throw $tooLarge();
+                }
+
+                fwrite($target, $chunk);
+            }
+        } finally {
+            is_resource($source) && fclose($source);
+            fclose($target);
+        }
+
+        return ['size' => $size, 'content_type' => ($result['ContentType'] ?? null) ?: null];
+    }
+
+    /**
+     * The objects of a bucket whose keys start with $prefix, in key order.
+     *
+     * @return array{files: list<array{key: string, size: int, last_modified: string|null}>, truncated: bool}
+     *
+     * @throws AwsException when the service refuses
+     */
+    public function list(Credential $credential, AddressAllowlist $allowlist, string $bucket, string $prefix, int $limit): array
+    {
+        $result = $this->client($credential, $allowlist, $bucket)->listObjectsV2(array_filter([
+            'Bucket' => $bucket,
+            'Prefix' => $prefix,
+            'MaxKeys' => $limit,
+        ], fn (mixed $value) => $value !== ''));
+
+        $files = array_map(function (array $object) {
+            $modified = $object['LastModified'] ?? null;
+
+            return [
+                'key' => (string) $object['Key'],
+                'size' => (int) ($object['Size'] ?? 0),
+                'last_modified' => $modified instanceof DateTimeInterface ? $modified->format(DATE_ATOM) : ($modified === null ? null : (string) $modified),
+            ];
+        }, array_slice($result['Contents'] ?? [], 0, $limit));
+
+        return ['files' => array_values($files), 'truncated' => (bool) ($result['IsTruncated'] ?? false)];
+    }
+
+    /**
+     * Delete an object. Like S3 itself, this succeeds when there is none.
+     *
+     * @throws AwsException when the service refuses
+     */
+    public function delete(Credential $credential, AddressAllowlist $allowlist, string $bucket, string $key): void
+    {
+        $this->client($credential, $allowlist, $bucket)->deleteObject(['Bucket' => $bucket, 'Key' => $key]);
+    }
+
+    protected function client(Credential $credential, AddressAllowlist $allowlist, string $bucket): S3Client
+    {
+        $disk = $this->disk($credential->config, $bucket, $allowlist);
+
+        return $disk instanceof AwsS3V3Adapter ? $disk->getClient() : throw new LogicException('The storage disk is not an S3 disk.');
     }
 
     /**

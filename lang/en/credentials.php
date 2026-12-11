@@ -57,7 +57,7 @@ return [
     ],
     's3' => [
         'access_key_id' => 'Access key ID',
-        'access_keys_for_amazon_s3' => 'Access keys for Amazon S3 or an S3-compatible service such as MinIO, Cloudflare R2, Backblaze B2, or Wasabi. The bucket is chosen on each Upload to S3 node.',
+        'access_keys_for_amazon_s3' => 'Access keys for Amazon S3 or an S3-compatible service such as MinIO, Cloudflare R2, Backblaze B2, or Wasabi. The bucket is chosen on each S3 node: Upload to S3, Download from S3, List S3 files, or Delete from S3.',
         'address_style' => 'Address style',
         'endpoint' => 'Endpoint',
         'endpoint_help' => 'Leave empty for Amazon S3.',

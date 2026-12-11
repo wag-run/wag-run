@@ -5,6 +5,7 @@ namespace Tests\Feature\Nodes;
 use App\Enums\ExecutionStatus;
 use App\Models\Credential;
 use App\Models\Execution;
+use App\Models\WorkflowFile;
 use App\Models\Workspace;
 use App\Services\ObjectStorage;
 use App\Support\HostResolver;
@@ -12,7 +13,9 @@ use Aws\CommandInterface;
 use Aws\MockHandler;
 use Aws\Result;
 use Aws\S3\Exception\S3Exception;
+use DateTimeImmutable;
 use GuzzleHttp\Psr7\Response;
+use GuzzleHttp\Psr7\Utils;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
 use Psr\Http\Message\RequestInterface;
@@ -218,5 +221,140 @@ class StorageNodesTest extends TestCase
 
         $this->assertSame('The storage chosen on this node no longer exists. Choose another in the node\'s settings.', $execution->error['message']);
         $this->assertSame([], $this->sent);
+    }
+
+    /**
+     * @param  array<string, mixed>  $config
+     */
+    private function runNode(Workspace $workspace, string $type, array $config): Execution
+    {
+        return $this->runWorkflow($this->publishedWorkflow($this->graph(
+            ['start' => 'core.manual_trigger', 'node' => [$type, ['credential' => $this->settingId('backups'), 'bucket' => 'backups', ...$config]]],
+            ['start->node'],
+        ), $workspace));
+    }
+
+    private function backupsWorkspace(): Workspace
+    {
+        $workspace = Workspace::factory()->create();
+        Credential::factory()->for($workspace)->s3()->create(['id' => $this->settingId('backups'), 'description' => 'backups']);
+
+        return $workspace;
+    }
+
+    public function test_downloads_an_object_as_a_workflow_file(): void
+    {
+        Storage::fake('workflow_files');
+        $this->storageAnswers(fn () => new Result(['Body' => Utils::streamFor('<a/>'), 'ContentLength' => 4, 'ContentType' => 'application/xml']));
+        $workspace = $this->backupsWorkspace();
+
+        $execution = $this->runNode($workspace, 'core.s3_download', ['key' => '/opnsense/config.xml']);
+
+        $output = $this->stepFor($execution, 'node')->output;
+        $file = WorkflowFile::query()->firstOrFail();
+
+        $this->assertSame('GetObject', $this->sent[0]['command']);
+        $this->assertSame('opnsense/config.xml', $this->sent[0]['key']);
+        $this->assertSame('https://backups.s3.us-east-1.amazonaws.com/opnsense/config.xml', $this->sent[0]['url']);
+        $this->assertSame(['kind' => 'file', 'id' => $file->id, 'name' => 'config.xml', 'mime' => 'application/xml', 'size' => 4], $output['file']);
+        $this->assertSame(['backups', 'opnsense/config.xml', 4, 'application/xml'], [$output['bucket'], $output['key'], $output['size'], $output['content_type']]);
+        $this->assertSame('<a/>', Storage::disk('workflow_files')->get($file->path));
+    }
+
+    public function test_download_fails_without_retrying_when_the_object_is_missing(): void
+    {
+        Storage::fake('workflow_files');
+        $this->storageAnswers(fn (CommandInterface $command) => new S3Exception('missing', $command, [
+            'code' => 'NoSuchKey',
+            'response' => new Response(404),
+        ]));
+        $workspace = $this->backupsWorkspace();
+
+        $execution = $this->runNode($workspace, 'core.s3_download', ['key' => 'gone.xml']);
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertSame('There is no file at "gone.xml" in the bucket "backups".', $execution->error['message']);
+        $this->assertSame(0, WorkflowFile::query()->count());
+    }
+
+    public function test_download_refuses_an_object_over_the_file_size_limit(): void
+    {
+        Storage::fake('workflow_files');
+        config(['workflows.files.max_bytes' => 3]);
+        $this->storageAnswers(fn () => new Result(['Body' => Utils::streamFor('<a/>'), 'ContentLength' => 4]));
+        $workspace = $this->backupsWorkspace();
+
+        $execution = $this->runNode($workspace, 'core.s3_download', ['key' => 'big.bin']);
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringContainsString('limit', $execution->error['message']);
+        $this->assertSame(0, WorkflowFile::query()->count());
+    }
+
+    public function test_lists_files_under_a_prefix_with_iso_dates(): void
+    {
+        $this->storageAnswers(fn () => new Result([
+            'IsTruncated' => false,
+            'Contents' => [
+                ['Key' => 'logs/a.txt', 'Size' => 10, 'LastModified' => new DateTimeImmutable('2026-11-27T09:30:00+00:00')],
+                ['Key' => 'logs/b.txt', 'Size' => 20, 'LastModified' => new DateTimeImmutable('2026-11-28T09:30:00+00:00')],
+            ],
+        ]));
+        $workspace = $this->backupsWorkspace();
+
+        $execution = $this->runNode($workspace, 'core.s3_list', ['prefix' => '/logs/']);
+
+        $this->assertSame('ListObjectsV2', $this->sent[0]['command']);
+        $this->assertStringContainsString('prefix=logs%2F', $this->sent[0]['url']);
+        $this->assertStringContainsString('max-keys=100', $this->sent[0]['url']);
+        $this->assertSame([
+            'files' => [
+                ['key' => 'logs/a.txt', 'size' => 10, 'last_modified' => '2026-11-27T09:30:00+00:00'],
+                ['key' => 'logs/b.txt', 'size' => 20, 'last_modified' => '2026-11-28T09:30:00+00:00'],
+            ],
+            'count' => 2,
+            'truncated' => false,
+        ], $this->stepFor($execution, 'node')->output);
+    }
+
+    public function test_list_caps_the_limit_and_reports_a_truncated_listing(): void
+    {
+        $this->storageAnswers(fn () => new Result(['IsTruncated' => true, 'Contents' => [['Key' => 'a', 'Size' => 1]]]));
+        $workspace = $this->backupsWorkspace();
+
+        $execution = $this->runNode($workspace, 'core.s3_list', ['limit' => 5000]);
+
+        $this->assertStringContainsString('max-keys=1000', $this->sent[0]['url']);
+        $this->assertTrue($this->stepFor($execution, 'node')->output['truncated']);
+        $this->assertSame(1, $this->stepFor($execution, 'node')->output['count']);
+    }
+
+    public function test_deletes_an_object_and_reports_its_bucket_and_key(): void
+    {
+        $this->storageAnswers(fn () => new Result([]));
+        $workspace = $this->backupsWorkspace();
+
+        $execution = $this->runNode($workspace, 'core.s3_delete', ['key' => '/old/config.xml']);
+
+        $this->assertSame('DeleteObject', $this->sent[0]['command']);
+        $this->assertSame('old/config.xml', $this->sent[0]['key']);
+        $this->assertSame(['bucket' => 'backups', 'key' => 'old/config.xml'], $this->stepFor($execution, 'node')->output);
+    }
+
+    public function test_the_new_nodes_share_the_bucket_check_and_error_translation(): void
+    {
+        $this->storageAnswers(fn (CommandInterface $command) => new S3Exception('Access Denied', $command, [
+            'code' => 'AccessDenied',
+            'message' => 'Access Denied',
+            'response' => new Response(403),
+        ]));
+        $workspace = $this->backupsWorkspace();
+
+        $malformed = $this->runNode($workspace, 'core.s3_delete', ['bucket' => 'evil.example/x', 'key' => 'a']);
+        $refused = $this->runNode($workspace, 'core.s3_list', []);
+
+        $this->assertSame('"evil.example/x" is not a bucket name. Use 3 to 63 lowercase letters, numbers, dots, and hyphens.', $malformed->error['message']);
+        $this->assertSame('The storage service answered 403 AccessDenied: Access Denied', $refused->error['message']);
+        $this->assertCount(1, $this->sent);
     }
 }

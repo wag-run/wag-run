@@ -7,7 +7,7 @@ use App\Credentials\CredentialType;
 
 /**
  * Access keys for Amazon S3 or an S3-compatible service (MinIO, Cloudflare
- * R2, Backblaze B2, Wasabi, and the like), for Upload to S3 nodes. The bucket
+ * R2, Backblaze B2, Wasabi, and the like), for the S3 nodes: upload, download, list, and delete. The bucket
  * is chosen on each node, so one setting serves every bucket its keys reach.
  */
 class S3Storage extends CredentialType

@@ -4,14 +4,9 @@ namespace App\Engine\Nodes\Actions;
 
 use App\Engine\Definitions\Field;
 use App\Engine\Definitions\Output;
-use App\Engine\Node;
 use App\Engine\NodeContext;
 use App\Engine\NodeResult;
-use App\Engine\RetryPolicy;
-use App\Enums\NodeKind;
-use App\Services\ObjectStorage;
 use App\Services\WorkflowFiles;
-use Aws\Exception\AwsException;
 use League\Flysystem\FilesystemException;
 use RuntimeException;
 
@@ -20,7 +15,7 @@ use RuntimeException;
  * already at that key: text, such as an XML backup from an HTTP call, or a
  * file, such as a download, whose bytes are streamed as they are.
  */
-class UploadToS3 extends Node
+class UploadToS3 extends S3Node
 {
     /**
      * Amazon S3 storage classes an upload can ask for. Other S3-compatible
@@ -29,14 +24,6 @@ class UploadToS3 extends Node
      * @var list<string>
      */
     public const STORAGE_CLASSES = ['STANDARD', 'INTELLIGENT_TIERING', 'STANDARD_IA', 'ONEZONE_IA', 'GLACIER_IR', 'GLACIER', 'DEEP_ARCHIVE'];
-
-    /**
-     * What a bucket name may look like. The name becomes part of the address
-     * the upload goes to, so nothing else is let through.
-     */
-    public const BUCKET_NAME = '/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/';
-
-    public function __construct(protected ObjectStorage $storage) {}
 
     public static function type(): string
     {
@@ -53,16 +40,6 @@ class UploadToS3 extends Node
         return __('nodes.s3_upload.writes_text_to_a_file');
     }
 
-    public function kind(): NodeKind
-    {
-        return NodeKind::Action;
-    }
-
-    public function category(): string
-    {
-        return __('nodes.s3_upload.storage');
-    }
-
     public function icon(): string
     {
         return 'cloud-arrow-up';
@@ -71,9 +48,9 @@ class UploadToS3 extends Node
     public function inputs(): array
     {
         return [
-            new Field('credential', __('nodes.s3_upload.storage'), Field::CREDENTIAL, required: true, credentialTypes: ['s3'], description: __('nodes.s3_upload.add_one_under_credentials')),
-            new Field('bucket', __('nodes.s3_upload.bucket'), Field::TEXT, required: true, templated: true, description: __('nodes.s3_upload.bucket_help')),
-            new Field('key', __('nodes.s3_upload.key'), Field::TEXT, required: true, templated: true, description: __('nodes.s3_upload.key_help')),
+            $this->credentialField(),
+            $this->bucketField(),
+            $this->keyField(),
             new Field('content', __('nodes.s3_upload.content'), Field::TEXTAREA, required: true, templated: true, description: __('nodes.s3_upload.content_help')),
             new Field('content_type', __('nodes.s3_upload.content_type'), Field::TEXT, templated: true, description: __('nodes.s3_upload.content_type_help')),
             new Field('storage_class', __('nodes.s3_upload.storage_class'), Field::SELECT, default: '', options: [
@@ -93,33 +70,19 @@ class UploadToS3 extends Node
         ];
     }
 
-    public function timeout(): int
-    {
-        return 180;
-    }
-
     public function execute(NodeContext $context): NodeResult
     {
-        $credential = $context->credential($context->input('credential'));
+        $target = $this->credentialAndBucket($context);
 
-        if (! $credential || $credential->type !== 's3') {
-            return NodeResult::fail(__('nodes.s3_upload.storage_not_found'), retryable: false);
+        if ($target instanceof NodeResult) {
+            return $target;
         }
 
-        $bucket = trim((string) $context->input('bucket'));
+        [$credential, $bucket] = $target;
+        $key = $this->key($context);
 
-        if ($bucket === '') {
-            return NodeResult::fail(__('nodes.s3_upload.bucket_is_empty'), retryable: false);
-        }
-
-        if (preg_match(self::BUCKET_NAME, $bucket) !== 1) {
-            return NodeResult::fail(__('nodes.s3_upload.not_a_bucket_name', ['bucket' => $bucket]), retryable: false);
-        }
-
-        $key = ltrim(trim((string) $context->input('key')), '/');
-
-        if ($key === '') {
-            return NodeResult::fail(__('nodes.s3_upload.key_is_empty'), retryable: false);
+        if ($key instanceof NodeResult) {
+            return $key;
         }
 
         $content = $context->input('content');
@@ -149,23 +112,8 @@ class UploadToS3 extends Node
         }
     }
 
-    protected function failure(FilesystemException $exception): NodeResult
+    protected function failedMessage(string $message): string
     {
-        $aws = $exception->getPrevious();
-
-        if (! $aws instanceof AwsException) {
-            return NodeResult::fail(__('nodes.s3_upload.upload_failed', ['message' => $exception->getMessage()]));
-        }
-
-        $status = $aws->getStatusCode();
-
-        if ($status === null) {
-            return NodeResult::fail(__('nodes.s3_upload.could_not_reach', ['message' => $aws->getMessage()]));
-        }
-
-        return NodeResult::fail(
-            __('nodes.s3_upload.storage_answered', ['status' => $status, 'code' => $aws->getAwsErrorCode() ?? '', 'message' => $aws->getAwsErrorMessage() ?? '']),
-            retryable: RetryPolicy::isRetryableStatus($status) || $aws->getAwsErrorCode() === 'SlowDown',
-        );
+        return __('nodes.s3_upload.upload_failed', ['message' => $message]);
     }
 }
