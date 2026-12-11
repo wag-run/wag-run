@@ -707,13 +707,143 @@ document.addEventListener('alpine:init', () => {
         },
 
         canvas() {
-            const container = this.$root.querySelector('.flow-container');
+            // Not this.$root: the settings panel has its own Alpine scope,
+            // where $root is the panel and the canvas is outside it.
+            const container = document.querySelector('[data-editor-root] .flow-container');
 
             return container ? window.Alpine.$data(container) : null;
         },
 
+        moveTimer: null,
+
+        /**
+         * The ids of the selected nodes, read from the canvas's own nodes
+         * so the settings panel follows every way a selection changes.
+         */
+        get selection() {
+            return (this.canvas()?.nodes ?? []).filter((node) => node.selected).map((node) => node.id);
+        },
+
         selectedNodeIds() {
             return [...(this.canvas()?.selectedNodes ?? [])];
+        },
+
+        /**
+         * Where these nodes sit on the canvas now.
+         */
+        positionsOf(ids) {
+            const canvas = this.canvas();
+
+            return ids.map((id) => canvas?.getNode(id)).filter(Boolean)
+                .map((node) => ({ id: node.id, x: node.position.x, y: node.position.y }));
+        },
+
+        /**
+         * Save every node a drag moved: the one under the pointer and the
+         * rest of the selection, which moves with it.
+         */
+        saveDragged(detail) {
+            if (! canEdit || ! detail?.node) {
+                return;
+            }
+
+            const others = this.selectedNodeIds().filter((id) => id !== detail.node.id);
+
+            this.$wire.moveNodes([
+                { id: detail.node.id, x: detail.position?.x ?? detail.node.position.x, y: detail.position?.y ?? detail.node.position.y },
+                ...this.positionsOf(others),
+            ]);
+        },
+
+        /**
+         * The arrow keys move the selected nodes on the canvas; save where
+         * they end up once the keys have been still for a moment.
+         */
+        onKeyup(event) {
+            if (! canEdit || ! event.key.startsWith('Arrow') || this.isTyping(event.target) || ! this.selectedNodeIds().length) {
+                return;
+            }
+
+            clearTimeout(this.moveTimer);
+            this.moveTimer = setTimeout(() => this.$wire.moveNodes(this.positionsOf(this.selectedNodeIds())), 400);
+        },
+
+        selectAllNodes() {
+            const canvas = this.canvas();
+
+            if (! canvas) {
+                return;
+            }
+
+            canvas.deselectAll();
+            canvas.nodes.forEach((node) => {
+                canvas.selectedNodes.add(node.id);
+                node.selected = true;
+            });
+            canvas._emitSelectionChange?.();
+
+            if (canvas.nodes.length !== 1) {
+                this.$wire.deselect();
+            }
+        },
+
+        clearSelection() {
+            this.canvas()?.deselectAll();
+            this.$wire.deselect();
+        },
+
+        /**
+         * Line the selected nodes up on an edge or centre line, or space
+         * them evenly between the first and the last, and save it.
+         */
+        arrange(how) {
+            const canvas = this.canvas();
+            const nodes = this.selectedNodeIds().map((id) => canvas?.getNode(id)).filter(Boolean);
+
+            if (! canEdit || nodes.length < 2) {
+                return;
+            }
+
+            const width = (node) => node.dimensions?.width ?? 220;
+            const height = (node) => node.dimensions?.height ?? 80;
+            const left = Math.min(...nodes.map((node) => node.position.x));
+            const right = Math.max(...nodes.map((node) => node.position.x + width(node)));
+            const top = Math.min(...nodes.map((node) => node.position.y));
+            const bottom = Math.max(...nodes.map((node) => node.position.y + height(node)));
+
+            const spread = (axis, size) => {
+                const sorted = [...nodes].sort((a, b) => a.position[axis] - b.position[axis]);
+                const first = sorted[0];
+                const last = sorted[sorted.length - 1];
+                const gap = (last.position[axis] - first.position[axis] - sorted.slice(0, -1).reduce((sum, node) => sum + size(node), 0)) / (sorted.length - 1);
+                let at = first.position[axis];
+
+                sorted.forEach((node) => {
+                    node.position[axis] = Math.round(at);
+                    at += size(node) + gap;
+                });
+            };
+
+            const moves = {
+                left: (node) => (node.position.x = left),
+                center: (node) => (node.position.x = Math.round((left + right) / 2 - width(node) / 2)),
+                right: (node) => (node.position.x = right - width(node)),
+                top: (node) => (node.position.y = top),
+                middle: (node) => (node.position.y = Math.round((top + bottom) / 2 - height(node) / 2)),
+                bottom: (node) => (node.position.y = bottom - height(node)),
+            };
+
+            if (how === 'horizontal') {
+                spread('x', width);
+            } else if (how === 'vertical') {
+                spread('y', height);
+            } else if (moves[how]) {
+                nodes.forEach(moves[how]);
+            } else {
+                return;
+            }
+
+            this.$wire.moveNodes(this.positionsOf(nodes.map((node) => node.id)));
         },
 
         isTyping(target) {
@@ -721,12 +851,30 @@ document.addEventListener('alpine:init', () => {
         },
 
         onKeydown(event) {
-            if (! (event.metaKey || event.ctrlKey) || event.altKey || this.isTyping(event.target) || document.querySelector('dialog[open]')) {
+            if (event.altKey || this.isTyping(event.target) || document.querySelector('dialog[open]')) {
+                return;
+            }
+
+            const selected = this.selectedNodeIds();
+
+            if (event.key === 'Escape' && ! (event.metaKey || event.ctrlKey) && selected.length && ! this.canvas()?.contextMenu?.show) {
+                this.clearSelection();
+
+                return;
+            }
+
+            if (! (event.metaKey || event.ctrlKey)) {
                 return;
             }
 
             const key = event.key.toLowerCase();
-            const selected = this.selectedNodeIds();
+
+            if (key === 'a' && ! event.shiftKey) {
+                event.preventDefault();
+                this.selectAllNodes();
+
+                return;
+            }
 
             if (key === 'c' && selected.length && ! window.getSelection()?.toString()) {
                 event.preventDefault();

@@ -187,6 +187,68 @@ class WorkflowEditorTest extends TestCase
         $this->assertTrue($workflow->refresh()->draft()->has('check'));
     }
 
+    public function test_moving_several_nodes_saves_each_position_as_one_change_to_undo(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor();
+        $original = $workflow->draft();
+        $editor = $this->editor($workspace, $workflow, $user);
+
+        $editor->call('moveNodes', [
+            ['id' => 'fetch', 'x' => 500.4, 'y' => 40],
+            ['id' => 'check', 'x' => 800, 'y' => 40.6],
+            ['id' => 'missing', 'x' => 1, 'y' => 1],
+        ])->assertSet('canUndo', true);
+
+        $graph = $workflow->refresh()->draft();
+        $this->assertSame(['x' => 500.0, 'y' => 40.0], $graph->node('fetch')->position);
+        $this->assertSame(['x' => 800.0, 'y' => 41.0], $graph->node('check')->position);
+
+        $editor->call('undo')->assertSet('canUndo', false);
+
+        $graph = $workflow->refresh()->draft();
+        $this->assertEquals($original->node('fetch')->position, $graph->node('fetch')->position);
+        $this->assertEquals($original->node('check')->position, $graph->node('check')->position);
+    }
+
+    public function test_nodes_that_have_not_moved_leave_nothing_to_undo(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor();
+        $position = $workflow->draft()->node('fetch')->position;
+
+        $this->editor($workspace, $workflow, $user)
+            ->call('moveNodes', [['id' => 'fetch', 'x' => $position['x'], 'y' => $position['y']]])
+            ->assertSet('canUndo', false);
+    }
+
+    public function test_duplicate_copies_nodes_and_their_connections_without_touching_the_clipboard(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor();
+        $original = $workflow->draft();
+
+        $this->editor($workspace, $workflow, $user)
+            ->call('duplicateNodes', ['fetch', 'check'])
+            ->assertSet('hasClipboard', false)
+            ->assertSet('selected', null);
+
+        $graph = $workflow->refresh()->draft();
+        $this->assertSame($graph->node('fetch')->config, $graph->node('fetch_2')->config);
+        $this->assertEquals(['x' => $original->node('check')->position['x'] + 40, 'y' => $original->node('check')->position['y'] + 40], $graph->node('check_2')->position);
+        $this->assertTrue($graph->hasEdge('fetch_2', 'main', 'check_2'));
+        $this->assertSame([], $graph->incoming('fetch_2'));
+    }
+
+    public function test_viewers_cannot_move_or_duplicate_nodes(): void
+    {
+        [$workspace, $workflow] = $this->setUpEditor();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+        $original = $workflow->draft()->toArray();
+
+        $this->editor($workspace, $workflow, $viewer)->call('moveNodes', [['id' => 'fetch', 'x' => 900, 'y' => 900]]);
+        $this->editor($workspace, $workflow, $viewer)->call('duplicateNodes', ['fetch'])->assertForbidden();
+
+        $this->assertSame($original, $workflow->refresh()->draft()->toArray());
+    }
+
     public function test_viewers_can_copy_but_cannot_paste_or_undo(): void
     {
         [$workspace, $workflow] = $this->setUpEditor();

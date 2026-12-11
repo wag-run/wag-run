@@ -1347,16 +1347,46 @@ new class extends Component {
      */
     public function moveNode(string $nodeId, array $position): void
     {
-        if (! $this->canEdit || ! $this->graph->has($nodeId)) {
+        $this->moveNodes([['id' => $nodeId, 'x' => $position['x'] ?? 0, 'y' => $position['y'] ?? 0]]);
+    }
+
+    /**
+     * Save where nodes now sit, as one change to undo: several dragged
+     * together, moved with the arrow keys, aligned, or spread out. Nodes
+     * that have not moved are left alone.
+     *
+     * @param  list<array{id?: string, x?: float|int, y?: float|int}>  $positions
+     */
+    public function moveNodes(array $positions): void
+    {
+        if (! $this->canEdit) {
             return;
         }
 
-        $node = $this->graph->node($nodeId);
+        $graph = $this->graph;
+        $moved = false;
 
-        $this->save($this->graph->withNode(new GraphNode($node->id, $node->type, $node->name, $node->config, $node->retry, [
-            'x' => round((float) ($position['x'] ?? 0)),
-            'y' => round((float) ($position['y'] ?? 0)),
-        ], $node->errorPath, $node->waitForAll, $node->masking)));
+        foreach ($positions as $position) {
+            $nodeId = (string) ($position['id'] ?? '');
+
+            if (! $graph->has($nodeId)) {
+                continue;
+            }
+
+            $node = $graph->node($nodeId);
+            $to = ['x' => round((float) ($position['x'] ?? 0)), 'y' => round((float) ($position['y'] ?? 0))];
+
+            if ($to['x'] == $node->position['x'] && $to['y'] == $node->position['y']) {
+                continue;
+            }
+
+            $graph = $graph->withNode(new GraphNode($node->id, $node->type, $node->name, $node->config, $node->retry, $to, $node->errorPath, $node->waitForAll, $node->masking));
+            $moved = true;
+        }
+
+        if ($moved) {
+            $this->save($graph);
+        }
     }
 
     /**
@@ -1535,6 +1565,49 @@ new class extends Component {
             ? [round((float) ($at['x'] ?? 0)) - min(array_map(fn ($node) => $node->position['x'], $nodes)), round((float) ($at['y'] ?? 0)) - min(array_map(fn ($node) => $node->position['y'], $nodes))]
             : [40 * $pasted, 40 * $pasted];
 
+        session()->put(self::CLIPBOARD_KEY, [...$clipboard, 'pasted' => $at === null ? $pasted : 0]);
+
+        $this->addCopies($nodes, $clipboard['edges'] ?? [], $dx, $dy);
+    }
+
+    /**
+     * Add a copy of each of these nodes, and of the connections between
+     * them, a little below and right of the originals. The clipboard is
+     * left as it is.
+     *
+     * @param  list<string>  $nodeIds
+     */
+    public function duplicateNodes(array $nodeIds): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        $graph = $this->graph;
+        $ids = array_values(array_filter(array_map('strval', $nodeIds), fn (string $id) => $graph->has($id)));
+
+        if ($ids === []) {
+            return;
+        }
+
+        $this->addCopies(
+            array_map(fn (string $id) => $graph->node($id), $ids),
+            array_values(array_map(fn ($edge) => $edge->toArray(), array_filter(
+                $graph->edges,
+                fn ($edge) => in_array($edge->source, $ids, true) && in_array($edge->target, $ids, true),
+            ))),
+            40,
+            40,
+        );
+    }
+
+    /**
+     * Add copies of nodes with new ids, moved by an offset, with the
+     * connections between them, and select the copies.
+     *
+     * @param  list<GraphNode>  $nodes
+     * @param  list<array<string, mixed>>  $edges  connections between the nodes, by their original ids
+     */
+    protected function addCopies(array $nodes, array $edges, float|int $dx, float|int $dy): void
+    {
         $graph = $this->graph;
         $newIds = [];
 
@@ -1547,7 +1620,7 @@ new class extends Component {
             ], $node->errorPath, $node->waitForAll, $node->masking));
         }
 
-        foreach ($clipboard['edges'] ?? [] as $edge) {
+        foreach ($edges as $edge) {
             $source = $newIds[$edge['source'] ?? ''] ?? null;
             $target = $newIds[$edge['target'] ?? ''] ?? null;
 
@@ -1555,8 +1628,6 @@ new class extends Component {
                 $graph = app(ConnectionRules::class)->connect($graph, $source, (string) ($edge['source_port'] ?? 'main'), $target);
             }
         }
-
-        session()->put(self::CLIPBOARD_KEY, [...$clipboard, 'pasted' => $at === null ? $pasted : 0]);
 
         $this->save($graph);
         $this->reloadCanvas();
@@ -2080,7 +2151,8 @@ new class extends Component {
     x-on:wag-open-node="$wire.selectNode($event.detail.id); $store.editorLayout.showSettingsForNode()" x-on:wag-node-deselected.window="$store.editorLayout.nodeDeselected()"
     x-on:wag-draft-changed.window="$confirm({ title: $event.detail.title, message: $event.detail.message, confirm: @js(__('workflows.edit.reload_draft')), danger: false }).then((ok) => ok && $wire.reloadDraft())"
     x-on:wag-settings-changed.window="$confirm({ title: @js(__('workflows.edit.these_settings_have_changed')), message: @js(__('workflows.edit.settings_changed_so_not_saved')), confirm: @js(__('workflows.edit.reload_settings')), danger: false }).then((ok) => ok && $wire.reloadSettings())"
-    x-on:keydown.window="onKeydown($event)">
+    x-on:flow-node-drag-end="saveDragged($event.detail)"
+    x-on:keydown.window="onKeydown($event)" x-on:keyup.window="onKeyup($event)">
     {{-- Top bar --}}
     <div class="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
         <flux:button size="sm" variant="ghost" icon="arrow-left" :href="route('workspaces.workflows', $workspace)" wire:navigate :aria-label="__('workflows.edit.back_to_workflows')" />
@@ -2100,14 +2172,14 @@ new class extends Component {
         @if ($this->draftIsBehind())
             <flux:badge as="button" size="sm" color="amber" icon="arrow-path" wire:click="reloadDraft" data-test="draft-changed-badge">{{ $this->draftChangedLabel() }}</flux:badge>
         @endif
-        <flux:text class="text-xs" wire:loading.remove wire:target="moveNode,onConnect,nodesChanged,edgesChanged,form,nodeName,saveNodeId,retry,retryEnabled,errorPath,waitForAll,addNode,undo,redo,cutNodes,pasteNodes,discardDraft">
+        <flux:text class="text-xs" wire:loading.remove wire:target="moveNode,moveNodes,duplicateNodes,onConnect,nodesChanged,edgesChanged,form,nodeName,saveNodeId,retry,retryEnabled,errorPath,waitForAll,addNode,undo,redo,cutNodes,pasteNodes,discardDraft">
             @if ($workflow->draft_updated_at && $workflow->draftUpdatedBy && ! $workflow->draftUpdatedBy->is(auth()->user()))
                 {{ __('workflows.edit.draft_saved_time_by_name', ['time' => $workflow->draft_updated_at->diffForHumans(), 'name' => $workflow->draftUpdatedBy->name]) }}
             @else
                 {{ $workflow->draft_updated_at ? __('workflows.edit.draft_saved_time', ['time' => $workflow->draft_updated_at->diffForHumans()]) : '' }}
             @endif
         </flux:text>
-        <flux:text class="text-xs" wire:loading wire:target="moveNode,onConnect,nodesChanged,edgesChanged,form,nodeName,saveNodeId,retry,retryEnabled,errorPath,waitForAll,addNode,undo,redo,cutNodes,pasteNodes,discardDraft">{{ __('workflows.edit.saving') }}</flux:text>
+        <flux:text class="text-xs" wire:loading wire:target="moveNode,moveNodes,duplicateNodes,onConnect,nodesChanged,edgesChanged,form,nodeName,saveNodeId,retry,retryEnabled,errorPath,waitForAll,addNode,undo,redo,cutNodes,pasteNodes,discardDraft">{{ __('workflows.edit.saving') }}</flux:text>
 
         <flux:spacer />
 
@@ -2256,6 +2328,7 @@ new class extends Component {
                 </flux:text>
 
                 <flux:text class="mt-4 text-xs">{{ __('workflows.edit.click_or_drag_to_add') }}</flux:text>
+                <flux:text class="mt-2 text-xs" data-test="multi-select-hint">{{ __('workflows.edit.select_several_hint') }}</flux:text>
             </aside>
         @endif
 
@@ -2286,7 +2359,6 @@ new class extends Component {
                 @connect="onConnect"
                 @node-click="selectNode"
                 @pane-click="deselect"
-                @node-drag-end="moveNode"
                 @nodes-change="nodesChanged"
                 @edges-change="edgesChanged"
             >
@@ -2394,6 +2466,35 @@ new class extends Component {
 
         {{-- Inspector --}}
         <aside class="w-96 shrink-0 overflow-x-hidden overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" data-test="inspector" x-show="$store.editorLayout.settings" x-data="{ inspectorTab: 'settings' }">
+            {{-- Several nodes selected: what can be done to all of them --}}
+            <div x-show="selection.length > 1" x-cloak data-test="multi-select-panel">
+                <flux:heading class="pe-8" x-text="@js(__('workflows.edit.count_nodes_selected')).replace(':count', selection.length)"></flux:heading>
+                <flux:text class="mb-4 text-xs">{{ $this->canEdit ? __('workflows.edit.several_selected_help') : __('workflows.edit.several_selected_view_only_help') }}</flux:text>
+                <div class="flex flex-wrap gap-2">
+                    <flux:button size="sm" icon="document-duplicate" x-on:click="$wire.copyNodes(selection)" data-test="multi-copy">{{ __('workflows.edit.copy') }}</flux:button>
+                    @if ($this->canEdit)
+                        <flux:button size="sm" icon="scissors" x-on:click="$wire.cutNodes(selection)" data-test="multi-cut">{{ __('workflows.edit.cut') }}</flux:button>
+                        <flux:button size="sm" icon="square-2-stack" x-on:click="$wire.duplicateNodes(selection)" data-test="multi-duplicate">{{ __('workflows.edit.duplicate') }}</flux:button>
+                        <flux:button size="sm" icon="trash" variant="danger" x-on:click="const ids = [...selection]; confirmNodeDelete(ids.length).then((ok) => ok && canvas()?.removeNodes(ids))" data-test="multi-delete">{{ __('common.delete') }}</flux:button>
+                    @endif
+                </div>
+                @if ($this->canEdit)
+                    <flux:separator class="my-4" />
+                    <flux:heading size="sm">{{ __('workflows.edit.align') }}</flux:heading>
+                    <div class="mt-2 grid grid-cols-3 gap-2">
+                        @foreach (['left' => __('workflows.edit.align_left'), 'center' => __('workflows.edit.align_center'), 'right' => __('workflows.edit.align_right'), 'top' => __('workflows.edit.align_top'), 'middle' => __('workflows.edit.align_middle'), 'bottom' => __('workflows.edit.align_bottom')] as $edge => $label)
+                            <flux:button size="sm" x-on:click="arrange('{{ $edge }}')" data-test="multi-align-{{ $edge }}">{{ $label }}</flux:button>
+                        @endforeach
+                    </div>
+                    <flux:heading size="sm" class="mt-4">{{ __('workflows.edit.distribute') }}</flux:heading>
+                    <flux:text class="text-xs">{{ __('workflows.edit.distribute_help') }}</flux:text>
+                    <div class="mt-2 grid grid-cols-2 gap-2">
+                        <flux:button size="sm" x-bind:disabled="selection.length < 3" x-on:click="arrange('horizontal')" data-test="multi-distribute-horizontal">{{ __('workflows.edit.distribute_horizontally') }}</flux:button>
+                        <flux:button size="sm" x-bind:disabled="selection.length < 3" x-on:click="arrange('vertical')" data-test="multi-distribute-vertical">{{ __('workflows.edit.distribute_vertically') }}</flux:button>
+                    </div>
+                @endif
+            </div>
+            <div x-show="selection.length < 2" data-test="single-inspector">
             @if ($this->selectedNode() && $this->definition?->kind() === NodeKind::Note)
                 @php($definition = $this->definition)
                 <div class="mb-4 flex items-start justify-between gap-2 pe-8" data-test="note-inspector">
@@ -2765,6 +2866,7 @@ new class extends Component {
                 </div>
 
             @endif
+            </div>
         </aside>
     </div>
 
