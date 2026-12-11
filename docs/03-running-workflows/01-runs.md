@@ -132,6 +132,23 @@ Nodes connected to **on error** can read what happened:
 
 For example, connect a **Send notification** to an HTTP call's **on error** output with the message `Couldn't update the order: {{ error.message }}`.
 
+### Re-running from the failed step
+
+When a run fails at a step and nothing caught the failure, its page shows **Re-run from failed step**. Use it once whatever went wrong is fixed outside the workflow: a service is back up, a password has been corrected, a file has arrived. You need the **Editor** or **Admin** role.
+
+A re-run carries on in the same run:
+
+- Steps that finished keep their results and aren't run again.
+- The failed step runs again as a new attempt, with its retries counted from the start.
+- Steps the failure stopped pick up again. A loop carries on from the item it was on, and a merge keeps the branches that had already arrived. A step that was queued, running, or waiting (on a timer, an approval, a task, or another workflow) starts over, so an approval is asked for again.
+- The run stays on the workflow version it started on and acts as the same person. To try a changed workflow, publish it and start a new run.
+
+A step that had already done part of its work when it failed, or was stopped halfway, does that work again. Check what the failed step changed before re-running a workflow that isn't safe to repeat.
+
+Runs keep the real values behind their [masks](../02-building-workflows/04-data-and-placeholders.md#secrets-in-logs) only while they're going, and later steps may need them, such as a token a login step received. So a failed run that masked something keeps those values, encrypted, for 24 hours, and its page says when they'll be removed. After that it can't be re-run. A failed run that masked nothing can be re-run until its logs are deleted. Self-hosters can change the 24 hours with `RERUN_KEEP_VALUES_HOURS` (see [Settings](../05-self-hosting/01-self-hosting.md#settings)); `0` keeps nothing.
+
+Some failed runs can't be re-run: a run that failed before its first step or was ended by a **Terminate** node has no failed step to go back to, and a run that another workflow started and waited on is re-run from that workflow's run instead. The run's page says which applies. Every re-run is recorded in the audit log.
+
 ## Running one at a time
 
 By default, a workflow can have any number of runs going at once. To change that, open the [workflow settings](../02-building-workflows/01-editor.md#workflow-settings) and set **Concurrent runs**:

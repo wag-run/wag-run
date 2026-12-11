@@ -74,6 +74,7 @@ docker compose up -d
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`, empty, `587`, empty, empty, `hello@example.com` | Optional. Send email through your own SMTP server from `.env`, for example with `MAIL_MAILER=smtp`. You can also set email in the app under **Org settings → Email**, without touching `.env`. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
+| `RERUN_KEEP_VALUES_HOURS` | `24` | How long a failed run keeps the real values behind its masks, encrypted, so it can be [re-run from the failed step](../03-running-workflows/01-runs.md#re-running-from-the-failed-step). `0` removes them as soon as a run fails, and then only failed runs that masked nothing can be re-run. |
 | `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for the app and database containers |
 | `VALKEY_MEMORY_LIMIT` | `256m` | Memory limit for the Valkey container |
 | `REDIS_HOST` | `valkey` | Where the queue, cache, and sessions are kept. Set it to empty to keep them in the database instead. See [Valkey](#valkey). |
