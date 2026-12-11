@@ -138,7 +138,7 @@
         "name": "Alert on-call",
         "config": {
           "credential": "",
-          "message": ":red_circle: {{ vars.url }} is DOWN ({{ default(nodes.recheck.output.status, 'no response') }}) since {{ date(execution.started_at, 'H:i T') }}."
+          "message": ":red_circle: {{ vars.url }} is DOWN ({{ nodes.recheck.output.status.default('no response') }}) since {{ execution.started_at.date('H:i T') }}."
         },
         "position": {
           "x": 1920,
@@ -157,7 +157,7 @@
         "config": {
           "assignee": "",
           "title": "{{ vars.url }} is down",
-          "instructions": "First failed at {{ date(execution.started_at, 'H:i T, j M') }}, status {{ default(nodes.check.output.status, 'no response') }}; still down 2 minutes later.\n\nSubmit this once the site is back up.",
+          "instructions": "First failed at {{ execution.started_at.date('H:i T, j M') }}, status {{ nodes.check.output.status.default('no response') }}; still down 2 minutes later.\n\nSubmit this once the site is back up.",
           "fields": [
             {
               "name": "cause",

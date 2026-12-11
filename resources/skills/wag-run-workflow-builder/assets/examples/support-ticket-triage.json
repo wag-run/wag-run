@@ -44,7 +44,7 @@
           "credential": "",
           "model": "claude-sonnet-5-5",
           "system": "You triage customer support tickets for a software company. Be concise and factual. Urgency is 'urgent' only when the customer cannot use the product at all, data is lost, or there is a security concern.",
-          "prompt": "Plan: {{ default(trigger.body.plan, 'unknown') }}\nSubject: {{ trigger.body.subject }}\n\n{{ trigger.body.description }}",
+          "prompt": "Plan: {{ trigger.body.plan.default('unknown') }}\nSubject: {{ trigger.body.subject }}\n\n{{ trigger.body.description }}",
           "output": "structured",
           "timeout": 120,
           "schema": [
@@ -104,7 +104,7 @@
           "timeout": 30,
           "follow_redirects": true,
           "fail_on_error": true,
-          "body": "{\"priority\": {{ json_encode(nodes.classify.output.data.urgency) }}, \"tags\": {{ json_encode([\"ai-triaged\", nodes.classify.output.data.category, \"sentiment-\" ~ nodes.classify.output.data.sentiment]) }}, \"internal_note\": {{ json_encode(\"AI summary: \" ~ nodes.classify.output.data.summary ~ \"\\n\\nSuggested reply:\\n\" ~ nodes.classify.output.data.suggested_reply) }}}"
+          "body": "{\"priority\": {{ nodes.classify.output.data.urgency.json_encode() }}, \"tags\": {{ [\"ai-triaged\", nodes.classify.output.data.category, \"sentiment-\" ~ nodes.classify.output.data.sentiment].json_encode() }}, \"internal_note\": {{ (\"AI summary: \" ~ nodes.classify.output.data.summary ~ \"\\n\\nSuggested reply:\\n\" ~ nodes.classify.output.data.suggested_reply).json_encode() }}}"
         },
         "position": {
           "x": 640,
@@ -134,7 +134,7 @@
         "name": "Post to support channel",
         "config": {
           "credential": "",
-          "message": ":rotating_light: {{ upper(nodes.classify.output.data.urgency) }} ticket #{{ trigger.body.ticket_id }} ({{ default(trigger.body.plan, 'unknown plan') }}): {{ nodes.classify.output.data.summary }}"
+          "message": ":rotating_light: {{ nodes.classify.output.data.urgency.upper() }} ticket #{{ trigger.body.ticket_id }} ({{ trigger.body.plan.default('unknown plan') }}): {{ nodes.classify.output.data.summary }}"
         },
         "position": {
           "x": 1280,
@@ -153,7 +153,7 @@
         "config": {
           "assignee": "",
           "title": "Urgent ticket #{{ trigger.body.ticket_id }}: {{ trigger.body.subject }}",
-          "instructions": "{{ nodes.classify.output.data.summary }}\nCustomer: {{ trigger.body.customer_email }} ({{ default(trigger.body.plan, 'unknown plan') }}), sentiment {{ nodes.classify.output.data.sentiment }}.\n\nAssign an agent and reply within your urgent response target.",
+          "instructions": "{{ nodes.classify.output.data.summary }}\nCustomer: {{ trigger.body.customer_email }} ({{ trigger.body.plan.default('unknown plan') }}), sentiment {{ nodes.classify.output.data.sentiment }}.\n\nAssign an agent and reply within your urgent response target.",
           "fields": [
             {
               "name": "agent",

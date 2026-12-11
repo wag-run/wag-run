@@ -66,7 +66,7 @@ For a loop `each` whose body has a node `line`:
 | Placeholder | What it holds |
 |---|---|
 | `{{ nodes.each.output.results[0].line.output.value }}` | What `line` produced in the first iteration |
-| `{{ column(column(column(nodes.each.output.results, 'line'), 'output'), 'value') }}` | What `line` produced in every iteration, as a list |
+| `{{ nodes.each.output.results.column('line').column('output').column('value') }}` | What `line` produced in every iteration, as a list |
 | `{{ nodes.each.output.count }}` | How many iterations ran |
 | `{{ nodes.each.output.last.line.output.value }}` | What `line` produced in the final iteration |
 
@@ -105,7 +105,7 @@ Nodes in an iteration can read the nodes before them in the same iteration as `n
 | `loop.index` | The iteration's position, starting at 0 |
 | `loop.previous` | Every node of the iteration before this one, keyed by node id, in the [same shape as `nodes.<id>`](04-data-and-placeholders.md#nodes-inside-results). Empty on the first iteration. |
 
-`loop.previous` is how one iteration hands data to the next. An HTTP call `fetch` asks for the next page with the cursor the previous iteration got: `https://api.example.com/issues?cursor={{ url_encode(loop.previous.fetch.output.body.next_cursor) }}`. On the first iteration the cursor is empty, so it gets the first page.
+`loop.previous` is how one iteration hands data to the next. An HTTP call `fetch` asks for the next page with the cursor the previous iteration got: `https://api.example.com/issues?cursor={{ loop.previous.fetch.output.body.next_cursor.url_encode() }}`. On the first iteration the cursor is empty, so it gets the first page.
 
 An iteration can read only the iteration before it. To keep something across more iterations, such as a running total or everything collected so far, use a [workflow variable](01-editor.md#variables) and an [Update variable](#update-variable) node.
 
@@ -287,7 +287,7 @@ Makes a file from text, or from base64, such as an encoded image an API sent bac
 
 | Setting | What it does |
 |---|---|
-| **File name** | What the file is called, such as `report-{{ date(now(), 'Y-m-d') }}.csv` |
+| **File name** | What the file is called, such as `report-{{ now().date('Y-m-d') }}.csv` |
 | **Content** | The text, or the base64 text. A list or object is saved as JSON. |
 | **Content is** | **Text**, or **Base64**, which is decoded into the file's bytes |
 | **Content type** | Optional, such as `image/png`. Left empty, it's guessed from the file name. |
@@ -407,7 +407,7 @@ Writes a file to a bucket on Amazon S3 or an S3-compatible service, such as MinI
 |---|---|
 | **Storage** | An **S3-compatible storage** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). It holds the region, endpoint, and access keys, and works for every bucket those keys can write to. |
 | **Bucket** | The bucket's name, such as `backups` |
-| **Key** | The file's path in the bucket, such as `backups/config-{{ date(now(), 'Y-m-d') }}.xml` |
+| **Key** | The file's path in the bucket, such as `backups/config-{{ now().date('Y-m-d') }}.xml` |
 | **Content** | Text, such as `{{ nodes.fetch.output.body }}`, or a file from an earlier node, such as `{{ nodes.fetch.output.file }}` from an HTTP call that saves its response as a file. Files are uploaded byte for byte. A list or object is saved as JSON. |
 | **Content type** | Optional, such as `application/xml`. Left empty, a file keeps its own type, and text gets one guessed from the key's extension. |
 | **Storage class** | Optional. **Bucket default** unless you choose **Standard**, **Intelligent-Tiering**, **Standard-Infrequent Access**, **One Zone-Infrequent Access**, **Glacier Instant Retrieval**, **Glacier Flexible Retrieval**, or **Glacier Deep Archive**. The colder classes cost less to keep but more, or longer, to read back. Other S3-compatible services may accept only some of these. |
@@ -454,7 +454,7 @@ This saves every workflow to an S3 bucket each week, one file per workflow, in a
 6. On its **each item** output, [Upload to S3](#upload-to-s3) with **Content** `{{ item.definition }}` and this **Key**:
 
 ```text
-{{ date(execution.started_at, 'Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ slug(item.name) }}-{{ item.id }}.workflow.json
+{{ execution.started_at.date('Y-m-d') }} wag-run workflows/{{ nodes.workflows.output.workspace }}/{{ item.name.slug() }}-{{ item.id }}.workflow.json
 ```
 
 The folder is named for the day the run started, so a run that crosses midnight still fills one folder.

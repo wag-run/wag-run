@@ -60,7 +60,7 @@ Other references: `node-catalog.md` (how to get the workspace's blocks with `get
 - **Approvals and tasks** get a timeout and an error path; titles and instructions carry the context the person needs; tasks ask for real fields (select, checkbox, date, file, textarea).
 - **Two-person approval**: one Approval with `required_approvals: 2`.
 - **Tiers**: Compose a tier name from variables, then Switch on it.
-- **Wait until** a computed date: `{{ add_days(trigger.values.expires, 0 - vars.reminder_days) }}`.
+- **Wait until** a computed date: `{{ trigger.values.expires.add_days(0 - vars.reminder_days) }}`.
 - **Collect, then report once**: in loops, an error path to an Update variable that appends to an array; report after the loop's `done`.
 - **No alert storms**: `concurrency: "skip"` plus an on-call task the alerting run waits on.
 - **Two triggers**: a Compose with `parse_json: true` builds one object from whichever arrived (`execution.trigger.type`).
@@ -71,11 +71,11 @@ Other references: `node-catalog.md` (how to get the workspace's blocks with `get
 - People and connected-account fields can't be filled from data (you can't assign a task to an email from the form). Use fixed people, one task per person in parallel if needed, and say so in the note.
 - Conditional logic and Filter conditions must be exactly one `{{ }}`, or publishing fails.
 - A field that is only one `{{ }}` keeps the value's type (a list stays a list); inside text it becomes text. For loop `items` needs the single form.
-- Only the documented helpers exist (`expressions.md`). `trim()` takes one argument.
-- Missing data reads as empty: use `default(x, 'fallback')` for anything from a branch that might not have run.
+- Only the documented helpers exist (`expressions.md`). `trim()` takes no arguments.
+- Missing data reads as empty: use `x.default('fallback')` for anything from a branch that might not have run.
 - In nested For loops, `item` is the inner item; reach the outer one through an earlier step's output.
 - Date folders and labels from `execution.started_at` or `trigger.scheduled_at`, not `now()`.
-- File names from data: `slug(name)` plus an id, so nothing overwrites anything else.
+- File names from data: `name.slug()` plus an id, so nothing overwrites anything else.
 - Email addresses a person typed can be wrong: give that Send email an error path.
 - Some numbers can't come from data (a task's `timeout_hours`): pick a sensible fixed value and say it should match the policy.
 

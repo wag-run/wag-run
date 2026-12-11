@@ -106,6 +106,7 @@ class TemplateEngineTest extends TestCase
         $catalog = HelperFunctions::catalog();
 
         $this->assertEqualsCanonicalizing(app(SafeExpressionLanguage::class)->helperNames(), HelperFunctions::names());
+        $this->assertEqualsCanonicalizing(app(SafeExpressionLanguage::class)->methodNames(), array_column(array_filter(array_merge(...array_column($catalog, 'items')), fn (array $function) => $function['on_value']), 'name'));
         foreach (array_merge(...array_column($catalog, 'items')) as $function) {
             $this->assertStringNotContainsString('engine.functions.', $function['description'], "{$function['name']} has no description");
         }
@@ -143,14 +144,64 @@ class TemplateEngineTest extends TestCase
         $this->engine()->evaluate($expression, $this->data());
     }
 
+    /**
+     * @return array<string, array{string, mixed}>
+     */
+    public static function helpersCalledOnAValue(): array
+    {
+        return [
+            'on a path' => ['vars.region.upper()', 'EU'],
+            'chained' => ["trigger.values.name.capitalize().replace('a', 'o').length()", 3],
+            'with arguments' => ["nodes.fetch.output.body.items.column('id').join(',')", '1,2'],
+            'then a property' => ['nodes.fetch.output.body.items.first().id', 1],
+            'on text' => ["'ada lovelace'.title()", 'Ada Lovelace'],
+            'on a list' => ['[3, 1, 2].sort()', [1, 2, 3]],
+            'on an object' => ['{a: 1, b: 2}.keys()', ['a', 'b']],
+            'on brackets' => ['(trigger.values.qty * item.price).round()', 29.0],
+            'on a function' => ["now().date('Y') == date(now(), 'Y')", true],
+            'as an argument' => ["format('%s!', vars.region.upper())", 'EU!'],
+            'on nothing' => ["nodes.skipped.output.id.default('none')", 'none'],
+            'unless there is nothing' => ['nodes.skipped.output.id?.upper()', null],
+            'when there is something' => ['vars.region?.upper()', 'EU'],
+            'on a list of numbers' => ['[3, 7].max()', 7],
+            'on one of several numbers' => ['trigger.values.qty.max(7, 5)', 7],
+            'with a fallback when there is nothing' => ["nodes.skipped.output.id?.upper() ?? 'none'", 'none'],
+            'on a decimal' => ['3.14159.round(2)', 3.14],
+            'on a whole number in brackets' => ['(42).string()', '42'],
+            'beside a field of the same name' => ['trigger.values.values()', ['ada', 3]],
+        ];
+    }
+
+    #[DataProvider('helpersCalledOnAValue')]
+    public function test_a_helper_can_be_called_on_the_value_it_works_on(string $expression, mixed $expected): void
+    {
+        $this->assertSame($expected, $this->engine()->evaluate($expression, $this->data()));
+    }
+
+    public function test_a_helper_called_on_a_value_in_text_fills_the_placeholder(): void
+    {
+        $this->assertSame('Hello ADA from eu', $this->engine()->render('Hello {{ trigger.values.name.upper() }} from {{ vars.region.lower() }}', $this->data()));
+    }
+
+    #[TestWith(['vars.region.replace()', 'Expression error: replace() needs 1 argument, but got 0.'])]
+    #[TestWith(["vars.region.slice('a')", 'Expression error: slice() needs int for start, but got string.'])]
+    #[TestWith(['vars.region.now()', 'Expression error: now() cannot be called on a value. Write now() on its own.'])]
+    public function test_a_helper_called_on_a_value_the_wrong_way_says_so_in_words(string $expression, string $message): void
+    {
+        $this->expectExceptionObject(new TemplateError($message));
+
+        $this->engine()->evaluate($expression, $this->data());
+    }
+
     #[TestWith(['nodes.count()', 'count'])]
     #[TestWith(['nodes.fetch.output.getIterator()', 'getIterator'])]
     #[TestWith(['nodes?.count()', 'count'])]
     #[TestWith(['length(trigger.values.offsetGet("name"))', 'offsetGet'])]
     #[TestWith(['true ? 1 : nodes.count()', 'count'])]
-    public function test_refuses_an_expression_that_calls_a_method_even_where_it_would_not_run(string $expression, string $method): void
+    #[TestWith(['nodes.fetch.upper().wrap()', 'wrap'])]
+    public function test_refuses_to_call_anything_on_a_value_but_a_helper_even_where_it_would_not_run(string $expression, string $method): void
     {
-        $this->expectExceptionObject(new TemplateError("Expression error: an expression cannot call a method, and this one calls {$method}(). Use a helper function instead."));
+        $this->expectExceptionObject(new TemplateError("Expression error: there is no {$method}() function to call on a value."));
 
         $this->engine()->evaluate($expression, $this->data());
     }

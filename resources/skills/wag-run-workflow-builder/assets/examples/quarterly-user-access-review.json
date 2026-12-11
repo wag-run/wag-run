@@ -83,8 +83,8 @@
         "name": "Identity provider owner review",
         "config": {
           "assignee": "",
-          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: Identity provider",
-          "instructions": "Review everyone with access to the identity provider:\n\n{{ join(default(nodes.fetch.output.body.idp, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "title": "Access review {{ trigger.scheduled_at.date('Y') }} Q{{ ((trigger.scheduled_at.date('n').int() + 2) / 3).int() }}: Identity provider",
+          "instructions": "Review everyone with access to the identity provider:\n\n{{ nodes.fetch.output.body.idp.default(['(no list returned: check the system directly)']).join('\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
           "fields": [
             {
               "name": "revoke",
@@ -113,8 +113,8 @@
         "name": "Cloud console owner review",
         "config": {
           "assignee": "",
-          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: Cloud console",
-          "instructions": "Review everyone with access to the cloud console:\n\n{{ join(default(nodes.fetch.output.body.cloud, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "title": "Access review {{ trigger.scheduled_at.date('Y') }} Q{{ ((trigger.scheduled_at.date('n').int() + 2) / 3).int() }}: Cloud console",
+          "instructions": "Review everyone with access to the cloud console:\n\n{{ nodes.fetch.output.body.cloud.default(['(no list returned: check the system directly)']).join('\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
           "fields": [
             {
               "name": "revoke",
@@ -143,8 +143,8 @@
         "name": "Source control owner review",
         "config": {
           "assignee": "",
-          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: Source control",
-          "instructions": "Review everyone with access to the source control:\n\n{{ join(default(nodes.fetch.output.body.code, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "title": "Access review {{ trigger.scheduled_at.date('Y') }} Q{{ ((trigger.scheduled_at.date('n').int() + 2) / 3).int() }}: Source control",
+          "instructions": "Review everyone with access to the source control:\n\n{{ nodes.fetch.output.body.code.default(['(no list returned: check the system directly)']).join('\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
           "fields": [
             {
               "name": "revoke",
@@ -173,8 +173,8 @@
         "name": "CRM owner review",
         "config": {
           "assignee": "",
-          "title": "Access review {{ date(trigger.scheduled_at, 'Y') }} Q{{ int((int(date(trigger.scheduled_at, 'n')) + 2) / 3) }}: CRM",
-          "instructions": "Review everyone with access to the crm:\n\n{{ join(default(nodes.fetch.output.body.crm, ['(no list returned: check the system directly)']), '\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
+          "title": "Access review {{ trigger.scheduled_at.date('Y') }} Q{{ ((trigger.scheduled_at.date('n').int() + 2) / 3).int() }}: CRM",
+          "instructions": "Review everyone with access to the crm:\n\n{{ nodes.fetch.output.body.crm.default(['(no list returned: check the system directly)']).join('\\n') }}\n\nList anyone whose access should be removed or reduced, one per line with the reason. Leave it empty if everything is right.",
           "fields": [
             {
               "name": "revoke",
@@ -226,7 +226,7 @@
         "type": "core.compose",
         "name": "Collect revocations",
         "config": {
-          "template": "{{ empty(nodes.review_idp.output.values.revoke) ? '' : 'Identity provider:\\n' ~ nodes.review_idp.output.values.revoke ~ '\\n' }}\n{{ empty(nodes.review_cloud.output.values.revoke) ? '' : 'Cloud console:\\n' ~ nodes.review_cloud.output.values.revoke ~ '\\n' }}\n{{ empty(nodes.review_code.output.values.revoke) ? '' : 'Source control:\\n' ~ nodes.review_code.output.values.revoke ~ '\\n' }}\n{{ empty(nodes.review_crm.output.values.revoke) ? '' : 'CRM:\\n' ~ nodes.review_crm.output.values.revoke ~ '\\n' }}",
+          "template": "{{ nodes.review_idp.output.values.revoke.empty() ? '' : 'Identity provider:\\n' ~ nodes.review_idp.output.values.revoke ~ '\\n' }}\n{{ nodes.review_cloud.output.values.revoke.empty() ? '' : 'Cloud console:\\n' ~ nodes.review_cloud.output.values.revoke ~ '\\n' }}\n{{ nodes.review_code.output.values.revoke.empty() ? '' : 'Source control:\\n' ~ nodes.review_code.output.values.revoke ~ '\\n' }}\n{{ nodes.review_crm.output.values.revoke.empty() ? '' : 'CRM:\\n' ~ nodes.review_crm.output.values.revoke ~ '\\n' }}",
           "parse_json": false
         },
         "position": {
@@ -239,7 +239,7 @@
         "type": "core.conditional",
         "name": "Anything to revoke?",
         "config": {
-          "condition": "{{ trim(nodes.revocations.output.value) != '' }}"
+          "condition": "{{ nodes.revocations.output.value.trim() != '' }}"
         },
         "position": {
           "x": 1600,
@@ -289,7 +289,7 @@
         "config": {
           "recipients": [],
           "title": "Quarterly access review complete",
-          "message": "Owners: {{ join([nodes.review_idp.output.responded_by_name, nodes.review_cloud.output.responded_by_name, nodes.review_code.output.responded_by_name, nodes.review_crm.output.responded_by_name], ', ') }}\nChanges: {{ default(nodes.it_revoke.output.values.ticket, 'none needed') }}\n\nKeep the run page as audit evidence."
+          "message": "Owners: {{ [nodes.review_idp.output.responded_by_name, nodes.review_cloud.output.responded_by_name, nodes.review_code.output.responded_by_name, nodes.review_crm.output.responded_by_name].join(', ') }}\nChanges: {{ nodes.it_revoke.output.values.ticket.default('none needed') }}\n\nKeep the run page as audit evidence."
         },
         "position": {
           "x": 2240,

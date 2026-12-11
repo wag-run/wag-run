@@ -79,7 +79,7 @@
         "type": "core.conditional",
         "name": "Longer than allowed?",
         "config": {
-          "condition": "{{ timestamp(trigger.values.expires) > timestamp(add_days(now(), vars.max_exception_days)) }}"
+          "condition": "{{ trigger.values.expires.timestamp() > now().add_days(vars.max_exception_days).timestamp() }}"
         },
         "position": {
           "x": 320,
@@ -108,7 +108,7 @@
         "config": {
           "approvers": [],
           "required_approvals": 2,
-          "title": "Exception to {{ trigger.values.policy }} until {{ date(trigger.values.expires, 'j M Y') }}",
+          "title": "Exception to {{ trigger.values.policy }} until {{ trigger.values.expires.date('j M Y') }}",
           "message": "Requested by {{ trigger.values.requester_email }}\n\nScope: {{ trigger.values.scope }}\n\nWhy: {{ trigger.values.justification }}\n\nCompensating controls: {{ trigger.values.compensating }}",
           "timeout_hours": 120
         },
@@ -124,9 +124,9 @@
         "name": "Tell requester: approved",
         "config": {
           "to": "{{ trigger.values.requester_email }}",
-          "subject": "Exception to {{ trigger.values.policy }} approved until {{ date(trigger.values.expires, 'j M Y') }}",
+          "subject": "Exception to {{ trigger.values.policy }} approved until {{ trigger.values.expires.date('j M Y') }}",
           "format": "text",
-          "body": "Your exception is approved until {{ date(trigger.values.expires, 'j M Y') }}, on the basis of the compensating controls you described. You will get a reminder {{ vars.reminder_days }} days before it ends."
+          "body": "Your exception is approved until {{ trigger.values.expires.date('j M Y') }}, on the basis of the compensating controls you described. You will get a reminder {{ vars.reminder_days }} days before it ends."
         },
         "position": {
           "x": 960,
@@ -141,7 +141,7 @@
           "to": "{{ trigger.values.requester_email }}",
           "subject": "Exception to {{ trigger.values.policy }} not approved",
           "format": "text",
-          "body": "Your exception request was not approved: {{ default(nodes.approve.output.comment, 'no reason given') }}."
+          "body": "Your exception request was not approved: {{ nodes.approve.output.comment.default('no reason given') }}."
         },
         "position": {
           "x": 960,
@@ -154,7 +154,7 @@
         "name": "Until the reminder",
         "config": {
           "mode": "until",
-          "until": "{{ add_days(trigger.values.expires, 0 - vars.reminder_days) }}"
+          "until": "{{ trigger.values.expires.add_days(0 - vars.reminder_days) }}"
         },
         "position": {
           "x": 1280,
@@ -167,7 +167,7 @@
         "name": "Expiry reminder",
         "config": {
           "to": "{{ trigger.values.requester_email }}",
-          "subject": "Your exception to {{ trigger.values.policy }} ends on {{ date(trigger.values.expires, 'j M Y') }}",
+          "subject": "Your exception to {{ trigger.values.policy }} ends on {{ trigger.values.expires.date('j M Y') }}",
           "format": "text",
           "body": "Your exception ends in {{ vars.reminder_days }} days. Finish the remediation, or submit a new request if you still need it."
         },

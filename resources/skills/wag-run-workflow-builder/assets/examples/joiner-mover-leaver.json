@@ -68,7 +68,7 @@
           "approvers": [],
           "required_approvals": 1,
           "title": "Access for new starter {{ trigger.body.name }}",
-          "message": "{{ trigger.body.name }} joins {{ trigger.body.department }} as {{ trigger.body.role }} on {{ date(trigger.body.effective_date, 'j M Y') }}.\nManager: {{ trigger.body.manager_email }}\n\nApprove the standard access for this role, or reject and say what should change.",
+          "message": "{{ trigger.body.name }} joins {{ trigger.body.department }} as {{ trigger.body.role }} on {{ trigger.body.effective_date.date('j M Y') }}.\nManager: {{ trigger.body.manager_email }}\n\nApprove the standard access for this role, or reject and say what should change.",
           "timeout_hours": 72
         },
         "position": {
@@ -83,8 +83,8 @@
         "name": "Provision joiner",
         "config": {
           "assignee": "",
-          "title": "Set up {{ trigger.body.name }} for {{ date(trigger.body.effective_date, 'j M Y') }}",
-          "instructions": "Create the account ({{ trigger.body.email }}) and grant the standard access for {{ trigger.body.role }} in {{ trigger.body.department }}.\nApprover note: {{ default(nodes.joiner_ok.output.comment, 'none') }}",
+          "title": "Set up {{ trigger.body.name }} for {{ trigger.body.effective_date.date('j M Y') }}",
+          "instructions": "Create the account ({{ trigger.body.email }}) and grant the standard access for {{ trigger.body.role }} in {{ trigger.body.department }}.\nApprover note: {{ nodes.joiner_ok.output.comment.default('none') }}",
           "fields": [
             {
               "name": "granted",
@@ -115,7 +115,7 @@
           "approvers": [],
           "required_approvals": 1,
           "title": "Access change for {{ trigger.body.name }}",
-          "message": "Moving from {{ default(trigger.body.previous_role, 'their current role') }} to {{ trigger.body.role }} ({{ trigger.body.department }}) on {{ date(trigger.body.effective_date, 'j M Y') }}.\n\nApprove adding the new role's access and removing access the new role doesn't need.",
+          "message": "Moving from {{ trigger.body.previous_role.default('their current role') }} to {{ trigger.body.role }} ({{ trigger.body.department }}) on {{ trigger.body.effective_date.date('j M Y') }}.\n\nApprove adding the new role's access and removing access the new role doesn't need.",
           "timeout_hours": 72
         },
         "position": {
@@ -131,7 +131,7 @@
         "config": {
           "assignee": "",
           "title": "Change access for {{ trigger.body.name }}",
-          "instructions": "Add access for {{ trigger.body.role }} and remove anything only {{ default(trigger.body.previous_role, 'the previous role') }} needed.",
+          "instructions": "Add access for {{ trigger.body.role }} and remove anything only {{ trigger.body.previous_role.default('the previous role') }} needed.",
           "fields": [
             {
               "name": "added",
@@ -166,7 +166,7 @@
         "name": "Disable sign-in",
         "config": {
           "method": "POST",
-          "url": "https://idp.example.com/api/v1/users/{{ url_encode(trigger.body.employee_id) }}/lifecycle/suspend",
+          "url": "https://idp.example.com/api/v1/users/{{ trigger.body.employee_id.url_encode() }}/lifecycle/suspend",
           "headers": {
             "Accept": "application/json"
           },
@@ -241,8 +241,8 @@
         "name": "Change complete",
         "config": {
           "recipients": [],
-          "title": "{{ capitalize(trigger.body.event) }} complete: {{ trigger.body.name }}",
-          "message": "Ticket: {{ default(nodes.provision.output.values.ticket, default(nodes.change_access.output.values.ticket, nodes.offboard.output.values.ticket)) }}"
+          "title": "{{ trigger.body.event.capitalize() }} complete: {{ trigger.body.name }}",
+          "message": "Ticket: {{ nodes.provision.output.values.ticket.default(nodes.change_access.output.values.ticket.default(nodes.offboard.output.values.ticket)) }}"
         },
         "position": {
           "x": 1600,
@@ -257,7 +257,7 @@
           "to": "{{ trigger.body.manager_email }}",
           "subject": "Access for {{ trigger.body.name }} was not approved",
           "format": "text",
-          "body": "The access request for {{ trigger.body.name }} was rejected: {{ default(nodes.joiner_ok.output.comment, default(nodes.mover_ok.output.comment, 'no reason given')) }}.\n\nReply to this email to agree what they need."
+          "body": "The access request for {{ trigger.body.name }} was rejected: {{ nodes.joiner_ok.output.comment.default(nodes.mover_ok.output.comment.default('no reason given')) }}.\n\nReply to this email to agree what they need."
         },
         "position": {
           "x": 1280,

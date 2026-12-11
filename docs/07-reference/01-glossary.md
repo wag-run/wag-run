@@ -144,7 +144,7 @@ The workspace [role](#role) for people who only answer requests, such as a manag
 
 ### Helper function
 
-A function you call inside a [placeholder](#placeholder), such as `upper()`, `length()`, `date()`, or `default()`, for working with text, numbers, lists, dates, encodings, and files. See [Data and placeholders › Helper functions](../02-building-workflows/04-data-and-placeholders.md#helper-functions).
+A function you call on a value inside a [placeholder](#placeholder), such as `upper()`, `length()`, `date()`, or `default()`, as in `{{ trigger.values.name.upper() }}`, for working with text, numbers, lists, dates, encodings, and files. See [Data and placeholders › Helper functions](../02-building-workflows/04-data-and-placeholders.md#helper-functions).
 
 ## I
 
@@ -178,7 +178,7 @@ The label on the [version](#version) new runs use, in the editor's **Versions** 
 
 ### Manual trigger
 
-A [trigger](#trigger) that someone starts from inside wag.run, with **Run** in the editor or **Run manually** on the **Workflows** list, after filling in its [inputs](#inputs). See [Triggers › Manual](../02-building-workflows/02-triggers.md#manual).
+A [trigger](#trigger) that someone starts from inside wag.run, with **Run** in the editor, after filling in its [inputs](#inputs). See [Triggers › Manual](../02-building-workflows/02-triggers.md#manual).
 
 ### Masking
 

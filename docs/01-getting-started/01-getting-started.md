@@ -87,7 +87,7 @@ The node now has two outputs, **true** and **false**. A condition must be one `{
 3. In its settings:
    - **Recipients**: choose yourself.
    - **Title**: `Large order from {{ trigger.values.customer }}`
-   - **Message**: `{{ trigger.values.customer }} placed an order for {{ number_format(trigger.values.amount, 2) }}.`
+   - **Message**: `{{ trigger.values.customer }} placed an order for {{ trigger.values.amount.number_format(2) }}.`
 
 Instead of typing placeholders, you can click **Insert data** on a field and pick a value from the trigger or an earlier node.
 
@@ -117,7 +117,7 @@ If something is wrong, the editor lists what to fix under **Fix these before tes
 1. Back in the editor, click **Publish**. The workflow becomes version 1, and the toolbar shows **Published v1**.
 2. Click **Run**, which now appears in the toolbar, fill in the inputs, and click **Start run**.
 
-This time the run uses the published version. You can also start it from **Run manually** on the **Workflows** list.
+This time the run uses the published version.
 
 From now on, your edits go into a new draft. The published version keeps running unchanged until you publish again. If you change your mind, use **Discard draft** to go back to the published version.
 
@@ -196,7 +196,7 @@ Order {{ trigger.order_id }} shipped to {{ nodes.lookup.output.body.name }}
 
 A placeholder can read the `trigger`, the outputs of earlier nodes, variables, the data store, secrets, and details of the run. See [What placeholders can read](../02-building-workflows/04-data-and-placeholders.md#what-placeholders-can-read) for the full list.
 
-Placeholders can also do arithmetic, comparisons, and simple transformations, such as `{{ upper(trigger.values.name) }}` or `{{ trigger.values.price * trigger.values.quantity }}`. A field that holds only one placeholder keeps the value's type, so `{{ nodes.fetch.output.body.items }}` stays a list instead of turning into text.
+Placeholders can also do arithmetic, comparisons, and simple transformations, such as `{{ trigger.values.name.upper() }}` or `{{ trigger.values.price * trigger.values.quantity }}`. A field that holds only one placeholder keeps the value's type, so `{{ nodes.fetch.output.body.items }}` stays a list instead of turning into text.
 
 A path to data that doesn't exist, such as the output of a branch that didn't run, reads as empty rather than failing the run.
 

@@ -257,15 +257,12 @@ const placeholderMarks = ViewPlugin.fromClass(class {
 }, { decorations: (plugin) => plugin.decorations });
 
 /**
- * Suggests data references and helper functions while the cursor is inside
- * a placeholder. $read returns what to offer: { references: [{ path,
- * label, type }], functions: [{ name, signature, description,
- * takesArguments }] }. Picking one right after "{{" pads it with spaces,
- * and closes the placeholder if nothing on the line does. A function that
- * takes arguments leaves the cursor between its parentheses.
+ * Puts a picked suggestion in. Right after "{{" it is padded with spaces,
+ * and the placeholder is closed if nothing on the line does. $cursorBack
+ * leaves the cursor that many characters before the end of what went in.
  */
-function suggestions(read) {
-    const apply = (text, cursorBack = 0) => (view, completion, from, to) => {
+function applySuggestion(text, cursorBack = 0) {
+    return (view, completion, from, to) => {
         const line = view.state.doc.lineAt(to);
         const after = line.text.slice(to - line.from);
         const lead = view.state.sliceDoc(Math.max(0, from - 2), from) === '{{' ? ' ' : '';
@@ -279,18 +276,47 @@ function suggestions(read) {
             userEvent: 'input.complete',
         });
     };
+}
 
+/**
+ * The inside of the placeholder the cursor is in, up to the cursor, or
+ * null when it is not in one.
+ */
+function placeholderBefore(context) {
+    const before = context.state.sliceDoc(0, context.pos);
+    const open = before.lastIndexOf('{{');
+
+    return open === -1 || before.indexOf('}}', open) !== -1 ? null : before.slice(open + 2);
+}
+
+function functionSuggestion(helper, index) {
+    return {
+        label: helper.name,
+        detail: helper.signature,
+        info: helper.description || null,
+        boost: Math.max(-99, -1 - index),
+        apply: applySuggestion(`${helper.name}()`, helper.takesArguments ? 1 : 0),
+    };
+}
+
+/**
+ * Suggests data references, and the helper functions that are called on
+ * their own, while the cursor is inside a placeholder. $read returns what
+ * to offer: { references: [{ path, label, type }], functions: [{ name,
+ * signature, description, onValue, takesArguments }] }. A function that
+ * takes arguments leaves the cursor between its parentheses.
+ */
+function suggestions(read) {
     return (context) => {
-        const before = context.state.sliceDoc(0, context.pos);
-        const open = before.lastIndexOf('{{');
+        const expression = placeholderBefore(context);
 
-        if (open === -1 || before.indexOf('}}', open) !== -1) {
+        if (expression === null) {
             return null;
         }
 
-        const typed = /[A-Za-z_][\w.]*$/.exec(before.slice(open + 2))?.[0] ?? '';
+        const typed = /[A-Za-z_][\w.]*$/.exec(expression)?.[0] ?? '';
 
-        if (typed === '' && ! context.explicit && ! /(\{\{|[(,])\s*$/.test(before)) {
+        if (typed === '' && ! context.explicit && ! /(^|[(,])\s*$/.test(expression)) {
             return null;
         }
 
@@ -305,16 +331,31 @@ function suggestions(read) {
                     detail: reference.type,
                     info: reference.label || null,
                     boost: Math.max(1, 99 - index),
-                    apply: apply(reference.path),
+                    apply: applySuggestion(reference.path),
                 })),
-                ...offered.functions.map((helper, index) => ({
-                    label: helper.name,
-                    detail: helper.signature,
-                    info: helper.description || null,
-                    boost: Math.max(-99, -1 - index),
-                    apply: apply(`${helper.name}()`, helper.takesArguments ? 1 : 0),
-                })),
+                ...offered.functions.filter((helper) => ! helper.onValue).map(functionSuggestion),
             ],
+        };
+    };
+}
+
+/**
+ * Suggests the helper functions that are called on a value, once a dot
+ * follows one inside a placeholder: after "trigger.values.name." or
+ * "'a,b'.", say. They go below any data the same dot could lead to.
+ */
+function functionsOnAValue(read) {
+    return (context) => {
+        const typed = /[\w)\]'"]\.([A-Za-z_]\w*)?$/.exec(placeholderBefore(context) ?? '');
+
+        if (! typed) {
+            return null;
+        }
+
+        return {
+            from: context.pos - (typed[1] ?? '').length,
+            validFor: /^\w*$/,
+            options: read().functions.filter((helper) => helper.onValue).map(functionSuggestion),
         };
     };
 }
@@ -412,7 +453,7 @@ export function create(host, options = {}) {
                     ]
                     : [EditorView.lineWrapping, search({ top: true })],
                 options.templated ? placeholderMarks : [],
-                options.suggest ? autocompletion({ override: [suggestions(options.suggest)], icons: false }) : [],
+                options.suggest ? autocompletion({ override: [suggestions(options.suggest), functionsOnAValue(options.suggest)], icons: false }) : [],
             ],
         }),
     });
