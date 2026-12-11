@@ -418,6 +418,45 @@ Like HTTP calls, an upload can't reach a storage endpoint on a private, loopback
 
 If the storage service refuses the upload, the step fails with its status and message. Server errors, rate limits, request timeouts, and connection problems are retried; other refusals, such as wrong keys or a missing bucket, are not. A bucket name that isn't 3 to 63 lowercase letters, numbers, dots, and hyphens fails the step before anything is sent.
 
+### Download from S3
+
+Saves a file from a bucket on Amazon S3 or an S3-compatible service as a [file](04-data-and-placeholders.md#files) that later nodes can use, such as [Send email](#send-email) as an attachment or [Upload to S3](#upload-to-s3) to copy it to another bucket.
+
+| Setting | What it does |
+|---|---|
+| **Storage** | An **S3-compatible storage** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), as for Upload to S3. Its keys need permission to read the bucket. |
+| **Bucket** | The bucket's name, such as `backups` |
+| **Key** | The file's path in the bucket, such as `backups/config-2026-11-27.xml` |
+
+Outputs: `file` (the saved file, named for the last part of the key), `bucket`, `key`, `size` (in bytes), and `content_type`.
+
+A file larger than the workspace's file size limit fails the step, as it does for an HTTP call that saves its response as a file. A key with no file fails the step too, and is not retried. Other failures, and the address and bucket-name checks, work as they do for Upload to S3.
+
+### List S3 files
+
+Lists the files in a bucket, in key order, such as to find the newest backups or to delete old ones in a [For loop](#for-loop).
+
+| Setting | What it does |
+|---|---|
+| **Storage** | An **S3-compatible storage** setting from the workspace's credentials. Its keys need permission to list the bucket. |
+| **Bucket** | The bucket's name, such as `backups` |
+| **Prefix** | Optional. Only files whose key starts with this are listed, such as `backups/2026-` |
+| **Limit** | Optional. The most files to list. Defaults to 100, and can be at most 1000. |
+
+Outputs: `files` (a list where each item has a `key`, a `size` in bytes, and a `last_modified` time such as `2026-11-27T09:30:00+00:00`), `count` (how many files were listed), and `truncated` (`true` when the bucket has more matching files than the limit, so narrow the prefix to see them).
+
+### Delete from S3
+
+Deletes a file from a bucket. Like S3 itself, it succeeds when there is no file at the key, so a workflow can run again without failing.
+
+| Setting | What it does |
+|---|---|
+| **Storage** | An **S3-compatible storage** setting from the workspace's credentials. Its keys need permission to delete from the bucket. |
+| **Bucket** | The bucket's name, such as `backups` |
+| **Key** | The path of the file to delete, such as `backups/config-2026-11-27.xml` |
+
+Outputs: `bucket` and `key`.
+
 ## wag.run
 
 These nodes read from wag.run's own [REST API](../06-integrating-and-extending/01-api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), which holds a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.

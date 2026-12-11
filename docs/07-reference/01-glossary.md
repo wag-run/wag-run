@@ -158,7 +158,7 @@ The fields a **Manual** trigger asks for before a run starts, set under **Inputs
 
 ### Internal-address allowlist
 
-The private, loopback, and link-local hosts a workspace's HTTP calls, S3 uploads, and chat webhooks may reach. See [Workspaces › Workspace settings](../04-administration/01-workspaces.md#workspace-settings).
+The private, loopback, and link-local hosts a workspace's HTTP calls, S3 nodes, and chat webhooks may reach. See [Workspaces › Workspace settings](../04-administration/01-workspaces.md#workspace-settings).
 
 ### Item key
 
