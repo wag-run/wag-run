@@ -6,7 +6,7 @@ Triggers only fire for the **published** version. Webhook and form addresses, an
 
 A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. It can have one [MCP server](#mcp-server) trigger. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
-**New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](../06-integrating-and-extending/02-importing-apis.md#triggers-from-list-actions).
+**New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. **New file in S3 bucket** starts a run for each file uploaded to a bucket. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](../06-integrating-and-extending/02-importing-apis.md#triggers-from-list-actions).
 
 ## Manual
 
@@ -293,3 +293,37 @@ How it behaves:
 - Only what one request returns is read, so a JSON API's later pages aren't.
 - Answers over 5 MB are refused. Like an [HTTP call](03-actions.md#http-call), it can't reach a private, loopback, or link-local address unless a workspace admin lists it in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings).
 - A feed that declares entities of its own is refused.
+
+## New file in S3 bucket
+
+The run starts for each new file in an Amazon S3 or S3-compatible bucket, for files another system drops off: exports, uploads, reports. It lists the bucket every few minutes.
+
+| Setting | What it does |
+|---|---|
+| **Storage** | An **S3-compatible storage** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). Its access keys need to be able to list the bucket. |
+| **Bucket** | The bucket's name, such as `inbox` |
+| **Prefix** | Optional. Only files whose key starts with this start a run, such as `incoming/`. |
+| **Check every (minutes)** | How often to check. Defaults to 15. |
+
+**Check now**, in the trigger's settings, lists the bucket with the settings in the panel, saved or not, and shows how many files it found and the newest three, as a run would receive them. It starts no runs.
+
+What the run receives:
+
+| Placeholder | What it holds |
+|---|---|
+| `trigger.bucket` | The bucket's name |
+| `trigger.key` | The file's full key, such as `incoming/orders.csv` |
+| `trigger.name` | The key without its folders, such as `orders.csv` |
+| `trigger.size` | The file's size in bytes |
+| `trigger.last_modified` | When the file was uploaded, in ISO 8601 |
+
+The run gets the file's key, not the file. To read it, add a [Download from S3](03-actions.md#download-from-s3) node with the key `{{ trigger.key }}`.
+
+How it behaves:
+
+- The first check after publishing only notes the files already there, so publishing starts nothing. So does the first check after you change the storage, bucket, or prefix.
+- Each later check starts one run per file it hasn't seen, oldest first.
+- A file uploaded again at the same key starts a run again.
+- Folder markers, keys that end in `/`, are left out.
+- A check reads up to 5,000 files. With more than that under the prefix, the check fails and says so, since files it couldn't read would never start a run. Set a narrower prefix, or have the workflow move or [delete](03-actions.md#delete-from-s3) each file once it's processed.
+- Like an [HTTP call](03-actions.md#http-call), it can't reach a private, loopback, or link-local address unless a workspace admin lists it in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings).
