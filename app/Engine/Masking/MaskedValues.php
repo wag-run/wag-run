@@ -12,7 +12,9 @@ use Illuminate\Database\Eloquent\Builder;
  * Keeps the real values behind a run's masks while the run is in flight,
  * so later steps can still use a token an earlier one received, and puts
  * them back into the data a step reads. The rows go as soon as the run
- * ends (forget), so a finished run holds masks only.
+ * ends (forget), so a finished run holds masks only. A failed run is the
+ * exception: it keeps them for a while (workflows.rerun), so it can be
+ * re-run from the step that failed, and the sweep removes them after.
  *
  * Only the engine reads them back, in memory, when it builds what a step
  * can see. Everything that shows a run (the run page, the API, MCP, the
@@ -86,7 +88,16 @@ class MaskedValues
     }
 
     /**
-     * Drop everything kept for a run. Call it when the run reaches its end.
+     * Whether anything is kept for a run.
+     */
+    public function has(Execution $execution): bool
+    {
+        return ExecutionMaskedValue::query()->where('execution_id', $execution->id)->exists();
+    }
+
+    /**
+     * Drop everything kept for a run. Call it when the run reaches its end,
+     * or once a failed run has kept its values as long as it may.
      */
     public function forget(Execution $execution): void
     {

@@ -361,7 +361,7 @@ class MaskingTest extends TestCase
         $this->assertFalse(ExecutionMaskedValue::query()->where('execution_id', $execution->id)->exists());
     }
 
-    public function test_the_real_values_are_dropped_whenever_a_run_ends(): void
+    public function test_the_real_values_are_dropped_when_a_run_ends_and_a_failed_runs_after_the_rerun_window(): void
     {
         $graph = fn (string $then) => $this->graph(['start' => 'start', 'then' => $then], ['start->then']);
         $kept = fn (Execution $execution) => ExecutionMaskedValue::query()->where('execution_id', $execution->id)->count();
@@ -379,8 +379,13 @@ class MaskingTest extends TestCase
             [ExecutionStatus::Complete, ExecutionStatus::Failed, ExecutionStatus::Cancelled, ExecutionStatus::Skipped],
             [$complete->status, $failed->status, $cancelled->refresh()->status, $skipped->status],
         );
-        $this->assertSame(0, ExecutionMaskedValue::query()->count());
+        $this->assertSame(2, $kept($failed), 'a failed run keeps them for a while, so it can be re-run from the failed step');
+        $this->assertSame(2, ExecutionMaskedValue::query()->count());
         $this->assertSame(['token' => Redactor::MASK], $skipped->input);
+
+        $this->travel(25)->hours();
+        $this->sweep();
+        $this->assertSame(0, ExecutionMaskedValue::query()->count());
     }
 
     public function test_the_api_and_mcp_never_return_a_real_value(): void

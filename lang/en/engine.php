@@ -20,6 +20,12 @@ return [
     'template_error_message' => 'Template error: :message',
     'unclosed_placeholder' => 'a {{ placeholder is not closed with }}.',
     'this_step_is_not_waiting' => 'This step is not waiting for a response.',
+    'rerun' => [
+        'did_not_fail_at_a_step' => 'This run did not fail at a step, so there is no step to re-run it from. Start a new run instead.',
+        'only_failed_runs' => 'Only a failed run can be re-run from the step that failed.',
+        'real_values_gone' => 'This run masked secret values, and they have been removed since it failed, so its steps can no longer read them. Start a new run instead.',
+        'started_by_another_run' => 'Another run started this one and waited for it. Re-run that run instead.',
+    ],
     'worker_running_this_step_stopped' => 'The worker running this step stopped responding.',
     'workflow_name_has_no_published' => 'Workflow ":name" has no published version.',
     'workflow_name_has_no_trigger' => 'Workflow ":name" has no trigger to start from.',

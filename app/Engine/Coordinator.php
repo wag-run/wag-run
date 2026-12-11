@@ -129,13 +129,102 @@ class Coordinator
             'error' => $error,
             'cancelled_by' => $cancelledBy?->id,
             'finished_at' => now(),
+            'real_values_until' => $this->realValuesUntil($execution, $status, $error),
         ])->save();
-
-        $this->masked->forget($execution);
 
         DB::afterCommit(fn () => event(new ExecutionFinished($execution)));
 
         $this->notifyParent($execution);
+    }
+
+    /**
+     * Decide what happens to the real values behind a run's masks as it
+     * ends, and until when they stay. A run that failed at a step, and that
+     * no other run started and waits on, keeps them for the re-run window;
+     * every other run drops them now.
+     *
+     * @param  array<string, mixed>|null  $error
+     */
+    protected function realValuesUntil(Execution $execution, ExecutionStatus $status, ?array $error): ?CarbonInterface
+    {
+        if (! $this->masked->has($execution)) {
+            return null;
+        }
+
+        $canBeRerun = $status === ExecutionStatus::Failed && isset($error['step_id']) && $execution->parent_step_id === null;
+        $hours = $canBeRerun ? (int) config('workflows.rerun.keep_real_values_hours') : 0;
+
+        if ($hours > 0) {
+            return now()->addHours($hours);
+        }
+
+        $this->masked->forget($execution);
+
+        return $status === ExecutionStatus::Failed ? now() : null;
+    }
+
+    /**
+     * Reopen a failed run at the step that failed: that step gets a new
+     * attempt, and the steps the failure cancelled carry on. Loops and
+     * merges wait again as they were; a step that was queued, running, or
+     * waiting on a timer, a person, or another workflow starts over. Call
+     * it only for a run Engine::rerunProblem() has no objection to.
+     */
+    public function reopen(Execution $execution, ExecutionStep $failed): void
+    {
+        $execution->forceFill([
+            'status' => ExecutionStatus::Running,
+            'output' => null,
+            'error' => null,
+            'cancelled_by' => null,
+            'finished_at' => null,
+            'real_values_until' => null,
+        ])->save();
+
+        $failed->setRelation('execution', $execution);
+        $replaced = $execution->steps()->whereNotNull('retry_of_id')->pluck('retry_of_id')->all();
+
+        $cancelled = $execution->steps()
+            ->where('status', StepStatus::Cancelled)
+            ->whereNotIn('id', $replaced)
+            ->orderBy('id')
+            ->get();
+
+        foreach ($cancelled as $step) {
+            $step->setRelation('execution', $execution);
+
+            if (in_array($step->wait_type, [WaitType::Loop, WaitType::Join], true)) {
+                $step->forceFill(['status' => StepStatus::Waiting, 'finished_at' => null])->save();
+
+                continue;
+            }
+
+            $this->startAgain($step, keepState: $step->wait_type === null);
+        }
+
+        $this->startAgain($failed, keepState: true);
+        $this->settle($execution);
+    }
+
+    /**
+     * Run a step's node again as a new step in its place, with a fresh
+     * count of attempts.
+     */
+    protected function startAgain(ExecutionStep $step, bool $keepState): void
+    {
+        $again = $this->createStep(
+            $step->execution,
+            $step->node_id,
+            $step->scope_key,
+            $step->previousStep,
+            $step->entry_port,
+            retryOf: $step,
+            state: $keepState ? $step->state : null,
+        );
+
+        if ($keepState) {
+            $this->masked->copyState($step, $again);
+        }
     }
 
     /**

@@ -35,12 +35,13 @@ use Illuminate\Support\Carbon;
  * @property bool $is_test a test run of the draft, started from the editor
  * @property Carbon|null $started_at
  * @property Carbon|null $finished_at
+ * @property Carbon|null $real_values_until until when a failed run keeps the real values behind its masks, for a re-run; null when it masked nothing, in the past once they are gone
  * @property-read Workflow $workflow
  * @property-read WorkflowVersion $version
  * @property-read Workspace $workspace
  * @property-read ExecutionStep|null $parentStep
  */
-#[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'let_through', 'triggered_by', 'acts_as', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at'])]
+#[Fillable(['workspace_id', 'workflow_id', 'workflow_version_id', 'status', 'trigger_type', 'trigger_node_id', 'input', 'output', 'error', 'let_through', 'triggered_by', 'acts_as', 'cancelled_by', 'parent_step_id', 'chain_depth', 'is_test', 'started_at', 'finished_at', 'real_values_until'])]
 class Execution extends Model
 {
     use HasUuids;
@@ -71,6 +72,7 @@ class Execution extends Model
             'is_test' => 'boolean',
             'started_at' => 'datetime',
             'finished_at' => 'datetime',
+            'real_values_until' => 'datetime',
         ];
     }
 

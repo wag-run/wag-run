@@ -26,7 +26,7 @@ use InvalidArgumentException;
 use RuntimeException;
 
 /**
- * The engine's public API: start, cancel, and resume runs.
+ * The engine's public API: start, cancel, resume, and re-run runs.
  */
 class Engine
 {
@@ -342,6 +342,66 @@ class Engine
     public function cancel(Execution $execution, ?User $user = null): void
     {
         $this->coordinator->locked($execution->id, fn (Execution $locked) => $this->coordinator->finish($locked, ExecutionStatus::Cancelled, cancelledBy: $user));
+    }
+
+    /**
+     * Why a run cannot be re-run from the step that failed, or null when it
+     * can. Only a run that failed at a step can: one that failed before its
+     * first step, or was ended by a Terminate node, has no step to go back
+     * to. A run another run is waiting on is re-run from that run instead.
+     * And the steps that run again must be able to read what earlier steps
+     * gave them, so the real values behind the run's masks must still be
+     * kept, unless it masked nothing.
+     */
+    public function rerunProblem(Execution $execution): ?string
+    {
+        if ($execution->status !== ExecutionStatus::Failed) {
+            return __('engine.rerun.only_failed_runs');
+        }
+
+        if ($this->failedStep($execution) === null) {
+            return __('engine.rerun.did_not_fail_at_a_step');
+        }
+
+        if ($execution->parent_step_id !== null) {
+            return __('engine.rerun.started_by_another_run');
+        }
+
+        if ($execution->real_values_until?->isPast()) {
+            return __('engine.rerun.real_values_gone');
+        }
+
+        return null;
+    }
+
+    /**
+     * Re-run a failed run from the step that failed, in the same run and on
+     * the workflow version it started on. Steps that finished keep their
+     * results and are not run again.
+     *
+     * @throws InvalidArgumentException when the run cannot be re-run
+     */
+    public function rerun(Execution $execution): void
+    {
+        $this->coordinator->locked($execution->id, function (Execution $locked) {
+            $problem = $this->rerunProblem($locked);
+
+            if ($problem !== null) {
+                throw new InvalidArgumentException($problem);
+            }
+
+            $this->coordinator->reopen($locked, $this->failedStep($locked));
+        });
+    }
+
+    /**
+     * The step a failed run stopped at.
+     */
+    protected function failedStep(Execution $execution): ?ExecutionStep
+    {
+        $stepId = $execution->error['step_id'] ?? null;
+
+        return $stepId === null ? null : $execution->steps()->whereKey($stepId)->where('status', StepStatus::Failed)->first();
     }
 
     /**

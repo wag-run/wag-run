@@ -2,17 +2,20 @@
 
 namespace App\Engine;
 
+use App\Engine\Masking\MaskedValues;
 use App\Enums\ExecutionStatus;
 use App\Enums\ResumeReason;
 use App\Enums\StepStatus;
 use App\Enums\WaitType;
 use App\Models\Execution;
+use App\Models\ExecutionMaskedValue;
 use App\Models\ExecutionStep;
 use App\Services\WebhookResponses;
 
 /**
  * The scheduled safety net. Queue workers run steps; the sweep catches rows
- * that are ready but unqueued, stuck in running, or past their timer.
+ * that are ready but unqueued, stuck in running, or past their timer, and
+ * removes what failed runs kept for a re-run once its time is up.
  */
 class Sweeper
 {
@@ -31,10 +34,11 @@ class Sweeper
         protected Coordinator $coordinator,
         protected NodeRegistry $registry,
         protected WebhookResponses $responses,
+        protected MaskedValues $masked,
     ) {}
 
     /**
-     * @return array{requeued: int, worker_lost: int, resumed: int, resettled: int, responses_cleared: int}
+     * @return array{requeued: int, worker_lost: int, resumed: int, resettled: int, responses_cleared: int, real_values_removed: int}
      */
     public function sweep(): array
     {
@@ -44,6 +48,7 @@ class Sweeper
             'resumed' => $this->resumeElapsedWaits() + $this->resumeFinishedIterations(),
             'resettled' => $this->resettleWaitingExecutions(),
             'responses_cleared' => $this->responses->pruneExpired(),
+            'real_values_removed' => $this->removeExpiredRealValues(),
         ];
     }
 
@@ -124,6 +129,26 @@ class Sweeper
         }
 
         return $steps->count();
+    }
+
+    /**
+     * Failed runs that have kept the real values behind their masks as long
+     * as they may, for a re-run, lose them now.
+     */
+    protected function removeExpiredRealValues(): int
+    {
+        $executions = Execution::query()
+            ->where('status', ExecutionStatus::Failed)
+            ->where('real_values_until', '<=', now())
+            ->whereIn('id', ExecutionMaskedValue::query()->select('execution_id'))
+            ->limit(500)
+            ->get();
+
+        foreach ($executions as $execution) {
+            $this->masked->forget($execution);
+        }
+
+        return $executions->count();
     }
 
     protected function resettleWaitingExecutions(): int

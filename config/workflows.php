@@ -62,6 +62,22 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Re-running failed runs
+    |--------------------------------------------------------------------------
+    |
+    | A failed run can be re-run from the step that failed. Steps that run
+    | again may read values the run masked, such as a token an earlier step
+    | received, so a failed run keeps those real values, encrypted, for this
+    | many hours before they are removed. After that, only a run that masked
+    | nothing can be re-run. 0 removes them as soon as a run fails.
+    |
+    */
+    'rerun' => [
+        'keep_real_values_hours' => max(0, (int) env('RERUN_KEEP_VALUES_HOURS', 24)),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Webhook responses
     |--------------------------------------------------------------------------
     |
