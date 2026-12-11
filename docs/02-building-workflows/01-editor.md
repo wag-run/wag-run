@@ -76,6 +76,21 @@ Click a node to select it. Right-click a node for **Copy**, **Cut**, **Delete**,
 | Cut | ⌘X or Ctrl+X |
 | Paste | ⌘V or Ctrl+V |
 | Delete selected | ⌫ |
+| Select all nodes | ⌘A or Ctrl+A |
+| Clear the selection | Esc |
+| Move the selected nodes | Arrow keys (hold Shift for bigger steps) |
+
+### Working with several nodes
+
+To select several nodes, hold **Shift** and click each one, or hold **Shift** and drag a box across the canvas. Dragging the canvas without Shift still moves the view.
+
+With two or more nodes selected, the settings panel shows how many are selected, with buttons that act on all of them:
+
+- **Copy**, **Cut**, **Duplicate**, and **Delete**. Duplicate adds copies a little below and to the right, keeps the connections between them, and leaves the clipboard as it is.
+- **Align** lines the nodes up on their left, center, right, top, middle, or bottom.
+- **Distribute** spaces three or more nodes evenly between the first and the last, horizontally or vertically.
+
+Drag any selected node to move them all, or use the arrow keys. Moving, aligning, or distributing several nodes is one change, so one **Undo** puts them all back.
 
 ## Sticky notes
 
