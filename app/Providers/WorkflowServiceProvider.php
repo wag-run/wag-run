@@ -36,6 +36,7 @@ class WorkflowServiceProvider extends ServiceProvider
         Triggers\ScheduleTrigger::class,
         Triggers\FormTrigger::class,
         Triggers\FeedTrigger::class,
+        Triggers\S3Trigger::class,
         Triggers\McpServerTrigger::class,
         Actions\HttpRequest::class,
         Actions\Conditional::class,

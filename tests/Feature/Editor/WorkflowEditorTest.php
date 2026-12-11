@@ -764,7 +764,7 @@ class WorkflowEditorTest extends TestCase
 
         $this->assertSame('Triggers', $palette['']['groups'][0]['name']);
         $this->assertContains('Triggers › Acme', array_column($palette['Triggers']['groups'], 'key'));
-        $this->assertSame(['core.manual_trigger', 'core.webhook_trigger', 'core.schedule_trigger', 'core.form_trigger', 'core.feed_trigger', 'core.mcp_server_trigger'], $types('Triggers'));
+        $this->assertSame(['core.manual_trigger', 'core.webhook_trigger', 'core.schedule_trigger', 'core.form_trigger', 'core.feed_trigger', 'core.s3_trigger', 'core.mcp_server_trigger'], $types('Triggers'));
         $this->assertSame(['acme.tick'], $types('Triggers › Acme'));
         $this->assertSame(['acme.ping'], $types('Acme'));
     }

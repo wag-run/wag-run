@@ -112,11 +112,48 @@ class ObjectStorage
      */
     public function list(Credential $credential, AddressAllowlist $allowlist, string $bucket, string $prefix, int $limit): array
     {
-        $result = $this->client($credential, $allowlist, $bucket)->listObjectsV2(array_filter([
+        $page = $this->listPage($this->client($credential, $allowlist, $bucket), $bucket, $prefix, $limit, null);
+
+        return ['files' => array_slice($page['files'], 0, $limit), 'truncated' => $page['next'] !== null];
+    }
+
+    /**
+     * Every object of a bucket whose key starts with $prefix, read a page
+     * at a time, up to $max of them. truncated says the bucket holds more.
+     *
+     * @return array{files: list<array{key: string, size: int, last_modified: string|null}>, truncated: bool}
+     *
+     * @throws AwsException when the service refuses
+     */
+    public function listAll(Credential $credential, AddressAllowlist $allowlist, string $bucket, string $prefix, int $max): array
+    {
+        $client = $this->client($credential, $allowlist, $bucket);
+        $files = [];
+        $next = null;
+
+        do {
+            $page = $this->listPage($client, $bucket, $prefix, min(1000, $max - count($files) + 1), $next);
+            $files = [...$files, ...$page['files']];
+            $next = $page['next'];
+        } while ($next !== null && $next !== '' && count($files) <= $max);
+
+        return ['files' => array_slice($files, 0, $max), 'truncated' => count($files) > $max || $next !== null];
+    }
+
+    /**
+     * One page of a listing, and the token that asks for the page after it,
+     * or null on the last.
+     *
+     * @return array{files: list<array{key: string, size: int, last_modified: string|null}>, next: string|null}
+     */
+    protected function listPage(S3Client $client, string $bucket, string $prefix, int $limit, ?string $token): array
+    {
+        $result = $client->listObjectsV2(array_filter([
             'Bucket' => $bucket,
             'Prefix' => $prefix,
             'MaxKeys' => $limit,
-        ], fn (mixed $value) => $value !== ''));
+            'ContinuationToken' => $token,
+        ], fn (mixed $value) => $value !== '' && $value !== null));
 
         $files = array_map(function (array $object) {
             $modified = $object['LastModified'] ?? null;
@@ -126,9 +163,11 @@ class ObjectStorage
                 'size' => (int) ($object['Size'] ?? 0),
                 'last_modified' => $modified instanceof DateTimeInterface ? $modified->format(DATE_ATOM) : ($modified === null ? null : (string) $modified),
             ];
-        }, array_slice($result['Contents'] ?? [], 0, $limit));
+        }, $result['Contents'] ?? []);
 
-        return ['files' => array_values($files), 'truncated' => (bool) ($result['IsTruncated'] ?? false)];
+        $truncated = (bool) ($result['IsTruncated'] ?? false);
+
+        return ['files' => array_values($files), 'next' => $truncated ? ((string) ($result['NextContinuationToken'] ?? '') ?: '') : null];
     }
 
     /**
