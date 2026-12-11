@@ -10,9 +10,6 @@ Self-hosted workflow automation app built for collaboration. Build workflows on 
 
 Built with Laravel 13, Livewire 4, Flux, and [WireFlow](https://github.com/getartisanflow/wireflow) for the canvas.
 
-> [!CAUTION]
-> wag.run is still very early in development and does not have a stable release yet. We're moving fast and breaking things. 
-
 ## Features
 
 - **Visual editor**: drag nodes from the palette, draw connections, right-click to copy, paste, or delete, undo and redo (⌘Z / ⇧⌘Z), and a data picker to insert earlier outputs into fields.
