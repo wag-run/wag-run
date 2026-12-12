@@ -91,9 +91,9 @@ new class extends SignInProviderPage {
 
         <x-slot:badge>
             @if ($this->provider->enabled)
-                <flux:badge size="sm" color="green">{{ __('admin.sign_in_providers.enabled') }}</flux:badge>
+                <flux:badge size="sm" color="green">{{ __('common.enabled') }}</flux:badge>
             @else
-                <flux:badge size="sm">{{ __('admin.sign_in_providers.disabled') }}</flux:badge>
+                <flux:badge size="sm">{{ __('common.disabled') }}</flux:badge>
             @endif
         </x-slot:badge>
 
@@ -125,18 +125,18 @@ new class extends SignInProviderPage {
         <div class="space-y-4">
             <section class="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="provider-settings">
                 <div class="flex flex-wrap items-center justify-between gap-4">
-                    <flux:heading>{{ __('admin.sign_in_providers.settings') }}</flux:heading>
+                    <flux:heading>{{ __('common.settings') }}</flux:heading>
                     <flux:modal.trigger name="provider-form">
                         <flux:button size="sm" icon="pencil-square" class="-my-1.5" data-test="edit-provider">{{ __('common.edit') }}</flux:button>
                     </flux:modal.trigger>
                 </div>
                 <dl class="mt-4 grid grid-cols-1 gap-4 text-sm sm:grid-cols-2 lg:grid-cols-4">
                     <div>
-                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('admin.sign_in_providers.client_id') }}</dt>
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('common.client_id') }}</dt>
                         <dd class="mt-1 font-mono text-xs break-all">{{ $this->provider->client_id }}</dd>
                     </div>
                     <div>
-                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('admin.sign_in_providers.scopes') }}</dt>
+                        <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('common.scopes') }}</dt>
                         <dd class="mt-1 font-mono text-xs break-all">{{ $this->provider->scopes }}</dd>
                     </div>
                     <div>
@@ -216,7 +216,7 @@ new class extends SignInProviderPage {
                                             ? '$confirm('.\Illuminate\Support\Js::from([
                                                 'title' => __('admin.sign_in_providers.remove_verified_domain'),
                                                 'message' => __(config('app.self_hosted') ? 'admin.sign_in_providers.remove_domain_name_from_provider' : 'admin.sign_in_providers.remove_domain_name_from_provider_hosted', ['domain' => $domain->domain, 'provider' => $this->domainsProvider->name]),
-                                                'confirm' => __('admin.sign_in_providers.remove'),
+                                                'confirm' => __('common.remove'),
                                                 'danger' => true,
                                             ]).').then((ok) => ok && '.$remove.')'
                                             : $remove;
@@ -239,7 +239,7 @@ new class extends SignInProviderPage {
                         <flux:input :label="__('common.name')" :value="$verifying->txtRecordName()" readonly copyable />
                         <flux:input :label="__('common.value')" :value="$verifying->txtRecordValue()" readonly copyable />
                         <div class="flex flex-wrap items-center gap-3">
-                            <flux:button size="sm" variant="primary" wire:click="checkDomain('{{ $verifying->id }}')" data-test="check-domain">{{ __('admin.sign_in_providers.check_now') }}</flux:button>
+                            <flux:button size="sm" variant="primary" wire:click="checkDomain('{{ $verifying->id }}')" data-test="check-domain">{{ __('common.check_now') }}</flux:button>
                             <flux:error name="verify" />
                         </div>
                     </div>

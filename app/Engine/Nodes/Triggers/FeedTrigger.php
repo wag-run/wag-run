@@ -103,7 +103,7 @@ class FeedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
         return [
             new Output('id', __('nodes.feed_trigger.id'), 'string', __('nodes.feed_trigger.entry_id_help')),
-            new Output('title', __('nodes.feed_trigger.title'), 'string'),
+            new Output('title', __('common.title'), 'string'),
             new Output('link', __('nodes.feed_trigger.link'), 'string'),
             new Output('summary', __('nodes.feed_trigger.summary'), 'string', __('nodes.feed_trigger.summary_help')),
             new Output('author', __('nodes.feed_trigger.author'), 'string'),

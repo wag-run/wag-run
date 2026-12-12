@@ -565,7 +565,7 @@ new class extends Component {
                 @if ($delegated = $this->delegatedAccessOf($step))
                     <dl class="mb-4 grid grid-cols-2 gap-3 rounded-lg border border-zinc-200 bg-zinc-50 p-3 text-sm dark:border-zinc-700 dark:bg-zinc-800/50" data-test="step-delegated-access">
                         <div>
-                            <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('delegated_access.run.authentication') }}</dt>
+                            <dt class="text-xs text-zinc-500 dark:text-zinc-400">{{ __('common.authentication') }}</dt>
                             <dd class="font-medium">{{ $delegated['label'] }}</dd>
                         </div>
                         <div>

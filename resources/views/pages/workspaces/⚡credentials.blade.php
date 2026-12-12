@@ -264,7 +264,7 @@ new class extends Component
             <flux:table.column>{{ __('common.description') }}</flux:table.column>
             <flux:table.column>{{ __('common.type') }}</flux:table.column>
             <flux:table.column>{{ __('common.settings') }}</flux:table.column>
-            <flux:table.column>{{ __('workspaces.credentials.used_by') }}</flux:table.column>
+            <flux:table.column>{{ __('common.used_by') }}</flux:table.column>
             <flux:table.column sticky class="bg-white dark:bg-zinc-800"></flux:table.column>
         </flux:table.columns>
         <flux:table.rows>
@@ -309,7 +309,7 @@ new class extends Component
                     <flux:table.cell data-test="credential-usage">
                         @php($usedBy = $this->workflowsByCredential[$credential->id] ?? [])
                         @if ($usedBy === [])
-                            <flux:badge size="sm" color="zinc">{{ __('workspaces.credentials.unused') }}</flux:badge>
+                            <flux:badge size="sm" color="zinc">{{ __('common.unused') }}</flux:badge>
                         @else
                             <flux:tooltip interactive>
                                 <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('workspaces.credentials.workflow_count', count($usedBy), ['count' => count($usedBy)]) }}</flux:badge>

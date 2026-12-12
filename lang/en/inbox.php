@@ -31,7 +31,6 @@ return [
         'approvers' => 'Approvers',
         'comment_optional' => 'Comment (optional)',
         'deleted_user' => 'Deleted user',
-        'no' => 'No',
         'reject' => 'Reject',
         'rejected_the_workflow_continues_down' => 'Rejected. The workflow continues down its rejected path.',
         'respond_by_time_relative_with' => 'Respond by :time (:relative). With no response the step fails.',
@@ -39,8 +38,6 @@ return [
         'summary_approved' => 'Approved: :approvals of :required needed',
         'summary_rejected' => 'Rejected: :required approvals can no longer be reached',
         'summary_waiting' => ':approvals of :required approval so far|:approvals of :required approvals so far',
-        'waiting' => 'Waiting',
-        'yes' => 'Yes',
         'you' => '(you)',
     ],
 ];

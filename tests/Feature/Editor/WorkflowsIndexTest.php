@@ -149,7 +149,7 @@ class WorkflowsIndexTest extends TestCase
         $list()->assertDontSee('data-test="workflow-disabled"', false);
 
         Workflow::factory()->for($workspace)->disabled()->create(['name' => 'Switched off']);
-        $list()->assertSee('data-test="workflow-disabled"', false)->assertSee(__('workflows.index.disabled'));
+        $list()->assertSee('data-test="workflow-disabled"', false)->assertSee(__('common.disabled'));
     }
 
     public function test_admins_delete_a_workflow_by_its_uuid(): void

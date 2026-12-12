@@ -86,7 +86,7 @@ new #[Layout('layouts::auth')] class extends Component {
         <x-auth-header :title="__('workflows.install.install_name', ['name' => $this->workflowName])" :description="__('workflows.install.choose_a_workspace_for_it')" />
 
         <form wire:submit="install" class="flex flex-col gap-6">
-            <flux:select wire:model="workspaceId" :label="__('workflows.install.workspace')" data-test="install-workspace">
+            <flux:select wire:model="workspaceId" :label="__('common.workspace')" data-test="install-workspace">
                 @foreach ($this->workspaces as $workspace)
                     <flux:select.option :value="$workspace->id">{{ $workspace->name }}</flux:select.option>
                 @endforeach

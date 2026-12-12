@@ -32,7 +32,7 @@ class Smtp extends CredentialType
             CredentialField::text('host', __('credentials.smtp.host')),
             CredentialField::text('port', __('credentials.smtp.port'), default: '587'),
             CredentialField::select('encryption', __('credentials.smtp.encryption'), self::encryptionOptions(), default: 'tls'),
-            CredentialField::text('username', __('credentials.smtp.username'), required: false),
+            CredentialField::text('username', __('common.username'), required: false),
             CredentialField::secret('password', __('common.password'), required: false),
             CredentialField::text('from_address', __('credentials.smtp.from_address')),
             CredentialField::text('from_name', __('credentials.smtp.from_name'), required: false),
