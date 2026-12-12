@@ -266,6 +266,7 @@ Other arguments:
 | `default:` | The value a new node starts with |
 | `description:` | Help text under the field |
 | `templated: true` | Accepts `{{ }}` placeholders and shows the **Insert data** picker |
+| `eachItemOf: 'items'` | For a field your node works out once for each item of the list in the sibling field `items`, as Filter's condition and Map's fields are. The value reaches your node as saved, for you to render per item with `$context->render($template, ['item' => $item, 'index' => $index])`. The picker offers **Current item**, and the preview uses the list's first item. |
 | `visibleWhen: ['mode' => 'advanced']` | Shows and saves the field only while the sibling field `mode` has that value (or one of a list of values) |
 | `jsonWhen: ['body_type' => 'json']` | Edits the field as JSON while a sibling field has that value |
 | `optionsWhen: ['append' => ['entry.type' => ['string', 'array']]]` | For a select, offers that option only while the sibling field has one of those values. A `Field::STORE_ENTRY` field named `entry` adds `entry.type` and `entry.collection` (`yes` or `no`) to what `visibleWhen` and `optionsWhen` can test, and a `Field::VARIABLE` field named `variable` adds `variable.type`. |
@@ -296,7 +297,7 @@ Outputs are a description for the editor. Nothing checks that `execute()` return
 | `$context->input('name', $default)` | One input, with placeholders filled in |
 | `$context->inputs()` | Every declared input |
 | `$context->config('name')` | The setting exactly as saved, placeholders untouched |
-| `$context->render($template, $extra)` | A template rendered against the run's data, with `$extra` added on top. Filter uses this to check each item. |
+| `$context->render($template, $extra)` | A template rendered against the run's data, with `$extra` added on top. Filter and Map use this to work out each item. |
 | `$context->credential($id)` | The workspace credential with that ID, or null. Its `config` is the decrypted values. |
 | `$context->secret($key)` | A workspace secret |
 | `$context->variable($name)` | One of the workflow's variables, as it is in this run. Null when the workflow declares none by that name. |

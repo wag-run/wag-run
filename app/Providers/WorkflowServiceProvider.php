@@ -47,6 +47,7 @@ class WorkflowServiceProvider extends ServiceProvider
         Actions\Wait::class,
         Actions\Compose::class,
         Actions\Filter::class,
+        Actions\Map::class,
         Store\UpdateDataStore::class,
         Variables\UpdateVariable::class,
         Actions\CreateFile::class,

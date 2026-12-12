@@ -391,6 +391,16 @@ return [
         'tool' => 'Tool',
         'tool_reported_an_error' => 'The tool :tool reported an error: :message',
     ],
+    'map' => [
+        'an_object' => 'an object',
+        'fields' => 'Fields',
+        'fields_help' => 'The fields each new item has, and how to work each one out, such as {{ item.user.email.lower() }}. Use item for the item and index for its position. A single placeholder keeps its type. Inside a For loop, the loop\'s item is loop.item.',
+        'how_many_items' => 'How many items',
+        'list_is_not_a_list' => 'The array to map is :type, not an array.',
+        'map' => 'Map',
+        'the_new_items' => 'The new items',
+        'turns_each_item_of_an' => 'Turns each item of an array into a new item with the fields you list.',
+    ],
     'merge' => [
         'branch_outputs' => 'Branch outputs',
         'last_node_on_each_branch' => 'The last node on each branch, keyed by node id.',

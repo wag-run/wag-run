@@ -51,7 +51,7 @@ Inside the loop, nodes can read:
 | `item` | The current item |
 | `loop.index` | Its position, starting at 0 |
 | `loop.count` | How many items there are |
-| `loop.item` | The current item, the same as `item`. Use it where `item` means something else, such as in a Filter's condition |
+| `loop.item` | The current item, the same as `item`. Use it where `item` means something else, such as in a Filter's condition or a Map's fields |
 
 Outputs, on **done**:
 
@@ -280,6 +280,31 @@ Keeps the items of a list that match a condition.
 | **Condition** | One placeholder checked for each item, such as `{{ item.amount > 100 }}`. `item` is the item and `index` its position. Inside a For loop, the loop's own item is `loop.item`. |
 
 Outputs: `items` (the ones that match), `count` (how many match), and `removed` (the ones that don't).
+
+### Map
+
+Turns each item of a list into a new item with the fields you list. Use it to pick out and rename the fields you need, or to work out new ones, without a For loop.
+
+| Setting | What it does |
+|---|---|
+| **Array** | One placeholder for a list, such as `{{ nodes.fetch.output.body.items }}` |
+| **Fields** | The fields each new item has, each with how to work it out, such as `email` from `{{ item.user.email.lower() }}`. `item` is the item and `index` its position. Inside a For loop, the loop's own item is `loop.item`. |
+
+Each new item has only the fields you list. A value that is a single placeholder keeps its type, and anything else is text:
+
+| Field | Value | Gives |
+|---|---|---|
+| `id` | `{{ item.id }}` | `7`, a number |
+| `total` | `{{ item.price * item.qty }}` | `42.5`, a number |
+| `tags` | `{{ item.tags }}` | `["a", "b"]`, a list |
+| `label` | `Order #{{ item.id }}` | `"Order #7"` |
+| `status` | `pending` | `"pending"` |
+
+A field name is used as it is, so `customer.email` makes a field with a dot in its name. To nest fields, give an object: `customer` from `{{ {email: item.email, name: item.name} }}`.
+
+Outputs: `items` (the new items, in the same order) and `count` (how many there are).
+
+If a field can't be worked out for an item, the step fails with that item's position, such as `Item 3: …`. A list with no items gives an empty `items`.
 
 ### Create file
 
