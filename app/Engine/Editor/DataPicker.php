@@ -37,6 +37,30 @@ class DataPicker
     }
 
     /**
+     * What a field the node checks once for each item of a list can
+     * reference, such as a Filter's condition: the item and its index
+     * first, then what the node's other fields can. item now means the
+     * node's own item, so a For loop around the node offers its item as
+     * loop.item, and leaves it out when an inner While loop hides it.
+     *
+     * @return list<array{label: string, items: list<array{label: string, path: string, type: string}>}>
+     */
+    public function optionsForEachItem(WorkflowGraph $graph, string $nodeId, Workspace $workspace): array
+    {
+        if (! $graph->has($nodeId)) {
+            return [];
+        }
+
+        return $this->withTextLabels([
+            ['label' => __('workflows.editor.current_item'), 'items' => [
+                ['label' => __('workflows.editor.current_item'), 'path' => 'item', 'type' => 'any'],
+                ['label' => __('workflows.editor.item_index'), 'path' => 'index', 'type' => 'number'],
+            ]],
+            ...$this->groups($graph, $nodeId, $workspace, eachItem: true),
+        ]);
+    }
+
+    /**
      * What a workflow variable's starting value can reference. It is worked
      * out when a run starts, before any node has run, so that is each
      * trigger's outputs, the data store, and the run itself.
@@ -106,7 +130,7 @@ class DataPicker
     /**
      * @return list<array{label: mixed, items: array<array{label: mixed, path: string, type: string}>}>
      */
-    protected function groups(WorkflowGraph $graph, string $nodeId, Workspace $workspace): array
+    protected function groups(WorkflowGraph $graph, string $nodeId, Workspace $workspace, bool $eachItem = false): array
     {
         if (! $graph->has($nodeId)) {
             return [];
@@ -149,7 +173,7 @@ class DataPicker
             }
         }
 
-        foreach ($this->loopGroups($graph, $nodeId, $loopBodies) as $loopId => $group) {
+        foreach ($this->loopGroups($graph, $nodeId, $loopBodies, $eachItem) as $loopId => $group) {
             $ancestorGroups[] = ['distance' => $distances[$loopId] ?? PHP_INT_MAX, 'group' => $group];
         }
 
@@ -257,12 +281,15 @@ class DataPicker
     /**
      * What a node reads about the loops it runs inside. loop describes the
      * innermost loop only, and item is the current item of the nearest For
-     * loop, so each is offered once, under the loop it belongs to.
+     * loop, so each is offered once, under the loop it belongs to. For a
+     * field checked for each item ($eachItem), item is the node's own, so
+     * the innermost For loop's item is offered as loop.item, and an outer
+     * one's not at all.
      *
      * @param  array<string, array<string, true>>  $loopBodies
      * @return array<string, array{label: mixed, items: list<array{label: mixed, path: string, type: string}>}> by loop node id
      */
-    protected function loopGroups(WorkflowGraph $graph, string $nodeId, array $loopBodies): array
+    protected function loopGroups(WorkflowGraph $graph, string $nodeId, array $loopBodies, bool $eachItem = false): array
     {
         $around = array_filter($loopBodies, fn (array $body) => isset($body[$nodeId]));
         uasort($around, fn (array $a, array $b) => count($a) <=> count($b));
@@ -277,10 +304,14 @@ class DataPicker
                 continue;
             }
 
+            if ($eachItem && ! $isWhile && $loopId !== $innermost) {
+                break;
+            }
+
             $groups[$loopId] = ['label' => __('workflows.editor.loop_name', ['name' => $loop->name]), 'items' => match (true) {
                 $isWhile => $this->iterationItems($graph, $loopId, $loopBodies),
                 $loopId === $innermost => [
-                    ['label' => __('workflows.editor.current_item'), 'path' => 'item', 'type' => 'any'],
+                    ['label' => __('workflows.editor.current_item'), 'path' => $eachItem ? 'loop.item' : 'item', 'type' => 'any'],
                     ['label' => __('workflows.editor.item_index'), 'path' => 'loop.index', 'type' => 'number'],
                     ['label' => __('workflows.editor.item_count'), 'path' => 'loop.count', 'type' => 'number'],
                 ],

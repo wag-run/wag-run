@@ -786,6 +786,18 @@ new class extends Component {
     }
 
     /**
+     * The data picker for a field the selected node checks once for each
+     * item of a list, which also offers the item and its index.
+     *
+     * @return list<array{label: string, items: list<array{label: string, path: string, type: string}>}>
+     */
+    #[Computed]
+    public function itemPicker(): array
+    {
+        return $this->selected ? app(DataPicker::class)->optionsForEachItem($this->graph, $this->selected, $this->workspace) : [];
+    }
+
+    /**
      * What a templated field of the selected node would become, worked out
      * with the data of the workflow's latest run, for the field's preview.
      *
@@ -799,6 +811,26 @@ new class extends Component {
         }
 
         return app(ExpressionPreview::class)->preview($this->workflow, $this->selected, $template);
+    }
+
+    /**
+     * What a field the selected node checks once for each item of a list
+     * would become for the list's first item, for the field's preview.
+     *
+     * @return array{status: 'value'|'empty'|'error', value: string, type: string, source: string}|null
+     */
+    #[Renderless]
+    public function previewItemTemplate(string $template): ?array
+    {
+        $field = collect($this->definition?->inputs() ?? [])->first(fn (Field $field) => $field->eachItemOf !== null);
+
+        if (! $field || ! str_contains($template, '{{') || mb_strlen($template) > 20000) {
+            return null;
+        }
+
+        $items = (string) ($this->selectedNode()->config[$field->eachItemOf] ?? '');
+
+        return app(ExpressionPreview::class)->previewForEachItem($this->workflow, $this->selected, $items, $template);
     }
 
     /**
@@ -1339,7 +1371,7 @@ new class extends Component {
         }
 
         $this->save($rules->connect($this->graph, $source, $port, $target));
-        unset($this->picker);
+        unset($this->picker, $this->itemPicker);
     }
 
     /**
@@ -2039,13 +2071,13 @@ new class extends Component {
             app(Workflows::class)->saveDraft($this->workflow, $graph, Auth::user());
         } catch (DraftChanged) {
             $this->workflow->refresh();
-            unset($this->graph, $this->canvas, $this->picker, $this->startingValuePicker);
+            unset($this->graph, $this->canvas, $this->picker, $this->itemPicker, $this->startingValuePicker);
             $this->refuseAsChanged(__('workflows.edit.draft_changed_so_not_done'));
 
             return;
         }
 
-        unset($this->graph, $this->canvas, $this->picker, $this->startingValuePicker);
+        unset($this->graph, $this->canvas, $this->picker, $this->itemPicker, $this->startingValuePicker);
 
         if (! $wasBehind) {
             $this->seenRevision = $this->workflow->draft_revision;
@@ -2646,7 +2678,7 @@ new class extends Component {
                                     @foreach ($definition->inputs() as $field)
                                         @continue(! $field->isVisible($formValues, $definition->inputs()))
                                         <div wire:key="field-{{ $selected }}-{{ $field->name }}">
-                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools, 'definition' => $definition, 'openRows' => $this->openRows])
+                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $field->eachItemOf ? $this->itemPicker : $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools, 'definition' => $definition, 'openRows' => $this->openRows])
                                         </div>
                                     @endforeach
                                 </fieldset>

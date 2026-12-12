@@ -88,6 +88,22 @@ class DataPickerTest extends TestCase
         $this->assertLessThan(array_search('Trigger: start', $labels, true), array_search('Loop: each', $labels, true));
     }
 
+    public function test_a_field_checked_for_each_item_offers_the_item_first_and_a_loops_item_as_loop_item(): void
+    {
+        $graph = WorkflowGraph::fromArray($this->graph(
+            ['start' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']], 'each' => ['core.for_loop', ['items' => '{{ trigger.body.items }}']], 'keep' => 'core.filter'],
+            ['start->each', 'each:item->keep'],
+        ));
+
+        $groups = app(DataPicker::class)->optionsForEachItem($graph, 'keep', Workspace::factory()->create());
+        $paths = collect($groups)->mapWithKeys(fn ($group) => [$group['label'] => array_column($group['items'], 'path')])->all();
+
+        $this->assertSame('Current item', $groups[0]['label']);
+        $this->assertSame(['item', 'index'], $paths['Current item']);
+        $this->assertSame(['loop.item', 'loop.index', 'loop.count'], $paths['Loop: each']);
+        $this->assertSame(['item', 'loop.index', 'loop.count'], $this->paths($graph, 'keep')['Loop: each'], 'other fields still read the loop item as item');
+    }
+
     public function test_leaves_out_a_node_no_trigger_leads_to_until_it_is_connected(): void
     {
         $nodes = ['start' => 'core.manual_trigger', 'fetch' => 'core.http_request', 'bucket' => 'core.compose', 'upload' => 'core.compose'];

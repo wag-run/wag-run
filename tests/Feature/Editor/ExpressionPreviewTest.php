@@ -93,6 +93,21 @@ class ExpressionPreviewTest extends TestCase
         $this->assertSame('Ada x test.start', $preview['value']);
     }
 
+    public function test_a_field_checked_for_each_item_previews_with_the_lists_first_item(): void
+    {
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => 'start', 'keep' => ['core.filter', ['items' => '{{ trigger.orders }}', 'condition' => '{{ item.amount > 100 }}']]],
+            ['start->keep'],
+        ));
+        $this->runWorkflow($workflow, ['orders' => [['amount' => 250], ['amount' => 5]]]);
+        $editor = $this->editorFor($workflow, 'keep');
+
+        $preview = data_get($editor->call('previewItemTemplate', '{{ item.amount * 2 }} at {{ index }}')->effects, 'returns.0');
+
+        $this->assertSame('500 at 0', $preview['value']);
+        $this->assertStringEndsWith("for the array's first item", $preview['source']);
+    }
+
     public function test_secrets_are_masked(): void
     {
         $workspace = Workspace::factory()->create();

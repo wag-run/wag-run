@@ -12,6 +12,7 @@ Fields that accept placeholders have an **Insert data** button. It lists everyth
 
 - **Trigger:** the trigger's outputs, such as manual inputs, form values, or the webhook body.
 - **Each earlier node**, by name, with its outputs. After a For loop or a While loop, that includes the outputs of each node in its last iteration, and after a Merge, the outputs of the last node on each branch.
+- **Current item:** in a field checked once for each item of a list, such as a [Filter](03-actions.md#filter)'s condition or a [Map](03-actions.md#map)'s fields, `item` and `index`. Inside a For loop, the loop's own item is then offered as `loop.item`.
 - **Loop:** inside a For loop, **Current item**, **Item index**, and **Item count**. Inside a While loop, and in its own condition, **Iteration index** and the outputs of each node in the **Previous iteration**. A While loop's condition is also offered the nodes of the **Iteration just finished**.
 - **Error:** on a node connected to an **on error** output, **Error message** and **Attempt**.
 - **Variables** of the workflow, and **Data store** entries and **Secrets** of the workspace.
@@ -33,7 +34,7 @@ As you type inside a placeholder, the field suggests the data and functions that
 
 A JSON field also numbers its lines, closes brackets and quotes as you type, folds objects and arrays from the arrows beside the line numbers, and underlines the place where the JSON stops being valid. Hover over the underline to read what's wrong. **Format** under the field indents the JSON, and placeholders count as values, so a body such as `{"id": {{ trigger.body.id }}}` is still checked.
 
-While such a field has focus, a **Preview** below it shows what the field would become, and its type. It uses the data of the workflow's latest run: what this node saw if it ran, otherwise what that run's trigger and earlier nodes produced. With no runs yet, data reads as empty, but functions and literals still preview. Workflow variables preview as that run left them, and the data store with its current values. Secrets show masked. If an expression can't be worked out, the preview shows the error the run would fail with.
+While such a field has focus, a **Preview** below it shows what the field would become, and its type. It uses the data of the workflow's latest run: what this node saw if it ran, otherwise what that run's trigger and earlier nodes produced. With no runs yet, data reads as empty, but functions and literals still preview. Workflow variables preview as that run left them, and the data store with its current values. Secrets show masked. If an expression can't be worked out, the preview shows the error the run would fail with. A field checked once for each item previews with the list's first item.
 
 ![A message field with a highlighted {{ }} placeholder, the suggestions list open while typing inside it, and the Preview below showing the resulting text and its type](../images/placeholder-preview.png)
 

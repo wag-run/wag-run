@@ -52,7 +52,7 @@ class Filter extends Node
     {
         return [
             new Field('items', __('nodes.filter.list'), Field::TEXT, required: true, templated: true, description: __('nodes.filter.one_placeholder_for_a_list')),
-            new Field('condition', __('nodes.conditional.condition'), Field::TEXT, required: true, description: __('nodes.filter.checked_for_each_item')),
+            new Field('condition', __('nodes.conditional.condition'), Field::TEXT, required: true, description: __('nodes.filter.checked_for_each_item'), eachItemOf: 'items'),
         ];
     }
 
