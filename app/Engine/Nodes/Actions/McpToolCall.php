@@ -70,7 +70,7 @@ class McpToolCall extends Node
     public function inputs(): array
     {
         return [
-            new Field('server_url', __('nodes.mcp_tool.server_url'), Field::TEXT, required: true, templated: true, description: __('nodes.mcp_tool.server_url_help')),
+            new Field('server_url', __('common.server_url'), Field::TEXT, required: true, templated: true, description: __('nodes.mcp_tool.server_url_help')),
             new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['mcp_oauth', 'api_token', 'http_basic', 'oauth2', DelegatedAccess::CREDENTIAL_TYPE]),
             new Field('tool', __('nodes.mcp_tool.tool'), Field::MCP_TOOL, required: true),
             new Field('arguments', __('nodes.mcp_tool.arguments'), Field::JSON, templated: true, description: __('nodes.mcp_tool.arguments_help')),

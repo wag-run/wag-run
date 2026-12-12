@@ -27,7 +27,7 @@ class HttpBasic extends CredentialType implements HttpAuthenticator
     public function fields(): array
     {
         return [
-            CredentialField::text('username', __('credentials.http_basic.username')),
+            CredentialField::text('username', __('common.username')),
             CredentialField::secret('password', __('common.password')),
         ];
     }

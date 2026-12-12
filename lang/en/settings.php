@@ -47,7 +47,6 @@ return [
     ],
     'layout' => [
         'api_tokens' => 'API tokens',
-        'notifications' => 'Notifications',
         'security' => 'Security',
     ],
     'notifications' => [

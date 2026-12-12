@@ -2570,7 +2570,7 @@ new class extends Component {
                             <flux:text class="text-xs">{{ __('workflows.edit.mcp_servers_are_turned_off') }}</flux:text>
                         @elseif ($publishedTrigger?->type === WorkflowTrigger::MCP && $publishedTrigger->url())
                             @php($serverName = (string) ($publishedTrigger->config()['server_name'] ?? 'workflow'))
-                            <flux:input size="sm" class="font-mono" :label="__('workflows.edit.mcp_server_url')" :value="$publishedTrigger->url()" readonly copyable :description="__('workflows.edit.mcp_server_url_help')" />
+                            <flux:input size="sm" class="font-mono" :label="__('common.server_url')" :value="$publishedTrigger->url()" readonly copyable :description="__('workflows.edit.mcp_server_url_help')" />
                             <flux:modal.trigger name="connect-mcp-client">
                                 <flux:button size="sm" icon="link" data-test="connect-mcp-client">{{ __('workflows.edit.connect_a_client') }}</flux:button>
                             </flux:modal.trigger>
@@ -2594,7 +2594,7 @@ new class extends Component {
                 @elseif ($definition instanceof WebhookTrigger || $definition instanceof FormTrigger)
                     <div class="mt-4" data-test="trigger-url">
                         @if ($publishedTrigger && in_array($publishedTrigger->type, [WorkflowTrigger::WEBHOOK, WorkflowTrigger::FORM], true))
-                            <flux:input size="sm" class="font-mono" :label="$publishedTrigger->type === WorkflowTrigger::FORM ? __('workflows.edit.form_url') : __('workflows.edit.webhook_url')" :value="$publishedTrigger->url()" readonly copyable />
+                            <flux:input size="sm" class="font-mono" :label="$publishedTrigger->type === WorkflowTrigger::FORM ? __('workflows.edit.form_url') : __('common.webhook_url')" :value="$publishedTrigger->url()" readonly copyable />
                         @else
                             <flux:text class="text-xs">{{ __('workflows.edit.gets_its_url_when_published') }}</flux:text>
                         @endif
@@ -2655,7 +2655,7 @@ new class extends Component {
                                     <flux:separator class="my-4" />
                                     <div class="flex items-center justify-between gap-2">
                                         <flux:heading size="sm">{{ __('workflows.edit.what_a_check_finds') }}</flux:heading>
-                                        <flux:button size="sm" icon="arrow-path" wire:click="checkTrigger" wire:loading.attr="disabled" wire:target="checkTrigger" data-test="check-now">{{ __('workflows.edit.check_now') }}</flux:button>
+                                        <flux:button size="sm" icon="arrow-path" wire:click="checkTrigger" wire:loading.attr="disabled" wire:target="checkTrigger" data-test="check-now">{{ __('common.check_now') }}</flux:button>
                                     </div>
                                     <flux:text class="mt-1 text-xs">{{ __('workflows.edit.check_now_help') }}</flux:text>
                                     <div wire:loading wire:target="checkTrigger" class="mt-2"><flux:text class="text-xs">{{ __('workflows.edit.checking') }}</flux:text></div>
@@ -2770,7 +2770,7 @@ new class extends Component {
                                                 <div class="flex items-start gap-2">
                                                     <flux:input class="font-mono" wire:model="newMaskPath.{{ $list }}" wire:keydown.enter.prevent="addMaskPath('{{ $list }}')"
                                                         :placeholder="$list === 'always' ? 'body.items[*].key' : 'body.next_page_token'" :aria-label="$heading" data-test="mask-{{ $list }}-input" />
-                                                    <flux:button wire:click="addMaskPath('{{ $list }}')" data-test="mask-{{ $list }}-add">{{ __('workflows.edit.masking.add') }}</flux:button>
+                                                    <flux:button wire:click="addMaskPath('{{ $list }}')" data-test="mask-{{ $list }}-add">{{ __('common.add') }}</flux:button>
                                                 </div>
                                                 <flux:error name="newMaskPath.{{ $list }}" />
                                             @endif
@@ -2792,7 +2792,7 @@ new class extends Component {
                 <flux:text class="mb-4 text-xs">{{ __('workflows.edit.select_a_node_to_configure') }}</flux:text>
                 <form wire:submit="saveSettings" class="space-y-4">
                     <fieldset class="min-w-0 space-y-4" @disabled(! $this->canEdit)>
-                        <flux:switch wire:model="enabled" :label="__('workflows.edit.enabled')" :description="__('workflows.edit.enabled_help')"
+                        <flux:switch wire:model="enabled" :label="__('common.enabled')" :description="__('workflows.edit.enabled_help')"
                             :disabled="! $this->canPublish" data-test="workflow-enabled" />
                         <flux:input wire:model="name" :label="__('common.name')" required />
                         <flux:textarea wire:model="description" :label="__('common.description')" rows="2" />
@@ -2807,7 +2807,7 @@ new class extends Component {
                         @endif
                         <flux:switch wire:model.live="customRunLimit" :label="__('workflows.edit.override_run_limit')" />
                         @if ($customRunLimit)
-                            <flux:input type="number" min="1" max="10000" wire:model="maxRunsPerMinute" :label="__('workflows.edit.maximum_runs_per_minute')"
+                            <flux:input type="number" min="1" max="10000" wire:model="maxRunsPerMinute" :label="__('common.maximum_runs_per_minute')"
                                 :description="__('workflows.edit.runs_past_it_are_queued')" data-test="max-runs-per-minute" />
                         @endif
                         @if ($this->canEdit)

@@ -38,7 +38,7 @@ class ChatWebhook extends CredentialType
                 'discord' => __('credentials.chat_webhook.discord'),
                 'google_chat' => __('credentials.chat_webhook.google_chat'),
             ], default: 'slack'),
-            CredentialField::secret('url', __('credentials.chat_webhook.webhook_url'), help: __('credentials.chat_webhook.the_url_the_chat_app')),
+            CredentialField::secret('url', __('common.webhook_url'), help: __('credentials.chat_webhook.the_url_the_chat_app')),
         ];
     }
 }

@@ -117,7 +117,6 @@ return [
         'entry_id_help' => 'The entry\'s guid or id, or its link when it has neither.',
         'item' => 'Item',
         'item_help' => 'The whole item, as the API listed it.',
-        'title' => 'Title',
         'link' => 'Link',
         'summary' => 'Summary',
         'summary_help' => 'The summary or content as plain text, up to 10,000 characters.',
@@ -384,7 +383,6 @@ return [
         'server_needs_authorization' => ':host refused the request. Check the authentication setting, or choose one if the server needs it.',
         'server_returned_an_error' => 'The MCP server returned an error: :message',
         'server_timed_out' => ':host did not answer in time.',
-        'server_url' => 'Server URL',
         'server_url_help' => 'The server\'s streamable HTTP endpoint, such as https://mcp.example.com/mcp.',
         'text' => 'Text',
         'text_help' => 'The text the tool returned.',
@@ -523,7 +521,6 @@ return [
     'send_email' => [
         'add_at_least_one_recipient' => 'Add at least one recipient.',
         'bcc' => 'BCC',
-        'body' => 'Body',
         'cc' => 'CC',
         'could_not_send' => 'The email could not be sent: :message',
         'format' => 'Format',

@@ -54,10 +54,10 @@ class McpOAuth extends OAuthCredentialType
     public function fields(): array
     {
         return [
-            CredentialField::url('server_url', __('credentials.mcp_oauth.server_url'), required: true, help: __('credentials.mcp_oauth.server_url_help')),
-            CredentialField::text('scope', __('credentials.oauth2.scopes'), required: false, help: __('credentials.mcp_oauth.scopes_help')),
-            CredentialField::text('client_id', __('credentials.oauth2.client_id'), required: false, help: __('credentials.mcp_oauth.client_id_help')),
-            CredentialField::secret('client_secret', __('credentials.oauth2.client_secret'), required: false),
+            CredentialField::url('server_url', __('common.server_url'), required: true, help: __('credentials.mcp_oauth.server_url_help')),
+            CredentialField::text('scope', __('common.scopes'), required: false, help: __('credentials.mcp_oauth.scopes_help')),
+            CredentialField::text('client_id', __('common.client_id'), required: false, help: __('credentials.mcp_oauth.client_id_help')),
+            CredentialField::secret('client_secret', __('common.client_secret'), required: false),
         ];
     }
 

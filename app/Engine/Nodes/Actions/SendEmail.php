@@ -64,7 +64,7 @@ class SendEmail extends Node
                 'text' => __('nodes.send_email.plain_text'),
                 'html' => __('nodes.send_email.html'),
             ]),
-            new Field('body', __('nodes.send_email.body'), Field::TEXTAREA, required: true, templated: true),
+            new Field('body', __('common.body'), Field::TEXTAREA, required: true, templated: true),
             new Field('attachments', __('nodes.send_email.attachments'), Field::TEXT, templated: true, description: __('nodes.send_email.attachments_help')),
             new Field('credential', __('nodes.send_email.smtp_server'), Field::CREDENTIAL, credentialTypes: ['smtp'], description: __('nodes.send_email.leave_empty_to_use_the')),
         ];

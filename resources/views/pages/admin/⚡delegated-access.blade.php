@@ -302,9 +302,9 @@ new class extends Component {
         <flux:table>
             <flux:table.columns>
                 <flux:table.column>{{ __('common.name') }}</flux:table.column>
-                <flux:table.column>{{ __('delegated_access.admin.method') }}</flux:table.column>
+                <flux:table.column>{{ __('common.method') }}</flux:table.column>
                 <flux:table.column>{{ __('delegated_access.admin.issues_tokens_for') }}</flux:table.column>
-                <flux:table.column>{{ __('delegated_access.admin.used_by') }}</flux:table.column>
+                <flux:table.column>{{ __('common.used_by') }}</flux:table.column>
                 <flux:table.column></flux:table.column>
             </flux:table.columns>
             <flux:table.rows>
@@ -369,7 +369,7 @@ new class extends Component {
                     <flux:input class="font-mono" wire:model.live.debounce.300ms="resource" :label="__('delegated_access.admin.resource')" :description="__('delegated_access.admin.resource_help')" placeholder="https://orders.example.com" />
                 @endif
 
-                <flux:input class="font-mono" wire:model.live.debounce.300ms="scopes" :label="__('delegated_access.admin.scopes')" :description="match (DelegatedAccessMethod::tryFrom($method)) {
+                <flux:input class="font-mono" wire:model.live.debounce.300ms="scopes" :label="__('common.scopes')" :description="match (DelegatedAccessMethod::tryFrom($method)) {
                     DelegatedAccessMethod::GoogleScopes => __('delegated_access.admin.scopes_help_google'),
                     DelegatedAccessMethod::TokenExchange => __('delegated_access.admin.scopes_help_exchange'),
                     default => __('delegated_access.admin.scopes_help'),
