@@ -528,7 +528,7 @@ class FlowNodesTest extends TestCase
         $execution = $this->runWorkflow($workflow, ['body' => ['order' => ['amount' => 150]]]);
 
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
-        $this->assertSame('The array to filter is array, not an array.', $execution->error['message']);
+        $this->assertSame('The array to filter is an object, not an array.', $execution->error['message']);
     }
 
     public function test_publishing_refuses_a_filter_whose_list_or_condition_is_not_one_placeholder(): void

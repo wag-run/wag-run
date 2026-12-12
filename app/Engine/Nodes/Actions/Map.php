@@ -78,7 +78,7 @@ class Map extends Node
         $items = $context->input('items');
 
         if (! is_array($items) || ! array_is_list($items)) {
-            return NodeResult::fail(__('nodes.map.list_is_not_a_list', ['type' => is_array($items) ? __('nodes.map.an_object') : get_debug_type($items)]), retryable: false);
+            return NodeResult::fail(__('nodes.map.list_is_not_a_list', ['type' => is_array($items) ? __('nodes.filter.an_object') : get_debug_type($items)]), retryable: false);
         }
 
         $fields = (array) $context->config('fields', []);
