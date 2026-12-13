@@ -139,6 +139,7 @@ return [
         'some_entries_skipped' => ':skipped of :total entries has no guid, id, or link and would be skipped.|:skipped of :total entries have no guid, id, or link and would be skipped.',
     ],
     'filter' => [
+        'an_object' => 'an object',
         'checked_for_each_item' => 'One placeholder checked for each item, such as {{ item.amount > 100 }}. Use item for the item and index for its position. Inside a For each, the loop\'s item is loop.item.',
         'condition_must_be_one_placeholder' => 'its condition must be one {{ }} placeholder, such as {{ item.amount > 100 }}.',
         'filter' => 'Filter',
@@ -388,6 +389,15 @@ return [
         'text_help' => 'The text the tool returned.',
         'tool' => 'Tool',
         'tool_reported_an_error' => 'The tool :tool reported an error: :message',
+    ],
+    'map' => [
+        'fields' => 'Fields',
+        'fields_help' => 'The fields each new item has, and how to work each one out, such as {{ item.user.email.lower() }}. Use item for the item and index for its position. A single placeholder keeps its type. Inside a For loop, the loop\'s item is loop.item.',
+        'how_many_items' => 'How many items',
+        'list_is_not_a_list' => 'The array to map is :type, not an array.',
+        'map' => 'Map',
+        'the_new_items' => 'The new items',
+        'turns_each_item_of_an' => 'Turns each item of an array into a new item with the fields you list.',
     ],
     'merge' => [
         'branch_outputs' => 'Branch outputs',

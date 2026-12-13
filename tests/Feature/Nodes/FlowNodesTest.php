@@ -32,7 +32,7 @@ class FlowNodesTest extends TestCase
         $registry = app(NodeRegistry::class);
         $types = array_map(fn (string $class) => $class::type(), WorkflowServiceProvider::BUILT_IN_NODES);
 
-        $this->assertCount(38, array_unique($types));
+        $this->assertCount(39, array_unique($types));
         $this->assertSame(7, count(array_filter(array_keys($registry->ofKind(NodeKind::Trigger)), fn (string $type) => $registry->packageOf($type) === null)));
 
         foreach ($types as $type) {
@@ -528,7 +528,7 @@ class FlowNodesTest extends TestCase
         $execution = $this->runWorkflow($workflow, ['body' => ['order' => ['amount' => 150]]]);
 
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
-        $this->assertSame('The array to filter is array, not an array.', $execution->error['message']);
+        $this->assertSame('The array to filter is an object, not an array.', $execution->error['message']);
     }
 
     public function test_publishing_refuses_a_filter_whose_list_or_condition_is_not_one_placeholder(): void
@@ -540,6 +540,89 @@ class FlowNodesTest extends TestCase
 
         $this->assertContains('Node "keep": its array must be one {{ }} placeholder, such as {{ nodes.fetch.output.body.items }}.', $problems);
         $this->assertContains('Node "keep": its condition must be one {{ }} placeholder, such as {{ item.amount > 100 }}.', $problems);
+    }
+
+    public function test_map_turns_each_item_into_an_object_with_the_listed_fields(): void
+    {
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']], 'shape' => ['core.map', ['items' => '{{ trigger.body.orders }}', 'fields' => [
+                'id' => '{{ item.id }}',
+                'total' => '{{ item.price * item.qty }}',
+                'tags' => '{{ item.tags }}',
+                'label' => 'Order #{{ item.id }} ({{ index }})',
+                'status' => 'pending',
+                'customer.email' => '{{ item.email.lower() }}',
+            ]]]],
+            ['start->shape'],
+        ));
+
+        $execution = $this->runWorkflow($workflow, ['body' => ['orders' => [
+            ['id' => 7, 'price' => 2.5, 'qty' => 4, 'tags' => ['a'], 'email' => 'ADA@X.COM', 'secret' => 'left out'],
+            ['id' => 8, 'price' => 1, 'qty' => 1, 'tags' => [], 'email' => 'b@x.com'],
+        ]]]);
+
+        $this->assertSame([
+            'items' => [
+                ['id' => 7, 'total' => 10, 'tags' => ['a'], 'label' => 'Order #7 (0)', 'status' => 'pending', 'customer.email' => 'ada@x.com'],
+                ['id' => 8, 'total' => 1, 'tags' => [], 'label' => 'Order #8 (1)', 'status' => 'pending', 'customer.email' => 'b@x.com'],
+            ],
+            'count' => 2,
+        ], $this->stepFor($execution, 'shape')->output);
+    }
+
+    public function test_map_inside_a_for_each_still_reaches_the_loop_item_as_loop_item(): void
+    {
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']],
+                'each' => ['core.for_loop', ['items' => '{{ trigger.body.factors }}']],
+                'shape' => ['core.map', ['items' => '{{ trigger.body.amounts }}', 'fields' => ['scaled' => '{{ item * loop.item }}']]]],
+            ['start->each', 'each:item->shape'],
+        ));
+
+        $execution = $this->runWorkflow($workflow, ['body' => ['factors' => [1, 10], 'amounts' => [2, 3]]]);
+
+        $this->assertSame(
+            [[['scaled' => 2], ['scaled' => 3]], [['scaled' => 20], ['scaled' => 30]]],
+            $execution->steps()->where('node_id', 'shape')->orderBy('id')->get()->map(fn ($step) => $step->output['items'])->all(),
+        );
+    }
+
+    public function test_map_fails_on_the_first_item_a_field_cannot_be_worked_out_for(): void
+    {
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']], 'shape' => ['core.map', ['items' => '{{ trigger.body.names }}', 'fields' => ['upper' => '{{ item.upper() }}']]]],
+            ['start->shape'],
+        ));
+
+        $execution = $this->runWorkflow($workflow, ['body' => ['names' => ['ada', ['not' => 'text']]]]);
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringStartsWith('Item 1: ', $execution->error['message']);
+    }
+
+    public function test_map_fails_when_it_is_not_given_a_list_and_maps_an_empty_one_to_nothing(): void
+    {
+        $workflow = $this->publishedWorkflow($this->graph(
+            ['start' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']], 'shape' => ['core.map', ['items' => '{{ trigger.body.orders }}', 'fields' => ['id' => '{{ item.id }}']]]],
+            ['start->shape'],
+        ));
+
+        $failed = $this->runWorkflow($workflow, ['body' => ['orders' => ['id' => 1]]]);
+        $empty = $this->runWorkflow($workflow, ['body' => ['orders' => []]]);
+
+        $this->assertSame('The array to map is an object, not an array.', $failed->error['message']);
+        $this->assertSame(['items' => [], 'count' => 0], $this->stepFor($empty, 'shape')->output);
+    }
+
+    public function test_publishing_refuses_a_map_with_no_fields_or_whose_list_is_not_one_placeholder(): void
+    {
+        $problems = app(GraphValidator::class)->validate(WorkflowGraph::fromArray($this->graph(
+            ['start' => 'core.manual_trigger', 'shape' => ['core.map', ['items' => 'orders', 'fields' => []]]],
+            ['start->shape'],
+        )));
+
+        $this->assertContains('Node "shape": its array must be one {{ }} placeholder, such as {{ nodes.fetch.output.body.items }}.', $problems);
+        $this->assertNotEmpty(array_filter($problems, fn (string $problem) => str_starts_with($problem, 'Node "shape"') && str_contains($problem, 'Fields')));
     }
 
     /**

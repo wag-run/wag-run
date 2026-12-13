@@ -285,6 +285,7 @@ return [
         'functions' => 'Functions',
         'preview' => 'Preview',
         'preview_empty' => '(empty)',
+        'preview_first_item' => ':source, for the array\'s first item',
         'preview_from_run' => 'With data from run :run, :when',
         'preview_no_runs_yet' => 'No runs yet, so data reads as empty. Run the workflow once to preview it with real data.',
         'preview_types' => [

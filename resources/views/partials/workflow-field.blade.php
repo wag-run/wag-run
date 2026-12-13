@@ -2,7 +2,8 @@
     /** @var \App\Engine\Definitions\Field $field */
     use App\Engine\Definitions\Field;
 
-    $pickable = $field->templated;
+    $pickable = $field->takesPlaceholders();
+    $previewWith = $field->eachItemOf ? 'previewItemTemplate' : 'previewTemplate';
     $description = $field->description
         ?? ($field->templated ? __('workflows.editor.use_placeholders_to_insert_data') : null);
 @endphp
@@ -222,7 +223,7 @@
                     </div>
                     <div class="min-w-0 flex-1">
                         @if ($pickable)
-                            @include('partials.template-editor', ['model' => "{$model}.{$index}.value", 'single' => true, 'size' => 'sm', 'picker' => $picker,
+                            @include('partials.template-editor', ['model' => "{$model}.{$index}.value", 'single' => true, 'size' => 'sm', 'picker' => $picker, 'previewWith' => $previewWith,
                                 'label' => null, 'description' => null, 'placeholder' => __('workflows.editor.value')])
                         @else
                             <flux:input size="sm" class="font-mono" wire:model.live.debounce.600ms="{{ $model }}.{{ $index }}.value" :placeholder="__('workflows.editor.value')" />
@@ -367,7 +368,7 @@
 @elseif ($field->isJson($values ?? []))
     @include('partials.json-editor', ['model' => $model, 'label' => $field->label, 'description' => $description, 'picker' => $pickable ? $picker : null])
 @elseif ($pickable)
-    @include('partials.template-editor', ['model' => $model, 'single' => $field->type !== Field::TEXTAREA, 'size' => null, 'picker' => $picker,
+    @include('partials.template-editor', ['model' => $model, 'single' => $field->type !== Field::TEXTAREA, 'size' => null, 'picker' => $picker, 'previewWith' => $previewWith,
         'label' => $field->label, 'description' => $description, 'placeholder' => null])
 @elseif ($field->type === Field::TEXTAREA)
     <flux:textarea rows="4" wire:model.live.debounce.600ms="{{ $model }}" :label="$field->label" :description="$description" />

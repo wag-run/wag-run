@@ -12,6 +12,11 @@ use App\Engine\Node;
  * Templated fields are text whose {{ }} placeholders are filled in from the
  * run's data before the node sees them; a field that is a single
  * placeholder keeps the value's type. Plain fields are passed as is.
+ *
+ * A field checked once for each item of a list ($eachItemOf) is passed as
+ * is too: the node renders it per item, with item and index set. The
+ * editor still offers placeholders for it, the current item among them,
+ * and previews it with the list's first item.
  */
 final readonly class Field
 {
@@ -97,6 +102,8 @@ final readonly class Field
      *                          ({@see Node::rowSummary()}) until it is opened
      * @param  string|null  $addLabel  for list fields: what the button that adds a row says, such as
      *                                 "Add tool"; "Add" when null
+     * @param  string|null  $eachItemOf  the sibling field holding the list this field is rendered
+     *                                   once for each item of, by the node itself
      */
     public function __construct(
         public string $name,
@@ -114,7 +121,16 @@ final readonly class Field
         public array $optionsWhen = [],
         public bool $foldRows = false,
         public ?string $addLabel = null,
+        public ?string $eachItemOf = null,
     ) {}
+
+    /**
+     * Whether the editor offers placeholders for this field.
+     */
+    public function takesPlaceholders(): bool
+    {
+        return $this->templated || $this->eachItemOf !== null;
+    }
 
     /**
      * This field with other help text under it.

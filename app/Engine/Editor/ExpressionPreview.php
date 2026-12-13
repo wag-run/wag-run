@@ -9,6 +9,7 @@ use App\Engine\LoopResults;
 use App\Engine\Redactor;
 use App\Engine\RunVariables;
 use App\Engine\StoreData;
+use App\Engine\Templates\DataBag;
 use App\Engine\Templates\TemplateEngine;
 use App\Engine\Templates\TemplateError;
 use App\Engine\VariableData;
@@ -65,6 +66,33 @@ class ExpressionPreview
         }
 
         return $this->shown($value, $source);
+    }
+
+    /**
+     * What a field the node checks once for each item of a list would
+     * become for the list's first item, such as a Filter's condition:
+     * $itemsTemplate is the field holding the list. With no list to read,
+     * item reads as empty.
+     *
+     * @return array{status: 'value'|'empty'|'error', value: string, type: string, source: string}
+     */
+    public function previewForEachItem(Workflow $workflow, string $nodeId, string $itemsTemplate, string $template): array
+    {
+        [$data, $execution] = $this->sampleData($workflow, $nodeId);
+        $source = $this->sourceOf($execution);
+
+        $this->files->scopeTo($workflow->workspace);
+
+        try {
+            $items = DataBag::unwrap($this->templates->render($itemsTemplate, $data));
+            $first = is_array($items) && array_is_list($items) ? ($items[0] ?? null) : null;
+            $rendered = $this->templates->render($template, [...$data, 'item' => DataBag::wrap($first), 'index' => 0]);
+            $value = Redactor::forShowing($workflow->workspace, $execution)->mask($rendered);
+        } catch (TemplateError|RuntimeException $e) {
+            return ['status' => 'error', 'value' => $e->getMessage(), 'type' => '', 'source' => $source];
+        }
+
+        return $this->shown($value, $execution ? __('workflows.editor.preview_first_item', ['source' => $source]) : $source);
     }
 
     /**
