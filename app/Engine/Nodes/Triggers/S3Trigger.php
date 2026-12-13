@@ -67,7 +67,7 @@ class S3Trigger extends Node implements EventTrigger, PreviewableTrigger
             new Field('credential', __('nodes.s3_upload.storage'), Field::CREDENTIAL, required: true, credentialTypes: ['s3'], description: __('nodes.s3_upload.add_one_under_credentials')),
             new Field('bucket', __('nodes.s3_upload.bucket'), Field::TEXT, required: true, description: __('nodes.s3_list.bucket_help')),
             new Field('prefix', __('nodes.s3_list.prefix'), Field::TEXT, description: __('nodes.s3_trigger.prefix_help')),
-            new Field('poll_minutes', __('nodes.feed_trigger.check_every_minutes'), Field::NUMBER, default: 15),
+            new Field('poll_minutes', __('nodes.feed_trigger.check_every_minutes'), Field::NUMBER, default: EventTrigger::DEFAULT_POLL_MINUTES),
         ];
     }
 
@@ -94,7 +94,7 @@ class S3Trigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function pollEvery(array $config): int
     {
-        return max(1, (int) ($config['poll_minutes'] ?? 15));
+        return max(1, (int) ($config['poll_minutes'] ?? EventTrigger::DEFAULT_POLL_MINUTES));
     }
 
     public function poll(array $config, Workspace $workspace, ?array $state): array

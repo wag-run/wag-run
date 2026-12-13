@@ -88,7 +88,7 @@ class FeedTrigger extends Node implements EventTrigger, PreviewableTrigger
             new Field('list_path', __('nodes.feed_trigger.list'), Field::TEXT, description: __('nodes.feed_trigger.list_help'), visibleWhen: ['format' => 'json']),
             new Field('id_path', __('nodes.feed_trigger.item_id'), Field::TEXT, required: true, default: 'id', description: __('nodes.feed_trigger.item_id_help'), visibleWhen: ['format' => 'json']),
             new Field('newest_first', __('nodes.feed_trigger.newest_first'), Field::BOOLEAN, default: true, description: __('nodes.feed_trigger.newest_first_help'), visibleWhen: ['format' => 'json']),
-            new Field('poll_minutes', __('nodes.feed_trigger.check_every_minutes'), Field::NUMBER, default: 15),
+            new Field('poll_minutes', __('nodes.feed_trigger.check_every_minutes'), Field::NUMBER, default: EventTrigger::DEFAULT_POLL_MINUTES),
         ];
     }
 
@@ -130,7 +130,7 @@ class FeedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function pollEvery(array $config): int
     {
-        return max(1, (int) ($config['poll_minutes'] ?? 15));
+        return max(1, (int) ($config['poll_minutes'] ?? EventTrigger::DEFAULT_POLL_MINUTES));
     }
 
     public function poll(array $config, Workspace $workspace, ?array $state): array
