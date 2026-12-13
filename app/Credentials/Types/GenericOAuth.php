@@ -36,9 +36,9 @@ class GenericOAuth extends OAuthCredentialType
         return [
             CredentialField::url('authorize_url', __('credentials.oauth2.authorize_url'), required: true),
             CredentialField::url('token_url', __('credentials.oauth2.token_url'), required: true),
-            CredentialField::text('client_id', __('credentials.oauth2.client_id')),
-            CredentialField::secret('client_secret', __('credentials.oauth2.client_secret')),
-            CredentialField::text('scope', __('credentials.oauth2.scopes'), required: false, help: __('credentials.oauth2.separated_by_spaces')),
+            CredentialField::text('client_id', __('common.client_id')),
+            CredentialField::secret('client_secret', __('common.client_secret')),
+            CredentialField::text('scope', __('common.scopes'), required: false, help: __('credentials.oauth2.separated_by_spaces')),
         ];
     }
 

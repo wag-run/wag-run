@@ -170,7 +170,7 @@ new class extends Component {
                             @endif
                         </div>
                         @if ($approver->isPending())
-                            <flux:badge size="sm" color="amber">{{ __('inbox.show.waiting') }}</flux:badge>
+                            <flux:badge size="sm" color="amber">{{ __('common.waiting') }}</flux:badge>
                         @else
                             <flux:badge size="sm" :color="$approver->status->color()">{{ $approver->status->label() }}</flux:badge>
                         @endif
@@ -214,7 +214,7 @@ new class extends Component {
                 <p class="whitespace-pre-line">{{ $assignment->response['comment'] }}</p>
             @endif
             @foreach ($assignment->response['values'] ?? [] as $key => $value)
-                <div wire:key="value-{{ $key }}" class="flex gap-2"><span class="text-zinc-500">{{ collect($this->fields)->firstWhere('name', $key)['label'] ?? $key }}:</span> <span>{{ \App\Services\WorkflowFiles::isReference($value) ? $value['name'] : (is_bool($value) ? ($value ? __('inbox.show.yes') : __('inbox.show.no')) : (is_array($value) ? json_encode($value) : $value)) }}</span></div>
+                <div wire:key="value-{{ $key }}" class="flex gap-2"><span class="text-zinc-500">{{ collect($this->fields)->firstWhere('name', $key)['label'] ?? $key }}:</span> <span>{{ \App\Services\WorkflowFiles::isReference($value) ? $value['name'] : (is_bool($value) ? ($value ? __('common.yes') : __('common.no')) : (is_array($value) ? json_encode($value) : $value)) }}</span></div>
             @endforeach
         </div>
     @endif

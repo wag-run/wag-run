@@ -3,11 +3,8 @@
 return [
     'oauth2' => [
         'authorize_url' => 'Authorization URL',
-        'client_id' => 'Client ID',
-        'client_secret' => 'Client secret',
         'description' => 'Any OAuth 2.0 provider. HTTP calls send its access token as a bearer token.',
         'label' => 'OAuth 2.0',
-        'scopes' => 'Scopes',
         'separated_by_spaces' => 'Separated by spaces.',
         'token_url' => 'Token URL',
     ],
@@ -20,14 +17,12 @@ return [
         'no_pkce' => 'The MCP server\'s sign-in doesn\'t support PKCE with S256, which connecting needs.',
         'no_registration' => 'The MCP server\'s sign-in doesn\'t register clients automatically. Fill in a client ID and secret from the service.',
         'scopes_help' => 'Separated by spaces. Leave empty for the ones the server suggests.',
-        'server_url' => 'Server URL',
         'server_url_help' => 'The server\'s streamable HTTP endpoint, such as https://mcp.example.com/mcp. Its token is only sent there.',
         'wrong_server' => 'The setting :name signs in to :expected, so it can\'t be sent to :host.',
     ],
     'ai_provider' => [
         'api_key' => 'API key',
         'api_key_for_an_llm' => 'An API key for an LLM provider, used by the LLM call node.',
-        'base_url' => 'Base URL',
         'not_needed_for_a_local' => 'Not needed for a local Ollama server.',
         'optional_and_required_for_an' => 'Optional, and required for an OpenAI-compatible endpoint. Overrides the provider endpoint, for example a self-hosted Ollama server.',
     ],
@@ -48,11 +43,9 @@ return [
         'slack' => 'Slack (or Mattermost)',
         'teams' => 'Microsoft Teams (Workflows webhook)',
         'the_url_the_chat_app' => 'The incoming-webhook URL the chat app gives you. Anyone with it can post to the channel, so it is kept secret.',
-        'webhook_url' => 'Webhook URL',
     ],
     'http_basic' => [
         'http_basic' => 'HTTP Basic',
-        'username' => 'Username',
         'username_and_password_sent_with' => 'A username and password sent with HTTP Basic authentication.',
     ],
     's3' => [
@@ -79,7 +72,6 @@ return [
         'smtp_server' => 'SMTP server',
         'ssl_tls' => 'SSL/TLS (usually port 465)',
         'starttls' => 'STARTTLS (usually port 587)',
-        'username' => 'Username',
     ],
     'wag_run' => [
         'description' => 'An API token for the :app API, for the :app nodes. Create one under Preferences → API tokens, with the "workflows:read" scope to list workspaces and workflows.',

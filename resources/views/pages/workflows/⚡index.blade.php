@@ -93,7 +93,7 @@ new class extends Component {
         @if ($this->canEdit)
             <x-slot:actions>
                 <flux:modal.trigger name="import-workflow">
-                    <flux:button icon="arrow-up-tray">{{ __('workflows.index.import') }}</flux:button>
+                    <flux:button icon="arrow-up-tray">{{ __('common.import') }}</flux:button>
                 </flux:modal.trigger>
                 <flux:modal.trigger name="new-workflow">
                     <flux:button variant="primary" icon="plus">{{ __('workflows.index.new_workflow') }}</flux:button>
@@ -130,7 +130,7 @@ new class extends Component {
                             <flux:badge size="sm">{{ __('common.draft') }}</flux:badge>
                         @endif
                         @unless ($workflow->is_enabled)
-                            <flux:badge size="sm" icon="pause-circle" data-test="workflow-disabled">{{ __('workflows.index.disabled') }}</flux:badge>
+                            <flux:badge size="sm" icon="pause-circle" data-test="workflow-disabled">{{ __('common.disabled') }}</flux:badge>
                         @endunless
                     </flux:table.cell>
                     <flux:table.cell class="text-sm text-zinc-500">
@@ -189,7 +189,7 @@ new class extends Component {
             <flux:error name="file" />
             <div class="flex justify-end gap-2">
                 <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
-                <flux:button type="submit" variant="primary">{{ __('workflows.index.import') }}</flux:button>
+                <flux:button type="submit" variant="primary">{{ __('common.import') }}</flux:button>
             </div>
         </form>
     </flux:modal>

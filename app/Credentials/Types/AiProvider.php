@@ -47,7 +47,7 @@ class AiProvider extends CredentialType
         return [
             CredentialField::select('provider', __('common.provider'), self::PROVIDERS, default: 'anthropic'),
             CredentialField::secret('api_key', __('credentials.ai_provider.api_key'), required: false, help: __('credentials.ai_provider.not_needed_for_a_local')),
-            CredentialField::url('base_url', __('credentials.ai_provider.base_url'), help: __('credentials.ai_provider.optional_and_required_for_an')),
+            CredentialField::url('base_url', __('common.base_url'), help: __('credentials.ai_provider.optional_and_required_for_an')),
         ];
     }
 }

@@ -8,10 +8,10 @@
     <flux:input :value="$this->callbackUrl()" readonly copyable />
 </flux:field>
 
-<flux:input wire:model="clientId" :label="__('admin.sign_in_providers.client_id')" required />
-<flux:input wire:model="clientSecret" type="password" :label="__('admin.sign_in_providers.client_secret')" viewable
+<flux:input wire:model="clientId" :label="__('common.client_id')" required />
+<flux:input wire:model="clientSecret" type="password" :label="__('common.client_secret')" viewable
     :placeholder="$editingId ? __('admin.sign_in_providers.leave_blank_to_keep_the') : ''" :required="! $editingId" />
-<flux:input wire:model="scopes" :label="__('admin.sign_in_providers.scopes')" />
+<flux:input wire:model="scopes" :label="__('common.scopes')" />
 
 @if ($withEnabled ?? true)
     <flux:switch wire:model="enabled" :label="__('admin.sign_in_providers.show_on_the_sign_in')" />

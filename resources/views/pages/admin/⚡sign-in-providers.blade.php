@@ -104,9 +104,9 @@ new class extends SignInProviderPage {
                     <div class="flex items-center gap-2">
                         <flux:heading>{{ __('admin.sign_in_providers.email_and_password') }}</flux:heading>
                         @if ($organization->password_sign_in)
-                            <flux:badge size="sm" color="green">{{ __('admin.sign_in_providers.enabled') }}</flux:badge>
+                            <flux:badge size="sm" color="green">{{ __('common.enabled') }}</flux:badge>
                         @else
-                            <flux:badge size="sm">{{ __('admin.sign_in_providers.disabled') }}</flux:badge>
+                            <flux:badge size="sm">{{ __('common.disabled') }}</flux:badge>
                         @endif
                     </div>
                     <flux:text class="mt-2 max-w-3xl">{{ __('admin.sign_in_providers.people_sign_in_with_their') }}</flux:text>
@@ -144,9 +144,9 @@ new class extends SignInProviderPage {
                             <div class="flex items-center gap-2">
                                 <span class="font-medium">{{ $provider->name }}</span>
                                 @if ($provider->enabled)
-                                    <flux:badge size="sm" color="green">{{ __('admin.sign_in_providers.enabled') }}</flux:badge>
+                                    <flux:badge size="sm" color="green">{{ __('common.enabled') }}</flux:badge>
                                 @else
-                                    <flux:badge size="sm">{{ __('admin.sign_in_providers.disabled') }}</flux:badge>
+                                    <flux:badge size="sm">{{ __('common.disabled') }}</flux:badge>
                                 @endif
                             </div>
                             <div class="mt-1 truncate font-mono text-xs text-zinc-500 dark:text-zinc-400">{{ $provider->issuer }}</div>

@@ -51,7 +51,7 @@ new class extends Component {
 
     <flux:heading level="2" class="sr-only">{{ __('settings.notifications.title') }}</flux:heading>
 
-    <x-pages::settings.layout :heading="__('settings.layout.notifications')" :subheading="__('settings.notifications.choose_how_you_want_to')">
+    <x-pages::settings.layout :heading="__('common.notifications')" :subheading="__('settings.notifications.choose_how_you_want_to')">
         <form wire:submit="save" class="space-y-6">
             @foreach (App\Enums\NotificationKind::cases() as $kind)
                 <flux:fieldset>

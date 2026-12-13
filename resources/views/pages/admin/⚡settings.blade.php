@@ -104,7 +104,7 @@ new class extends Component {
                 <flux:heading>{{ __('admin.settings.workflow_chains') }}</flux:heading>
                 <flux:input wire:model="maxChainDepth" type="number" min="1" max="100" :label="__('admin.settings.maximum_chain_depth')"
                     :description="__('admin.settings.how_many_runs_deep_a')" class="max-w-48" data-test="max-chain-depth" />
-                <flux:input wire:model="maxRunsPerMinute" type="number" min="1" max="10000" :label="__('admin.settings.maximum_runs_per_minute')"
+                <flux:input wire:model="maxRunsPerMinute" type="number" min="1" max="10000" :label="__('common.maximum_runs_per_minute')"
                     :description="__('admin.settings.how_many_runs_one_workflow')" class="max-w-48" data-test="max-runs-per-minute" />
             </div>
 

@@ -139,7 +139,7 @@ new class extends Component {
                     @endforeach
                 </flux:select>
                 <div class="grid gap-4 sm:grid-cols-2">
-                    <flux:input wire:model="username" :label="__('credentials.smtp.username')" autocomplete="off" />
+                    <flux:input wire:model="username" :label="__('common.username')" autocomplete="off" />
                     <flux:input wire:model="password" type="password" :label="__('common.password')" autocomplete="new-password"
                         :placeholder="$hasPassword ? __('admin.email.leave_empty_to_keep') : ''" />
                 </div>

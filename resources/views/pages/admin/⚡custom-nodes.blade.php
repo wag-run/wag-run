@@ -377,7 +377,7 @@ new class extends Component
                 <flux:table.columns>
                     <flux:table.column>{{ __('admin.custom_nodes.api') }}</flux:table.column>
                     <flux:table.column>{{ __('admin.custom_nodes.offered_as_nodes') }}</flux:table.column>
-                    <flux:table.column>{{ __('admin.custom_nodes.used_by') }}</flux:table.column>
+                    <flux:table.column>{{ __('common.used_by') }}</flux:table.column>
                     <flux:table.column></flux:table.column>
                 </flux:table.columns>
                 <flux:table.rows>
@@ -412,7 +412,7 @@ new class extends Component
                             </flux:table.cell>
                             <flux:table.cell>
                                 @if ($api['workflows'] === [])
-                                    <flux:badge size="sm" color="zinc">{{ __('admin.custom_nodes.unused') }}</flux:badge>
+                                    <flux:badge size="sm" color="zinc">{{ __('common.unused') }}</flux:badge>
                                 @else
                                     <flux:tooltip interactive>
                                         <flux:badge as="button" size="sm" color="blue" icon="share">{{ trans_choice('admin.custom_nodes.workflow_count', count($api['workflows']), ['count' => count($api['workflows'])]) }}</flux:badge>
@@ -480,7 +480,7 @@ new class extends Component
                     @endif
 
                     <flux:input wire:model="apiName" :label="__('common.name')" required />
-                    <flux:input wire:model="apiBaseUrl" type="url" class="font-mono" :label="__('admin.custom_nodes.base_url')" :description="__('admin.custom_nodes.base_url_help')" required />
+                    <flux:input wire:model="apiBaseUrl" type="url" class="font-mono" :label="__('common.base_url')" :description="__('admin.custom_nodes.base_url_help')" required />
                     <div>
                         <flux:heading size="sm">{{ __('admin.custom_nodes.signs_in_with') }}</flux:heading>
                         <flux:text class="text-sm">{{ $importPreview['auth'] ?? __('admin.custom_nodes.no_sign_in') }}</flux:text>
@@ -571,7 +571,7 @@ new class extends Component
 
                     <div class="flex justify-end gap-2">
                         <flux:modal.close><flux:button variant="ghost">{{ __('common.cancel') }}</flux:button></flux:modal.close>
-                        <flux:button type="submit" variant="primary" data-test="save-import">{{ $editingImport ? __('common.save') : __('admin.custom_nodes.import') }}</flux:button>
+                        <flux:button type="submit" variant="primary" data-test="save-import">{{ $editingImport ? __('common.save') : __('common.import') }}</flux:button>
                     </div>
                 </form>
             @endif
