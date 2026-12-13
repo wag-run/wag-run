@@ -11,7 +11,7 @@
 | Page | What it covers |
 |---|---|
 | [The workflow editor](02-building-workflows/01-editor.md) | The canvas, connecting nodes, the settings panel, sticky notes, drafts and versions, workflow settings, import and export |
-| [Triggers](02-building-workflows/02-triggers.md) | Manual, webhook, schedule, form, MCP server, and new-item-in-a-feed-or-list triggers, and triggers from imported APIs |
+| [Triggers](02-building-workflows/02-triggers.md) | Manual, webhook, schedule, form, MCP server, new-item-in-a-feed-or-list, and new-file-in-an-S3-bucket triggers, and triggers from imported APIs |
 | [Actions](02-building-workflows/03-actions.md) | Every built-in action node: flow, data, integrations, storage, wag.run, AI, messaging, and people, with how to get a chat webhook from Slack, Mattermost, Microsoft Teams, Discord, and Google Chat |
 | [Data and placeholders](02-building-workflows/04-data-and-placeholders.md) | Using earlier outputs, the data picker, `{{ }}` expressions, helper functions, and the files that runs receive, make, and pass between nodes |
 
@@ -19,7 +19,7 @@
 
 | Page | What it covers |
 |---|---|
-| [Runs](03-running-workflows/01-runs.md) | Test runs, the run page, statuses, retries, error outputs, concurrency, runs per minute and queued runs, and log retention |
+| [Runs](03-running-workflows/01-runs.md) | Test runs, the run page, statuses, retries, error outputs, re-running a failed run, concurrency, runs per minute and queued runs, and log retention |
 | [Approvals, tasks, and the Inbox](03-running-workflows/02-people.md) | Bringing people into a run, and responding to requests |
 
 ### Administration

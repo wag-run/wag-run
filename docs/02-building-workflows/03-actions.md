@@ -27,7 +27,7 @@ Sends the run down one of several outputs, by comparing a value with a list of c
 | Setting | What it does |
 |---|---|
 | **Value** | What to compare, such as `{{ trigger.plan }}` |
-| **Cases** | Up to 20 values to compare against. Each case gets its own output, **case 1**, **case 2**, and so on. |
+| **Cases** | Up to 20 values to compare against. Each case gets its own output, labelled with its value, such as **= pro**, or **case 1**, **case 2**, and so on while the value is empty. |
 | **Case insensitive** | Treat `Pro` and `pro` as equal |
 
 The first case equal to the value is taken. If none is, the run goes down **default**.
