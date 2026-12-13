@@ -227,9 +227,9 @@ class Engine
         $execution->forceFill(['started_at' => now()]);
 
         if (! $execution->is_test) {
-            $inProgress = $workflow->executions()->where('is_test', false)->whereIn('status', ExecutionStatus::inProgress())->get();
+            $inProgress = $workflow->executions()->where('is_test', false)->whereIn('status', ExecutionStatus::inProgress());
 
-            if ($inProgress->isNotEmpty() && $workflow->concurrency === ConcurrencyPolicy::SkipIfRunning) {
+            if ($workflow->concurrency === ConcurrencyPolicy::SkipIfRunning && $inProgress->exists()) {
                 $execution->forceFill(['status' => ExecutionStatus::Skipped, 'finished_at' => now()])->save();
 
                 if (! $isNew) {
@@ -243,8 +243,8 @@ class Engine
             }
 
             if ($workflow->concurrency === ConcurrencyPolicy::CancelPrevious) {
-                foreach ($inProgress as $previous) {
-                    $this->coordinator->locked($previous->id, fn (Execution $locked) => $this->coordinator->finish($locked, ExecutionStatus::Cancelled));
+                foreach ($inProgress->pluck('id') as $previousId) {
+                    $this->coordinator->locked($previousId, fn (Execution $locked) => $this->coordinator->finish($locked, ExecutionStatus::Cancelled));
                 }
             }
 
