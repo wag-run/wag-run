@@ -68,6 +68,7 @@ LABEL org.opencontainers.image.title="wag.run" \
 
 # Config caches go to /tmp so the application directory can stay read-only.
 ENV VERSION=$VERSION \
+    APP_NAME=wag.run \
     APP_ENV=production \
     APP_DEBUG=false \
     LOG_CHANNEL=stderr \
