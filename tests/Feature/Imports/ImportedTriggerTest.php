@@ -106,6 +106,15 @@ class ImportedTriggerTest extends TestCase
         $this->assertFalse(app(NodeRegistry::class)->has($this->triggerType($this->helpdesk, 'create_ticket')), 'not a GET');
     }
 
+    public function test_a_trigger_saved_without_an_interval_checks_as_often_as_the_editor_shows(): void
+    {
+        $node = app(NodeRegistry::class)->make($this->triggerType($this->helpdesk, 'list_tickets'));
+        $field = collect($node->inputs())->firstWhere('name', 'poll_minutes');
+
+        $this->assertSame(15, $field->default);
+        $this->assertSame(15, $node->pollEvery([]));
+    }
+
     public function test_each_new_item_starts_a_run_oldest_first_after_a_first_check_that_only_notes_what_is_there(): void
     {
         Http::fake(['eu.helpdesk.example.com/*' => Http::sequence()

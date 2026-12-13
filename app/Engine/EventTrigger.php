@@ -28,6 +28,14 @@ interface EventTrigger
     public const WEBHOOK = 'webhook';
 
     /**
+     * Minutes between polls when the node's settings name none. It is both
+     * the default the editor shows and the interval pollEvery() falls back
+     * to, so a trigger saved before the setting existed checks as often as
+     * the editor says it does.
+     */
+    public const DEFAULT_POLL_MINUTES = 15;
+
+    /**
      * How this node hears about events: POLL or WEBHOOK.
      *
      * @param  array<string, mixed>  $config
