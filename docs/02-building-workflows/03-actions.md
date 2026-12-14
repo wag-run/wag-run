@@ -308,7 +308,9 @@ If a field can't be worked out for an item, the step fails with that item's posi
 
 ### Extract from HTML
 
-Picks values out of a page's HTML with CSS selectors. Fetch the page with an [HTTP call](#http-call), then point this node at its body. It reads the HTML it is given and doesn't run the page's JavaScript, so a page that builds its content in the browser may have little to extract.
+Scrapes values out of a web page's HTML with CSS selectors. Fetch the page with an [HTTP call](#http-call), then point this node at its body. It reads the HTML it is given and doesn't run the page's JavaScript, so a page that builds its content in the browser may have little to extract.
+
+To find a selector, open the page in your browser, right-click what you want, and choose **Inspect**: the element's tag and classes, such as `span class="price"`, give the selector `span.price`.
 
 | Setting | What it does |
 |---|---|
