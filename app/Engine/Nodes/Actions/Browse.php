@@ -41,6 +41,9 @@ class Browse extends Node
 
     public const DEFAULT_TIMEOUT = 60;
 
+    /** The longest a Wait a few seconds step waits, as the driver caps it. */
+    public const MAX_WAIT_SECONDS = 60;
+
     public const MAX_TIMEOUT = 300;
 
     public static function type(): string
@@ -86,9 +89,9 @@ class Browse extends Node
                 new Field('action', __('nodes.browse.action'), Field::SELECT, default: 'click', options: array_combine(self::ACTIONS_IN_MENU, array_map(fn (string $action) => __("nodes.browse.actions.{$action}"), self::ACTIONS_IN_MENU))),
                 new Field('selector', __('nodes.extract_html.selector'), Field::TEXT, visibleWhen: ['action' => ['click', 'type', 'select', 'wait_for']]),
                 new Field('text', __('nodes.browse.text_to_type'), Field::TEXT, visibleWhen: ['action' => 'type']),
-                new Field('value', __('nodes.browse.option_value'), Field::TEXT, visibleWhen: ['action' => 'select']),
-                new Field('key', __('nodes.browse.key'), Field::TEXT, visibleWhen: ['action' => 'press']),
-                new Field('seconds', __('nodes.browse.seconds'), Field::NUMBER, visibleWhen: ['action' => 'wait']),
+                new Field('value', __('nodes.browse.option_value'), Field::TEXT, description: __('nodes.browse.option_value_help'), visibleWhen: ['action' => 'select']),
+                new Field('key', __('nodes.browse.key'), Field::TEXT, description: __('nodes.browse.key_help'), visibleWhen: ['action' => 'press']),
+                new Field('seconds', __('nodes.browse.seconds'), Field::NUMBER, description: __('nodes.browse.seconds_help', ['max' => self::MAX_WAIT_SECONDS]), visibleWhen: ['action' => 'wait']),
                 new Field('url', __('nodes.http_request.url'), Field::TEXT, visibleWhen: ['action' => 'go_to']),
             ]),
             ...ExtractFromHtml::extractionInputs(fieldsRequired: false),
