@@ -306,6 +306,33 @@ Outputs: `items` (the new items, in the same order) and `count` (how many there 
 
 If a field can't be worked out for an item, the step fails with that item's position, such as `Item 3: …`. A list with no items gives an empty `items`.
 
+### Extract from HTML
+
+Picks values out of a page's HTML with CSS selectors. Fetch the page with an [HTTP call](#http-call), then point this node at its body. It reads the HTML it is given and doesn't run the page's JavaScript, so a page that builds its content in the browser may have little to extract.
+
+| Setting | What it does |
+|---|---|
+| **HTML** | The page's HTML, such as `{{ nodes.fetch.output.body }}` |
+| **Repeat for each** | Optional. A CSS selector, such as `.product`. Each match becomes an item, and the fields are looked for inside it. Leave it empty to read the page once. |
+| **Fields** | The values to pick out. Each has a name, a **CSS selector** such as `h1`, `.price`, or `a.next`, what to **Read** (its text, its inner HTML, its outer HTML, or an attribute such as `href`), and whether to read **Every match** as a list instead of the first. A field with no selector reads the element it is looked for in, such as each match of **Repeat for each**. |
+| **Base URL** | Optional. The page's address, such as `https://example.com/shop`. Links read from `href`, `src`, `action`, and `poster` are made absolute against it. |
+
+Text is the element's text with its tags removed and runs of spaces and line breaks made one space. A field whose selector matches nothing is `null`, or an empty list with **Every match**.
+
+For a shop page with `<div class="product"><a href="/p/7">Lamp</a><span class="price">$20</span></div>` for each product, set **Repeat for each** to `.product` and add these fields:
+
+| Name | CSS selector | Read |
+|---|---|---|
+| `name` | `a` | Its text |
+| `url` | `a` | The attribute `href` |
+| `price` | `.price` | Its text |
+
+With the base URL `https://example.com/shop`, the first item is `{"name": "Lamp", "url": "https://example.com/p/7", "price": "$20"}`.
+
+Outputs, without **Repeat for each**: `data` (the fields) and `text` (the text of the whole page). With it: `items` (one per match, in page order), `count` (how many there are), and `text`.
+
+Publishing refuses a selector that isn't valid CSS.
+
 ### Create file
 
 Makes a file from text, or from base64, such as an encoded image an API sent back. Use it to give a node that takes a file, such as [Upload to S3](#upload-to-s3), a [Send email](#send-email) attachment, or an [HTTP call](#http-call) upload, something to send. See [Files](04-data-and-placeholders.md#files).
