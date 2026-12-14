@@ -36,3 +36,7 @@ jobs:
 
       - name: Run CI Checks
         run: composer ci:check
+        env:
+          # The Browse node's test drives the runner's Chrome, which can't use
+          # its sandbox on Ubuntu's restricted user namespaces.
+          BROWSER_SANDBOX: false

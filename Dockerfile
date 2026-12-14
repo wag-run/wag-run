@@ -54,6 +54,18 @@ COPY --from=vendor /var/www/html ./
 RUN npm run build
 
 # ---------------------------------------------------------------------------
+# browser-driver: puppeteer-core alone, for the Browse node's Node script. It
+# drives a browser elsewhere, such as the Compose file's browser service.
+# ---------------------------------------------------------------------------
+FROM node:26-alpine AS browser-driver
+
+WORKDIR /driver
+
+COPY package.json /tmp/package.json
+RUN npm install --omit=dev --no-fund --no-audit --no-package-lock \
+        "puppeteer-core@$(node -p "require('/tmp/package.json').dependencies['puppeteer-core']")"
+
+# ---------------------------------------------------------------------------
 # runtime
 # ---------------------------------------------------------------------------
 FROM base AS runtime
@@ -81,6 +93,9 @@ ENV VERSION=$VERSION \
     QUEUE_WORKERS=2 \
     WEB_WORKERS=20
 
+# Node runs the Browse node's driver script. Chrome itself is not in the image.
+RUN apk add --no-cache nodejs
+
 RUN mv "$PHP_INI_DIR/php.ini-production" "$PHP_INI_DIR/php.ini" \
     && sed -i -e '/^user = /d' -e '/^group = /d' /usr/local/etc/php-fpm.d/www.conf
 
@@ -94,6 +109,7 @@ COPY --chmod=0555 docker/entrypoint.sh /usr/local/bin/entrypoint
 # meant to be a volume, is writable.
 COPY --from=vendor /var/www/html ./
 COPY --from=assets /app/public/build ./public/build
+COPY --from=browser-driver /driver/node_modules ./node_modules
 
 RUN rm -rf docker \
     && ln -s ../storage/app/public public/storage \

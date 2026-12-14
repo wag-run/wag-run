@@ -53,6 +53,11 @@ services:
       MAIL_PASSWORD: ${MAIL_PASSWORD:-}
       MAIL_FROM_ADDRESS: ${MAIL_FROM_ADDRESS:-hello@example.com}
       MCP_SERVER_ENABLED: ${MCP_SERVER_ENABLED:-true}
+      # The Browse node's browser. Start the browser service below, then set
+      # BROWSER_ENDPOINT=http://browser:9222 in .env. The browser reaches the
+      # app as BROWSER_PROXY_HOST, through which every page request goes.
+      BROWSER_ENDPOINT: ${BROWSER_ENDPOINT:-}
+      BROWSER_PROXY_HOST: ${BROWSER_PROXY_HOST:-app}
       GITHUB_CLIENT_ID: ${GITHUB_CLIENT_ID:-}
       GITHUB_CLIENT_SECRET: ${GITHUB_CLIENT_SECRET:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -95,6 +100,27 @@ services:
       retries: 10
     networks:
       - internal
+
+  # Headless Chrome for the Browse node. Off unless COMPOSE_PROFILES=browser is
+  # in .env. It's only on the public network, so it can't reach the database
+  # or Valkey, and the pages it opens go through the app's proxy, which
+  # refuses internal addresses that aren't on the workspace's allowlist.
+  browser:
+    image: chromedp/headless-shell:${BROWSER_VERSION:-latest}
+    profiles:
+      - browser
+    restart: unless-stopped
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:mode=1777,nosuid,nodev,size=512m
+    shm_size: 512m
+    pids_limit: 512
+    mem_limit: ${BROWSER_MEMORY_LIMIT:-1g}
+    networks:
+      - public
 
   valkey:
     image: valkey/valkey:9-alpine

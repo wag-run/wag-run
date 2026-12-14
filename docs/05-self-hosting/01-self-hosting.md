@@ -1,6 +1,6 @@
 # Self-hosting
 
-wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, the scheduler, and the WebSocket server that keeps open pages up to date. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. All three are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
+wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, the scheduler, and the WebSocket server that keeps open pages up to date. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. An optional fourth runs headless Chrome for the [Browse node](#browser-for-the-browse-node). All three are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
 
 ## Requirements
 
@@ -80,6 +80,8 @@ docker compose up -d
 | `REDIS_HOST` | `valkey` | Where the queue, cache, and sessions are kept. Set it to empty to keep them in the database instead. See [Valkey](#valkey). |
 | `REDIS_PORT` | `6379` | The Valkey port |
 | `REDIS_PASSWORD` | empty | Optional. A password for Valkey. The bundled Valkey is reachable only from the app, so it doesn't need one, but if you set it, both containers use it. |
+| `COMPOSE_PROFILES`, `BROWSER_ENDPOINT` | empty | Set to `browser` and `http://browser:9222` to run headless Chrome for the [Browse node](../02-building-workflows/03-actions.md#browse). See [Browser for the Browse node](#browser-for-the-browse-node). |
+| `BROWSER_MEMORY_LIMIT` | `1g` | Memory limit for the browser container |
 
 The app also reads `SELF_HOSTED`, which isn't in the table because there's nothing to set. It's `true` on every self-hosted install, and only the hosted version of wag.run turns it off.
 
@@ -339,6 +341,35 @@ docker run --rm -i --entrypoint tar -v wag_storage:/var/www/html/storage ghcr.io
 
 The [same rules about the key](#the-key-must-match) apply.
 
+## Browser for the Browse node
+
+The [Browse node](../02-building-workflows/03-actions.md#browse) drives headless Chrome. The app image doesn't include Chrome, so a Compose install runs it in a fourth container that is off until you turn it on. Add these lines to `.env`:
+
+```bash
+COMPOSE_PROFILES=browser
+BROWSER_ENDPOINT=http://browser:9222
+```
+
+Then start it:
+
+```bash
+docker compose up -d
+```
+
+The browser container is on the same network as the app, but not on the one the database and Valkey are on. Every page it opens, and everything the page loads, goes through a proxy in the app that applies the same rule as the HTTP call: no private, loopback, or link-local addresses unless they're on the workspace's [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). The browser reaches that proxy at the app's name on the network, `app`, which `BROWSER_PROXY_HOST` changes. Until a browser is set up, a Browse node fails with "No browser is set up for the Browse node".
+
+To use a browser you already run, such as one on another server, set `BROWSER_ENDPOINT` to its DevTools address (`http://host:9222`, or a `ws://` address) and `BROWSER_PROXY_HOST` to the name or address that browser can reach the app at.
+
+Without a browser endpoint, the app starts Chrome itself, which is how [running without Docker](#running-without-docker) works:
+
+| Setting | Default | What it does |
+|---|---|---|
+| `BROWSER_EXECUTABLE` | found | The Chrome or Chromium to start. Left empty, the app uses `PUPPETEER_EXECUTABLE_PATH`, or looks for `chromium`, `chromium-browser`, `google-chrome`, `google-chrome-stable`, `chrome`, or `chrome-headless-shell` on the `PATH`, then Google Chrome or Chromium in `/Applications` on a Mac. |
+| `BROWSER_SANDBOX` | `true` | Set to `false` if Chrome fails with "No usable sandbox". Some containers and hosts don't let Chrome use its sandbox, which limits what a compromised page could do. |
+| `BROWSER_NODE_BINARY` | `node` | The Node.js that runs the browser driver, `puppeteer-core`, which `npm ci` installs |
+
+On Laravel Cloud, turn on the **Puppeteer** build add-on in the environment's settings and redeploy. It installs Chromium, and `npm ci` installs `puppeteer-core`. If Chrome isn't found, set `BROWSER_EXECUTABLE` to the path `which chromium` prints in the environment's Commands tab.
+
 ## Building the image yourself
 
 To run your own changes, build the image from a checkout under a tag of your own, then point `WAG_VERSION` at that tag in `.env`:
@@ -359,12 +390,13 @@ Skip `docker compose pull` while you run it, or set `WAG_VERSION` back to a rele
 - All Linux capabilities are dropped, and processes can't gain new privileges.
 - Root filesystems are read-only. The app writes only to its storage volume and to a `/tmp` that can't run programs. The application code is owned by root and the app can't change it.
 - The database and Valkey have no published ports. They sit on an internal network that only the app can reach and that has no route to the internet.
+- The optional browser container isn't on that network, and the pages it opens reach the internet only through the app's proxy, which refuses internal addresses. Chrome runs without its own sandbox there, so its container has no capabilities and its own memory and process limits.
 - The image contains only what runs the app: no Composer, compilers, development dependencies, tests, or `.env` files.
 - Each container has memory and process limits, and the app's port is published only on the local machine unless you change `APP_BIND`.
 
 ## Running without Docker
 
-wag.run is a standard Laravel application, so you can run it on your own PHP 8.4 server with Composer, Node.js and npm, and a PostgreSQL database. From a checkout of a release, install it with:
+wag.run is a standard Laravel application, so you can run it on your own PHP 8.4 server with Composer, Node.js and npm, and a PostgreSQL database. For the [Browse node](../02-building-workflows/03-actions.md#browse), also install Chrome or Chromium; see [Browser for the Browse node](#browser-for-the-browse-node). From a checkout of a release, install it with:
 
 ```bash
 composer install --no-dev --optimize-autoloader
