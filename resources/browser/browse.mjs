@@ -16,6 +16,8 @@ import http from 'node:http';
 import net from 'node:net';
 import puppeteer from 'puppeteer-core';
 
+import { makeGuard } from './guard.mjs';
+
 const SETTLE_MS = 500;
 const SETTLE_TIMEOUT_MS = 5000;
 const MAX_WAIT_SECONDS = 60;
@@ -255,55 +257,6 @@ async function startProxy(job) {
     const host = remote ? job.proxyHost : '127.0.0.1';
 
     return { server: `http://${host}:${port}`, username, password, close: () => server.close() };
-}
-
-// Mirrors App\Support\NetworkGuard: a host may be reached unless one of its
-// addresses is internal and neither the host nor that address is allowed.
-function makeGuard(internalRanges, allowlist) {
-    const internal = blockListOf(internalRanges);
-    const allowedAddresses = blockListOf(allowlist.filter((entry) => net.isIP(entry.split('/')[0])));
-    const allowedHosts = allowlist.filter((entry) => !net.isIP(entry.split('/')[0]));
-
-    const hostAllowed = (host) => allowedHosts.some((entry) => (entry.startsWith('*.') ? host.endsWith(entry.slice(1)) : host === entry));
-
-    return async (rawHost) => {
-        const host = rawHost.toLowerCase().replace(/^\[|\]$/g, '').replace(/\.$/, '');
-        let addresses;
-
-        try {
-            addresses = net.isIP(host) ? [host] : (await dns.lookup(host, { all: true, verbatim: true })).map((entry) => entry.address);
-        } catch {
-            throw new Error(`Could not resolve host ${host}.`);
-        }
-
-        for (const raw of addresses) {
-            const ip = raw.replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, '$1');
-            const family = net.isIP(ip) === 6 ? 'ipv6' : 'ipv4';
-
-            if (internal.check(ip, family) && !hostAllowed(host) && !allowedAddresses.check(ip, family)) {
-                throw new Error(`The host ${host} resolves to the internal address ${ip}, which isn't on the workspace's allowlist.`);
-            }
-        }
-
-        return addresses[0];
-    };
-}
-
-function blockListOf(entries) {
-    const list = new net.BlockList();
-
-    for (const entry of entries) {
-        const [address, prefix] = entry.split('/');
-        const family = net.isIP(address) === 6 ? 'ipv6' : 'ipv4';
-
-        if (!net.isIP(address)) {
-            continue;
-        }
-
-        prefix === undefined ? list.addAddress(address, family) : list.addSubnet(address, Number(prefix), family);
-    }
-
-    return list;
 }
 
 /* ------------------------------------------------------------------------

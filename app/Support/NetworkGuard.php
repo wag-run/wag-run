@@ -36,7 +36,9 @@ class NetworkGuard
     public function __construct(protected HostResolver $resolver) {}
 
     /**
-     * Every range {@see isInternal()} treats as internal.
+     * Every range {@see isInternal()} treats as internal. A check that uses
+     * them must turn an IPv4-mapped address, such as ::ffff:10.0.0.1, into
+     * the IPv4 address first, as isInternal() does.
      *
      * @return list<string>
      */
