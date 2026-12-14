@@ -49,6 +49,7 @@ class WorkflowServiceProvider extends ServiceProvider
         Actions\Filter::class,
         Actions\Map::class,
         Actions\ExtractFromHtml::class,
+        Actions\Browse::class,
         Store\UpdateDataStore::class,
         Variables\UpdateVariable::class,
         Actions\CreateFile::class,

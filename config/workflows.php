@@ -62,6 +62,28 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Browser
+    |--------------------------------------------------------------------------
+    |
+    | The Chrome the Browse node drives, through Puppeteer in Node. Set
+    | endpoint to reach a browser over the DevTools protocol, such as
+    | http://browser:9222 for the Compose file's browser service, and
+    | proxy_host to the name that browser reaches this app at. Otherwise
+    | Chrome is started from executable, or from PUPPETEER_EXECUTABLE_PATH,
+    | or from a Chrome or Chromium found on the PATH. Turn sandbox off only
+    | where Chrome can't use it, such as in some containers.
+    |
+    */
+    'browser' => [
+        'node' => env('BROWSER_NODE_BINARY', 'node'),
+        'endpoint' => env('BROWSER_ENDPOINT'),
+        'proxy_host' => env('BROWSER_PROXY_HOST'),
+        'executable' => env('BROWSER_EXECUTABLE', env('PUPPETEER_EXECUTABLE_PATH')),
+        'sandbox' => (bool) env('BROWSER_SANDBOX', true),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Re-running failed runs
     |--------------------------------------------------------------------------
     |

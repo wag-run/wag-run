@@ -308,7 +308,7 @@ If a field can't be worked out for an item, the step fails with that item's posi
 
 ### Extract from HTML
 
-Picks values out of a page's HTML with CSS selectors. Fetch the page with an [HTTP call](#http-call), then point this node at its body. It reads the HTML it is given and doesn't run the page's JavaScript, so a page that builds its content in the browser may have little to extract.
+Picks values out of a page's HTML with CSS selectors. Fetch the page with an [HTTP call](#http-call), then point this node at its body. It reads the HTML it is given and doesn't run the page's JavaScript, so a page that builds its content in the browser may have little to extract. For those, and for pages you have to click through, use [Browse](#browse), which has the same fields.
 
 | Setting | What it does |
 |---|---|
@@ -448,6 +448,43 @@ With **Form fields**, a value that is a file, such as `{{ nodes.make.output.file
 HTTP calls can't reach private, loopback, or link-local addresses, such as `10.0.0.5` or `localhost`, unless a workspace admin lists them in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings).
 
 > **Warning:** With **Allow insecure connections** on, the connection is still encrypted, but wag.run no longer checks who it's talking to. Anyone between wag.run and the server could read or change the request and the response, including any token or password sent with it. Use it only for internal servers you control. Where you can, give the server a valid certificate instead.
+
+### Browse
+
+Opens a page in a real browser (headless Chrome), runs steps on it such as clicking a button or typing into a field, then picks values out of the page it ends on with CSS selectors, the same way [Extract from HTML](#extract-from-html) does. Use it for pages that build their content with JavaScript, need a search or a form filled in, or load more items when you click or scroll. For a plain page, an [HTTP call](#http-call) and Extract from HTML are faster.
+
+It needs a browser on the server. See [Browser for the Browse node](../05-self-hosting/01-self-hosting.md#browser-for-the-browse-node).
+
+| Setting | What it does |
+|---|---|
+| **URL** | The page to open, such as `https://example.com/shop` |
+| **Steps** | Optional. What to do on the page, in order, after it opens. See the table below. |
+| **Repeat for each** and **Fields** | Optional. What to pick out of the page the steps end on, as in [Extract from HTML](#extract-from-html). Links are made absolute against the page's address. |
+| **Take a screenshot** | Off by default. Saves a picture of the whole page the steps ended on as a [file](04-data-and-placeholders.md#files). It's saved when a step fails, too, which helps to see what went wrong. |
+| **Timeout (seconds)** | How long everything may take, from opening the page to the last step. Defaults to 60, up to 300. |
+
+The steps:
+
+| Action | What it does |
+|---|---|
+| **Click** | Clicks the element a **CSS selector** matches, such as `button.load-more` |
+| **Type into a field** | Replaces what's in the field the selector matches with the **Text to type**, such as `{{ trigger.query }}` |
+| **Choose an option** | Chooses the option of a `<select>` whose `value` is the **Option value** |
+| **Press a key** | Presses a **Key**, such as `Enter`, `Tab`, or `ArrowDown`, in whatever has focus |
+| **Wait for an element** | Waits until something matches the selector, such as results that load after a search |
+| **Scroll to the bottom** | Scrolls to the end of the page, for lists that load more as you scroll |
+| **Wait a few seconds** | Waits up to 60 **Seconds** |
+| **Go to another page** | Opens a **URL** in the same browser, keeping its cookies, such as a page that needs the sign-in an earlier step did |
+
+Every step that names an element waits for it to appear, so you rarely need **Wait a few seconds**. After each step, the page gets a moment to finish loading what the step started, such as a new page after a click. Steps accept placeholders, so a step can type a value from the trigger or a [secret](../04-administration/01-workspaces.md#secrets), which is masked in the run's steps. A screenshot shows the page as it is, though, so it can show text typed into a field that isn't a password field.
+
+To search a shop and list what it finds, set **URL** to the shop, then add **Type into a field** with `#search` and `{{ trigger.query }}`, **Press a key** with `Enter`, and **Wait for an element** with `.result`. Set **Repeat for each** to `.result`, with fields such as `name` from `h3` and `url` from the `href` attribute of `a`.
+
+Outputs: `url` (the address the steps ended on), `title` (that page's title), `html` (its HTML after its scripts ran, empty when larger than 1 MB), the fields as in Extract from HTML (`data`, or `items` and `count` with **Repeat for each**), `text`, and `screenshot` when it is on.
+
+A step that fails, such as a click on something that never appears, fails the node with its number, such as `Step 2 (Click): Nothing matching .next appeared in time.` Like other steps, it's retried if the node has [retries](../03-running-workflows/01-runs.md#retries) set.
+
+The browser can't open private, loopback, or link-local addresses, such as `10.0.0.5` or `localhost`, unless a workspace admin lists them in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). That holds for every request the page makes, not just the URL you enter: a page that sends the browser to an internal address, or loads something from one, is refused.
 
 ## Storage
 
