@@ -124,6 +124,42 @@
             </div>
         @endif
     </div>
+@elseif ($field->type === Field::AI_MODEL)
+    @php
+        $aiModels ??= [];
+        $loadedModels = $aiModels['models'] ?? null;
+        $chosenModel = trim((string) $value);
+    @endphp
+    <div class="space-y-2" data-test="ai-model-field">
+        <flux:input class="font-mono" wire:model.live.debounce.600ms="{{ $model }}" :label="$field->label" :description="$field->description" />
+        <div class="flex flex-wrap items-center gap-2">
+            <flux:button size="xs" variant="subtle" icon="arrow-path" wire:click="loadAiModels" wire:target="loadAiModels" wire:loading.attr="disabled" data-test="ai-load-models">
+                {{ $loadedModels === null ? __('workflows.editor.ai_models.load_models') : __('workflows.editor.ai_models.reload_models') }}
+            </flux:button>
+            @if (is_array($loadedModels) && $loadedModels !== [])
+                <flux:dropdown position="bottom" align="start">
+                    <flux:button size="xs" variant="subtle" icon:trailing="chevron-down" data-test="ai-choose-model">{{ __('workflows.editor.ai_models.choose_a_model') }}</flux:button>
+                    <flux:menu class="max-h-80 overflow-y-auto">
+                        @foreach ($loadedModels as $modelId => $modelName)
+                            <flux:menu.item wire:click="pickAiModel(@js((string) $modelId))" data-test="ai-model-option">
+                                <span class="font-mono">{{ $modelId }}</span>
+                                @if (filled($modelName))
+                                    <span class="ms-auto ps-3 text-xs text-zinc-500 dark:text-zinc-400">{{ $modelName }}</span>
+                                @endif
+                            </flux:menu.item>
+                        @endforeach
+                    </flux:menu>
+                </flux:dropdown>
+            @endif
+        </div>
+        @if (filled($aiModels['error'] ?? null))
+            <flux:text class="text-xs text-red-600 dark:text-red-400" data-test="ai-models-error">{{ $aiModels['error'] }}</flux:text>
+        @elseif ($loadedModels === [])
+            <flux:text class="text-xs">{{ __('workflows.editor.ai_models.no_models') }}</flux:text>
+        @elseif (is_array($loadedModels) && $chosenModel !== '' && ! array_key_exists($chosenModel, $loadedModels))
+            <flux:text class="text-xs text-amber-600 dark:text-amber-400" data-test="ai-model-not-listed">{{ __('workflows.editor.ai_models.not_listed') }}</flux:text>
+        @endif
+    </div>
 @elseif ($field->type === Field::MCP_TOOL)
     @php
         $mcpTools ??= [];

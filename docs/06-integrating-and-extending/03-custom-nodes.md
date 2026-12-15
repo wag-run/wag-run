@@ -257,6 +257,7 @@ Reload the editor and the node is in the palette under **Acme**.
 | `Field::CRON`, `Field::TIMEZONE` | A cron expression put into words, and a time zone list | Text |
 | `Field::SCHEMA` | Used by the LLM call's structured output | See `LlmCall` for how it is read |
 | `Field::MCP_TOOL` | A tool on an MCP server, picked from the tools the server lists. The sibling fields `server_url` and `credential` name the server | The tool's name. See `McpToolCall` |
+| `Field::AI_MODEL` | A model name, typed or picked from the models the AI provider key in the sibling field `credential` can use | The model's name. See `LlmCall` |
 
 Other arguments:
 

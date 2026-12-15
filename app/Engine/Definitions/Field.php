@@ -88,6 +88,13 @@ final readonly class Field
     public const MCP_TOOL = 'mcp_tool';
 
     /**
+     * A model name for the AI provider key in the sibling field
+     * "credential". The editor can list the provider's models to pick from,
+     * and any other name can still be typed.
+     */
+    public const AI_MODEL = 'ai_model';
+
+    /**
      * @param  array<int|string, string>  $options  value => label, for select fields
      * @param  list<string>  $credentialTypes  allowed authentication types, for credential fields
      * @param  list<Field>  $fields  item fields, for list fields
