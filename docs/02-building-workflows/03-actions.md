@@ -488,6 +488,28 @@ A step that fails, such as a click on something that never appears, fails the no
 
 The browser can't open private, loopback, or link-local addresses, such as `10.0.0.5` or `localhost`, unless a workspace admin lists them in the [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). That holds for every request the page makes, not just the URL you enter: a page that sends the browser to an internal address, or loads something from one, is refused.
 
+### Web search
+
+Searches the web and returns the results, in the same shape whichever search service answers.
+
+| Setting | What it does |
+|---|---|
+| **Provider** | **DuckDuckGo**, **Perplexity**, **Brave Search**, or **Tavily** |
+| **Search API key** | For every provider except DuckDuckGo: a **Search API key** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), with the key from that service |
+| **Search for** | The query, with placeholders for data, such as `{{ trigger.values.topic }}` |
+| **Maximum results** | Defaults to 5, up to 20 |
+| **Timeout (seconds)** | Defaults to 30 |
+
+Outputs:
+
+- `results`: the results, best first, each with a `title`, `url`, and `snippet`.
+- `count`: how many results came back.
+- `answer`: a short summary, when the service gives one: Tavily writes one from its results, and DuckDuckGo gives its summary of the topic. Empty otherwise.
+
+DuckDuckGo has no official web search API, so this uses its Instant Answer API. It needs no key, but it answers only for well-known topics, such as people, places, and concepts with an encyclopedia entry, with a summary and related links. Most queries come back with no results. For real web results, use Perplexity, Brave Search, or Tavily, which are paid or limited by their own plans.
+
+Searches can't reach private, loopback, or link-local addresses, like [HTTP calls](#http-call).
+
 ## Storage
 
 ### Upload to S3

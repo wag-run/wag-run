@@ -26,6 +26,11 @@ return [
         'not_needed_for_a_local' => 'Not needed for a local Ollama server.',
         'optional_and_required_for_an' => 'Optional, and required for an OpenAI-compatible endpoint. Overrides the provider endpoint, for example a self-hosted Ollama server.',
     ],
+    'search_api_key' => [
+        'api_key' => 'API key',
+        'api_key_for_a_search_service' => 'An API key for a search service such as Perplexity, Brave Search, or Tavily, used by the Web search node.',
+        'search_api_key' => 'Search API key',
+    ],
     'api_token' => [
         'api_token' => 'API token',
         'header_name' => 'Header name',

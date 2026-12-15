@@ -60,6 +60,14 @@ class CredentialFactory extends Factory
         ]);
     }
 
+    public function searchApiKey(): static
+    {
+        return $this->state(fn () => [
+            'type' => 'search_api_key',
+            'config' => ['api_key' => 'key-'.fake()->sha1()],
+        ]);
+    }
+
     /**
      * @param  array<string, string>  $overrides
      */

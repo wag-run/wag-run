@@ -11,6 +11,7 @@ use App\Credentials\Types\GenericOAuth;
 use App\Credentials\Types\HttpBasic;
 use App\Credentials\Types\McpOAuth;
 use App\Credentials\Types\S3Storage;
+use App\Credentials\Types\SearchApiKey;
 use App\Credentials\Types\Smtp;
 use App\Credentials\Types\WagRunApi;
 use App\Enums\WorkspacePermission;
@@ -50,6 +51,7 @@ class AppServiceProvider extends ServiceProvider
             $registry->register(new HttpBasic);
             $registry->register(new ApiToken);
             $registry->register(new AiProvider);
+            $registry->register(new SearchApiKey);
             $registry->register(new Smtp);
             $registry->register(new ChatWebhook);
             $registry->register(new S3Storage);
