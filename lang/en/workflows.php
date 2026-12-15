@@ -195,10 +195,12 @@ return [
             'load_models' => 'Load models',
             'needs_a_base_url' => 'Add a base URL to the AI provider key to list its models.',
             'needs_a_key' => 'Choose an AI provider key to list its models.',
+            'no_matching_models' => 'No models match your search.',
             'no_models' => 'The provider lists no models for this key.',
             'not_listed' => 'The provider doesn\'t list this model. It may still work, such as a new model or a deployment name.',
             'provider_refused' => 'The provider refused (:status): :message',
             'reload_models' => 'Reload models',
+            'search_models' => 'Search models',
         ],
         'mcp_tools' => [
             'choose_a_tool' => 'Choose a tool',

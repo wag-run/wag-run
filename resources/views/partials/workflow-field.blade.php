@@ -129,6 +129,7 @@
         $aiModels ??= [];
         $loadedModels = $aiModels['models'] ?? null;
         $chosenModel = trim((string) $value);
+        $searchableModels = is_array($loadedModels) ? array_map(fn ($id, $name) => trim($id.' '.$name), array_keys($loadedModels), $loadedModels) : [];
     @endphp
     <div class="space-y-2" data-test="ai-model-field">
         <flux:input class="font-mono" wire:model.live.debounce.600ms="{{ $model }}" :label="$field->label" :description="$field->description" />
@@ -139,15 +140,28 @@
             @if (is_array($loadedModels) && $loadedModels !== [])
                 <flux:dropdown position="bottom" align="start">
                     <flux:button size="xs" variant="subtle" icon:trailing="chevron-down" data-test="ai-choose-model">{{ __('workflows.editor.ai_models.choose_a_model') }}</flux:button>
-                    <flux:menu class="max-h-80 overflow-y-auto">
-                        @foreach ($loadedModels as $modelId => $modelName)
-                            <flux:menu.item wire:click="pickAiModel(@js((string) $modelId))" data-test="ai-model-option">
-                                <span class="font-mono">{{ $modelId }}</span>
-                                @if (filled($modelName))
-                                    <span class="ms-auto ps-3 text-xs text-zinc-500 dark:text-zinc-400">{{ $modelName }}</span>
-                                @endif
-                            </flux:menu.item>
-                        @endforeach
+                    <flux:menu class="w-96 max-w-[90vw]" x-data="{
+                        query: '',
+                        models: @js($searchableModels),
+                        matches(text) { return text.toLowerCase().includes(this.query.trim().toLowerCase()) },
+                        get noneMatch() { return this.query.trim() !== '' && ! this.models.some(model => this.matches(model)) },
+                        firstMatch() { return [...this.$root.querySelectorAll('[data-test=ai-model-option]')].find(option => option.offsetParent !== null) },
+                    }" x-on:toggle="$event.newState === 'open' && (query = '')" x-on:focus.self="$root.querySelector('input[data-test=ai-model-search], [data-test=ai-model-search] input')?.focus()">
+                        {{-- Letters typed here stay in the box: the menu would otherwise jump to an item starting with them. Down moves to the first match, and Enter picks it. --}}
+                        <div class="p-1" x-on:keydown="$event.key.length === 1 && $event.stopPropagation()" x-on:keydown.down.prevent.stop="firstMatch()?.focus()" x-on:keydown.enter.prevent.stop="firstMatch()?.click()">
+                            <flux:input size="sm" icon="magnifying-glass" x-model="query" clearable :placeholder="__('workflows.editor.ai_models.search_models')" data-test="ai-model-search" />
+                        </div>
+                        <div class="max-h-72 overflow-y-auto">
+                            @foreach ($loadedModels as $modelId => $modelName)
+                                <flux:menu.item wire:key="ai-model-{{ $modelId }}" x-show="matches(@js(trim($modelId.' '.$modelName)))" wire:click="pickAiModel(@js((string) $modelId))" data-test="ai-model-option">
+                                    <span class="truncate font-mono">{{ $modelId }}</span>
+                                    @if (filled($modelName))
+                                        <span class="ms-auto ps-3 text-xs text-zinc-500 dark:text-zinc-400">{{ $modelName }}</span>
+                                    @endif
+                                </flux:menu.item>
+                            @endforeach
+                            <flux:text x-show="noneMatch" x-cloak class="px-2 py-1.5 text-xs">{{ __('workflows.editor.ai_models.no_matching_models') }}</flux:text>
+                        </div>
                     </flux:menu>
                 </flux:dropdown>
             @endif
