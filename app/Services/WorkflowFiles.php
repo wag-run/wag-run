@@ -274,9 +274,9 @@ class WorkflowFiles
      *
      * @throws RuntimeException
      */
-    protected function saved(bool $written, WorkflowFile $file): void
+    protected function saved(string|bool $written, WorkflowFile $file): void
     {
-        if (! $written) {
+        if ($written === false) {
             throw new RuntimeException(__('run_files.could_not_save', ['name' => $file->name, 'disk' => $file->disk]));
         }
     }
