@@ -85,6 +85,10 @@ class Browser
             throw new RuntimeException(__('nodes.browse.no_proxy_host'));
         }
 
+        if (! $this->driverInstalled()) {
+            throw new RuntimeException(__('nodes.browse.no_driver'));
+        }
+
         $job = [
             ...$source,
             'url' => $url,
@@ -107,9 +111,36 @@ class Browser
         if (! is_array($output) || ! isset($output['ok'])) {
             $error = trim($result->errorOutput()) ?: trim($result->output());
 
-            throw new RuntimeException(__('nodes.browse.browser_failed', ['message' => strtok($error, "\n") ?: __('nodes.browse.no_answer')]));
+            throw new RuntimeException(__('nodes.browse.browser_failed', ['message' => static::errorLine($error) ?? __('nodes.browse.no_answer')]));
         }
 
         return $output;
+    }
+
+    /**
+     * Whether puppeteer-core, which the driver imports, is installed. Node
+     * looks for it in the app's node_modules.
+     */
+    protected function driverInstalled(): bool
+    {
+        return is_file(base_path('node_modules/puppeteer-core/package.json'));
+    }
+
+    /**
+     * The line of Node's output that says what went wrong, such as
+     * "TypeError: ...", rather than the stack trace's first line, which
+     * names a file inside Node.
+     */
+    public static function errorLine(string $output): ?string
+    {
+        $lines = array_values(array_filter(array_map('trim', explode("\n", $output)), fn (string $line) => $line !== ''));
+
+        foreach ($lines as $line) {
+            if (preg_match('/^[A-Za-z]*Error\b/', $line)) {
+                return $line;
+            }
+        }
+
+        return $lines[0] ?? null;
     }
 }

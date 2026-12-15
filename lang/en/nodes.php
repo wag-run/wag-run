@@ -43,6 +43,7 @@ return [
         'key' => 'Key',
         'key_help' => 'Such as Enter, Tab, Escape, or ArrowDown.',
         'no_answer' => 'it stopped without an answer.',
+        'no_driver' => 'The Browse node\'s driver, puppeteer-core, isn\'t installed. Run npm ci in the app\'s folder.',
         'no_browser' => 'No browser is set up for the Browse node. Install Chrome or Chromium, or set BROWSER_ENDPOINT or BROWSER_EXECUTABLE. See the self-hosting guide.',
         'no_proxy_host' => 'BROWSER_ENDPOINT is set, so BROWSER_PROXY_HOST must be too: the name the browser reaches this app at, such as app.',
         'opens_a_page_in_a_browser' => 'Opens a website in a browser, clicks and types through it, then scrapes values out of its HTML with CSS selectors.',

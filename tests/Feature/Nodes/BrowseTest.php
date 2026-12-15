@@ -12,6 +12,7 @@ use App\Support\AddressAllowlist;
 use App\Support\HostResolver;
 use App\Support\NetworkGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Process as ProcessFacade;
 use Symfony\Component\Process\ExecutableFinder;
 use Symfony\Component\Process\Process;
 use Tests\Concerns\RunsWorkflows;
@@ -156,6 +157,34 @@ class BrowseTest extends TestCase
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
         $this->assertStringStartsWith('No browser is set up for the Browse node.', $execution->error['message']);
         $this->assertSame(1, $execution->steps()->where('node_id', 'browse')->count());
+    }
+
+    public function test_it_says_when_the_driver_is_not_installed_and_names_nodes_error_when_node_fails(): void
+    {
+        $this->app->instance(Browser::class, new class extends Browser
+        {
+            public function source(): ?array
+            {
+                return ['executable' => '/usr/bin/chromium'];
+            }
+
+            protected function driverInstalled(): bool
+            {
+                return false;
+            }
+        });
+
+        $execution = $this->runWorkflow($this->browsing([]));
+
+        $this->assertSame(__('nodes.browse.no_driver'), $execution->error['message']);
+
+        $this->app->forgetInstance(Browser::class);
+        config(['workflows.browser.executable' => '/usr/bin/chromium']);
+        ProcessFacade::fake(['*' => ProcessFacade::result(errorOutput: "node:internal/modules/esm/resolve:989\n  throw error;\n  ^\n\nTypeError: Cannot read properties of undefined (reading 'goto')\n    at main (browse.mjs:12:3)\n", exitCode: 1)]);
+
+        $execution = $this->runWorkflow($this->browsing([]));
+
+        $this->assertSame(__('nodes.browse.browser_failed', ['message' => "TypeError: Cannot read properties of undefined (reading 'goto')"]), $execution->error['message']);
     }
 
     public function test_publishing_refuses_a_step_missing_what_it_needs_and_an_invalid_field_selector(): void
