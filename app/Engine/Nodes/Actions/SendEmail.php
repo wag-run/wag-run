@@ -2,6 +2,8 @@
 
 namespace App\Engine\Nodes\Actions;
 
+use App\Credentials\CredentialTypeRegistry;
+use App\Credentials\MailSender;
 use App\Engine\Definitions\Field;
 use App\Engine\Definitions\Output;
 use App\Engine\Node;
@@ -9,18 +11,22 @@ use App\Engine\NodeContext;
 use App\Engine\NodeResult;
 use App\Enums\NodeKind;
 use App\Mail\WorkflowEmail;
+use App\Models\Credential;
 use App\Services\Mailers;
+use Illuminate\Contracts\Mail\Mailer as MailerContract;
+use Illuminate\Mail\Mailer;
 use Illuminate\Support\Facades\Mail;
 use RuntimeException;
 use Symfony\Component\Mailer\Exception\TransportExceptionInterface;
 
 /**
- * Sends an email through the organization's mail settings, or through a
- * workspace SMTP server chosen under Authentication.
+ * Sends an email through the organization's mail settings, through a
+ * workspace SMTP server, or as a connected account whose type can send mail,
+ * such as a Google account sending with Gmail ({@see MailSender}).
  */
 class SendEmail extends Node
 {
-    public function __construct(protected Mailers $mailers) {}
+    public function __construct(protected Mailers $mailers, protected CredentialTypeRegistry $credentialTypes) {}
 
     public static function type(): string
     {
@@ -66,7 +72,7 @@ class SendEmail extends Node
             ]),
             new Field('body', __('common.body'), Field::TEXTAREA, required: true, templated: true),
             new Field('attachments', __('nodes.send_email.attachments'), Field::TEXT, templated: true, description: __('nodes.send_email.attachments_help')),
-            new Field('credential', __('nodes.send_email.smtp_server'), Field::CREDENTIAL, credentialTypes: ['smtp'], description: __('nodes.send_email.leave_empty_to_use_the')),
+            new Field('credential', __('nodes.send_email.send_through'), Field::CREDENTIAL, credentialTypes: $this->senderTypes(), description: __('nodes.send_email.leave_empty_to_use_the')),
         ];
     }
 
@@ -101,7 +107,11 @@ class SendEmail extends Node
             return NodeResult::fail(__('nodes.send_email.not_a_valid_email_address', ['address' => $invalid[0]]), retryable: false);
         }
 
-        $mailer = $this->mailerFor($context);
+        try {
+            $mailer = $this->mailerFor($context);
+        } catch (RuntimeException $e) {
+            return NodeResult::fail($e->getMessage(), retryable: false);
+        }
 
         if ($mailer === null) {
             return NodeResult::fail(__('nodes.send_email.smtp_server_not_found'), retryable: false);
@@ -116,7 +126,7 @@ class SendEmail extends Node
         }
 
         try {
-            $sent = Mail::mailer($mailer)->to($to)->cc($cc)->bcc($bcc)->send(new WorkflowEmail(
+            $sent = $mailer->to($to)->cc($cc)->bcc($bcc)->send(new WorkflowEmail(
                 $subject,
                 (string) $context->input('body'),
                 $context->input('format') === 'html',
@@ -125,6 +135,8 @@ class SendEmail extends Node
             ));
         } catch (TransportExceptionInterface $exception) {
             return NodeResult::fail(__('nodes.send_email.could_not_send', ['message' => $exception->getMessage()]));
+        } catch (RuntimeException $exception) {
+            return NodeResult::fail($exception->getMessage(), retryable: false);
         }
 
         return NodeResult::complete([
@@ -146,20 +158,58 @@ class SendEmail extends Node
         return array_values(array_unique(array_filter(array_map(fn ($part) => trim((string) $part), $parts ?: []), fn (string $part) => $part !== '')));
     }
 
-    protected function mailerFor(NodeContext $context): ?string
+    /**
+     * The authentication types the node can send through: SMTP servers, and
+     * any type that can send mail itself.
+     *
+     * @return list<string>
+     */
+    protected function senderTypes(): array
+    {
+        $senders = array_keys(array_filter($this->credentialTypes->all(), fn ($type) => $type instanceof MailSender));
+
+        return array_values(array_unique(['smtp', ...$senders]));
+    }
+
+    /**
+     * The mailer for the node's setting, or null when the setting chosen is
+     * gone or can't send mail.
+     *
+     * @throws RuntimeException when an account that sends mail itself can't be used, such as one whose token can't be refreshed
+     */
+    protected function mailerFor(NodeContext $context): ?MailerContract
     {
         $key = $context->input('credential');
 
         if (blank($key)) {
-            return $this->mailers->forOrganization($context->workspace()->organization);
+            return Mail::mailer($this->mailers->forOrganization($context->workspace()->organization));
         }
 
         $credential = $context->credential((string) $key);
 
-        if (! $credential || $credential->type !== 'smtp') {
+        if (! $credential) {
             return null;
         }
 
-        return $this->mailers->register("workspace_smtp_{$credential->id}", $credential->config);
+        if ($credential->type === 'smtp') {
+            return Mail::mailer($this->mailers->register("workspace_smtp_{$credential->id}", $credential->config));
+        }
+
+        $type = $this->credentialTypes->has($credential->type) ? $this->credentialTypes->get($credential->type) : null;
+
+        return $type instanceof MailSender ? $this->senderMailer($type, $credential) : null;
+    }
+
+    /**
+     * A mailer that sends as $credential through its type's own transport.
+     */
+    protected function senderMailer(MailSender $type, Credential $credential): Mailer
+    {
+        $mailer = new Mailer("workspace_sender_{$credential->id}", app('view'), $type->mailTransport($credential), app('events'));
+        $from = $type->mailFrom($credential);
+
+        $mailer->alwaysFrom($from?->getAddress() ?? config('mail.from.address'), $from ? ($from->getName() ?: null) : config('mail.from.name'));
+
+        return $mailer;
     }
 }
