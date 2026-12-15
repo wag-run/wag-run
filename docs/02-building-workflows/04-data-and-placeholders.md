@@ -214,6 +214,8 @@ A file reference has a `name`, a `mime` (its type, such as `image/png`), and a `
 | A **File upload** field on a [Task](../03-running-workflows/02-people.md) | `nodes.<id>.output.values.<key>` |
 | [HTTP call](03-actions.md#http-call) with **Save the response as a file** on, or a response that isn't text | `nodes.<id>.output.file` |
 | [Create file](03-actions.md#create-file) | `nodes.<id>.output.file` |
+| [Download from S3](03-actions.md#download-from-s3) | `nodes.<id>.output.file` |
+| [Browse](03-actions.md#browse) with **Take a screenshot** on | `nodes.<id>.output.screenshot` |
 | [MCP tool call](03-actions.md#mcp-tool-call), for each image or audio part of the tool's answer | `nodes.<id>.output.files`, a list |
 
 ### What nodes do with files
