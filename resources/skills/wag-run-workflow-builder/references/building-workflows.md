@@ -6,6 +6,7 @@ For you, when step 6 of SKILL.md has you build the workflow: with `create-workfl
 - Ground rules
 - The file format
 - Patterns
+- Reading a web page
 - Things that bite
 - Checking it
 - Generalizing someone's export
@@ -65,6 +66,32 @@ Other references: `node-catalog.md` (how to get the workspace's blocks with `get
 - **No alert storms**: `concurrency: "skip"` plus an on-call task the alerting run waits on.
 - **Two triggers**: a Compose with `parse_json: true` builds one object from whichever arrived (`execution.trigger.type`).
 - **AI**: structured output with a schema to classify, free text to draft; a person approves anything customer-facing.
+
+## Reading a web page
+
+**Browse** opens a page in a real browser, can click, type, and wait on it, and picks values out of the page it ends on. For a plain page whose content is in the HTML the server sends, an **HTTP call** then **Extract from HTML** is faster. Use Browse when the content is built by scripts, sits behind a search or a button, or is missing from the HTTP call's body.
+
+Both pick values with CSS selectors. Most people don't know CSS, so **never ask the person for a selector**: work it out yourself from the page.
+
+1. **Look at the page.** If you can fetch web pages yourself, fetch it, and check that what the person wants is in the HTML. If it isn't, or you can't fetch it, build a first draft with a **Manual** trigger and one Browse node with just the `url` (and any `steps` that get to the right page), then `test-draft` it and read the node's `html` output with `get-run`. It's the page as the browser has it after its scripts ran. A run like this only opens the page, but still say what it will do before starting it. If `html` is empty, the page is over 1 MB: take a `screenshot`, then use steps to narrow it down.
+2. **Choose selectors that will keep working.** In order of preference:
+   - an `id`, a `data-*` attribute, an input's `name`, or an `aria-label`
+   - a class name that says what the thing is, such as `.price` or `.relatedDocumentsSection`
+
+   Avoid generated class names such as `.css-1x2y3z` or `.sc-bdVaJa`, and long chains copied from the browser. Use positions only when the position is what the person means: "the top PDF" is `li:first-child a`.
+3. **Fill in the extraction.**
+   - For a list of things, set `each` to the selector of one item, such as `.product`, and write each field's selector relative to the item.
+   - For a link or an image, set `read` to `attribute` with `href` or `src`. Relative links come back as full addresses.
+   - Set `all` to collect every match of one selector into a list.
+   - Stick to plain CSS: no XPath, and no matching on an element's text.
+4. **Add steps only when they're needed.**
+   - Each `click`, `type`, `select`, or `wait_for` step waits for its selector to appear in the live page.
+   - After a search or a "load more", add a `wait_for` step on the results, so the extraction doesn't read the page before they arrive.
+   - A sign-in form can be filled with `type` steps whose text comes from secrets, then `go_to` the page wanted. A CAPTCHA or bot check can't be got past: say so, and suggest an API or a person doing that step as a **Task**.
+5. **Check it.** Add the extraction, `test-draft` again, and compare the outputs with the page. An empty value means its selector matched nothing.
+6. **Plan for the site changing.** A redesign makes selectors match nothing, not fail. When a value must be there, follow Browse with **Conditional logic** that checks it isn't empty, and notify someone when it is.
+
+Tell the person what the step reads in their words, such as "the link of the first file under Related documents", not the selector.
 
 ## Things that bite
 
