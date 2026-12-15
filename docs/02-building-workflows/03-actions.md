@@ -679,11 +679,11 @@ Like an [HTTP call](#http-call), a server on a private, loopback, or link-local 
 | **Format** | **Plain text** or **HTML** |
 | **Body** | |
 | **Attachments** | Optional. One placeholder for a [file](04-data-and-placeholders.md#files) or a list of files, such as `{{ nodes.fetch.output.file }}`. |
-| **SMTP server** | Optional. An **SMTP server** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials). Leave it empty to send through the organization's [email settings](../04-administration/02-administration.md#email). |
+| **Send through** | Optional. An **SMTP server** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), or a connected account that can send email, such as a Google account. Leave it empty to send through the organization's [email settings](../04-administration/02-administration.md#email). |
 
 Outputs: `to` (the addresses it was sent to), `subject`, and `message_id`.
 
-To send from a connected Google account's own Gmail address instead, use **Send email** in the **Google** group.
+Through a Google account, the email is sent with Gmail and comes from that account's address, so the **From address** and **From name** in the email settings don't apply. The account needs the Gmail permission, which Google accounts connected before it was added get when you **Reconnect** them.
 
 ### Send notification
 

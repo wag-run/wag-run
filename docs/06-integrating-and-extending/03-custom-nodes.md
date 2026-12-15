@@ -659,6 +659,7 @@ $this->app->make(CredentialTypeRegistry::class)->register(new AcmeAccount);
 - **`key()`** is saved on each credential, so treat it like a node type: unique, and never changed.
 - **`CredentialField::secret()`** fields are masked in the UI and in run logs.
 - **`HttpAuthenticator`** is optional. Implementing it lets the HTTP call node use the credential too.
+- **`MailSender`** is optional too. Implementing it lists the credential under **Send through** on the Send email node, which then sends through the Symfony Mailer transport that `mailTransport()` returns, from the address `mailFrom()` returns. Throw a `RuntimeException` for a failure that retrying won't fix, such as an account without permission to send. `GoogleOAuth` in [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes) sends with Gmail this way.
 - **On a node**, accept it with `credentialTypes: ['acme_account']`.
 - **For OAuth**, extend `App\Credentials\OAuthCredentialType` instead. It handles the authorization code flow with PKCE and refreshes tokens before use. `GoogleOAuth` in [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes) is a short example.
 

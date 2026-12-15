@@ -2,6 +2,10 @@
 
 namespace Tests\Feature\Nodes;
 
+use App\Credentials\CredentialType;
+use App\Credentials\CredentialTypeRegistry;
+use App\Credentials\MailSender;
+use App\Engine\NodeRegistry;
 use App\Enums\ExecutionStatus;
 use App\Mail\WorkflowEmail;
 use App\Models\Credential;
@@ -11,10 +15,15 @@ use App\Models\Workspace;
 use App\Notifications\WorkflowNotification;
 use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Mail\Transport\ArrayTransport;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Notification;
 use PHPUnit\Framework\Attributes\DataProvider;
+use RuntimeException;
+use Symfony\Component\Mailer\Transport\TransportInterface;
+use Symfony\Component\Mime\Address;
+use Symfony\Component\Mime\Email;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -88,6 +97,83 @@ class MessagingNodesTest extends TestCase
 
         Mail::assertNothingSent();
         $this->assertSame('The SMTP server chosen on this node no longer exists. Choose another in the node\'s settings.', $execution->error['message']);
+    }
+
+    public function test_send_email_sends_as_an_account_whose_type_can_send_mail(): void
+    {
+        $transport = new ArrayTransport;
+        $this->registerMailSender($transport);
+        $workspace = Workspace::factory()->create();
+        Credential::factory()->for($workspace)->create(['id' => $this->settingId('ada_mail'), 'type' => 'test_mail', 'description' => 'ada@example.com', 'config' => ['token' => 'secret']]);
+
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->emailGraph(['credential' => $this->settingId('ada_mail'), 'reply_to' => 'help@acme.test']), $workspace), ['values' => ['email' => 'grace@example.com', 'id' => 7, 'name' => 'Grace']]);
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
+        $this->assertCount(1, $transport->messages());
+        $email = $transport->messages()->first()->getOriginalMessage();
+        $this->assertInstanceOf(Email::class, $email);
+        $this->assertSame('ada@example.com', $email->getFrom()[0]->getAddress());
+        $this->assertSame(['grace@example.com', 'ops@example.com'], array_map(fn (Address $address) => $address->getAddress(), $email->getTo()));
+        $this->assertSame('help@acme.test', $email->getReplyTo()[0]->getAddress());
+        $this->assertSame('Order 7 shipped', $email->getSubject());
+        $this->assertContains('test_mail', app(NodeRegistry::class)->make('core.send_email')->inputs()[8]->credentialTypes);
+    }
+
+    public function test_send_email_fails_without_retrying_when_an_account_cannot_send(): void
+    {
+        $this->registerMailSender(new ArrayTransport, failure: 'Reconnect ada@example.com to send email.');
+        $workspace = Workspace::factory()->create();
+        Credential::factory()->for($workspace)->create(['id' => $this->settingId('ada_mail'), 'type' => 'test_mail', 'description' => 'ada@example.com', 'config' => ['token' => 'secret']]);
+
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->emailGraph(['credential' => $this->settingId('ada_mail')]), $workspace), ['values' => ['email' => 'grace@example.com', 'id' => 7]]);
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertSame('Reconnect ada@example.com to send email.', $execution->error['message']);
+    }
+
+    /**
+     * Register a credential type, test_mail, that sends mail through $transport.
+     */
+    private function registerMailSender(TransportInterface $transport, ?string $failure = null): void
+    {
+        app(CredentialTypeRegistry::class)->register(new class($transport, $failure) extends CredentialType implements MailSender
+        {
+            public function __construct(private TransportInterface $transport, private ?string $failure) {}
+
+            public function key(): string
+            {
+                return 'test_mail';
+            }
+
+            public function label(): string
+            {
+                return 'Test mail';
+            }
+
+            public function description(): string
+            {
+                return 'Sends mail in tests.';
+            }
+
+            public function fields(): array
+            {
+                return [];
+            }
+
+            public function mailTransport(Credential $credential): TransportInterface
+            {
+                if ($this->failure !== null) {
+                    throw new RuntimeException($this->failure);
+                }
+
+                return $this->transport;
+            }
+
+            public function mailFrom(Credential $credential): Address
+            {
+                return new Address($credential->description);
+            }
+        });
     }
 
     public function test_send_notification_notifies_active_recipients_in_the_app_and_by_email(): void
