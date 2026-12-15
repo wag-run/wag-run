@@ -135,8 +135,8 @@ If you change `APP_URL`, publish each workflow that has a GitHub trigger set to 
 
 ### Google
 
-1. In the [Google Cloud console](https://console.cloud.google.com), create or pick a project, then under **APIs & Services → Library** enable the **Google Sheets API**.
-2. Set up the **OAuth consent screen**. Choose **Internal** if everyone who'll connect an account is in your Google Workspace organization, otherwise **External**. Add the `.../auth/spreadsheets` scope.
+1. In the [Google Cloud console](https://console.cloud.google.com), create or pick a project, then under **APIs & Services → Library** enable the **Google Sheets API** and the **Gmail API**.
+2. Set up the **OAuth consent screen**. Choose **Internal** if everyone who'll connect an account is in your Google Workspace organization, otherwise **External**. Add the `.../auth/spreadsheets` and `.../auth/gmail.send` scopes.
 3. Under **APIs & Services → Credentials**, choose **Create credentials → OAuth client ID**, of type **Web application**. Add `APP_URL/integrations/oauth/google/callback`, such as `https://wag.example.com/integrations/oauth/google/callback`, as an **Authorized redirect URI**.
 4. Copy the client ID and secret into `.env`, then apply them with `docker compose up -d`:
 
@@ -147,7 +147,9 @@ If you change `APP_URL`, publish each workflow that has a GitHub trigger set to 
 
 5. Connect a Google account the same way as for GitHub, with **Connect Google**.
 
-An **External** app in the **Testing** publishing status only lets the test users you list connect, and Google expires their connections after 7 days. To keep connections working, publish the app or use an **Internal** one.
+An **External** app in the **Testing** publishing status only lets the test users you list connect, and Google expires their connections after 7 days. To keep connections working, publish the app or use an **Internal** one. Google treats `gmail.send` as a sensitive scope, so publishing an **External** app that asks for it needs Google's verification.
+
+A Google account connected before the Gmail scope was added can still use the Sheets nodes, but its **Send email** steps fail until you reconnect it from **Credentials**.
 
 ## HTTPS
 
