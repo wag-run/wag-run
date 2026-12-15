@@ -541,6 +541,19 @@ class WorkflowEditorTest extends TestCase
             ->assertDontSeeHtml('data-test="list-sub-field" data-templated');
     }
 
+    public function test_the_rows_of_a_list_show_the_help_of_their_fields(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
+            ['start' => 'core.manual_trigger', 'extract' => ['core.extract_html', ['html' => '<p></p>', 'fields' => [['name' => 'link', 'selector' => 'a', 'read' => 'attribute', 'attribute' => 'href', 'all' => false]]]]],
+            ['start->extract'],
+        ));
+
+        $this->editor($workspace, $workflow, $user)->call('selectNode', 'extract')
+            ->assertSee(__('nodes.extract_html.selector_help'))
+            ->assertSee(__('nodes.extract_html.attribute_help'))
+            ->assertSee(__('nodes.extract_html.every_match_help'));
+    }
+
     public function test_a_json_body_gets_the_json_editor_and_a_raw_body_the_text_editor(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(

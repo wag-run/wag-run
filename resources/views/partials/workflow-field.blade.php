@@ -287,9 +287,9 @@
                             <flux:textarea size="sm" rows="2" class="font-mono" wire:model.live.debounce.600ms="{{ $model }}.{{ $index }}.{{ $sub->name }}"
                                 :label="$sub->label" :description="__('workflows.editor.one_per_line_as_value')" />
                         @elseif ($sub->type === Field::BOOLEAN)
-                            <flux:switch wire:model.live="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" />
+                            <flux:switch wire:model.live="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" :description="$sub->description" />
                         @elseif ($sub->type === Field::SELECT)
-                            <flux:select size="sm" wire:model.live="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label">
+                            <flux:select size="sm" wire:model.live="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" :description="$sub->description">
                                 @foreach ($sub->options as $optionValue => $optionLabel)
                                     <flux:select.option :value="$optionValue">{{ $optionLabel }}</flux:select.option>
                                 @endforeach
@@ -350,9 +350,9 @@
                             <div data-test="list-sub-field"{{ $pickable ? ' data-templated' : '' }}>
                                 @if ($pickable)
                                     @include('partials.template-editor', ['model' => "{$model}.{$index}.{$sub->name}", 'single' => true, 'size' => 'sm', 'picker' => $picker,
-                                        'label' => $sub->label, 'description' => null, 'placeholder' => null])
+                                        'label' => $sub->label, 'description' => $sub->description, 'placeholder' => null])
                                 @else
-                                    <flux:input size="sm" wire:model.live.debounce.600ms="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" />
+                                    <flux:input size="sm" wire:model.live.debounce.600ms="{{ $model }}.{{ $index }}.{{ $sub->name }}" :label="$sub->label" :description="$sub->description" />
                                 @endif
                             </div>
                         @endif
