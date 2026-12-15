@@ -77,8 +77,21 @@ class ExtractFromHtml extends Node
     {
         return [
             new Field('html', __('nodes.extract_html.html'), Field::TEXT, required: true, templated: true, description: __('nodes.extract_html.html_help')),
+            ...static::extractionInputs(fieldsRequired: true),
+            new Field('base_url', __('nodes.extract_html.base_url'), Field::TEXT, templated: true, description: __('nodes.extract_html.base_url_help')),
+        ];
+    }
+
+    /**
+     * The Repeat for each and Fields inputs, which the Browse node shares.
+     *
+     * @return list<Field>
+     */
+    public static function extractionInputs(bool $fieldsRequired): array
+    {
+        return [
             new Field('each', __('nodes.extract_html.repeat_for_each'), Field::TEXT, description: __('nodes.extract_html.repeat_for_each_help')),
-            new Field('fields', __('nodes.map.fields'), Field::LIST, required: true, description: __('nodes.extract_html.fields_help'), addLabel: __('nodes.extract_html.add_field'), fields: [
+            new Field('fields', __('nodes.map.fields'), Field::LIST, required: $fieldsRequired, description: __('nodes.extract_html.fields_help'), addLabel: __('nodes.extract_html.add_field'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('selector', __('nodes.extract_html.selector'), Field::TEXT, description: __('nodes.extract_html.selector_help')),
                 new Field('read', __('nodes.extract_html.read'), Field::SELECT, default: self::READ_TEXT, options: [
@@ -90,7 +103,6 @@ class ExtractFromHtml extends Node
                 new Field('attribute', __('nodes.extract_html.attribute'), Field::TEXT, required: true, description: __('nodes.extract_html.attribute_help'), visibleWhen: ['read' => self::READ_ATTRIBUTE]),
                 new Field('all', __('nodes.extract_html.every_match'), Field::BOOLEAN, default: false, description: __('nodes.extract_html.every_match_help')),
             ]),
-            new Field('base_url', __('nodes.extract_html.base_url'), Field::TEXT, templated: true, description: __('nodes.extract_html.base_url_help')),
         ];
     }
 
@@ -116,6 +128,18 @@ class ExtractFromHtml extends Node
 
     public function outputs(array $config = []): array
     {
+        return static::extractionOutputs($config);
+    }
+
+    /**
+     * What extracting gives: the fields, or one item per match of Repeat
+     * for each, and the page's text.
+     *
+     * @param  array<string, mixed>  $config
+     * @return list<Output>
+     */
+    public static function extractionOutputs(array $config): array
+    {
         if (trim((string) ($config['each'] ?? '')) !== '') {
             return [
                 new Output('items', __('nodes.extract_html.one_item_per_match'), 'array'),
@@ -140,27 +164,42 @@ class ExtractFromHtml extends Node
             return NodeResult::fail(__('nodes.extract_html.html_is_not_text', ['type' => $type]), retryable: false);
         }
 
-        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
-        $baseUrl = trim((string) $context->input('base_url', ''));
-        $fields = array_values(array_filter((array) $context->input('fields', []), 'is_array'));
-        $each = trim((string) $context->input('each', ''));
-        $text = static::cleanText($document->body->textContent ?? $document->documentElement->textContent ?? '');
-
         try {
-            if ($each === '') {
-                return NodeResult::complete(['data' => $this->extract($document, $fields, $baseUrl), 'text' => $text]);
-            }
-
-            $items = [];
-
-            foreach ($this->select($document, $each, true) as $element) {
-                $items[] = $this->extract($element, $fields, $baseUrl);
-            }
+            return NodeResult::complete($this->extractFrom(
+                $html,
+                array_values(array_filter((array) $context->input('fields', []), 'is_array')),
+                trim((string) $context->input('each', '')),
+                trim((string) $context->input('base_url', '')),
+            ));
         } catch (DOMException $error) {
             return NodeResult::fail($error->getMessage(), retryable: false);
         }
+    }
 
-        return NodeResult::complete(['items' => $items, 'count' => count($items), 'text' => $text]);
+    /**
+     * The outputs {@see extractionOutputs()} names, picked out of $html.
+     *
+     * @param  list<array<string, mixed>>  $fields
+     * @return array{data: array<string, mixed>, text: string}|array{items: list<array<string, mixed>>, count: int, text: string}
+     *
+     * @throws DOMException when a selector is not valid
+     */
+    public function extractFrom(string $html, array $fields, string $each, string $baseUrl): array
+    {
+        $document = HTMLDocument::createFromString($html, LIBXML_NOERROR);
+        $text = static::cleanText($document->body->textContent ?? $document->documentElement->textContent ?? '');
+
+        if ($each === '') {
+            return ['data' => $this->extract($document, $fields, $baseUrl), 'text' => $text];
+        }
+
+        $items = [];
+
+        foreach ($this->select($document, $each, true) as $element) {
+            $items[] = $this->extract($element, $fields, $baseUrl);
+        }
+
+        return ['items' => $items, 'count' => count($items), 'text' => $text];
     }
 
     /**

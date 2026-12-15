@@ -25,7 +25,27 @@ class NetworkGuard
         '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8', '64:ff9b::/96',
     ];
 
+    /**
+     * The ranges PHP's private and reserved range filters cover, for a
+     * check that runs outside PHP, such as the Browse node's proxy.
+     */
+    public const FILTERED_RANGES = [
+        '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', '::ffff:0:0/96',
+    ];
+
     public function __construct(protected HostResolver $resolver) {}
+
+    /**
+     * Every range {@see isInternal()} treats as internal. A check that uses
+     * them must turn an IPv4-mapped address, such as ::ffff:10.0.0.1, into
+     * the IPv4 address first, as isInternal() does.
+     *
+     * @return list<string>
+     */
+    public static function internalRanges(): array
+    {
+        return [...self::FILTERED_RANGES, ...self::EXTRA_INTERNAL_RANGES];
+    }
 
     /**
      * Check a URL and return where to connect: the host, port, and the
