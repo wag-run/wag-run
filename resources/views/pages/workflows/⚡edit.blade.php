@@ -39,6 +39,7 @@ use App\Models\Workspace;
 use App\Engine\RunVariables;
 use App\Services\DataStore;
 use App\Services\ManualRuns;
+use App\Services\AiModels;
 use App\Services\McpServers;
 use App\Services\OAuthConnections;
 use App\Services\WorkflowInstalls;
@@ -168,6 +169,15 @@ new class extends Component {
      */
     #[Locked]
     public array $mcpTools = [];
+
+    /**
+     * The models listed for the selected node's AI provider key, by ID with
+     * a name to show, or why they couldn't be.
+     *
+     * @var array{node?: string, models?: array<string, ?string>|null, error?: ?string}
+     */
+    #[Locked]
+    public array $aiModels = [];
 
     public string $name = '';
 
@@ -504,6 +514,52 @@ new class extends Component {
             $this->form['arguments'] = $tool['example'];
         }
 
+        $this->saveSelected();
+    }
+
+    /**
+     * List the models the selected node's AI provider key can use, so one
+     * can be picked.
+     */
+    public function loadAiModels(AiModels $models): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        $field = collect($this->definition?->inputs() ?? [])->first(fn (Field $field) => $field->type === Field::AI_MODEL);
+
+        abort_unless($this->selected && $field, 404);
+
+        $this->aiModels = ['node' => $this->selected, 'models' => null, 'error' => null];
+        $credential = $this->workspace->credentials()->find((string) ($this->form['credential'] ?? ''));
+
+        if (! $credential) {
+            $this->aiModels['error'] = __('workflows.editor.ai_models.needs_a_key');
+
+            return;
+        }
+
+        try {
+            $this->aiModels['models'] = $models->models($this->workspace, $credential);
+        } catch (\RuntimeException $e) {
+            $this->aiModels['error'] = $e->getMessage();
+        }
+    }
+
+    /**
+     * Use one of the listed models for the selected node.
+     */
+    public function pickAiModel(string $id): void
+    {
+        $this->authorize('edit-workflows', $this->workspace);
+
+        $listed = ($this->aiModels['node'] ?? null) === $this->selected && array_key_exists($id, $this->aiModels['models'] ?? []);
+        $field = collect($this->definition?->inputs() ?? [])->first(fn (Field $field) => $field->type === Field::AI_MODEL);
+
+        if (! $listed || ! $field) {
+            return;
+        }
+
+        $this->form[$field->name] = $id;
         $this->saveSelected();
     }
 
@@ -1092,6 +1148,7 @@ new class extends Component {
         $this->newMaskPath = ['always' => '', 'never' => ''];
         $this->triggerCheck = $focusMoved ? null : $this->triggerCheck;
         $this->mcpTools = ($this->mcpTools['node'] ?? null) === $nodeId ? $this->mcpTools : [];
+        $this->aiModels = ($this->aiModels['node'] ?? null) === $nodeId ? $this->aiModels : [];
         $this->resetValidation();
     }
 
@@ -2678,7 +2735,7 @@ new class extends Component {
                                     @foreach ($definition->inputs() as $field)
                                         @continue(! $field->isVisible($formValues, $definition->inputs()))
                                         <div wire:key="field-{{ $selected }}-{{ $field->name }}">
-                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $field->eachItemOf ? $this->itemPicker : $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools, 'definition' => $definition, 'openRows' => $this->openRows])
+                                            @include('partials.workflow-field', ['field' => $field->withDescription($definition->fieldHelp($field, $formValues)), 'model' => 'form.'.$field->name, 'value' => $form[$field->name] ?? null, 'values' => $formValues, 'siblings' => $definition->inputs(), 'choices' => $this->choices, 'variables' => $this->graph->variables, 'picker' => $field->eachItemOf ? $this->itemPicker : $this->picker, 'canConnectAccounts' => $this->canConnectAccounts, 'mcpTools' => $mcpTools, 'aiModels' => $aiModels, 'definition' => $definition, 'openRows' => $this->openRows])
                                         </div>
                                     @endforeach
                                 </fieldset>

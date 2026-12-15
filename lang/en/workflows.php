@@ -189,6 +189,17 @@ return [
     ],
     'editor' => [
         'format_json' => 'Format',
+        'ai_models' => [
+            'choose_a_model' => 'Choose a model',
+            'could_not_reach' => 'Couldn\'t reach :provider: :message',
+            'load_models' => 'Load models',
+            'needs_a_base_url' => 'Add a base URL to the AI provider key to list its models.',
+            'needs_a_key' => 'Choose an AI provider key to list its models.',
+            'no_models' => 'The provider lists no models for this key.',
+            'not_listed' => 'The provider doesn\'t list this model. It may still work, such as a new model or a deployment name.',
+            'provider_refused' => 'The provider refused (:status): :message',
+            'reload_models' => 'Reload models',
+        ],
         'mcp_tools' => [
             'choose_a_tool' => 'Choose a tool',
             'load_tools' => 'Load tools',

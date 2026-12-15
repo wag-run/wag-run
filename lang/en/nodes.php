@@ -325,7 +325,7 @@ return [
         'model' => 'Model',
         'output_tokens' => 'Output tokens',
         'prompt' => 'Prompt',
-        'provider_s_model_name_such' => 'The provider\'s model name, such as claude-sonnet-5-5 or gpt-6.',
+        'provider_s_model_name_such' => 'The provider\'s model name, such as claude-sonnet-5-5 or gpt-6. Load models to choose from the ones your key can use.',
         'response' => 'Response',
         'response_text' => 'Response text',
         'sends_a_prompt_to_an' => 'Sends a prompt to an LLM and returns the response.',

@@ -90,7 +90,7 @@ class LlmCall extends Node
     {
         return [
             new Field('credential', __('common.ai_provider_key'), Field::CREDENTIAL, required: true, credentialTypes: ['ai_provider']),
-            new Field('model', __('nodes.llm_call.model'), Field::TEXT, required: true, description: __('nodes.llm_call.provider_s_model_name_such')),
+            new Field('model', __('nodes.llm_call.model'), Field::AI_MODEL, required: true, description: __('nodes.llm_call.provider_s_model_name_such')),
             new Field('system', __('common.instructions'), Field::TEXTAREA, templated: true),
             new Field('prompt', __('nodes.llm_call.prompt'), Field::TEXTAREA, required: true, templated: true),
             new Field('attachments', __('nodes.llm_call.attachments'), Field::TEXT, templated: true, description: __('nodes.llm_call.attachments_help')),
