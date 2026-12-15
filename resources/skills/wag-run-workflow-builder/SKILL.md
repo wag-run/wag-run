@@ -63,6 +63,7 @@ wag.run workflows are made of blocks connected in order. Translate each line of 
 | "let the team know" | **Send notification** | Goes to people's wag.run Inbox (and email, if they want) |
 | "post in the team channel" | **Chat message** | Slack, Teams and others, set up once by an admin |
 | "add a row to the spreadsheet" | **Add row to sheet** | Google Sheets |
+| "email it from my Gmail" | **Send email** in the **Google** group | Sends from a connected Google account instead of the install's mail settings |
 | "update the ticket / CRM / accounting system" | **HTTP call** | Needs the system's details: usually a quick question for IT |
 | "AI reads it and sorts it", "AI drafts the message" | **LLM call** | Have a person check anything the AI writes for customers |
 | "look it up in / update it in" a service that has an MCP server | **MCP tool call** | Needs the server's URL and how to sign in to it. `tool` is the tool's name and `arguments` a JSON object |
