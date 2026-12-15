@@ -68,7 +68,7 @@ class AiModelsInEditorTest extends TestCase
         $this->editor(['provider' => 'openai'])
             ->call('loadAiModels')
             ->assertSet('aiModels.models', ['gpt-6' => null, 'gpt-6-mini' => null])
-            ->assertSee(['Reload models', 'Choose a model']);
+            ->assertSee(['Reload models', 'Choose a model', 'Search models']);
 
         Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer sk-test'));
     }
