@@ -2,7 +2,7 @@
 
 Every trigger and action in wag.run is a PHP class that extends `App\Engine\Node`. The nodes that ship with the app are written against the same class, so anything they can do, yours can do too. This page shows how to write an action, a trigger, and a credential type to go with them.
 
-Custom nodes are PHP code that runs in the app. Write them as a package in a [development checkout](#setting-up-a-checkout). The published Docker image runs only the packages wag.run ships, so a package reaches other installs by being approved: [Publishing a node package](#publishing-a-node-package) covers publishing one and getting it approved.
+Custom nodes are PHP code that runs in the app. Write them as a package in a [development checkout](#setting-up-a-checkout). The published Docker image runs only the packages wag.run ships, so a package has to be approved to run on other installs. See [Publishing a node package](#publishing-a-node-package).
 
 ## Setting up a checkout
 
@@ -66,7 +66,7 @@ composer run types:check     # static analysis (Larastan)
 
 A node class tells the app four things:
 
-| The class declares | Which the app uses for |
+| The class declares | What the app uses it for |
 |---|---|
 | A **type**, such as `acme.create_ticket` | Saving the node in a workflow. It must be unique and must never change once workflows use it. |
 | Its **inputs** | The fields in the editor's settings panel, and the values the node receives when it runs |
@@ -205,7 +205,7 @@ class CreateTicket extends Node
 }
 ```
 
-What to notice:
+Notes on this example:
 
 - **`templated: true`** lets people use `{{ }}` placeholders in the field. `$context->input('subject')` gives you the value with placeholders already filled in. A field that is one placeholder keeps the value's type, so it may be a number or a list, not text.
 - **The output is an array keyed by your `Output` names.** A later node reads it as `{{ nodes.<id>.output.url }}`, and the data picker lists `id` and `url` because you declared them.
@@ -403,7 +403,7 @@ public function resume(NodeContext $context, Resumption $resumption): NodeResult
 }
 ```
 
-In that call the node's inputs are filled in from the run's data as a node inside the finished iteration reads it, so a placeholder such as `{{ nodes.fetch.output.done }}` refers to that iteration. `$context->state()['index']` is the position of the iteration that just finished, from 0.
+In that call, placeholders in the node's inputs see the run's data as a node inside the iteration that just finished would, so a placeholder such as `{{ nodes.fetch.output.done }}` refers to that iteration. `$context->state()['index']` is the position of the iteration that just finished, from 0.
 
 Complete with the number of iterations as `count`, and the app adds `results` and `last` to the step's output, as for a While loop. Always limit the iterations yourself: nothing else stops a node that keeps returning `repeat()`. The default `resume()` stops after one iteration.
 
@@ -415,7 +415,7 @@ Complete with the number of iterations as `count`, and the app adds `results` an
 | `timeout()` | 300 seconds | Allow a longer attempt before the app treats the worker as dead. Call `$context->heartbeat()` during long work. |
 | `paletteGroup()` | The node's category | Nest the node in the palette, such as `['Triggers', 'Acme']` for a trigger on Acme's events |
 | `joinsBranches()` | `false` | Wait for every incoming branch before running, as Merge does |
-| `labelFor(array $config)` | `label()` | Change the node's label with its settings, as a While loop that checks after each iteration reads "Do while loop". A node still called by its label is renamed with it. |
+| `labelFor(array $config)` | `label()` | Change the node's label with its settings, as a While loop that checks after each iteration is labelled "Do while loop". A node still called by its label is renamed with it. |
 | `fieldHelp(Field $field, array $config)` | The field's description | Change the help text under a field with the node's other settings |
 
 ## A trigger
@@ -788,7 +788,7 @@ Delete `composer.local.json` and run the same `composer update` command again.
 
 ## Custom nodes as Composer packages
 
-Your own nodes don't have to live in `app/`. Put them in a Composer package and the checkout stays as it is in Git, so you can keep pulling new versions of wag.run. The sections above cover how to write the node classes themselves; this section covers packaging and installing them.
+Your own nodes don't have to live in `app/`. Put them in a Composer package and the checkout stays as it is in Git, so you can keep pulling new versions of wag.run.
 
 A node package is written against the app's own classes, such as `App\Engine\Node`, so it is installed into a wag.run checkout and can't run on its own.
 

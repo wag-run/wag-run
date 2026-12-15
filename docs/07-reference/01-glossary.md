@@ -1,6 +1,6 @@
 # Glossary
 
-The terms wag.run uses across the app and these docs, in alphabetical order. Each entry is one line, with a link to the page where the term is covered in full. Terms in **bold** are labels you'll see in the app.
+The terms wag.run uses across the app and these docs, each with a link to the page where it's covered in full. Terms in **bold** are labels you'll see in the app.
 
 If two terms sound alike, check [Easily confused terms](#easily-confused-terms) at the end.
 
@@ -200,7 +200,7 @@ A node that waits for parallel [branches](#branch) to finish, then continues onc
 
 ### No input
 
-The mark on a node that no trigger leads to, which never runs. See [The workflow editor › Connecting nodes](../02-building-workflows/01-editor.md#connecting-nodes).
+The mark on a node that no trigger leads to. Such a node never runs. See [The workflow editor › Connecting nodes](../02-building-workflows/01-editor.md#connecting-nodes).
 
 ### Node
 
@@ -338,7 +338,7 @@ An action that starts another workflow in the same workspace, either waiting for
 
 ### Trigger URLs
 
-The **Webhook URL**, **Form URL**, or MCP **Server URL** a published trigger shows under its name when you select it, and the status of a trigger on another app's events. See [The workflow editor › Configuring a node](../02-building-workflows/01-editor.md#configuring-a-node).
+The **Webhook URL**, **Form URL**, or MCP **Server URL** a published trigger shows under its name when you select it. A trigger on another app's events shows its status there instead. See [The workflow editor › Configuring a node](../02-building-workflows/01-editor.md#configuring-a-node).
 
 ## V
 
@@ -358,7 +358,7 @@ The workspace [role](#role) that can see workflows, runs, members, and the data 
 
 ### Wait for all incoming branches
 
-A setting on a node's **Behavior** tab that makes a node several [branches](#branch) lead into run once, after all of them finish. See [The workflow editor › Configuring a node](../02-building-workflows/01-editor.md#configuring-a-node).
+A setting on a node's **Behavior** tab that makes a node that several [branches](#branch) lead into wait for all of them and run once. See [The workflow editor › Configuring a node](../02-building-workflows/01-editor.md#configuring-a-node).
 
 ### Webhook trigger
 

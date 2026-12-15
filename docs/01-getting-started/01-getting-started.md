@@ -97,8 +97,6 @@ Leave the **false** output unconnected. When the amount is 500 or less, the run 
 
 ## 7. Test the draft
 
-Try the workflow before publishing it.
-
 1. Click **Test draft** in the toolbar. (Once the workflow is published, **Test draft** moves into the menu next to **Run**.)
 2. Enter a customer and an amount over 500, then click **Start test run**.
 
@@ -156,7 +154,7 @@ Right-click a node or the canvas for the same actions.
 
 ## Key concepts
 
-The ideas below come up on every page. For a quick definition of any term, see the [Glossary](../07-reference/01-glossary.md).
+For a quick definition of any term, see the [Glossary](../07-reference/01-glossary.md).
 
 ### Organization
 
@@ -164,11 +162,9 @@ The top level: one per wag.run install. Organization admins manage users, worksp
 
 ### Workspace
 
-Where the work happens. Each workspace has its own workflows, runs, data store, secrets, credentials, and members. People are added to a workspace with one of four roles: **Admin**, **Editor**, **Viewer**, or **Guest**. See [Members and roles](../04-administration/01-workspaces.md#members-and-roles) for what each can do.
+Each workspace has its own workflows, runs, data store, secrets, credentials, and members. People are added to a workspace with one of four roles: **Admin**, **Editor**, **Viewer**, or **Guest**. See [Members and roles](../04-administration/01-workspaces.md#members-and-roles) for what each can do.
 
 Organization admins act as Admin in every workspace.
-
-Switch between workspaces with the workspace menu at the top of the sidebar.
 
 ### Workflow
 
@@ -204,7 +200,7 @@ A path to data that doesn't exist, such as the output of a branch that didn't ru
 
 **Approval** and **Task** nodes pause a run and create a request for a named person. The request appears in their **Inbox** and arrives by email too, unless they've turned email off under **Preferences → Notifications**. When they respond, the run carries on. If nobody responds before the node's timeout (48 hours by default), the step fails.
 
-The **Inbox**, in the account menu at the bottom of the sidebar, is where everything for you lands, across all your workspaces: approvals and tasks, failed runs of workflows you own, and messages that workflows send you. A red dot on your avatar means something in it is unread.
+Requests land in your **Inbox**, along with failed runs of workflows you own and messages from workflows. See [Find your way around](#2-find-your-way-around).
 
 ### The data store, secrets, and credentials
 

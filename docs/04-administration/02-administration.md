@@ -36,7 +36,7 @@ Only the install's first account registers itself. After that, people join by [i
 
 Password sign-in is on by default. On the **Email and password** card, click **Manage**, turn **Password sign-in** off, and click **Save** to have people sign in only through a [sign-in provider](#sign-in-providers). First, you need at least one enabled provider, and to have signed in with one yourself, so you know it works.
 
-wag.run won't turn password sign-in off, turn off or delete a provider, or add an email domain to one, while that would leave someone in the organization with no way to sign in: someone whose email address no remaining provider accepts, such as a person outside the providers' [email domains](#email-domains). It names them, so you can add or turn on a provider that accepts their email address, or deactivate them, first.
+wag.run won't turn password sign-in off, turn off or delete a provider, or add an email domain to one, while that would leave someone in the organization with no way to sign in: someone whose email address no remaining provider accepts, such as a person outside the providers' [email domains](#email-domains). It lists those people. Before you try again, add or turn on a provider that accepts their email address, or deactivate them.
 
 With password sign-in off:
 
@@ -65,7 +65,7 @@ For a Docker install, run it as `docker compose exec app php artisan sign-in:ena
 | **Required** | Someone who signs in with a password and hasn't set it up is sent to **Security** to set it up, and can't open anything else until they do. Nobody can turn it off. |
 | **Disabled** | Nobody is asked for a code, and setup is hidden. People who had set it up keep their setup, so they're asked again if you switch back. The page says how many people that is before you save. |
 
-It only applies to password sign-ins. Sign-ins through a provider are never asked for a code, since the provider runs its own, and it's ignored while [password sign-in](#password-sign-in) is off. Someone who belongs to more than one organization is asked for a code unless every one of them has it disabled.
+It only applies to password sign-ins. Sign-ins through a provider are never asked for a code, since the provider runs its own. The setting is also ignored while [password sign-in](#password-sign-in) is off. Someone who belongs to more than one organization is asked for a code unless every one of them has it disabled.
 
 ### Sign-in providers
 
@@ -89,7 +89,7 @@ To add one:
 
 4. Click **Add provider**. Its page opens, where the check-discovery button (the signal icon) confirms wag.run can reach the provider.
 
-To change a provider later, click **Edit** in its **Settings** section. Its card shows how many people have linked their account to it. Changing a provider's **Issuer URL** unlinks everyone from it, because people's IDs differ from one provider to the next. Each person links again by email the next time they sign in with it, so their email at the new provider must match their account. Deleting a provider doesn't delete those accounts: people sign in with their password or another provider instead.
+To change a provider later, click **Edit** in its **Settings** section. Changing a provider's **Issuer URL** unlinks everyone from it, because people's IDs differ from one provider to the next. Each person links again by email the next time they sign in with it, so their email at the new provider must match their account. Deleting a provider doesn't delete those accounts: people sign in with their password or another provider instead.
 
 ![The Add provider form, with the Redirect URI and its copy button at the top, and the Name, Issuer URL, Client ID, Client secret, Scopes, and switches filled in](../images/sign-in-provider-form.png)
 
@@ -168,7 +168,7 @@ Keycloak marks each user's email as verified or not. Until a user's **Email veri
 4. Under **Certificates & secrets → Client secrets**, add a secret and copy its **Value**, not its Secret ID. Secrets expire, so note the date and replace it in wag.run before then.
 5. In wag.run, use `https://login.microsoftonline.com/<tenant-id>/v2.0` as the **Issuer URL**, with the directory (tenant) ID. Don't use `common` or `organizations` in place of the tenant ID: their issuer doesn't match a single tenant, so **Check discovery** fails.
 
-A few things to know:
+Notes for Entra ID:
 
 - Entra ID doesn't tell wag.run whether an email address is verified. To link sign-ins to existing wag.run accounts, turn on **Trust email addresses from this provider**. Do this only for a single-tenant app in a directory you control.
 - The email comes from each user's **Email** property. Users without a mailbox may not have one, and can't sign in until it's set.
@@ -283,8 +283,8 @@ When **Send through my SMTP server** is off, email uses the server's own mail co
 **Org settings → Masking** lists what runs mask in their logs, the API, and MCP, in every workspace. See [Secrets in logs](../02-building-workflows/04-data-and-placeholders.md#secrets-in-logs) for how masking works.
 
 - **Built-in rules**, collapsed until you open them, are on for every workspace and can't be removed. They come in two kinds:
-    - **By name**, such as **Authorization**, `token`, and `*_secret`. The value of any key with one of these names is masked wherever it appears: in headers, bodies, queries, or forms. A name can be a false alarm, such as `next_page_token`, so a node can let one value through (below).
-    - **By value**, such as a JWT, `Bearer …`, or a `ghp_` key. A value with that shape is masked whatever its key is called. A shape can be a false alarm too, such as an example token in documentation, so a node can let one value through (below).
+    - **By name**, such as **Authorization**, `token`, and `*_secret`. The value of any key with one of these names is masked wherever it appears: in headers, bodies, queries, or forms. A name can be a false alarm, such as `next_page_token`.
+    - **By value**, such as a JWT, `Bearer …`, or a `ghp_` key. A value with that shape is masked whatever its key is called. A shape can be a false alarm too, such as an example token in documentation.
 - **Your organization's names** are names to mask on top of the built-in ones, such as `X-Tenant-Key`, and work the same way. Type one and click **Add name**, or click × on one to remove it. Each change saves right away. A name uses letters, numbers, dashes, underscores, and dots. Matching ignores case, dashes, and underscores, and a `*` at the start or end stands for any prefix or suffix, as in `*_key`. Names only: patterns aren't supported.
 
 Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](../02-building-workflows/01-editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike, and the value then stays unmasked for the rest of that run. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
@@ -293,11 +293,17 @@ Nothing here can be turned off for a whole workflow. To let one value through, a
 
 **Org settings → Custom nodes** is where your organization adds nodes of its own. Under **Imported APIs**, import an API from an OpenAPI file and choose which of its actions and triggers are offered as nodes. See [Importing APIs](../06-integrating-and-extending/02-importing-apis.md).
 
-Node packages installed with wag.run are on for every organization, with nothing to turn on: their nodes and credential types are in the editor's palette and the credential form. That includes the packages that ship with wag.run, such as GitHub and Google from [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes) and [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions; packages added by whoever runs the install (see [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages)); and packages in development. Each package's own page documents its nodes.
+Node packages installed with wag.run are on for every organization, with nothing to turn on: their nodes and credential types are in the editor's palette and the credential form. That includes:
+
+- Packages that ship with wag.run, such as GitHub and Google from [wag-run/managed-nodes](https://github.com/wag-run/managed-nodes), and [Investbrain](https://github.com/investbrainapp/investbrain-wag-nodes), whose nodes read and record portfolios, holdings, and transactions.
+- Packages added by whoever runs the install. See [Custom nodes as Composer packages](../06-integrating-and-extending/03-custom-nodes.md#custom-nodes-as-composer-packages).
+- Packages in development.
+
+Each package's own page documents its nodes.
 
 ## General settings
 
-**Org settings → General** holds organization-wide settings. Workspaces and workflows can override the defaults.
+Workspaces and workflows can override the defaults set under **Org settings → General**.
 
 | Setting | What it does |
 |---|---|

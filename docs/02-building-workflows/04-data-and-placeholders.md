@@ -83,7 +83,7 @@ How a field uses placeholders depends on what else is in it:
 
 ## Expressions
 
-Inside the braces you can do more than read a value.
+A placeholder can also calculate with values, compare them, and choose between them:
 
 | Kind | Examples |
 |---|---|
@@ -121,7 +121,7 @@ Called on data that doesn't exist, a function works on an empty value, so `{{ tr
 
 `now()` has no value to work on, so it's always written on its own.
 
-You can also write a call as a function with the value as its first argument: `{{ upper(trigger.code) }}` means the same as `{{ trigger.code.upper() }}`, and `{{ round(sum(column(trigger.values.items, 'price')), 2) }}` the same as the second example above. Both forms work, and you can mix them. The tables below show the one called on a value.
+You can also write a call as a function with the value as its first argument: `{{ upper(trigger.code) }}` means the same as `{{ trigger.code.upper() }}`, and `{{ round(sum(column(trigger.values.items, 'price')), 2) }}` the same as the second example above. You can mix the two forms. The tables below show the one called on a value.
 
 ### Text
 
@@ -194,7 +194,7 @@ Date formats use [PHP's format letters](https://www.php.net/manual/en/datetime.f
 | `file.text()` | Reads a [file](#files) as text. Fails if the file isn't text. |
 | `file.base64()` | Reads a file's bytes as base64 text |
 
-`{{ nodes.fetch.output.file.text() }}` is the file's text, and `{{ nodes.fetch.output.file.base64() }}` its bytes as base64. They read the file into the run's data, so they work only on files up to 1 MB, and `text()` fails on a file that isn't text.
+`{{ nodes.fetch.output.file.text() }}` is the file's text, and `{{ nodes.fetch.output.file.base64() }}` its bytes as base64. They read the file into the run's data, so they work only on files up to 1 MB.
 
 To go the other way, [Create file](03-actions.md#create-file) turns text or base64 into a file.
 
@@ -248,7 +248,7 @@ Secret values show as `********` in run logs: on the run page, in the [API](../0
 
 Once a run has masked a value, it masks it wherever else it shows up in that run: a token a login step received is masked in a later step's URL, in a message, or in an error.
 
-The reverse holds too. Once a node's **Never mask** has let a value through, the run doesn't mask it again by its name or its shape: a placeholder in a workflow definition you list stays readable in the loop that goes through the definitions and in the step that saves them. A workspace secret or a credential is masked anyway, and so is anything in a later node's **Always mask**.
+Once a node's **Never mask** has let a value through, the rest of the run doesn't mask it again by its name or its shape. For example, if a step lists workflow definitions and lets the placeholders in them through, those placeholders stay readable in a loop over the definitions and in the step that saves them. A workspace secret or a credential is masked anyway, and so is anything in a later node's **Always mask**.
 
 Masking doesn't stop the workflow from using the values. While the run is going, later steps read the real ones: `{{ nodes.login.output.body.token }}` sends the real token in the next request, a token in a webhook body still reads as `{{ trigger.body.token }}`, and both keep working after a wait or an approval. The real values are kept encrypted only while the run is in progress, and are removed as soon as it completes, is cancelled, or is skipped. A run that fails at a step keeps them for 24 hours, so it can be [re-run from the failed step](../03-running-workflows/01-runs.md#re-running-from-the-failed-step), and then they are removed too. Nobody can reveal them: finished runs and the editor's data preview show masks.
 
