@@ -59,7 +59,7 @@ class WorkflowFiles
         $this->guardSize(strlen($contents));
 
         $file = $this->newFile($workspace, $execution, $name, $mime ?: $this->guessMime($name, $contents), strlen($contents), hash('sha256', $contents));
-        Storage::disk($file->disk)->put($file->path, $contents);
+        $this->saved(Storage::disk($file->disk)->put($file->path, $contents), $file);
         $file->save();
 
         return static::reference($file);
@@ -84,7 +84,7 @@ class WorkflowFiles
         }
 
         try {
-            Storage::disk($file->disk)->writeStream($file->path, $stream);
+            $this->saved(Storage::disk($file->disk)->writeStream($file->path, $stream), $file);
         } finally {
             is_resource($stream) && fclose($stream);
         }
@@ -249,6 +249,38 @@ class WorkflowFiles
         }
     }
 
+    /**
+     * The disk new files go on: WORKFLOW_FILES_DISK, or else the default
+     * disk, unless that's on this server's own filesystem, where only this
+     * server could read them and they could be served with the app's other
+     * files. Then the private workflow_files disk.
+     */
+    public function disk(): string
+    {
+        $configured = config('workflows.files.disk');
+
+        if (filled($configured)) {
+            return (string) $configured;
+        }
+
+        $default = (string) config('filesystems.default');
+
+        return config("filesystems.disks.{$default}.driver") === 'local' ? 'workflow_files' : $default;
+    }
+
+    /**
+     * Stop when a disk that doesn't throw says it couldn't save the file,
+     * rather than record a file whose bytes aren't there.
+     *
+     * @throws RuntimeException
+     */
+    protected function saved(bool $written, WorkflowFile $file): void
+    {
+        if (! $written) {
+            throw new RuntimeException(__('run_files.could_not_save', ['name' => $file->name, 'disk' => $file->disk]));
+        }
+    }
+
     protected function newFile(Workspace $workspace, ?Execution $execution, string $name, string $mime, int $size, string $sha256): WorkflowFile
     {
         $file = new WorkflowFile([
@@ -258,7 +290,7 @@ class WorkflowFiles
             'mime' => $mime,
             'size' => $size,
             'sha256' => $sha256,
-            'disk' => (string) config('workflows.files.disk'),
+            'disk' => $this->disk(),
         ]);
         $file->id = (string) Str::uuid7();
         $file->path = "{$workspace->id}/{$file->id}";
