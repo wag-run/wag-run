@@ -35,6 +35,8 @@ class HttpRequestTest extends TestCase
                 'gitlab.corp.internal' => ['10.20.0.5'],
                 'rebind.example.com' => ['93.184.215.16', '127.0.0.1'],
                 'v6.example.com' => ['2606:2800:220:1::14'],
+                'nat64.example.com' => ['93.184.215.17', '64:ff9b::5db8:d711'],
+                'nat64-rebind.example.com' => ['93.184.215.18', '64:ff9b::a00:5'],
             ];
 
             public function resolve(string $host): array
@@ -165,6 +167,8 @@ class HttpRequestTest extends TestCase
     #[TestWith(['http://gitlab.corp.internal/api', '10.20.0.5'])]
     #[TestWith(['http://rebind.example.com/', '127.0.0.1'])]
     #[TestWith(['http://100.64.1.1/', '100.64.1.1'])]
+    #[TestWith(['http://[64:ff9b::7f00:1]/', '64:ff9b::7f00:1'])]
+    #[TestWith(['http://nat64-rebind.example.com/', '64:ff9b::a00:5'])]
     public function test_blocks_internal_addresses_that_are_not_allowlisted(string $url, string $ip): void
     {
         Http::fake();
@@ -174,6 +178,15 @@ class HttpRequestTest extends TestCase
         Http::assertNothingSent();
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
         $this->assertStringContainsString("internal address {$ip}", $execution->error['message']);
+    }
+
+    public function test_allows_a_nat64_address_for_a_public_ipv4_host(): void
+    {
+        Http::fake(['nat64.example.com/*' => Http::response('ok')]);
+
+        $execution = $this->runWorkflow($this->httpWorkflow(['url' => 'https://nat64.example.com/items']));
+
+        $this->assertSame(ExecutionStatus::Complete, $execution->status);
     }
 
     public function test_allows_internal_hosts_on_the_workspace_allowlist(): void

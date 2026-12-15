@@ -22,7 +22,7 @@ class NetworkGuard
      */
     public const EXTRA_INTERNAL_RANGES = [
         '0.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '192.0.0.0/24', '198.18.0.0/15', '224.0.0.0/4', '240.0.0.0/4',
-        '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8', '64:ff9b::/96',
+        '::/128', '::1/128', 'fc00::/7', 'fe80::/10', 'ff00::/8',
     ];
 
     /**
@@ -37,8 +37,9 @@ class NetworkGuard
 
     /**
      * Every range {@see isInternal()} treats as internal. A check that uses
-     * them must turn an IPv4-mapped address, such as ::ffff:10.0.0.1, into
-     * the IPv4 address first, as isInternal() does.
+     * them must first turn an IPv6 address that carries an IPv4 one, such as
+     * ::ffff:10.0.0.1 or 64:ff9b::a00:1, into that IPv4 address, as
+     * isInternal() does.
      *
      * @return list<string>
      */
@@ -105,8 +106,10 @@ class NetworkGuard
             return true;
         }
 
-        if (preg_match('/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i', $ip, $mapped)) {
-            return static::isInternal($mapped[1]);
+        $ipv4 = static::embeddedIpv4($ip);
+
+        if ($ipv4 !== null) {
+            return static::isInternal($ipv4);
         }
 
         if (! filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
@@ -120,5 +123,28 @@ class NetworkGuard
         }
 
         return false;
+    }
+
+    /**
+     * The IPv4 address an IPv6 address stands for: an IPv4-mapped address in
+     * ::ffff:0:0/96, or a NAT64 one in 64:ff9b::/96, which a DNS64 resolver
+     * on an IPv6-only network returns for a host that only has IPv4. Null
+     * for any other address.
+     */
+    public static function embeddedIpv4(string $ip): ?string
+    {
+        $bytes = @inet_pton($ip);
+
+        if ($bytes === false || strlen($bytes) !== 16) {
+            return null;
+        }
+
+        $prefix = substr($bytes, 0, 12);
+
+        if ($prefix !== str_repeat("\0", 10)."\xff\xff" && $prefix !== "\x00\x64\xff\x9b".str_repeat("\0", 8)) {
+            return null;
+        }
+
+        return inet_ntop(substr($bytes, 12)) ?: null;
     }
 }

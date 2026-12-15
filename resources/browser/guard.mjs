@@ -40,25 +40,28 @@ export function makeGuard(internalRanges, allowlist, lookup = (host) => dns.look
     };
 }
 
-// An IPv4-mapped IPv6 address, such as ::ffff:10.0.0.1 or ::ffff:a00:1, as
-// the IPv4 address it stands for, so it is checked against the IPv4 ranges.
+// An IPv6 address that carries an IPv4 one, as that IPv4 address, so it is
+// checked against the IPv4 ranges: an IPv4-mapped address, such as
+// ::ffff:10.0.0.1, or a NAT64 one, such as 64:ff9b::a00:1, which a DNS64
+// resolver on an IPv6-only network returns for a host that only has IPv4.
+// The URL parser writes the address in one canonical form first, so every
+// spelling of the same address matches.
 export function unmapped(ip) {
-    const dotted = ip.match(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i);
-
-    if (dotted) {
-        return dotted[1];
+    if (net.isIP(ip) !== 6) {
+        return ip;
     }
 
-    const hex = ip.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/i);
+    const canonical = new URL(`http://[${ip}]`).hostname.slice(1, -1);
+    const embedded = canonical.match(/^::ffff:([0-9a-f]{1,4}):([0-9a-f]{1,4})$/) ?? canonical.match(/^64:ff9b::(?:([0-9a-f]{1,4}):)?([0-9a-f]{1,4})?$/);
 
-    if (hex) {
-        const high = parseInt(hex[1], 16);
-        const low = parseInt(hex[2], 16);
-
-        return [high >> 8, high & 255, low >> 8, low & 255].join('.');
+    if (!embedded) {
+        return ip;
     }
 
-    return ip;
+    const high = parseInt(embedded[1] ?? '0', 16);
+    const low = parseInt(embedded[2] ?? '0', 16);
+
+    return [high >> 8, high & 255, low >> 8, low & 255].join('.');
 }
 
 // Node checks an IPv4 address against IPv6 rules as if it were mapped, so a
