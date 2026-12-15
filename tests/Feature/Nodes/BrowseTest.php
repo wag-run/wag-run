@@ -229,7 +229,7 @@ class BrowseTest extends TestCase
             JS;
 
         $hosts = ['35.211.122.109', '2606:2800:220:1::14', 'shop.example.com', '::ffff:5db8:d70e',
-            '10.0.0.1', '127.0.0.1', '::1', '169.254.169.254', 'fd00::1', '::ffff:10.0.0.1', '::ffff:a00:1', 'rebind.example.com', 'nowhere.example.com',
+            '10.0.0.1', '127.0.0.1', '::1', '169.254.169.254', 'fd00::1', '::ffff:10.0.0.1', '::ffff:a00:1', '64:ff9b::5db8:d70e', '64:ff9b::a00:1', '64:ff9b:0:0:0:0:127.0.0.1', 'rebind.example.com', 'nowhere.example.com',
             'admin.corp', '10.9.1.1'];
         if ((new ExecutableFinder)->find((string) config('workflows.browser.node')) === null) {
             $this->markTestSkipped('Node is not installed.');
@@ -241,7 +241,8 @@ class BrowseTest extends TestCase
         $this->assertSame([
             '35.211.122.109' => 'allowed', '2606:2800:220:1::14' => 'allowed', 'shop.example.com' => 'allowed', '::ffff:5db8:d70e' => 'allowed',
             '10.0.0.1' => 'refused', '127.0.0.1' => 'refused', '::1' => 'refused', '169.254.169.254' => 'refused', 'fd00::1' => 'refused',
-            '::ffff:10.0.0.1' => 'refused', '::ffff:a00:1' => 'refused', 'rebind.example.com' => 'refused', 'nowhere.example.com' => 'refused',
+            '::ffff:10.0.0.1' => 'refused', '::ffff:a00:1' => 'refused',
+            '64:ff9b::5db8:d70e' => 'allowed', '64:ff9b::a00:1' => 'refused', '64:ff9b:0:0:0:0:127.0.0.1' => 'refused', 'rebind.example.com' => 'refused', 'nowhere.example.com' => 'refused',
             'admin.corp' => 'allowed', '10.9.1.1' => 'allowed',
         ], json_decode($process->getOutput(), true));
     }
