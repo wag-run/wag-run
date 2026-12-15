@@ -28,6 +28,8 @@ use Illuminate\Support\Facades\Storage;
 use Laravel\Ai\AnonymousAgent;
 use Laravel\Ai\Prompts\AgentPrompt;
 use Livewire\Livewire;
+use Mockery;
+use RuntimeException;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -294,6 +296,45 @@ class FilesTest extends TestCase
         $elsewhere = Workspace::factory()->create();
         $outsider = User::factory()->memberOf($elsewhere, WorkspaceRole::Admin)->create();
         $this->actingAs($outsider)->get(route('workspaces.executions.files.download', [$elsewhere, $execution, $file]))->assertNotFound();
+    }
+
+    public function test_files_go_on_the_default_disk_unless_it_is_on_this_server(): void
+    {
+        config(['filesystems.disks.bucket' => ['driver' => 's3', 'bucket' => 'runs']]);
+        Storage::fake('bucket');
+        $workspace = Workspace::factory()->create();
+        $files = app(WorkflowFiles::class);
+
+        config(['filesystems.default' => 'local']);
+        $local = $files->store($workspace, null, 'a', 'a.txt');
+
+        config(['filesystems.default' => 'bucket']);
+        $bucket = $files->store($workspace, null, 'b', 'b.txt');
+
+        config(['workflows.files.disk' => 'workflow_files']);
+        $chosen = $files->store($workspace, null, 'c', 'c.txt');
+
+        $this->assertSame('workflow_files', WorkflowFile::query()->findOrFail($local['id'])->disk);
+        $this->assertSame('bucket', WorkflowFile::query()->findOrFail($bucket['id'])->disk);
+        $this->assertSame('b', Storage::disk('bucket')->get(WorkflowFile::query()->findOrFail($bucket['id'])->path));
+        $this->assertSame('workflow_files', WorkflowFile::query()->findOrFail($chosen['id'])->disk);
+    }
+
+    public function test_a_file_the_disk_could_not_save_is_not_recorded(): void
+    {
+        $disk = Storage::fake('flaky', ['throw' => false]);
+        Storage::shouldReceive('disk')->with('flaky')->andReturn(Mockery::mock($disk)->makePartial()->shouldReceive('put')->andReturn(false)->getMock());
+        config(['workflows.files.disk' => 'flaky']);
+        $workspace = Workspace::factory()->create();
+
+        try {
+            app(WorkflowFiles::class)->store($workspace, null, 'a', 'a.txt');
+            $this->fail('Saving should have failed.');
+        } catch (RuntimeException $e) {
+            $this->assertSame('The file "a.txt" could not be saved on the "flaky" disk.', $e->getMessage());
+        }
+
+        $this->assertSame(0, WorkflowFile::query()->count());
     }
 
     public function test_files_are_deleted_with_their_runs_logs_and_abandoned_uploads_after_a_day(): void

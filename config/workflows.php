@@ -10,9 +10,14 @@ return [
     | be. They are deleted with their run's logs. text_max_bytes caps what the
     | text() and base64() placeholder helpers read into a run's data.
     |
+    | Without WORKFLOW_FILES_DISK, files go on the default disk
+    | (FILESYSTEM_DISK), such as a bucket, so every server and worker sees
+    | them. When the default disk is on this server's own filesystem, they
+    | go on the private workflow_files disk instead.
+    |
     */
     'files' => [
-        'disk' => env('WORKFLOW_FILES_DISK', 'workflow_files'),
+        'disk' => env('WORKFLOW_FILES_DISK'),
         'max_bytes' => (int) env('WORKFLOW_FILES_MAX_MB', 50) * 1024 * 1024,
         'text_max_bytes' => 1024 * 1024,
     ],
