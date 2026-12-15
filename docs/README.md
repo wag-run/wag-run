@@ -4,7 +4,7 @@
 
 | Page | What it covers |
 |---|---|
-| [Getting started](01-getting-started/01-getting-started.md) | Signing in, finding your way around, building, testing, and publishing your first workflow, and the key concepts behind it all |
+| [Getting started](01-getting-started/01-getting-started.md) | Signing in, finding your way around, building, testing, and publishing your first workflow, and key concepts |
 
 ### Building workflows
 

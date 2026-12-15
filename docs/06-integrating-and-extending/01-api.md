@@ -91,7 +91,7 @@ Every path below starts with `/api/v1`. A workspace is named by its slug, the pa
 
 ### Workflow definitions
 
-A workflow's `definition` is its draft: its nodes, connections, variables, and settings, in the format workflows [export and import](../02-building-workflows/01-editor.md#export-and-import) in. It never holds secret or credential values. Showing one workflow always includes it. Listing workflows leaves it out unless you add `?include=definition`:
+A workflow's `definition` is its draft: its nodes, connections, variables, and settings, in the same format as an [exported](../02-building-workflows/01-editor.md#export-and-import) workflow. It never holds secret or credential values. Showing one workflow always includes it. Listing workflows leaves it out unless you add `?include=definition`:
 
 ```bash
 curl "https://wag.example.com/api/v1/workspaces/ops/workflows?include=definition" \
@@ -100,7 +100,7 @@ curl "https://wag.example.com/api/v1/workspaces/ops/workflows?include=definition
 
 A workflow's `draft_revision` goes up by one each time its draft changes.
 
-A workflow can call these endpoints itself with the [wag.run nodes](../02-building-workflows/03-actions.md#wagrun), such as to back every workflow up.
+A workflow can call these endpoints itself with the [wag.run nodes](../02-building-workflows/03-actions.md#wagrun), for example to back up every workflow.
 
 ### Starting a run
 

@@ -76,7 +76,7 @@ On the run page, use the arrows on a loop's steps to step through the iterations
 
 ### While loop
 
-Repeats part of the workflow while a condition is true, one iteration at a time. Use it when you don't know up front how many times to repeat: fetching every page of an API, checking a job until it's done, or trying again until a result passes a check. It replaces the old workaround of a Conditional that starts the same workflow again with Trigger other workflow.
+Repeats part of the workflow while a condition is true, one iteration at a time. Use it when you don't know up front how many times to repeat: fetching every page of an API, checking a job until it's done, or trying again until a result passes a check.
 
 | Setting | What it does |
 |---|---|
@@ -88,7 +88,7 @@ Connect the steps to repeat to the **each iteration** output. When the condition
 
 Turning **Check condition after each iteration** on or off never changes what the condition means, only when it is first checked. Publishing is refused if the condition isn't a single placeholder.
 
-If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](../03-running-workflows/01-runs.md#retries-and-error-outputs) if it has one, or fails the run. A loop never stops quietly at its limit.
+If the condition is still true after **Maximum iterations**, the loop fails. Like any failed step, it then follows its [**on error** output](../03-running-workflows/01-runs.md#retries-and-error-outputs) if it has one, or fails the run.
 
 #### What the condition reads
 
@@ -378,7 +378,7 @@ The value has to fit the entry's type. [Exact conversions](../04-administration/
 - A collection with no **Item key**.
 - A value over 64 KB, including one that grew past it by appending, or a new value when the workspace already holds 100,000.
 
-A few things to know:
+How changes to the store behave:
 
 - Each change is a single step, so two runs, or two parallel branches of one run, can't lose each other's Append or Increment. With **Set**, the last one to finish wins. This was [checked with real workers](#how-parallel-changes-were-checked).
 - A **step that is retried** after a failure runs again from its start. An Increment or Append adds again if its first attempt saved before the failure, so don't rely on an exact count where one extra matters.
@@ -535,7 +535,7 @@ Outputs: `bucket` and `key`.
 
 ## wag.run
 
-These nodes read from wag.run's own [REST API](../06-integrating-and-extending/01-api.md), so a workflow can work with workspaces and workflows, such as backing every workflow up. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), which holds a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The setting reaches this install unless you give it the **Address** of another one.
+These nodes read from wag.run's own [REST API](../06-integrating-and-extending/01-api.md), so a workflow can work with workspaces and workflows, such as backing up every workflow. Each has an **API token**: a **wag.run API token** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials), which holds a wag.run [API token](../06-integrating-and-extending/01-api.md#api-tokens) with the `workflows:read` scope. The nodes act as the person who made the token, so they see the workspaces that person belongs to. The nodes call this install unless the setting's **Address** names another one.
 
 If the API refuses the request, the step fails with its message. Only server errors, rate limits, and request timeouts are retried.
 
@@ -547,7 +547,7 @@ Outputs: `workspaces`, each with its `slug`, `name`, and `url`, and `count`.
 
 ### List workflows
 
-Lists the workflows in **Workspace**, given by its slug, such as `{{ item.slug }}` inside a [For loop](#for-loop) over workspaces. Turn on **Include definitions** to get each workflow's `definition` too: its draft, in the format workflows [export and import](01-editor.md#export-and-import) in.
+Lists the workflows in **Workspace**, given by its slug, such as `{{ item.slug }}` inside a [For loop](#for-loop) over workspaces. Turn on **Include definitions** to get each workflow's `definition` too: its draft, in the same format as an [exported](01-editor.md#export-and-import) workflow.
 
 Outputs: `workflows`, each with its `id`, `name`, `description`, `enabled`, `published_version`, `inputs`, and `url`; `count`; and `workspace`, the slug you gave, so steps inside a loop over the workflows can still tell which workspace they came from.
 
@@ -605,7 +605,7 @@ A **Base URL** on a private, loopback, or link-local address, such as a self-hos
 
 ### MCP tool call
 
-Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and returns its answer. Many services offer an MCP server, so this one node reaches them without an integration built for each. It's the other side of wag.run's own [MCP server](../06-integrating-and-extending/01-api.md).
+Calls one tool on a remote [MCP](https://modelcontextprotocol.io) server and returns its answer. Use it for any service that offers an MCP server. It's the other side of wag.run's own [MCP server](../06-integrating-and-extending/01-api.md).
 
 | Setting | What it does |
 |---|---|
@@ -669,8 +669,6 @@ Posts a message to a Slack, Mattermost, Microsoft Teams, Discord, or Google Chat
 | **Message** | The text to post |
 
 Outputs: `service` and `status` (the HTTP status the chat service answered with).
-
-The sections below show how to get a webhook from each app and save it in wag.run.
 
 #### Setting up a chat webhook
 

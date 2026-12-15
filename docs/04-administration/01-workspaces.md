@@ -138,7 +138,7 @@ Click **Add credential**, choose a **Type**, and give it a **Description**, such
 
 [Node packages](02-administration.md#custom-nodes) can add credential types of their own, such as GitHub's and Google's, documented with their package.
 
-The **Used by** column shows how many of the workspace's workflows use each credential, in their draft or their published version. Hover over the count to see which workflows, and click one to open it. A credential no workflow uses is marked **Unused**, which helps before deleting it.
+The **Used by** column shows how many of the workspace's workflows use each credential, in their draft or their published version. Hover over the count to see which workflows, and click one to open it. A credential no workflow uses is marked **Unused**, so you know it's safe to delete.
 
 ![The Credentials page with several credentials of different types, the Used by count on one hovered to show which workflows use it, one marked Unused, and the Add credential button](../images/credentials.png)
 

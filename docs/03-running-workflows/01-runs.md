@@ -162,12 +162,12 @@ A run counts as going while it is **Running** or **Waiting**.
 
 Each workflow can start up to 60 runs a minute. This keeps a loop from running away, such as a workflow that creates a GitHub tag and is itself triggered by new tags.
 
-Runs past the limit are recorded as **Queued** and wait their turn. Every minute, queued runs start, oldest first, as far as the limit allows. While a workflow has runs queued, new runs join the queue behind them, so runs always start in the order they came in. This way a burst of webhooks, or a check that finds more new items than the limit, still runs every one of them, only spread out.
+Runs past the limit are recorded as **Queued** and wait their turn. Every minute, queued runs start, oldest first, as far as the limit allows. While a workflow has runs queued, new runs join the queue behind them, so runs always start in the order they came in. A burst of webhooks, or a check that finds more new items than the limit, still runs in full, spread over the following minutes.
 
 A queued run starts like a new one:
 
 - The workflow's [concurrent runs](#running-one-at-a-time) setting applies when the run starts, not when it was queued. A queued run doesn't count as going, so it doesn't make new runs skip or cancel.
-- A step waiting on a queued run, such as a **Run workflow** node, keeps waiting until that run starts and finishes.
+- A step waiting on a queued run, such as a **Trigger other workflow** node set to **Wait for it to finish**, keeps waiting until that run starts and finishes.
 - A disabled workflow's queued runs stay queued, and start once it's enabled again. To drop them, cancel them from the **Runs** list.
 
 A workflow can have up to 1,000 runs queued. Past that, new runs are recorded as **Cancelled** with the reason. A queue that long usually means a loop.

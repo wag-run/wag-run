@@ -4,7 +4,7 @@ A trigger is the node a workflow starts from. It decides how runs begin and what
 
 Triggers only fire for the **published** version. Webhook and form addresses, and schedules, are set up when you publish and updated each time you publish again. To try a trigger's data before publishing, use [Test draft](../03-running-workflows/01-runs.md#test-runs) and give it sample data.
 
-A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. It can have one [MCP server](#mcp-server) trigger. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
+A workflow can have more than one trigger, for example a **Webhook** for another system and a **Manual** trigger for people. It can have at most one [MCP server](#mcp-server) trigger. Each run starts from the trigger that fired. A run started from another workflow starts from the first trigger.
 
 **New item in a feed or list** starts a run for each new item in an RSS or Atom feed, or in a JSON API's list. **New file in S3 bucket** starts a run for each file uploaded to a bucket. An API imported from an OpenAPI file can add triggers too, each starting a run for every new item in one of its lists. See [Triggers from list actions](../06-integrating-and-extending/02-importing-apis.md#triggers-from-list-actions).
 
@@ -172,7 +172,7 @@ Publishes the workflow as an [MCP](https://modelcontextprotocol.io) server of it
 
 This is different from [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant), which lets an assistant manage workflows and runs as you.
 
-A workflow can have one MCP server trigger. It can have other triggers next to it.
+A workflow can have at most one MCP server trigger, alongside any other triggers.
 
 ### What the server offers
 
@@ -212,11 +212,13 @@ A client that signs in gets access to workflows' MCP servers only. It can't mana
 
 ### Connecting a client
 
-After you publish, select the trigger and copy its **Server URL** from the [settings panel](01-editor.md#configuring-a-node). It stays the same each time you publish. **Connect a client** shows the command and the config-file entry to add it with. It looks like:
+After you publish, select the trigger and copy its **Server URL** from the [settings panel](01-editor.md#configuring-a-node). It stays the same each time you publish, and looks like this:
 
 ```text
 https://wag.example.com/mcp/s/9f2c…
 ```
+
+**Connect a client** shows the command and the config-file entry to add it with.
 
 Workflows' MCP servers are off while the install has `MCP_SERVER_ENABLED=false` (see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings)).
 
@@ -230,7 +232,7 @@ The caller waits for the run, for up to 30 seconds:
 - **When the workflow has already started as many [runs that minute](../03-running-workflows/01-runs.md#runs-per-minute) as it may**, the run is queued. The caller is told so at once, with the run's ID, and nothing more is sent to it when the run later starts.
 - **When the run is still going**, for example waiting on an approval, the caller is told so, with the run's ID, and the run carries on. Signed-in members get a link to the run too.
 
-A call with a missing or mistyped argument is answered with what's wrong, and starts no run. So is a call while the workflow is disabled.
+A call with a missing or mistyped argument, or one made while the workflow is disabled, is answered with what's wrong and starts no run.
 
 Each waiting call keeps one of the app's web workers busy, as a [held webhook](#waiting-for-the-workflows-response) does, and the two share one limit: 8 at once by default (`WEBHOOK_MAX_WAITING`). A call past that is told to try again, and starts no run.
 
@@ -321,7 +323,7 @@ The run gets the file's key, not the file. To read it, add a [Download from S3](
 
 How it behaves:
 
-- The first check after publishing only notes the files already there, so publishing starts nothing. So does the first check after you change the storage, bucket, or prefix.
+- The first check after publishing only notes the files already there, so publishing starts nothing. The first check after you change the storage, bucket, or prefix doesn't start runs either.
 - Each later check starts one run per file it hasn't seen, oldest first.
 - A file uploaded again at the same key starts a run again.
 - Folder markers, keys that end in `/`, are left out.

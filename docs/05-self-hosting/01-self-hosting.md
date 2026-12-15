@@ -81,7 +81,7 @@ docker compose up -d
 | `REDIS_PORT` | `6379` | The Valkey port |
 | `REDIS_PASSWORD` | empty | Optional. A password for Valkey. The bundled Valkey is reachable only from the app, so it doesn't need one, but if you set it, both containers use it. |
 
-The app also reads `SELF_HOSTED`, which isn't in the table because there's nothing to set. It's `true` on every self-hosted install, and only the hosted version of wag.run turns it off.
+The app also reads `SELF_HOSTED`. It's always `true` on a self-hosted install, so you don't set it. Only the hosted version of wag.run turns it off.
 
 Until email is set up, outgoing mail isn't sent, and at the default `LOG_LEVEL` it isn't logged either. To read a message before email works, such as an invitation link, set `LOG_LEVEL=debug`, apply it with `docker compose up -d`, and find the message in `docker compose logs app`. Set it back to `info` afterwards, because debug logs include the full text of every email.
 
@@ -214,7 +214,7 @@ docker compose exec -T db pg_dump -U wag wag > backup.sql
 docker compose exec -T app tar czf - -C /var/www/html/storage . > storage.tar.gz
 ```
 
-Take both at the same time, so the files match the runs that refer to them. Keep a copy of `.env` with them: it holds `DB_PASSWORD`, your OAuth app secrets, and `APP_KEY` if you set it yourself. Together, these hold the encryption key and every secret it unlocks, so store them as carefully as the install itself.
+Take both at the same time, so the files match the runs that refer to them. Keep a copy of `.env` with them: it holds `DB_PASSWORD`, your OAuth app secrets, and `APP_KEY` if you set it yourself. Together, these hold the encryption key and every secret it unlocks, so store them where only the people who run the install can read them.
 
 If the API token keys are lost, new ones are generated on the next start, and everyone's API tokens and connected AI assistants stop working until they're created or connected again.
 
@@ -297,7 +297,7 @@ docker compose run --rm app php artisan optimize:clear
 
 [Valkey](https://valkey.io) is an open source, in-memory data store that works like Redis. The Compose file runs it next to the app and keeps three things in it:
 
-- **The queue**: each workflow step waiting for a worker. Workers wait inside Valkey and pick a step up as soon as it's queued. Kept in the database, workers check for new steps once a second instead, so each run starts up to a second later, and every step adds a row to the database and removes it again.
+- **The queue**: each workflow step waiting for a worker. Workers wait inside Valkey and pick a step up as soon as it's queued. When the queue is in the database instead, workers check for new steps once a second, so each run starts up to a second later, and every step adds a row to the database and removes it again.
 - **The cache**, including the locks that stop two workers from refreshing the same OAuth token at once.
 - **Sign-in sessions.**
 
@@ -374,7 +374,14 @@ composer install --no-dev --optimize-autoloader
 cp .env.example .env
 ```
 
-In `.env`, set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and the database settings: `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`. Also remove the `REVERB_BROWSER_PORT` line, which is only for development without a proxy in front, and set `LOG_LEVEL=info`. `.env.example` keeps the queue, cache, and sessions in the database; to use Valkey or Redis instead, set `QUEUE_CONNECTION`, `CACHE_STORE`, and `SESSION_DRIVER` to `redis`. Then generate the encryption key and the keys that sign API tokens, create the database tables, and build the front-end assets:
+In `.env`:
+
+- Set `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL`, and `LOG_LEVEL=info`.
+- Set the database settings: `DB_CONNECTION=pgsql`, `DB_HOST`, `DB_PORT`, `DB_DATABASE`, `DB_USERNAME`, and `DB_PASSWORD`.
+- Remove the `REVERB_BROWSER_PORT` line, which is only for development without a proxy in front.
+- To use Valkey or Redis for the queue, cache, and sessions, set `QUEUE_CONNECTION`, `CACHE_STORE`, and `SESSION_DRIVER` to `redis`. `.env.example` keeps them in the database.
+
+Then generate the encryption key and the keys that sign API tokens, create the database tables, and build the front-end assets:
 
 ```bash
 php artisan key:generate --force
