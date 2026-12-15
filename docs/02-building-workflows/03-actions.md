@@ -620,7 +620,7 @@ Sends a prompt to a large language model and returns its answer.
 | Setting | What it does |
 |---|---|
 | **AI provider key** | An **AI provider key** setting from the workspace's [credentials](../04-administration/01-workspaces.md#credentials) |
-| **Model** | The provider's model name, such as `claude-sonnet-5-5` |
+| **Model** | The provider's model name, such as `claude-sonnet-5-5`. Click **Load models** to list the models your key can use, then pick one from **Choose a model**. You can still type a name the list doesn't have, such as a model that just came out or a deployment name. |
 | **Instructions** | Optional. A system prompt that sets how the model should behave. |
 | **Prompt** | What to ask, with placeholders for data, such as `Summarize this ticket: {{ trigger.body.description }}` |
 | **Images and documents** | Optional. One placeholder for a [file](04-data-and-placeholders.md#files) or a list of files for the model to read: images, PDFs, or text files. Any other kind of file fails the step. |
