@@ -683,6 +683,8 @@ Like an [HTTP call](#http-call), a server on a private, loopback, or link-local 
 
 Outputs: `to` (the addresses it was sent to), `subject`, and `message_id`.
 
+To send from a connected Google account's own Gmail address instead, use **Send email** in the **Google** group.
+
 ### Send notification
 
 Sends a message to people in wag.run. Each person receives it in their [Inbox](../03-running-workflows/02-people.md#the-inbox), by email, or both, as they choose under **Preferences → Notifications**. To email someone no matter what they chose, or someone without an account, use **Send email**.
