@@ -114,11 +114,13 @@ function RadioControl({ className, id, ...props }: RadioPrimitive.Root.Props) {
           "group-data-disabled/radio:border-zinc-200 dark:group-data-disabled/radio:border-white/5",
           "group-data-checked/radio:border-transparent",
           "[print-color-adjust:exact]",
+          // wag.run: the switch's specks of dirt, under the dot
+          "wag-speckle relative",
           "bg-white dark:bg-white/10",
           "group-data-checked/radio:bg-[var(--color-accent)]"
         )}
       >
-        <div className="hidden size-2 rounded-full bg-[var(--color-accent-foreground)] group-data-checked/radio:block" />
+        <div className="relative hidden size-2 rounded-full bg-[var(--color-accent-foreground)] group-data-checked/radio:block" />
       </div>
     </RadioPrimitive.Root>
   )

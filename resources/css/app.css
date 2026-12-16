@@ -97,21 +97,21 @@ select:focus[data-flux-control] {
     background-image: url('../images/noise.svg');
 }
 
-/* Specks of dirt on a small control (a switch's track, a checkbox's box), in a colour that shows on the track: dark on a light track, light on a dark one */
+/* Specks of dirt on a small control (a switch's track, a checkbox's or radio's box), in a colour that shows on the track: dark on a light track, light on a dark one */
 .wag-speckle {
-    --wag-speckle-color: rgb(0 0 0 / 0.1);
+    --wag-speckle-color: rgb(0 0 0 / 0.05);
 }
 
-/* On: the control itself (a switch) or its parent (a checkbox's box) carries the state */
+/* On: the control itself (a switch) or its parent (a checkbox's or radio's box) carries the state */
 .wag-speckle:is([data-checked], [data-indeterminate]),
 :is([data-checked], [data-indeterminate]) > .wag-speckle,
 .dark .wag-speckle {
-    --wag-speckle-color: rgb(255 255 255 / 0.13);
+    --wag-speckle-color: rgb(255 255 255 / 0.07);
 }
 
 .dark .wag-speckle:is([data-checked], [data-indeterminate]),
 .dark :is([data-checked], [data-indeterminate]) > .wag-speckle {
-    --wag-speckle-color: rgb(0 0 0 / 0.1);
+    --wag-speckle-color: rgb(0 0 0 / 0.05);
 }
 
 .wag-speckle::before {
