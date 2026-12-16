@@ -39,6 +39,8 @@ function SwitchControl({ className, id, ...props }: SwitchPrimitive.Root.Props) 
         "transition",
         "bg-zinc-800/15 data-disabled:opacity-50 dark:border dark:border-white/20 dark:bg-transparent dark:data-disabled:border-white/10",
         "[print-color-adjust:exact]",
+        // wag.run: specks of dirt on the track, for a little character
+        "wag-speckle",
         "data-checked:border-0 data-checked:bg-(--color-accent)",
         className
       )}

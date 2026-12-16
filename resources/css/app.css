@@ -97,6 +97,31 @@ select:focus[data-flux-control] {
     background-image: url('../images/noise.svg');
 }
 
+/* Specks of dirt on a small control (the switch's track), in a colour that shows on the track: dark on a light track, light on a dark one */
+.wag-speckle {
+    --wag-speckle-color: rgb(0 0 0 / 0.2);
+}
+
+.wag-speckle[data-checked],
+.dark .wag-speckle:not([data-checked]) {
+    --wag-speckle-color: rgb(255 255 255 / 0.25);
+}
+
+.dark .wag-speckle[data-checked] {
+    --wag-speckle-color: rgb(0 0 0 / 0.18);
+}
+
+.wag-speckle::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background: var(--wag-speckle-color);
+    mask-image: url('../images/speckle.svg');
+    mask-size: 48px 48px;
+}
+
 /* Behind the sign-in, sign-up and other auth pages: the logo's navy, as on the marketing site's band. Pair it with wag-noise */
 .wag-brand-backdrop {
     background-color: #00324e;
