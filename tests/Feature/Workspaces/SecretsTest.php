@@ -33,6 +33,18 @@ class SecretsTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'secret.created', 'subject_label' => 'stripe_key']);
     }
 
+    public function test_a_secret_keeps_its_spaces(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
+
+        $this->actingAs($admin)
+            ->post(route('workspaces.secrets.store', $workspace), ['key' => 'padded', 'value' => '  two spaces each side  '])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame('  two spaces each side  ', Secret::query()->where('key', 'padded')->sole()->value);
+    }
+
     public function test_page_never_renders_secret_values(): void
     {
         $workspace = Workspace::factory()->create();

@@ -30,6 +30,11 @@ return Application::configure(basePath: dirname(__DIR__))
             HandleInertiaRequests::class,
         ]);
 
+        // Secret, credential and data store values are kept exactly as typed, spaces included, as the Livewire pages kept them.
+        $middleware->trimStrings(except: [
+            fn (Request $request): bool => $request->is('w/*/secrets', 'w/*/secrets/*', 'w/*/credentials', 'w/*/credentials/*', 'w/*/data-store', 'w/*/data-store/*'),
+        ]);
+
         $middleware->api(append: [
             ResolveCurrentOrganization::class,
             EnsureUserIsActive::class,
