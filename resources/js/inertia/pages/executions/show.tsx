@@ -89,15 +89,6 @@ const nodeTypes = { wag: WagNode, note: NoteNode };
 const FIT_VIEW = { padding: '8.33%' as const };
 const edgeTypes = { dot: DotEdge };
 
-/** The border a node's card takes for how its step went, as the WireFlow canvas drew it. */
-const statusBorders: Record<string, string> = {
-    complete: 'var(--color-green-500)',
-    failed: 'var(--color-red-500)',
-    waiting: 'var(--color-amber-500)',
-    running: 'var(--color-sky-500)',
-    pending: 'var(--color-sky-500)',
-};
-
 /** Every prop that changes while the run goes; the canvas itself doesn't. */
 const LIVE = ['run', 'canCancel', 'offersRerun', 'rerunProblem', 'statuses', 'activeEdges', 'steps', 'emptySteps', 'notRun', 'variables', 'selected'];
 
@@ -470,7 +461,6 @@ function withStatuses(nodes: Node[], statuses: Props['statuses']): Node[] {
         return node.type === 'note' || !status ? node : {
             ...node,
             data: { ...node.data, ...status },
-            style: statusBorders[status.status] ? { borderColor: statusBorders[status.status] } : undefined,
         };
     });
 }
