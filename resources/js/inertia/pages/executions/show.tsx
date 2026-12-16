@@ -343,12 +343,12 @@ function StepDetail({ step, onSelect }: { step: SelectedStep; onSelect: (stepId:
 
     return (
         <>
-            <div className="mb-4 flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                    <Heading className="truncate">{step.name}</Heading>
-                    <Text className="text-xs">{step.details}</Text>
-                </div>
-                <Button size="sm" variant="ghost" icon="x-mark" onClick={() => onSelect(null)} aria-label={__('runs.show.back_to_all_steps')} />
+            <Button size="sm" variant="ghost" icon="chevron-left" className="-ms-2 mb-2" onClick={() => onSelect(null)} aria-label={__('runs.show.back_to_all_steps')} data-test="back-to-steps">
+                {__('common.back')}
+            </Button>
+            <div className="mb-4 min-w-0">
+                <Heading className="truncate">{step.name}</Heading>
+                <Text className="text-xs">{step.details}</Text>
             </div>
 
             {step.iterations.length > 1 && (
