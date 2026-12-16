@@ -11,11 +11,26 @@ import ErrorLayout from '@/layouts/error-layout';
  * The React app. Pages live in ./pages, named as controllers render them
  * (Inertia::render('workflows/index') is ./pages/workflows/index.tsx).
  *
+ * A wag-run package (such as platform-admin, on the hosted service) keeps its
+ * pages in its own resources/js/pages and renders them with its name first:
+ * Inertia::render('platform-admin::organizations/index') is that package's
+ * resources/js/pages/organizations/index.tsx. The package registers the folder
+ * with app('inertia.view-finder')->addNamespace(), and its pages can import
+ * anything here through @/.
+ *
  * A page gets its layout from its folder: auth/* and public/* the auth
  * card, errors/* the error frame, everything else the app with its sidebar.
- * A page can set its own with Page.layout.
+ * A package page goes by the part after its name. A page can set its own
+ * with Page.layout.
  */
 const pages = import.meta.glob('./pages/**/*.tsx');
+const packagePages = import.meta.glob('../../../vendor/wag-run/*/resources/js/pages/**/*.tsx');
+
+function findPage(name: string): (() => Promise<unknown>) | undefined {
+    const [pkg, path] = name.includes('::') ? name.split('::', 2) : [null, name];
+
+    return pkg ? packagePages[`../../../vendor/wag-run/${pkg}/resources/js/pages/${path}.tsx`] : pages[`./pages/${path}.tsx`];
+}
 
 declare global {
     interface Window {
@@ -25,15 +40,17 @@ declare global {
 
 createInertiaApp({
     resolve: async (name) => {
-        const page = pages[`./pages/${name}.tsx`];
+        const page = findPage(name);
 
         if (!page) {
-            throw new Error(`No React page at resources/js/inertia/pages/${name}.tsx`);
+            throw new Error(`No React page for ${name}`);
         }
 
         return ((await page()) as { default: never }).default;
     },
-    layout: (name) => {
+    layout: (component) => {
+        const name = component.split('::').pop()!;
+
         if (name.startsWith('auth/') || name.startsWith('public/')) {
             return AuthLayout;
         }
