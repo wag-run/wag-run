@@ -9,7 +9,6 @@ use App\Models\User;
 use App\Support\DnsTxtLookup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
-use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -44,19 +43,23 @@ class DomainVerificationTest extends TestCase
         $domain = OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'acme.com']);
         $this->assertFalse($domain->isVerified());
 
+        $this->actingAs($admin)->get(route('admin.sign-in-provider', $this->provider))->assertInertia(fn (Assert $page) => $page
+            ->component('admin/sign-in-provider')
+            ->where('selfHosted', false)
+            ->where('domains.0.domain', 'acme.com')
+            ->where('domains.0.verified', false)
+            ->where('domains.0.txtRecordName', $domain->txtRecordName())
+            ->where('domains.0.txtRecordValue', $domain->txtRecordValue()));
+
         $this->dnsAnswers(['something-else']);
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
-            ->assertSee('Pending verification')
-            ->call('toggleVerification', $domain->id)
-            ->assertSee($domain->txtRecordName())
-            ->assertSee($domain->txtRecordValue())
-            ->call('checkDomain', $domain->id)
-            ->assertHasErrors('verify');
+        $this->actingAs($admin)->post(route('admin.sign-in-provider.domains.check', [$this->provider, $domain->id]))
+            ->assertSessionHasErrors('verify');
 
         $this->assertFalse($domain->refresh()->isVerified());
 
         $this->dnsAnswers([$domain->txtRecordValue()]);
-        $component->call('checkDomain', $domain->id)->assertHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.sign-in-provider.domains.check', [$this->provider, $domain->id]))
+            ->assertSessionHasNoErrors();
 
         $this->assertTrue($domain->refresh()->isVerified());
         $this->assertDatabaseHas('audit_logs', ['action' => 'oidc_provider.domain_verified', 'subject_label' => 'acme.com']);
@@ -68,10 +71,8 @@ class DomainVerificationTest extends TestCase
         OidcDomain::factory()->for($other, 'provider')->create(['domain' => 'gmail.com', 'verified_at' => now()]);
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
-            ->set('newDomain', 'gmail.com')
-            ->call('addDomain')
-            ->assertHasErrors(['newDomain' => 'Another organization has verified gmail.com.']);
+        $this->actingAs($admin)->post(route('admin.sign-in-provider.domains.store', $this->provider), ['newDomain' => 'gmail.com'])
+            ->assertSessionHasErrors(['newDomain' => 'Another organization has verified gmail.com.']);
 
         $this->assertFalse($this->provider->domains()->exists());
     }
@@ -106,8 +107,11 @@ class DomainVerificationTest extends TestCase
 
         $this->assertTrue($domain->isVerified());
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
-            ->assertDontSee('Pending verification')
-            ->assertDontSee('data-test="verify-acme.com"', false);
+        $this->actingAs($admin)->get(route('admin.sign-in-provider', $this->provider))->assertInertia(fn (Assert $page) => $page
+            ->where('selfHosted', true)
+            ->where('domains.0.domain', 'acme.com')
+            ->where('domains.0.verified', true)
+            ->where('domains.0.txtRecordName', null)
+            ->where('domains.0.txtRecordValue', null));
     }
 }

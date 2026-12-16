@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\Admin;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
@@ -222,15 +223,55 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->name('admin.')
         ->middleware('can:org-admin')
         ->group(function () {
-            Route::livewire('workspaces', 'pages::admin.workspaces')->name('workspaces');
-            Route::livewire('users', 'pages::admin.users')->name('users');
-            Route::livewire('settings', 'pages::admin.settings')->name('settings');
-            Route::livewire('sign-in-providers', 'pages::admin.sign-in-providers')->name('sign-in-providers');
-            Route::livewire('sign-in-providers/{provider}', 'pages::admin.sign-in-provider')->name('sign-in-provider');
-            Route::redirect('sign-in-providers/{provider}/delegated-access', '/admin/sign-in-providers/{provider}#delegated-access')->name('delegated-access');
-            Route::livewire('email', 'pages::admin.email')->name('email');
-            Route::livewire('masking', 'pages::admin.masking')->name('masking');
-            Route::livewire('custom-nodes', 'pages::admin.custom-nodes')->name('custom-nodes');
+            Route::get('workspaces', [Admin\WorkspacesController::class, 'index'])->name('workspaces');
+            Route::post('workspaces', [Admin\WorkspacesController::class, 'store'])->name('workspaces.store');
+            Route::put('workspaces/{workspace}', [Admin\WorkspacesController::class, 'update'])->name('workspaces.update');
+            Route::delete('workspaces/{workspace}', [Admin\WorkspacesController::class, 'destroy'])->name('workspaces.destroy');
+
+            Route::get('users', [Admin\UsersController::class, 'index'])->name('users');
+            Route::post('users/invitations', [Admin\UsersController::class, 'invite'])->name('users.invite');
+            Route::delete('users/invitations/{invitation}', [Admin\UsersController::class, 'revoke'])->name('users.invitations.destroy');
+            Route::post('users/{user}/promote', [Admin\UsersController::class, 'promote'])->name('users.promote');
+            Route::post('users/{user}/demote', [Admin\UsersController::class, 'demote'])->name('users.demote');
+            Route::post('users/{user}/deactivate', [Admin\UsersController::class, 'deactivate'])->name('users.deactivate');
+            Route::post('users/{user}/reactivate', [Admin\UsersController::class, 'reactivate'])->name('users.reactivate');
+            Route::post('users/{user}/reset-two-factor', [Admin\UsersController::class, 'resetTwoFactor'])->name('users.reset-two-factor');
+            Route::post('users/{user}/reset-link', [Admin\UsersController::class, 'resetLink'])->name('users.reset-link');
+            Route::delete('users/{user}', [Admin\UsersController::class, 'destroy'])->name('users.destroy');
+
+            Route::get('settings', [Admin\SettingsController::class, 'edit'])->name('settings');
+            Route::put('settings', [Admin\SettingsController::class, 'update'])->name('settings.update');
+
+            Route::get('sign-in-providers', [Admin\SignInProvidersController::class, 'index'])->name('sign-in-providers');
+            Route::post('sign-in-providers', [Admin\SignInProvidersController::class, 'store'])->name('sign-in-providers.store');
+            Route::put('sign-in-providers/sign-in-methods', [Admin\SignInProvidersController::class, 'saveSignInMethods'])->name('sign-in-providers.sign-in-methods');
+            Route::get('sign-in-providers/{provider}', [Admin\SignInProviderController::class, 'show'])->name('sign-in-provider');
+            Route::put('sign-in-providers/{provider}', [Admin\SignInProviderController::class, 'update'])->name('sign-in-provider.update');
+            Route::delete('sign-in-providers/{provider}', [Admin\SignInProviderController::class, 'destroy'])->name('sign-in-provider.destroy');
+            Route::patch('sign-in-providers/{provider}/enabled', [Admin\SignInProviderController::class, 'setEnabled'])->name('sign-in-provider.enabled');
+            Route::post('sign-in-providers/{provider}/test', [Admin\SignInProviderController::class, 'test'])->name('sign-in-provider.test');
+            Route::post('sign-in-providers/{provider}/domains', [Admin\SignInProviderController::class, 'addDomain'])->name('sign-in-provider.domains.store');
+            Route::post('sign-in-providers/{provider}/domains/{domain}/check', [Admin\SignInProviderController::class, 'checkDomain'])->name('sign-in-provider.domains.check');
+            Route::delete('sign-in-providers/{provider}/domains/{domain}', [Admin\SignInProviderController::class, 'deleteDomain'])->name('sign-in-provider.domains.destroy');
+            Route::post('sign-in-providers/{provider}/delegated-access', [Admin\DelegatedAccessController::class, 'store'])->name('delegated-access.store');
+            Route::get('sign-in-providers/{provider}/delegated-access', fn (string $provider) => redirect('/admin/sign-in-providers/'.$provider.'#delegated-access'))->name('delegated-access');
+            Route::post('sign-in-providers/{provider}/delegated-access/try', [Admin\DelegatedAccessController::class, 'tryAsMe'])->name('delegated-access.try');
+            Route::put('sign-in-providers/{provider}/delegated-access/{entry}', [Admin\DelegatedAccessController::class, 'update'])->name('delegated-access.update');
+            Route::delete('sign-in-providers/{provider}/delegated-access/{entry}', [Admin\DelegatedAccessController::class, 'destroy'])->name('delegated-access.destroy');
+
+            Route::get('email', [Admin\EmailController::class, 'edit'])->name('email');
+            Route::put('email', [Admin\EmailController::class, 'update'])->name('email.update');
+            Route::post('email/test', [Admin\EmailController::class, 'test'])->name('email.test');
+
+            Route::get('masking', [Admin\MaskingController::class, 'edit'])->name('masking');
+            Route::post('masking', [Admin\MaskingController::class, 'store'])->name('masking.store');
+            Route::delete('masking/{index}', [Admin\MaskingController::class, 'destroy'])->whereNumber('index')->name('masking.destroy');
+
+            Route::get('custom-nodes', [Admin\CustomNodesController::class, 'index'])->name('custom-nodes');
+            Route::post('custom-nodes/read', [Admin\CustomNodesController::class, 'read'])->name('custom-nodes.read');
+            Route::post('custom-nodes', [Admin\CustomNodesController::class, 'store'])->name('custom-nodes.store');
+            Route::put('custom-nodes/{import}', [Admin\CustomNodesController::class, 'update'])->whereNumber('import')->name('custom-nodes.update');
+            Route::delete('custom-nodes/{import}', [Admin\CustomNodesController::class, 'destroy'])->whereNumber('import')->name('custom-nodes.destroy');
             Route::get('audit', function (Request $request) {
                 $workspaces = $request->user()->accessibleWorkspaces();
                 $workspace = $workspaces->firstWhere('id', $request->user()->current_workspace_id) ?? $workspaces->first();

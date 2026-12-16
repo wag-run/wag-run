@@ -7,7 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class FirstWorkspaceTest extends TestCase
@@ -82,11 +82,18 @@ class FirstWorkspaceTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.settings')
-            ->assertSet('firstWorkspaces', true)
-            ->set('firstWorkspaces', false)
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)->get(route('admin.settings'))
+            ->assertInertia(fn (Assert $page) => $page->where('settings.firstWorkspaces', true));
+
+        $this->actingAs($admin)->put(route('admin.settings.update'), [
+            'name' => $this->organization->name,
+            'defaultRetentionDays' => 30,
+            'allowAccountDeletion' => true,
+            'firstWorkspaces' => false,
+            'emailAnswerLinks' => true,
+            'maxChainDepth' => 10,
+            'maxRunsPerMinute' => 60,
+        ])->assertSessionHasNoErrors();
 
         $this->assertFalse($this->organization->refresh()->first_workspaces);
     }

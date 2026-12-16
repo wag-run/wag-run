@@ -14,6 +14,7 @@ use App\Models\Workspace;
 use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\EditsWorkflows;
@@ -40,17 +41,36 @@ class DelegatedAccessTest extends TestCase
         $this->provider = OidcProvider::factory()->for($this->workspace->organization)->create(['name' => 'Contoso ID', 'issuer' => self::ISSUER]);
     }
 
+    /**
+     * What the delegated access form sends.
+     *
+     * @param  array<string, mixed>  $changes
+     * @return array<string, mixed>
+     */
+    private function form(array $changes = []): array
+    {
+        return [
+            'name' => 'Orders API',
+            'description' => '',
+            'method' => DelegatedAccessMethod::RefreshToken->value,
+            'scopes' => '',
+            'audience' => '',
+            'resource' => '',
+            'addresses' => '',
+            'allWorkspaces' => true,
+            'workspaceIds' => [],
+            ...$changes,
+        ];
+    }
+
     public function test_org_admins_add_delegated_access_that_editors_then_choose_in_a_node(): void
     {
-        Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-            ->call('create')
-            ->set('name', 'Orders API')
-            ->set('method', DelegatedAccessMethod::TokenExchange->value)
-            ->set('audience', 'api://orders')
-            ->set('scopes', "orders:read \n orders:refund")
-            ->set('addresses', 'https://orders.example.com/v1')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->actingAs($this->admin)->post(route('admin.delegated-access.store', $this->provider), $this->form([
+            'method' => DelegatedAccessMethod::TokenExchange->value,
+            'audience' => 'api://orders',
+            'scopes' => "orders:read \n orders:refund",
+            'addresses' => 'https://orders.example.com/v1',
+        ]))->assertSessionHasNoErrors();
 
         $entry = DelegatedAccess::sole();
         $this->assertSame(['Orders API', DelegatedAccessMethod::TokenExchange, 'api://orders', 'orders:read orders:refund', ['https://orders.example.com/v1'], null], [$entry->name, $entry->method, $entry->audience, $entry->scopes, $entry->addressList(), $entry->workspace_ids]);
@@ -69,16 +89,13 @@ class DelegatedAccessTest extends TestCase
     {
         $other = Workspace::factory()->create();
 
-        $page = Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-            ->call('create')
-            ->set('name', 'Orders API')
-            ->set('scopes', 'api://orders/Orders.Read')
-            ->set('addresses', 'https://orders.example.com')
-            ->set('allWorkspaces', false)
-            ->call('save')
-            ->assertHasErrors('workspaceIds');
+        $form = $this->form(['scopes' => 'api://orders/Orders.Read', 'addresses' => 'https://orders.example.com', 'allWorkspaces' => false]);
 
-        $page->set('workspaceIds', [(string) $other->id])->call('save')->assertHasNoErrors();
+        $this->actingAs($this->admin)->post(route('admin.delegated-access.store', $this->provider), $form)
+            ->assertSessionHasErrors('workspaceIds');
+
+        $this->actingAs($this->admin)->post(route('admin.delegated-access.store', $this->provider), [...$form, 'workspaceIds' => [(string) $other->id]])
+            ->assertSessionHasNoErrors();
 
         $this->assertSame([$other->id], DelegatedAccess::sole()->workspace_ids);
         $this->assertCount(0, DelegatedAccess::availableTo($this->workspace));
@@ -87,27 +104,19 @@ class DelegatedAccessTest extends TestCase
 
     public function test_an_entry_needs_addresses_that_are_web_addresses(): void
     {
-        Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-            ->call('create')
-            ->set('name', 'Orders API')
-            ->set('scopes', 'api://orders/Orders.Read')
-            ->call('save')
-            ->assertHasErrors(['addresses' => 'required'])
-            ->set('addresses', "https://orders.example.com\norders.example.com")
-            ->call('save')
-            ->assertHasErrors('addresses');
+        $store = fn (array $changes) => $this->actingAs($this->admin)->post(route('admin.delegated-access.store', $this->provider), $this->form(['scopes' => 'x', ...$changes]));
+
+        $store(['scopes' => 'api://orders/Orders.Read'])
+            ->assertSessionHasErrors('addresses');
+        $store(['addresses' => "https://orders.example.com\norders.example.com"])
+            ->assertSessionHasErrors('addresses');
 
         foreach (['https://*.com', 'https://api*.example.com', 'https://example.com/*/orders', 'https://*'] as $address) {
-            Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-                ->call('create')->set('name', 'Orders API')->set('scopes', 'x')->set('addresses', $address)
-                ->call('save')->assertHasErrors('addresses');
+            $store(['addresses' => $address])->assertSessionHasErrors('addresses');
         }
 
-        Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-            ->call('create')->set('name', 'Orders API')->set('scopes', 'x')->set('addresses', "https://*.example.com\nhttp://example.com/api/*")
-            ->call('save')->assertHasNoErrors();
+        $store(['addresses' => "https://*.example.com\nhttp://example.com/api/*"])->assertSessionHasNoErrors();
         $this->assertSame(['https://*.example.com', 'http://example.com/api/*'], DelegatedAccess::sole()->addressList());
-
     }
 
     public function test_try_it_as_me_gets_a_token_for_the_form_as_it_stands_without_keeping_anything(): void
@@ -125,16 +134,13 @@ class DelegatedAccessTest extends TestCase
         ]);
         OidcIdentity::query()->create(['oidc_provider_id' => $this->provider->id, 'user_id' => $this->admin->id, 'subject' => 'admin', 'refresh_token' => 'admin-refresh']);
 
-        Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-            ->call('create')
-            ->set('name', 'Orders API')
-            ->set('scopes', 'api://orders/Orders.Read')
-            ->set('addresses', 'https://orders.example.com')
-            ->call('tryAsMe')
-            ->assertSet('tried.ok', true)
-            ->assertSee('Got a token as you, valid for 59 minutes.')
-            ->set('scopes', 'api://orders/Orders.Refund')
-            ->assertSet('tried', null);
+        $this->actingAs($this->admin)->post(route('admin.delegated-access.try', $this->provider), $this->form([
+            'scopes' => 'api://orders/Orders.Read',
+            'addresses' => 'https://orders.example.com',
+        ]))
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('tried.ok', true);
+        $this->assertStringContainsString('Got a token as you, valid for 59 minutes.', session(SessionKey::FLASH_DATA)['tried']['message']);
 
         $this->assertSame(0, DelegatedAccess::count());
         $this->assertSame(0, DelegatedAccessToken::count());
@@ -147,12 +153,14 @@ class DelegatedAccessTest extends TestCase
         $identity = OidcIdentity::query()->create(['oidc_provider_id' => $this->provider->id, 'user_id' => $this->admin->id, 'subject' => 'admin', 'refresh_token' => 'admin-refresh']);
         OidcIdentity::query()->create(['oidc_provider_id' => $this->provider->id, 'user_id' => User::factory()->orgMember()->create()->id, 'subject' => 'not-yet']);
 
-        $page = Livewire::actingAs($this->admin)->test('pages::admin.delegated-access', ['provider' => $this->provider])
-            ->assertSee('1 of 2 members are ready.')
-            ->call('delete', $first->id);
+        $this->actingAs($this->admin)->get(route('admin.sign-in-provider', $this->provider))->assertInertia(fn (Assert $page) => $page
+            ->where('delegatedAccess.readiness.ready', 1)
+            ->where('delegatedAccess.readiness.total', 2));
+
+        $this->actingAs($this->admin)->delete(route('admin.delegated-access.destroy', [$this->provider, $first->id]));
         $this->assertSame('admin-refresh', $identity->fresh()->refresh_token);
 
-        $page->call('delete', $second->id);
+        $this->actingAs($this->admin)->delete(route('admin.delegated-access.destroy', [$this->provider, $second->id]));
         $this->assertNull($identity->fresh()->refresh_token);
         $this->assertDatabaseHas('audit_logs', ['action' => 'delegated_access.deleted', 'subject_id' => $second->id]);
     }

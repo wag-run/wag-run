@@ -8,7 +8,7 @@ use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
 
@@ -33,18 +33,18 @@ class ManageWorkspacesTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        $page = Livewire::actingAs($admin)->test('pages::admin.workspaces');
-
-        $page->set('name', 'Platform Ops')->call('save')->assertHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.workspaces.store'), ['name' => 'Platform Ops'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success');
         $workspace = Workspace::firstWhere('name', 'Platform Ops');
         $this->assertMatchesRegularExpression('/^platform-ops-[a-z0-9]{6}$/', $workspace->slug);
         $this->assertSame($this->organization()->id, $workspace->organization_id);
 
-        $page->call('edit', $workspace->id)->set('name', 'Platform')->call('save');
+        $this->actingAs($admin)->put(route('admin.workspaces.update', $workspace->id), ['name' => 'Platform'])->assertSessionHasNoErrors();
         $this->assertMatchesRegularExpression('/^platform-[a-z0-9]{6}$/', $workspace->fresh()->slug);
 
         Secret::factory()->for($workspace)->create();
-        $page->call('delete', $workspace->id);
+        $this->actingAs($admin)->delete(route('admin.workspaces.destroy', $workspace->id))->assertSessionHasNoErrors();
         $this->assertModelMissing($workspace);
         $this->assertDatabaseCount('secrets', 0);
 
@@ -59,20 +59,13 @@ class ManageWorkspacesTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $workspace = Workspace::factory()->create();
 
-        $html = Livewire::actingAs($admin)->test('pages::admin.workspaces')->html();
-
-        foreach (['members', 'data-store', 'secrets', 'credentials'] as $page) {
-            $this->assertStringContainsString('href="'.route('workspaces.'.$page, $workspace).'"', $html);
-        }
-    }
-
-    public function test_the_workspace_form_focuses_the_name(): void
-    {
-        $admin = User::factory()->orgAdmin()->create();
-
-        $html = Livewire::actingAs($admin)->test('pages::admin.workspaces')->call('create')->html();
-
-        $this->assertMatchesRegularExpression('/<input(?=[^>]*\\bautofocus\\b)(?=[^>]*data-test="workspace-name")[^>]*>/', $html);
+        $this->actingAs($admin)->get(route('admin.workspaces'))->assertInertia(fn (Assert $page) => $page
+            ->component('admin/workspaces')
+            ->where('workspaces.0.id', $workspace->id)
+            ->where('workspaces.0.members.url', route('workspaces.members', $workspace))
+            ->where('workspaces.0.storeEntries.url', route('workspaces.data-store', $workspace))
+            ->where('workspaces.0.secrets.url', route('workspaces.secrets', $workspace))
+            ->where('workspaces.0.credentials.url', route('workspaces.credentials', $workspace)));
     }
 
     public function test_slugs_stay_unique_for_duplicate_names(): void
