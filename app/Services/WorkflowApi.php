@@ -87,13 +87,16 @@ class WorkflowApi
     }
 
     /**
-     * The scopes a person can pick for a personal access token.
+     * The scopes a person can pick for a personal access token: the API's.
+     * The MCP scopes are for assistants that sign in, which a person can
+     * disconnect: "mcp:use" for wag.run's own MCP server, and "mcp:servers"
+     * for the servers workflows publish.
      *
      * @return array<string, string>
      */
     public static function personalTokenScopes(): array
     {
-        return array_diff_key(self::scopes(), [self::SCOPE_MCP => true]);
+        return array_diff_key(self::scopes(), [self::SCOPE_MCP => true, self::SCOPE_MCP_SERVERS => true]);
     }
 
     /**

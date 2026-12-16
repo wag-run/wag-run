@@ -58,6 +58,18 @@ class ApiTokensTest extends TestCase
         $this->withToken($plain)->getJson('/api/v1/workspaces')->assertUnauthorized();
     }
 
+    public function test_a_token_cannot_have_the_mcp_scopes_that_assistants_get_by_signing_in(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('api-tokens.edit'))
+            ->assertInertia(fn (Assert $page) => $page->where('scopes', fn ($scopes) => ! collect($scopes)->pluck('value')->intersect(['mcp:use', 'mcp:servers'])->count()));
+
+        $this->post(route('api-tokens.store'), ['name' => 'Assistant', 'scopes' => ['mcp:servers']])
+            ->assertSessionHasErrors('scopes.0');
+        $this->assertSame(0, $user->tokens()->count());
+    }
+
     public function test_people_see_and_disconnect_apps_they_connected_through_oauth(): void
     {
         $user = User::factory()->orgAdmin()->create();
