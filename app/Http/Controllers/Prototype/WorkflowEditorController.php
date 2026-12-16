@@ -120,7 +120,7 @@ class WorkflowEditorController extends Controller
 
         abort_unless($this->registry->has($data['type']) && $apis->availableTo($data['type'], $workspace->organization), 404);
 
-        return $this->change($request, $workflow, function (WorkflowGraph $graph) use ($data, $request): WorkflowGraph {
+        return $this->change($request, $workflow, function (WorkflowGraph $graph) use ($data): WorkflowGraph {
             $definition = $this->registry->make($data['type']);
             $anchor = isset($data['after']) && $graph->has($data['after']) ? $graph->node($data['after']) : null;
             $position = match (true) {
@@ -141,7 +141,7 @@ class WorkflowEditorController extends Controller
                 }
             }
 
-            $request->session()->flash('added', $id);
+            Inertia::flash('added', $id);
 
             return $graph;
         });
@@ -200,7 +200,9 @@ class WorkflowEditorController extends Controller
             return back()->withErrors(['publish' => $e->errors()['graph'] ?? array_merge(...array_values($e->errors()))]);
         }
 
-        return back()->with('toast', __('workflows.edit.published_version_n_new_runs', ['n' => $version->number]));
+        Inertia::flash('toast', ['text' => __('workflows.edit.published_version_n_new_runs', ['n' => $version->number]), 'variant' => 'success']);
+
+        return back();
     }
 
     /**
@@ -215,14 +217,18 @@ class WorkflowEditorController extends Controller
         Gate::authorize('edit-workflows', $workflow->workspace);
 
         if ((int) $request->input('revision') !== $workflow->draft_revision) {
-            return back()->with('error', __('workflows.edit.draft_changed_so_not_done'));
+            Inertia::flash('toast', ['text' => __('workflows.edit.draft_changed_so_not_done'), 'variant' => 'danger']);
+
+            return back();
         }
 
         $before = $workflow->draft();
         $after = $change($before);
 
         if (is_string($after)) {
-            return back()->with('error', $after);
+            Inertia::flash('toast', ['text' => $after, 'variant' => 'danger']);
+
+            return back();
         }
 
         if ($after->toArray() === $before->toArray()) {

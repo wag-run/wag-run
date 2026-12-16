@@ -3,6 +3,7 @@
 use App\Http\Middleware\EnsureSignInAllowedHere;
 use App\Http\Middleware\EnsureTwoFactorWhereRequired;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Services\McpServerSignIn;
 use Illuminate\Foundation\Application;
@@ -25,6 +26,7 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUserIsActive::class,
             EnsureSignInAllowedHere::class,
             EnsureTwoFactorWhereRequired::class,
+            HandleInertiaRequests::class,
         ]);
 
         $middleware->api(append: [

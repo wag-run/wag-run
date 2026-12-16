@@ -12,7 +12,6 @@ use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\WorkflowExportController;
 use App\Http\Controllers\WorkflowFileController;
 use App\Http\Controllers\WorkflowInstallController;
-use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -110,7 +109,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
             // Prototype: the workflows list and canvas on Inertia, React and React Flow.
             Route::prefix('react/workflows')
                 ->name('react.workflows')
-                ->middleware(['can:view-workflows,workspace', HandleInertiaRequests::class])
+                ->middleware('can:view-workflows,workspace')
                 ->group(function () {
                     Route::get('/', [Prototype\WorkflowController::class, 'index']);
                     Route::post('/', [Prototype\WorkflowController::class, 'store'])->name('.store');

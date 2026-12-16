@@ -1,0 +1,20 @@
+/*
+ * The app's frame around React pages: the grid Flux laid the sidebar, the
+ * small-screen header and the page out on, and the sidebar handle's position.
+ * The in-data-flux-sidebar-* class variants the layouts use read the data
+ * attributes resources/js/inertia/layouts/sidebar.tsx sets.
+ */
+
+.wag-app-shell {
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: min-content minmax(0, 1fr);
+    grid-template-areas:
+        'sidebar header'
+        'sidebar main';
+}
+
+/* The handle on the collapsed rail's edge */
+.wag-sidebar-handle.wag-sidebar-handle-collapsed {
+    inset-inline-start: calc(3.5rem - 0.375rem);
+}

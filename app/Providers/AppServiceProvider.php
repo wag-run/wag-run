@@ -31,6 +31,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passport\Passport;
@@ -70,6 +71,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // While Livewire and React pages live side by side: a wire:navigate link
+        // into a React page, whose scripts differ, loads it in full.
+        Vite::useScriptTagAttributes(['data-navigate-track' => 'reload']);
+
         $this->configureDefaults();
         $this->configureAuthorization();
         $this->configureDevCommands();

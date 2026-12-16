@@ -45,7 +45,7 @@ type Props = {
 const nodeTypes = { wag: WagNode, note: NoteNode };
 
 /** The props every change sends back: the canvas and what depends on it. */
-const RELOAD = ['workflow', 'canvas', 'canUndo', 'canRedo', 'flash', 'errors'];
+const RELOAD = ['workflow', 'canvas', 'canUndo', 'canRedo', 'errors'];
 
 /**
  * Prototype of pages::workflows.edit on React Flow: the palette, the canvas
@@ -65,7 +65,8 @@ function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRe
     const __ = useTrans();
     const confirm = useConfirm();
     const flow = useReactFlow();
-    const page = usePage<{ flash: { added?: string }; errors: { publish?: string | string[] } }>();
+    const page = usePage<{ errors: { publish?: string | string[] } }>();
+    const flash = page.flash as { added?: string };
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -129,7 +130,7 @@ function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRe
 
     // Select a node just added from the palette, and bring one added by a click into view.
     useEffect(() => {
-        const added = page.props.flash?.added;
+        const added = flash?.added;
 
         if (added) {
             setSelectedId(added);
@@ -141,7 +142,7 @@ function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRe
                 flow.setCenter(node.position.x + 110, node.position.y + 40, { zoom: flow.getZoom(), duration: 300 });
             }
         }
-    }, [page.props.flash?.added, setNodes]);
+    }, [flash?.added, setNodes]);
 
     // Undo and redo from the keyboard, outside text fields.
     useEffect(() => {

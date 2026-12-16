@@ -74,7 +74,9 @@ class WorkflowController extends Controller
 
         $workflows->delete($workflow);
 
-        return back()->with('toast', __('workflows.index.workflow_deleted'));
+        Inertia::flash('toast', ['text' => __('workflows.index.workflow_deleted')]);
+
+        return back();
     }
 
     protected function triggerLabels(Workflow $workflow, NodeRegistry $registry): string
