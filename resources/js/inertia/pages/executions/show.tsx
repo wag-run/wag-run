@@ -162,6 +162,16 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
 
     const [interactive, setInteractive] = useState(true);
     const inspectorWidth = usePanelWidth({ storageKey: 'wag.runPanelWidth', initial: 448, min: 320, max: 800 });
+    // The steps panel, shown or hidden as the person last left it in this browser.
+    const [panelShown, setPanelShown] = useState(() => localStorage.getItem('wag.runPanel') !== 'hidden');
+    const togglePanel = () => {
+        setPanelShown((shown) => {
+            localStorage.setItem('wag.runPanel', shown ? 'hidden' : 'shown');
+
+            return !shown;
+        });
+    };
+    const panelLabel = panelShown ? __('runs.show.hide_steps_panel') : __('runs.show.show_steps_panel');
 
     return (
         <div className="-m-6 flex h-screen flex-col lg:-m-8">
@@ -208,7 +218,10 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                 <Callout icon="stop" className="m-3" heading={run.cancelledBy} />
             )}
 
-            <div className="flex min-h-0 flex-1">
+            <div className="relative flex min-h-0 flex-1">
+                {/* The steps panel's toggle stays in the same corner whether the panel is open or closed */}
+                <Button size="sm" variant="ghost" icon="panel-right" className="absolute! end-2 top-2 z-20" onClick={togglePanel} aria-label={panelLabel} title={panelLabel} data-test="run-panel-toggle" />
+
                 {/* Canvas */}
                 <div ref={canvasRef} className="relative min-w-0 flex-1 overflow-hidden">
                     <ReactFlow
@@ -217,7 +230,13 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                         nodeTypes={nodeTypes}
                         edgeTypes={edgeTypes}
                         onNodesChange={onNodesChange}
-                        onNodeClick={(_event, node) => node.type === 'wag' && selectNode(node.id)}
+                        onNodeClick={(_event, node) => {
+                            if (node.type === 'wag') {
+                                // A step's detail is in the panel, so picking one shows it, for now: the person's choice to hide it stays saved.
+                                setPanelShown(true);
+                                selectNode(node.id);
+                            }
+                        }}
                         onPaneClick={() => selected && select(null)}
                         nodesDraggable={false}
                         nodesConnectable={false}
@@ -238,8 +257,8 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                 </div>
 
                 {/* Steps and step detail */}
-                <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('runs.show.resize_steps_panel')} test="run-panel-resize-handle" />
-                <aside style={{ width: inspectorWidth.width }} className="shrink-0 overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" data-test="run-inspector">
+                {panelShown && <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('runs.show.resize_steps_panel')} onCollapse={togglePanel} test="run-panel-resize-handle" />}
+                <aside style={{ width: inspectorWidth.width }} className={panelShown ? 'shrink-0 overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900' : 'hidden'} data-test="run-inspector">
                     {selected ? (
                         <StepDetail step={selected} onSelect={select} />
                     ) : (

@@ -32,6 +32,8 @@ return [
         'open_workflow' => 'Open workflow',
         'queued_behind_run_limit' => 'Queued: this workflow has started as many runs as its runs per minute allow. This run starts once the limit frees up, after the runs queued before it.',
         'resize_steps_panel' => 'Resize steps panel',
+        'hide_steps_panel' => 'Hide steps panel',
+        'show_steps_panel' => 'Show steps panel',
         'resumes_time' => 'Resumes :time',
         'run_cancelled' => 'Run cancelled.',
         'rerun_from_failed_step' => 'Re-run from failed step',
