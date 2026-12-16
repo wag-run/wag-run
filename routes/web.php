@@ -16,6 +16,7 @@ use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
+use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard')->name('home');
 
@@ -152,3 +153,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
+
+/*
+ * TEMPORARY (local only): galleries of every Flux component the app uses
+ * and of the React kit that replaces them, for side-by-side comparison
+ * during the React migration. Remove once it's done.
+ */
+if (app()->isLocal()) {
+    Route::view('dev/flux', 'dev.flux-gallery');
+
+    Route::get('dev/ui', function () {
+        Inertia::setRootView('dev.ui-gallery-root');
+
+        return Inertia::render('dev/ui-gallery');
+    })->middleware(HandleInertiaRequests::class);
+}
