@@ -77,14 +77,14 @@ class NotificationsTest extends TestCase
         $failed = $this->runWorkflow($this->workflowOwnedBy($owner, $workspace, 'failed'));
         $url = $owner->notifications()->sole()->data['url'];
 
-        $this->actingAs($owner)->get(route('workspaces.executions', $workspace))->assertOk()->assertDontSee(__('runs.index.that_run_no_longer_exists'));
+        $this->actingAs($owner)->get(route('workspaces.executions', $workspace))->assertOk()->assertInertia(fn (Assert $page) => $page->where('runRemoved', false));
 
         $failed->delete();
 
         $this->actingAs($owner)->get($url)->assertRedirect(route('workspaces.executions', $workspace));
         $this->actingAs($owner)->followingRedirects()->get($url)
             ->assertOk()
-            ->assertSee(__('runs.index.that_run_no_longer_exists'));
+            ->assertInertia(fn (Assert $page) => $page->component('executions/index')->where('runRemoved', true));
     }
 
     public function test_people_cannot_open_someone_elses_notification(): void

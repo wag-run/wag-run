@@ -196,9 +196,12 @@ class LiveUpdatesTest extends TestCase
 
     public function test_the_runs_list_listens_for_its_workspaces_runs_changing(): void
     {
-        $runs = Livewire::actingAs($this->user)->test('pages::executions.index', ['workspace' => $this->workspace]);
+        $page = $this->actingAs($this->user)->get(route('workspaces.executions', $this->workspace))->viewData('page');
 
-        $this->assertSame(['echo-private:workspaces.'.$this->workspace->id.'.executions,.executions.changed' => '$refresh'], $runs->instance()->getListeners());
+        $this->assertSame([[
+            'channel' => ['name' => 'workspaces.'.$this->workspace->id.'.executions', 'type' => 'private'],
+            'events' => ['executions.changed'],
+        ]], $page['liveProps']['executions']['listeners']);
     }
 
     public function test_only_people_who_can_view_a_workspaces_runs_can_join_its_runs_channel(): void

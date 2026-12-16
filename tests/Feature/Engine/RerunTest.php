@@ -16,8 +16,8 @@ use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use InvalidArgumentException;
-use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -238,11 +238,18 @@ class RerunTest extends TestCase
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         $execution = $this->runWorkflow($this->backupWorkflow(workspace: $workspace));
 
-        Livewire::actingAs($editor)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertSeeHtml('data-test="rerun-button"')
-            ->assertSeeHtml('data-test="rerun-until"')
-            ->call('rerun')
-            ->assertDontSeeHtml('data-test="rerun-button"');
+        $page = route('workspaces.executions.show', [$workspace, $execution]);
+
+        $this->actingAs($editor)->get($page)->assertInertia(fn (Assert $page) => $page
+            ->where('offersRerun', true)
+            ->where('rerunProblem', null)
+            ->whereNot('run.realValuesUntil', null));
+
+        $this->actingAs($editor)->from($page)->post(route('workspaces.executions.rerun', [$workspace, $execution]))
+            ->assertRedirect($page)
+            ->assertInertiaFlash('toast.variant', 'success');
+
+        $this->actingAs($editor)->get($page)->assertInertia(fn (Assert $page) => $page->where('offersRerun', false));
 
         $this->assertSame(ExecutionStatus::Complete, $execution->refresh()->status);
         $this->assertSame(['run.rerun'], AuditLog::query()->where('user_id', $editor->id)->pluck('action')->all());
@@ -256,9 +263,10 @@ class RerunTest extends TestCase
         $this->travel(2)->days();
         $this->sweep();
 
-        Livewire::actingAs($editor)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution->refresh()])
-            ->assertDontSeeHtml('data-test="rerun-button"')
-            ->assertSee(__('engine.rerun.real_values_gone'));
+        $this->actingAs($editor)->get(route('workspaces.executions.show', [$workspace, $execution]))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('offersRerun', true)
+                ->where('rerunProblem', __('engine.rerun.real_values_gone')));
     }
 
     public function test_a_viewer_is_not_offered_a_rerun_and_cannot_start_one(): void
@@ -267,10 +275,9 @@ class RerunTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $execution = $this->runWorkflow($this->backupWorkflow(workspace: $workspace));
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertDontSeeHtml('data-test="rerun-button"')
-            ->call('rerun')
-            ->assertForbidden();
+        $this->actingAs($viewer)->get(route('workspaces.executions.show', [$workspace, $execution]))
+            ->assertInertia(fn (Assert $page) => $page->where('offersRerun', false));
+        $this->actingAs($viewer)->post(route('workspaces.executions.rerun', [$workspace, $execution]))->assertForbidden();
 
         $this->assertSame(ExecutionStatus::Failed, $execution->refresh()->status);
     }

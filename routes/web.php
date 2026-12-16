@@ -3,6 +3,8 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
+use App\Http\Controllers\Executions\ExecutionController;
+use App\Http\Controllers\Executions\ExecutionsController;
 use App\Http\Controllers\Forms\FormController;
 use App\Http\Controllers\Inbox\AssignmentController;
 use App\Http\Controllers\Inbox\InboxController;
@@ -95,13 +97,17 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:view-workflows,workspace')->name('workflows.edit');
             Route::get('workflows/{workflow}/export', WorkflowExportController::class)
                 ->middleware('can:view-workflows,workspace')->name('workflows.export');
-            Route::livewire('runs', 'pages::executions.index')
+            Route::get('runs', [ExecutionsController::class, 'index'])
                 ->middleware('can:view-executions,workspace')->name('executions');
-            Route::livewire('runs/{execution}', 'pages::executions.show')
+            Route::get('runs/{execution}', [ExecutionController::class, 'show'])
                 ->middleware('can:view-executions,workspace')->name('executions.show')
                 ->missing(fn (Request $request) => redirect()
                     ->route('workspaces.executions', $request->route('workspace'))
                     ->with('run_removed', true));
+            Route::post('runs/{execution}/cancel', [ExecutionsController::class, 'cancel'])
+                ->middleware('can:view-executions,workspace')->name('executions.cancel');
+            Route::post('runs/{execution}/rerun', [ExecutionController::class, 'rerun'])
+                ->middleware('can:view-executions,workspace')->name('executions.rerun');
             Route::get('runs/{execution}/files/{file}', [WorkflowFileController::class, 'download'])
                 ->middleware('can:view-executions,workspace')->name('executions.files.download');
             Route::get('inbox', fn () => redirect()->route('inbox'))->name('inbox');

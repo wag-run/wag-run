@@ -14,6 +14,7 @@ use App\Services\ManualRuns;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -136,7 +137,9 @@ class TestRunsTest extends TestCase
         $page->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]));
         $this->assertTrue($execution->is_test);
 
-        $this->actingAs($editor)->get(route('workspaces.executions.show', [$workspace, $execution]))->assertSee('Test run')->assertSee('Draft');
+        $this->actingAs($editor)->get(route('workspaces.executions.show', [$workspace, $execution]))->assertInertia(fn (Assert $page) => $page
+            ->where('run.isTest', true)
+            ->where('run.details', fn (string $details) => str_contains($details, 'Draft')));
     }
 
     public function test_people_who_cannot_edit_cannot_test_the_draft(): void
