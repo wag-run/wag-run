@@ -3,12 +3,14 @@
 namespace Tests\Feature\Auth;
 
 use App\Enums\OrgRole;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\OidcDomain;
 use App\Models\OidcIdentity;
 use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -183,8 +185,9 @@ class PasswordSignInTest extends TestCase
 
         $this->withSession(['login.email' => 'ada@example.com'])->get(route('login'))
             ->assertOk()
-            ->assertSee('data-test="oidc-okta"', false)
-            ->assertDontSee('name="password"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')
+                ->where('providers', fn ($providers) => collect($providers)->pluck('slug')->contains('okta'))
+                ->where('passwordAllowed', false));
     }
 
     public function test_the_sign_in_page_goes_straight_to_the_only_provider(): void
@@ -197,7 +200,19 @@ class PasswordSignInTest extends TestCase
 
         $this->withSession(['login.email' => 'ada@example.com', 'status' => 'Something to say'])->get(route('login'))
             ->assertOk()
-            ->assertSee('data-test="oidc-okta"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')->where('providers.0.slug', 'okta')->where('status', 'Something to say'));
+    }
+
+    public function test_a_visit_from_the_sign_in_page_leaves_for_the_only_provider_in_full(): void
+    {
+        User::factory()->orgMember()->create(['email' => 'ada@example.com']);
+        $this->turnPasswordsOff();
+
+        $this->withSession(['login.email' => 'ada@example.com'])
+            ->withHeaders(['X-Inertia' => 'true', 'X-Inertia-Version' => (string) app(HandleInertiaRequests::class)->version(request())])
+            ->get(route('login'))
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', route('oidc.redirect', $this->provider));
     }
 
     public function test_an_unknown_email_still_gets_the_password(): void
@@ -205,7 +220,7 @@ class PasswordSignInTest extends TestCase
         $this->turnPasswordsOff();
 
         $this->withSession(['login.email' => 'nobody@elsewhere.example'])->get(route('login'))
-            ->assertSee('name="password"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')->where('passwordAllowed', true));
     }
 
     public function test_a_correct_password_is_refused_when_the_organization_has_passwords_off(): void

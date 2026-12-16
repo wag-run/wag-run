@@ -10,12 +10,9 @@ use App\Models\User;
 use App\Notifications\VerifyEmailNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-/**
- * The hosted version keeps sign-up open: each sign-up starts its own
- * organization.
- */
 class HostedSignUpTest extends TestCase
 {
     use RefreshDatabase;
@@ -39,7 +36,7 @@ class HostedSignUpTest extends TestCase
     public function test_sign_up_stays_open_once_organizations_exist(): void
     {
         $this->get(route('register'))->assertOk();
-        $this->get(route('login'))->assertSee(route('register'));
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('canRegister', true)->where('urls.register', route('register')));
     }
 
     public function test_signing_up_starts_an_organization_they_admin(): void
@@ -70,7 +67,7 @@ class HostedSignUpTest extends TestCase
 
         $this->assertGuest();
         $this->assertDatabaseMissing('users', ['email' => 'ada@acme.com']);
-        $this->get(route('login'))->assertSee('data-test="oidc-acme-sso"', false);
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('providers.0.slug', 'acme-sso'));
     }
 
     public function test_a_pending_domain_does_not_turn_sign_ups_away(): void
