@@ -27,6 +27,7 @@ use App\Models\Workspace;
 use App\Services\WorkflowApi;
 use App\Support\RunChain;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -337,9 +338,9 @@ class McpServerTest extends TestCase
     public function test_the_settings_page_leaves_out_the_mcp_url_when_the_server_is_off(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user)->get(route('api-tokens.edit'))->assertSee('data-test="mcp-server-url"', false);
+        $this->actingAs($user)->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->where('mcpUrl', url('/mcp')));
 
         config(['services.mcp_server_enabled' => false]);
-        $this->actingAs($user)->get(route('api-tokens.edit'))->assertOk()->assertDontSee('data-test="mcp-server-url"', false);
+        $this->actingAs($user)->get(route('api-tokens.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('mcpUrl', null));
     }
 }

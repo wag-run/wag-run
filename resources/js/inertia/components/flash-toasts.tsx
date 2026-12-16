@@ -1,12 +1,11 @@
 import { router, usePage } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { toast } from 'sonner';
-import { Toaster } from '@/components/ui/sonner';
+import { showToast, Toaster } from '@/components/ui/sonner';
 import type { FlashToast } from '@/types';
 
 /**
- * flux:toast for React pages. The server flashes a toast the way it called
- * Flux::toast(), as Inertia flash data:
+ * flux:toast.group for React pages. The server flashes a toast the way it
+ * called Flux::toast(), as Inertia flash data:
  *
  *     Inertia::flash('toast', ['text' => __('…'), 'variant' => 'success']);
  *
@@ -25,24 +24,7 @@ export function FlashToasts() {
 }
 
 function show(flashed: FlashToast | undefined): void {
-    if (!flashed) {
-        return;
-    }
-
-    const options = flashed.heading ? { description: flashed.text } : undefined;
-    const text = flashed.heading ?? flashed.text;
-
-    switch (flashed.variant) {
-        case 'success':
-            toast.success(text, options);
-            break;
-        case 'warning':
-            toast.warning(text, options);
-            break;
-        case 'danger':
-            toast.error(text, options);
-            break;
-        default:
-            toast(text, options);
+    if (flashed?.text) {
+        showToast(flashed);
     }
 }

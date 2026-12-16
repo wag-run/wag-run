@@ -1,236 +1,338 @@
-import { useMemo } from "react"
-import { cva, type VariantProps } from "class-variance-authority"
+import * as React from "react"
+import { Icon } from "@/components/icon"
 import { cn } from "@/lib/utils"
 
-import { Label } from "@/components/ui/label"
-import { Separator } from "@/components/ui/separator"
+/*
+ * wag.run: flux:field, flux:label, flux:description, flux:error,
+ * flux:fieldset and flux:legend, ported class for class.
+ *
+ * Flux marks its parts with data-flux-* attributes and spaces them with
+ * selectors on those; these use data-slot="field" / "label" /
+ * "description" / "error" / "control" the same way. The app's own
+ * overrides in resources/css/app.css ([data-flux-field] is a grid with
+ * gap-2, and [data-flux-label] has no bottom margin and tight leading) are
+ * unlayered, so they beat Flux's utilities; they're baked into the classes
+ * below instead of being mirrored as CSS.
+ *
+ * A Field gives its control, label, description and error matching ids, so
+ * <Label> points at the control and the control is described by the rest.
+ * Input, Select, Textarea, Checkbox, Switch, RadioGroup and Otp take
+ * label / description / error props and build the Field for you, as Flux's
+ * components do.
+ */
 
-function FieldSet({ className, ...props }: React.ComponentProps<"fieldset">) {
-  return (
-    <fieldset
-      data-slot="field-set"
-      className={cn(
-        "flex flex-col gap-4 has-[>[data-slot=checkbox-group]]:gap-3 has-[>[data-slot=radio-group]]:gap-3",
-        className
-      )}
-      {...props}
-    />
-  )
+type FieldContextValue = {
+  controlId: string
+  descriptionId: string
+  errorId: string
+  invalid: boolean
+  hasDescription: boolean
+  setHasDescription: (has: boolean) => void
 }
 
-function FieldLegend({
-  className,
-  variant = "legend",
-  ...props
-}: React.ComponentProps<"legend"> & { variant?: "legend" | "label" }) {
-  return (
-    <legend
-      data-slot="field-legend"
-      data-variant={variant}
-      className={cn(
-        "mb-1.5 font-medium data-[variant=label]:text-sm data-[variant=legend]:text-base",
-        className
-      )}
-      {...props}
-    />
-  )
+const FieldContext = React.createContext<FieldContextValue | null>(null)
+
+/** The ids and state of the Field around a control, if there is one. */
+function useField(): FieldContextValue | null {
+  return React.useContext(FieldContext)
 }
 
-function FieldGroup({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-group"
-      className={cn(
-        "group/field-group @container/field-group flex w-full flex-col gap-5 data-[slot=checkbox-group]:gap-3 *:data-[slot=field-group]:gap-4",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+/**
+ * Props a control spreads onto its element so it's labelled and described by
+ * the Field it sits in. Explicit props (id, aria-invalid) win.
+ */
+function useFieldControlProps(props: { id?: string; "aria-invalid"?: React.AriaAttributes["aria-invalid"]; "aria-describedby"?: string; invalid?: boolean } = {}) {
+  const field = useField()
+  const invalid = props.invalid ?? (props["aria-invalid"] === true || props["aria-invalid"] === "true" || (field?.invalid ?? false))
+  const describedBy = [props["aria-describedby"], field?.hasDescription ? field.descriptionId : undefined, field?.invalid ? field.errorId : undefined].filter(Boolean).join(" ")
 
-const fieldVariants = cva(
-  "group/field flex w-full gap-2 data-[invalid=true]:text-destructive",
-  {
-    variants: {
-      orientation: {
-        vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
-        horizontal:
-          "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-        responsive:
-          "flex-col *:w-full @md/field-group:flex-row @md/field-group:items-center @md/field-group:*:w-auto @md/field-group:has-[>[data-slot=field-content]]:items-start @md/field-group:*:data-[slot=field-label]:flex-auto [&>.sr-only]:w-auto @md/field-group:has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
-      },
-    },
-    defaultVariants: {
-      orientation: "vertical",
-    },
+  return {
+    id: props.id ?? field?.controlId,
+    "aria-invalid": invalid || undefined,
+    "aria-describedby": describedBy || undefined,
+    "data-invalid": invalid ? "" : undefined,
   }
-)
+}
 
-function Field({
-  className,
-  orientation = "vertical",
-  ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+const fieldVariants = {
+  block: [
+    // [data-flux-field] { @apply grid gap-2 } in app.css...
+    "grid gap-2",
+    "[&>[data-slot=label]+[data-slot=description]]:mt-0",
+    "[&>[data-slot=label]+[data-slot=description]]:mb-3",
+    "[&>[data-slot=description]:first-child:has(+*)]:mb-3",
+    "[&>*:not([data-slot=label])+[data-slot=description]]:mt-3",
+  ].join(" "),
+  inline: [
+    // Flux's gap-x-3 gap-y-1.5 loses to app.css's gap-2...
+    "grid gap-2",
+    "has-[[data-slot=label]~[data-slot=control]]:grid-cols-[1fr_auto]",
+    "has-[[data-slot=control]~[data-slot=label]]:grid-cols-[auto_1fr]",
+    "[&>[data-slot=control]~[data-slot=description]]:row-start-2 [&>[data-slot=control]~[data-slot=description]]:col-start-2",
+    "[&>[data-slot=control]~[data-slot=error]]:col-span-2 [&>[data-slot=control]~[data-slot=error]]:mt-1",
+    "[&>[data-slot=label]~[data-slot=control]]:row-start-1 [&>[data-slot=label]~[data-slot=control]]:col-start-2",
+  ].join(" "),
+  bare: "[:where(&)]:block",
+}
+
+type FieldProps = React.ComponentProps<"div"> & {
+  /** block (label above the control), inline (beside it, as checkboxes and switches) or bare. */
+  variant?: "block" | "inline" | "bare"
+  /** Marks the control invalid and points it at the error. */
+  invalid?: boolean
+}
+
+/** flux:field */
+function Field({ variant = "block", invalid, className, children, ...props }: FieldProps) {
+  const id = React.useId()
+  const [hasDescription, setHasDescription] = React.useState(false)
+  const dataInvalid = (props as Record<string, unknown>)["data-invalid"]
+  const isInvalid = invalid ?? (dataInvalid === true || dataInvalid === "true" || dataInvalid === "")
+
+  const context = React.useMemo<FieldContextValue>(
+    () => ({
+      controlId: `${id}-control`,
+      descriptionId: `${id}-description`,
+      errorId: `${id}-error`,
+      invalid: isInvalid,
+      hasDescription,
+      setHasDescription,
+    }),
+    [id, isInvalid, hasDescription]
+  )
+
   return (
-    <div
-      role="group"
-      data-slot="field"
-      data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
-      {...props}
-    />
+    <FieldContext.Provider value={context}>
+      <div
+        data-slot="field"
+        className={cn(
+          "min-w-0",
+          "[&:not(:has([data-slot=field])):has([data-slot=control]:disabled,[data-slot=control][data-disabled])>[data-slot=label]]:opacity-50",
+          "[&:has(>[data-slot=control][data-group][data-disabled])>[data-slot=label]]:opacity-50",
+          fieldVariants[variant],
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </div>
+    </FieldContext.Provider>
   )
 }
 
-function FieldContent({ className, ...props }: React.ComponentProps<"div">) {
-  return (
-    <div
-      data-slot="field-content"
-      className={cn(
-        "group/field-content flex flex-1 flex-col gap-0.5 leading-snug",
-        className
-      )}
-      {...props}
-    />
-  )
+type LabelProps = React.ComponentProps<"label"> & {
+  /** A small grey tag after the label, such as "Optional". */
+  badge?: React.ReactNode
+  aside?: React.ReactNode
+  /** Content pushed to the far end of the label's row. */
+  trailing?: React.ReactNode
+  srOnly?: boolean
 }
 
-function FieldLabel({
-  className,
-  ...props
-}: React.ComponentProps<typeof Label>) {
-  return (
-    <Label
-      data-slot="field-label"
-      className={cn(
-        "group/field-label peer/field-label flex w-fit gap-2 leading-snug group-data-[disabled=true]/field:opacity-50 has-data-checked:border-primary/30 has-data-checked:bg-primary/5 has-[>[data-slot=field]]:rounded-lg has-[>[data-slot=field]]:border has-[>[data-slot=field]]:not-has-[:disabled,[data-disabled]]:hover:bg-muted/50 has-[>[data-slot=field]]:has-[:focus-visible]:border-ring has-[>[data-slot=field]]:has-[:focus-visible]:ring-3 has-[>[data-slot=field]]:has-[:focus-visible]:ring-ring/50 *:data-[slot=field]:p-2.5 dark:has-data-checked:border-primary/20 dark:has-data-checked:bg-primary/10",
-        "has-[>[data-slot=field]]:w-full has-[>[data-slot=field]]:flex-col",
-        className
-      )}
-      {...props}
-    />
-  )
-}
+/** flux:label */
+function Label({ badge, aside, trailing, srOnly = false, className, children, htmlFor, ...props }: LabelProps) {
+  const field = useField()
 
-function FieldTitle({ className, ...props }: React.ComponentProps<"div">) {
   return (
-    <div
-      data-slot="field-label"
+    <label
+      data-slot="label"
+      htmlFor={htmlFor ?? field?.controlId}
       className={cn(
-        "flex w-fit items-center gap-2 text-sm font-medium group-data-[disabled=true]/field:opacity-50",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function FieldDescription({ className, ...props }: React.ComponentProps<"p">) {
-  return (
-    <p
-      data-slot="field-description"
-      className={cn(
-        "text-left text-sm leading-normal font-normal text-muted-foreground group-has-data-horizontal/field:text-balance [[data-variant=legend]+&]:-mt-1.5",
-        "last:mt-0 nth-last-2:-mt-1",
-        "[&>a]:underline [&>a]:underline-offset-4 [&>a:hover]:text-primary",
-        className
-      )}
-      {...props}
-    />
-  )
-}
-
-function FieldSeparator({
-  children,
-  className,
-  ...props
-}: React.ComponentProps<"div"> & {
-  children?: React.ReactNode
-}) {
-  return (
-    <div
-      data-slot="field-separator"
-      data-content={!!children}
-      className={cn(
-        "relative -my-2 h-5 text-sm group-data-[variant=outline]/field-group:-mb-2",
+        "inline-flex cursor-default items-center text-sm font-medium",
+        // [data-flux-label] { @apply !mb-0 !leading-tight } in app.css...
+        "mb-0! leading-tight!",
+        srOnly && "sr-only",
+        "[:where(&)]:text-zinc-800 [:where(&)]:dark:text-white",
+        "[&:has([data-slot=label-trailing])]:flex",
         className
       )}
       {...props}
     >
-      <Separator className="absolute inset-0 top-1/2" />
-      {children && (
-        <span
-          className="relative mx-auto block w-fit bg-background px-2 text-muted-foreground"
-          data-slot="field-separator-content"
-        >
-          {children}
+      {children}
+      {typeof badge === "string" ? (
+        <span className="-my-1 ms-1.5 rounded-[4px] bg-zinc-800/5 px-1.5 py-1 text-xs text-zinc-800/70 dark:bg-white/10 dark:text-zinc-300" aria-hidden="true">
+          {badge}
+        </span>
+      ) : badge ? (
+        <span className="ms-1.5" aria-hidden="true">
+          {badge}
+        </span>
+      ) : null}
+      {aside && (
+        <span className="-my-1 ms-1.5 rounded-[4px] bg-zinc-800/5 px-1.5 py-1 text-xs text-zinc-800/70 dark:bg-white/10 dark:text-zinc-300" aria-hidden="true">
+          {aside}
         </span>
       )}
-    </div>
+      {trailing && (
+        <div className="ml-auto" data-slot="label-trailing">
+          {trailing}
+        </div>
+      )}
+    </label>
   )
 }
 
-function FieldError({
-  className,
-  children,
-  errors,
-  ...props
-}: React.ComponentProps<"div"> & {
-  errors?: Array<{ message?: string } | undefined>
-}) {
-  const content = useMemo(() => {
-    if (children) {
-      return children
+/** flux:description */
+function Description({ srOnly = false, className, id, ...props }: React.ComponentProps<"div"> & { srOnly?: boolean }) {
+  const field = useField()
+  const setHasDescription = field?.setHasDescription
+
+  React.useEffect(() => {
+    if (! setHasDescription) {
+      return
     }
 
-    if (!errors?.length) {
-      return null
-    }
+    setHasDescription(true)
 
-    const uniqueErrors = [
-      ...new Map(errors.map((error) => [error?.message, error])).values(),
-    ]
+    return () => setHasDescription(false)
+  }, [setHasDescription])
 
-    if (uniqueErrors?.length == 1) {
-      return uniqueErrors[0]?.message
-    }
+  return <div data-slot="description" id={id ?? field?.descriptionId} className={cn("block text-sm text-zinc-500 dark:text-white/60", srOnly && "sr-only", className)} {...props} />
+}
 
-    return (
-      <ul className="ml-4 flex list-disc flex-col gap-1">
-        {uniqueErrors.map(
-          (error, index) =>
-            error?.message && <li key={index}>{error.message}</li>
-        )}
-      </ul>
-    )
-  }, [children, errors])
+type FieldErrorProps = React.ComponentProps<"div"> & {
+  /** The message; children work too. Nothing shows without one. */
+  message?: React.ReactNode
+  /** The Flux icon before the message; null for none. */
+  icon?: string | null
+}
 
-  if (!content) {
-    return null
-  }
+/** flux:error: a validation message under a control, hidden while there's none. */
+function FieldError({ message, icon = "exclamation-triangle", className, children, id, ...props }: FieldErrorProps) {
+  const field = useField()
+  const content = message ?? children
+  const hasContent = content !== undefined && content !== null && content !== false && content !== ""
 
   return (
     <div
       role="alert"
-      data-slot="field-error"
-      className={cn("text-sm font-normal text-destructive", className)}
+      aria-live="polite"
+      aria-atomic="true"
+      data-slot="error"
+      id={id ?? field?.errorId}
+      className={cn("mt-3 text-sm font-medium text-red-500 dark:text-red-400", ! hasContent && "hidden", className)}
       {...props}
     >
-      {content}
+      {hasContent && (
+        <>
+          {icon && <Icon name={icon} variant="mini" className="inline" />} {content}
+        </>
+      )}
     </div>
   )
 }
 
+type FieldsetProps = React.ComponentProps<"fieldset"> & {
+  legend?: React.ReactNode
+  description?: React.ReactNode
+}
+
+/** flux:fieldset */
+function Fieldset({ legend, description, className, children, ...props }: FieldsetProps) {
+  return (
+    <fieldset
+      data-slot="fieldset"
+      className={cn(
+        "min-w-0",
+        "[&[disabled]_[data-slot=label]]:opacity-50 [&[disabled]_[data-slot=legend]]:opacity-50",
+        "*:data-[slot=field]:mb-3",
+        "[&>[data-slot=field]:has(>[data-slot=description])]:mb-4",
+        "[&>[data-slot=field]:last-child]:mb-0!",
+        "[&>[data-slot=legend]]:mb-4",
+        "[&>[data-slot=legend]:has(+[data-slot=description])]:mb-2",
+        "[&>[data-slot=legend]+[data-slot=description]]:mb-4",
+        className
+      )}
+      {...props}
+    >
+      {legend && <Legend>{legend}</Legend>}
+      {description && <Description>{description}</Description>}
+      {children}
+    </fieldset>
+  )
+}
+
+/** flux:legend */
+function Legend({ className, ...props }: React.ComponentProps<"legend">) {
+  return <legend data-slot="legend" className={cn("block text-base font-medium text-zinc-800 dark:text-white", className)} {...props} />
+}
+
+type WithFieldProps = {
+  label?: React.ReactNode
+  description?: React.ReactNode
+  /** Shown under the description instead of above the control. */
+  descriptionTrailing?: React.ReactNode
+  /** A validation message; marks the control invalid. */
+  error?: React.ReactNode
+  /** Label badge, e.g. "Optional". */
+  badge?: React.ReactNode
+  /** Classes for the Field wrapper. */
+  fieldClassName?: string
+}
+
+/**
+ * flux:with-field: wraps a control in a Field with its label, description
+ * and error when any of them is given; otherwise renders the control alone.
+ */
+function WithField({ label, description, descriptionTrailing, error, badge, fieldClassName, children }: WithFieldProps & { children: React.ReactNode }) {
+  if (label === undefined && description === undefined && descriptionTrailing === undefined) {
+    return error ? (
+      <Field invalid className={fieldClassName}>
+        {children}
+        <FieldError message={error} />
+      </Field>
+    ) : (
+      children
+    )
+  }
+
+  return (
+    <Field invalid={!! error} className={fieldClassName}>
+      {label !== undefined && <Label badge={badge}>{label}</Label>}
+      {description !== undefined && <Description>{description}</Description>}
+      {children}
+      <FieldError message={error} />
+      {descriptionTrailing !== undefined && <Description>{descriptionTrailing}</Description>}
+    </Field>
+  )
+}
+
+/**
+ * flux:with-inline-field (checkbox, radio) and its reversed form (switch):
+ * the control beside its label, the description under the label.
+ */
+function WithInlineField({ label, description, error, reversed = false, fieldClassName, children }: Omit<WithFieldProps, "descriptionTrailing" | "badge"> & { reversed?: boolean; children: React.ReactNode }) {
+  if (! label && ! description) {
+    return children
+  }
+
+  return (
+    <Field variant="inline" invalid={!! error} className={fieldClassName}>
+      {! reversed && children}
+      {label && <Label>{label}</Label>}
+      {description && <Description>{description}</Description>}
+      {reversed && children}
+      <FieldError message={error} />
+    </Field>
+  )
+}
+
+/** Kept from shadcn's field for existing pages: FieldLabel is Label, FieldDescription is Description. */
+const FieldLabel = Label
+const FieldDescription = Description
+
 export {
   Field,
+  Label,
   FieldLabel,
+  Description,
   FieldDescription,
   FieldError,
-  FieldGroup,
-  FieldLegend,
-  FieldSeparator,
-  FieldSet,
-  FieldContent,
-  FieldTitle,
+  Fieldset,
+  Legend,
+  WithField,
+  WithInlineField,
+  useField,
+  useFieldControlProps,
 }
+export type { FieldProps, LabelProps, WithFieldProps }
