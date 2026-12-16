@@ -12,6 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 /**
  * The inbox: every notification the user has received, newest first. An
@@ -35,16 +36,24 @@ class InboxController extends Controller
     }
 
     /**
-     * Mark an item read and go where it points.
+     * Mark an item read and go where it points. A link to another host (one
+     * the app was served from before, say) loads in full, as a visit can't
+     * follow it.
      */
-    public function open(Request $request, string $notification): RedirectResponse
+    public function open(Request $request, string $notification): SymfonyResponse
     {
         $user = $request->user();
         $item = $user->notifications()->findOrFail($notification);
         $item->markAsRead();
         InboxChanged::for($user);
 
-        return redirect($item->data['url'] ?? route('dashboard'));
+        $url = $item->data['url'] ?? route('dashboard');
+
+        if ($request->header('X-Inertia') && ! str_starts_with($url, $request->getSchemeAndHttpHost().'/')) {
+            return Inertia::location($url);
+        }
+
+        return redirect($url);
     }
 
     public function markAllRead(Request $request): RedirectResponse

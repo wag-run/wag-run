@@ -5,10 +5,12 @@ namespace Tests\Feature\Runs;
 use App\Enums\AssignmentStatus;
 use App\Enums\ExecutionStatus;
 use App\Enums\WorkspaceRole;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Assignment;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\AssignmentNotification;
+use App\Notifications\WorkflowNotification;
 use App\Services\Assignments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -162,6 +164,20 @@ class InboxTest extends TestCase
         $task->update(['status' => AssignmentStatus::Expired]);
 
         $badges([['outcome', 'Expired'], ['outcome', 'Rejected']]);
+    }
+
+    public function test_an_item_linking_to_another_host_opens_in_a_full_page_load(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $user = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+        $user->notify(new WorkflowNotification('Deploy finished', 'All good.', 'https://elsewhere.example/runs/1', $workspace->id, ['database']));
+        $version = app(HandleInertiaRequests::class)->version(request());
+
+        $this->actingAs($user)->post(route('inbox.open', $user->notifications()->sole()->id), [], ['X-Inertia' => 'true', 'X-Inertia-Version' => $version])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', 'https://elsewhere.example/runs/1');
+
+        $this->assertSame(0, $user->unreadNotifications()->count());
     }
 
     public function test_opening_a_request_marks_its_inbox_item_read(): void
