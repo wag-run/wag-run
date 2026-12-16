@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
 use App\Http\Controllers\OAuthConnectionController;
 use App\Http\Controllers\OidcController;
@@ -152,3 +153,15 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
+
+/*
+ * TEMPORARY, local only: galleries of the code widgets, React (/dev/code)
+ * and Blade (/dev/code-flux), for comparing them during the move to React.
+ */
+if (app()->isLocal()) {
+    Route::middleware(HandleInertiaRequests::class)->group(function () {
+        Route::get('dev/code', [CodeGalleryController::class, 'show']);
+        Route::post('dev/code/preview', [CodeGalleryController::class, 'preview']);
+    });
+    Route::livewire('dev/code-flux', 'pages::dev.code-flux');
+}
