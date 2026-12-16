@@ -83,6 +83,7 @@ class WorkflowEditorController extends EditorController
                 },
                 'draftChangedLabel' => $this->draftChangedLabel($workflow),
             ],
+            'workspaceName' => $workspace->name,
             'pendingInstall' => fn (): bool => app(WorkflowInstalls::class)->isPending($workflow),
             'connectionResult' => session()->has('oauth_error')
                 ? ['variant' => 'danger', 'text' => (string) session('oauth_error')]
