@@ -15,8 +15,6 @@ use App\Services\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Inertia\Testing\AssertableInertia as Assert;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class WorkspaceIsolationTest extends TestCase
@@ -36,19 +34,6 @@ class WorkspaceIsolationTest extends TestCase
         $this->workspace = Workspace::factory()->create();
         $this->elsewhere = Workspace::factory()->create();
         $this->admin = User::factory()->memberOf($this->workspace, WorkspaceRole::Admin)->create();
-    }
-
-    /**
-     * A page of the admin's own workspace. Each refused call needs a new one,
-     * since a 404 leaves the component unusable. $locked starts the page with
-     * ids that are #[Locked], so only its own actions can set them, to reach
-     * the lookups that saving repeats.
-     *
-     * @param  array<string, int|string>  $locked
-     */
-    private function page(string $name, array $locked = []): Testable
-    {
-        return Livewire::actingAs($this->admin)->test("pages::{$name}", ['workspace' => $this->workspace, ...$locked]);
     }
 
     /**

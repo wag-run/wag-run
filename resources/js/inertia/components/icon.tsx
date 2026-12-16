@@ -58,9 +58,9 @@ function subscribe(listener: () => void): () => void {
     return () => listeners.delete(listener);
 }
 
-/** "cog-6-tooth" → "Cog6ToothIcon", the export name in @heroicons/react. */
+/** "cog-6-tooth" → "Cog6ToothIcon", the export name in @heroicons/react ("squares-2x2" → "Squares2X2Icon"). */
 function componentName(name: string): string {
-    return name.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('') + 'Icon';
+    return name.split('-').map((part) => part.charAt(0).toUpperCase() + part.slice(1)).join('').replace(/(\d)x(\d)/g, '$1X$2') + 'Icon';
 }
 
 /** The app's own icons, drawn to match Lucide (resources/views/flux/icon). */

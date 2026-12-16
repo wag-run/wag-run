@@ -19,7 +19,6 @@ use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Inertia\Testing\AssertableInertia as Assert;
-use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -80,14 +79,17 @@ class LiveUpdatesTest extends TestCase
     {
         $this->notifyUser();
 
-        $menu = Livewire::actingAs($this->user)->test('user-menu')
-            ->assertSeeInOrder(['data-test="inbox-count"', '1'], false);
+        $this->actingAs($this->user)->get(route('inbox'))
+            ->assertInertia(fn (Assert $page) => $page->where('inboxUnread', 1));
 
-        $this->assertSame(['echo-private:users.'.$this->user->id.',.inbox.changed' => '$refresh'], $menu->instance()->getListeners());
+        $this->actingAs($this->user)
+            ->get(route('inbox'), ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request())])
+            ->assertJsonPath('liveProps.inboxUnread.listeners', [['channel' => ['name' => 'users.'.$this->user->id, 'type' => 'private'], 'events' => ['inbox.changed']]]);
 
         $this->user->unreadNotifications()->update(['read_at' => now()]);
 
-        $menu->call('$refresh')->assertDontSee('data-test="inbox-count"', false);
+        $this->actingAs($this->user)->get(route('inbox'))
+            ->assertInertia(fn (Assert $page) => $page->where('inboxUnread', 0));
     }
 
     public function test_the_inbox_page_listens_for_inbox_changes_and_shows_new_items(): void

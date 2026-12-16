@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DashboardTest extends TestCase
@@ -22,6 +23,16 @@ class DashboardTest extends TestCase
         $this->actingAs($user);
 
         $response = $this->get(route('dashboard'));
-        $response->assertOk()->assertSee('Ask a workspace admin to add you.');
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('dashboard')->where('createWorkspaceUrl', null));
+    }
+
+    public function test_an_org_admin_without_a_workspace_is_offered_to_create_one(): void
+    {
+        $admin = User::factory()->orgAdmin()->create();
+        $admin->workspaces()->detach();
+
+        $this->actingAs($admin)->get(route('dashboard'))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('dashboard')->where('createWorkspaceUrl', route('admin.workspaces')));
     }
 }
