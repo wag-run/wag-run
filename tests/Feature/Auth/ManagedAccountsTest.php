@@ -137,14 +137,14 @@ class ManagedAccountsTest extends TestCase
         $outsider = User::factory()->withTwoFactor()->create(['email' => 'sam@elsewhere.example']);
         $outsider->organizations()->attach($this->acme, ['role' => OrgRole::Member->value]);
 
-        Livewire::actingAs($admin)->test('pages::admin.users')->call('generateResetLink', $outsider->id)->assertForbidden();
-        Livewire::actingAs($admin)->test('pages::admin.users')->call('resetTwoFactor', $outsider->id)->assertForbidden();
-        Livewire::actingAs($admin)->test('pages::admin.users')->call('generateResetLink', $this->managed->id)->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.users.reset-link', $outsider->id))->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.users.reset-two-factor', $outsider->id))->assertForbidden();
+        $this->actingAs($admin)->post(route('admin.users.reset-link', $this->managed->id))->assertForbidden();
 
         $provider = OidcProvider::factory()->for($this->acme)->create();
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'elsewhere.example', 'verified_at' => now()]);
 
-        Livewire::actingAs($admin)->test('pages::admin.users')->call('generateResetLink', $outsider->id)->assertSet('resetLinkFor', 'sam@elsewhere.example');
+        $this->actingAs($admin)->post(route('admin.users.reset-link', $outsider->id))->assertInertiaFlash('resetLink.email', 'sam@elsewhere.example');
     }
 
     public function test_admins_delete_a_managed_account_once_it_is_deactivated(): void
@@ -153,13 +153,11 @@ class ManagedAccountsTest extends TestCase
         $admin->organizations()->attach($this->acme, ['role' => OrgRole::Admin->value]);
         $admin->forceFill(['current_organization_id' => $this->acme->id])->save();
 
-        Livewire::actingAs($admin)->test('pages::admin.users')->call('deleteAccount', $this->managed->id)->assertHasErrors('user');
+        $this->actingAs($admin)->delete(route('admin.users.destroy', $this->managed->id))->assertSessionHasErrors('user');
         $this->assertModelExists($this->managed);
 
-        Livewire::actingAs($admin)->test('pages::admin.users')
-            ->call('deactivate', $this->managed->id)
-            ->call('deleteAccount', $this->managed->id)
-            ->assertHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.users.deactivate', $this->managed->id));
+        $this->actingAs($admin)->delete(route('admin.users.destroy', $this->managed->id))->assertSessionHasNoErrors();
 
         $this->assertModelMissing($this->managed);
         $this->assertModelExists($this->shared);

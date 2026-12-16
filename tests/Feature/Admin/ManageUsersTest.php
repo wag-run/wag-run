@@ -6,7 +6,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Password;
-use Livewire\Livewire;
+use Inertia\Support\SessionKey;
 use Tests\TestCase;
 
 class ManageUsersTest extends TestCase
@@ -18,12 +18,10 @@ class ManageUsersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $member = User::factory()->orgMember()->create();
 
-        $page = Livewire::actingAs($admin)->test('pages::admin.users');
-
-        $page->call('promote', $member->id);
+        $this->actingAs($admin)->post(route('admin.users.promote', $member->id))->assertSessionHasNoErrors();
         $this->assertTrue($member->isOrgAdmin());
 
-        $page->call('demote', $member->id);
+        $this->actingAs($admin)->post(route('admin.users.demote', $member->id))->assertSessionHasNoErrors();
         $this->assertFalse($member->isOrgAdmin());
 
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.promoted', 'subject_id' => $member->id]);
@@ -34,10 +32,9 @@ class ManageUsersTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::admin.users')
-            ->call('demote', $admin->id)
-            ->assertHasErrors(['user' => 'The last organization admin cannot be demoted.']);
+        $this->actingAs($admin)
+            ->post(route('admin.users.demote', $admin->id))
+            ->assertSessionHasErrors(['user' => 'The last organization admin cannot be demoted.']);
 
         $this->assertTrue($admin->isOrgAdmin());
     }
@@ -47,19 +44,14 @@ class ManageUsersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $other = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::admin.users')
-            ->call('deactivate', $other->id)
-            ->assertHasNoErrors()
-            ->call('deactivate', $admin->id)
-            ->assertHasErrors(['user']);
+        $this->actingAs($admin)->post(route('admin.users.deactivate', $other->id))->assertSessionHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.users.deactivate', $admin->id))->assertSessionHasErrors(['user']);
 
         $this->assertFalse($other->isOrgAdmin());
 
-        Livewire::actingAs($admin)
-            ->test('pages::admin.users')
-            ->call('demote', $admin->id)
-            ->assertHasErrors(['user' => 'The last organization admin cannot be demoted.']);
+        $this->actingAs($admin)
+            ->post(route('admin.users.demote', $admin->id))
+            ->assertSessionHasErrors(['user' => 'The last organization admin cannot be demoted.']);
     }
 
     public function test_admin_cannot_deactivate_themselves(): void
@@ -67,10 +59,9 @@ class ManageUsersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::admin.users')
-            ->call('deactivate', $admin->id)
-            ->assertHasErrors(['user' => 'You cannot deactivate your own account.']);
+        $this->actingAs($admin)
+            ->post(route('admin.users.deactivate', $admin->id))
+            ->assertSessionHasErrors(['user' => 'You cannot deactivate your own account.']);
 
         $this->assertFalse($admin->isDeactivated());
     }
@@ -81,13 +72,11 @@ class ManageUsersTest extends TestCase
         $member = User::factory()->orgMember()->create();
         DB::table('sessions')->insert(['id' => 'abc', 'user_id' => $member->id, 'payload' => '', 'last_activity' => time()]);
 
-        $page = Livewire::actingAs($admin)->test('pages::admin.users');
-
-        $page->call('deactivate', $member->id);
+        $this->actingAs($admin)->post(route('admin.users.deactivate', $member->id))->assertSessionHasNoErrors();
         $this->assertTrue($member->isDeactivated());
         $this->assertDatabaseMissing('sessions', ['user_id' => $member->id]);
 
-        $page->call('reactivate', $member->id);
+        $this->actingAs($admin)->post(route('admin.users.reactivate', $member->id))->assertSessionHasNoErrors();
         $this->assertFalse($member->isDeactivated());
     }
 
@@ -96,11 +85,10 @@ class ManageUsersTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $member = User::factory()->orgMember()->create();
 
-        $link = Livewire::actingAs($admin)
-            ->test('pages::admin.users')
-            ->call('generateResetLink', $member->id)
-            ->get('resetLink');
+        $this->actingAs($admin)->post(route('admin.users.reset-link', $member->id))
+            ->assertInertiaFlash('resetLink.email', $member->email);
 
+        $link = session(SessionKey::FLASH_DATA)['resetLink']['link'];
         $token = basename(parse_url($link, PHP_URL_PATH));
 
         $this->assertTrue(Password::broker()->tokenExists($member, $token));

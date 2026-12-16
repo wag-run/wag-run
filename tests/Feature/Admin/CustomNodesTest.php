@@ -40,9 +40,11 @@ class CustomNodesTest extends TestCase
     {
         $this->actingAs(User::factory()->orgAdmin()->create())->get(route('admin.custom-nodes'))
             ->assertOk()
-            ->assertSee(__('admin.custom_nodes.title'))
-            ->assertSee('data-test="imported-apis"', false)
-            ->assertDontSee('data-test="package-switch"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/custom-nodes')
+                ->where('title', __('admin.custom_nodes.title'))
+                ->has('imports', 0)
+                ->missing('packages'));
 
         $this->actingAs(User::factory()->orgMember()->create())->get(route('admin.custom-nodes'))->assertForbidden();
     }

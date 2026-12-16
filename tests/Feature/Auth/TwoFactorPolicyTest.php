@@ -8,7 +8,6 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class TwoFactorPolicyTest extends TestCase
@@ -39,12 +38,12 @@ class TwoFactorPolicyTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         User::factory()->orgMember()->withTwoFactor()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSet('twoFactor', 'optional')
-            ->set('twoFactor', 'disabled')
-            ->assertSee('1 person has it set up.')
-            ->call('saveSignInMethods')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)->get(route('admin.sign-in-providers'))->assertInertia(fn (Assert $page) => $page
+            ->where('twoFactor', 'optional')
+            ->where('peopleWithTwoFactor', 1));
+
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), ['passwordSignIn' => true, 'twoFactor' => 'disabled'])
+            ->assertSessionHasNoErrors();
 
         $this->assertSame('disabled', $this->organization->refresh()->two_factor);
         $this->assertDatabaseHas('audit_logs', ['action' => 'organization.settings_updated']);
@@ -138,9 +137,10 @@ class TwoFactorPolicyTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $member = User::factory()->orgMember()->withTwoFactor()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.users')
-            ->assertSee(__('admin.users.reset_two_factor'))
-            ->call('resetTwoFactor', $member->id);
+        $this->actingAs($admin)->get(route('admin.users'))->assertInertia(fn (Assert $page) => $page
+            ->where('users', fn ($users) => collect($users)->firstWhere('id', $member->id)['canResetTwoFactor'] === true));
+
+        $this->actingAs($admin)->post(route('admin.users.reset-two-factor', $member->id))->assertSessionHasNoErrors();
 
         $this->assertFalse($member->refresh()->hasTwoFactorSetUp());
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.two_factor_reset', 'subject_id' => $member->id]);
