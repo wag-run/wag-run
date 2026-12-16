@@ -24,6 +24,7 @@ import { CanvasNodes, NoteNode, reachedFrom, WagNode, type WagNodeData } from '@
 import type { Preview } from '@/components/code/types';
 import { useConfirm } from '@/components/confirm';
 import { Icon } from '@/components/icon';
+import { PanelResizeHandle, usePanelWidth } from '@/components/panel-resize-handle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
@@ -73,6 +74,8 @@ function Editor(props: EditorProps) {
     const [settingsShown, setSettingsShown] = useState(() => localStorage.getItem('wag.settingsPanel') !== 'hidden');
     const settingsForNode = useRef(false);
     const [minimap, setMinimap] = useState(() => localStorage.getItem('wag.minimap') === 'shown');
+    const paletteWidth = usePanelWidth({ storageKey: 'wag.paletteWidth', initial: 224, min: 180, max: 400 });
+    const inspectorWidth = usePanelWidth({ storageKey: 'wag.settingsPanelWidth', initial: 384, min: 300, max: 720 });
     const [interactive, setInteractive] = useState(true);
     const [triggerCheck, setTriggerCheck] = useState<{ node: string; result: TriggerCheck } | null>(null);
     const [checking, setChecking] = useState(false);
@@ -606,7 +609,12 @@ function Editor(props: EditorProps) {
                     {/* The settings panel's toggle stays in the same corner whether the panel is open or closed */}
                     <Button size="sm" variant="ghost" icon="panel-right" className="absolute! end-2 top-2 z-20" onClick={toggleSettings} aria-label={settingsLabel} title={settingsLabel} data-test="settings-panel-toggle" />
 
-                    {can.edit && <Palette folders={palette} onAdd={(type) => send('post', 'nodes', { type, after: selected })} />}
+                    {can.edit && (
+                        <>
+                            <Palette width={paletteWidth.width} folders={palette} onAdd={(type) => send('post', 'nodes', { type, after: selected })} />
+                            <PanelResizeHandle panel={paletteWidth} panelSide="start" label={__('workflows.edit.resize_palette')} test="palette-resize-handle" />
+                        </>
+                    )}
 
                     {/* Canvas */}
                     <div ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1 overflow-hidden' : 'wag-minimap-hidden relative min-w-0 flex-1 overflow-hidden'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
@@ -706,7 +714,8 @@ function Editor(props: EditorProps) {
                     </div>
 
                     {/* Inspector */}
-                    <aside className={settingsShown ? 'w-96 shrink-0 overflow-x-hidden overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900' : 'hidden'} data-test="inspector">
+                    {settingsShown && <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('workflows.edit.resize_settings_panel')} test="inspector-resize-handle" />}
+                    <aside style={{ width: inspectorWidth.width }} className={settingsShown ? 'shrink-0 overflow-x-hidden overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900' : 'hidden'} data-test="inspector">
                         {selection.length > 1 ? (
                             <MultiSelectPanel count={selection.length} />
                         ) : (

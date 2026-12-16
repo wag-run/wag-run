@@ -1,21 +1,13 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    ArrowRightEndOnRectangleIcon,
-    ArrowRightIcon,
-    ArrowRightStartOnRectangleIcon,
-    BuildingOfficeIcon,
-    CheckIcon,
     CircleStackIcon,
     ClipboardDocumentListIcon,
     Cog6ToothIcon,
-    CogIcon,
     HomeIcon,
-    InboxIcon,
     KeyIcon,
     LockClosedIcon,
     PlayCircleIcon,
     ShareIcon,
-    SquaresPlusIcon,
     UsersIcon,
 } from '@heroicons/react/24/outline';
 import { ChevronDownIcon } from '@heroicons/react/16/solid';
@@ -308,8 +300,7 @@ function WorkspaceSwitcher({ sidebar }: { sidebar: SidebarProps }) {
     const label = workspace?.name ?? __('navigation.choose_a_workspace');
 
     const workspaceItem = (item: { id: string; name: string; url: string; current: boolean }) => (
-        <DropdownMenuItem key={item.id} render={<Link href={item.url} />}>
-            {item.current ? <CheckIcon aria-hidden="true" /> : <span className="size-5" aria-hidden="true" />}
+        <DropdownMenuItem key={item.id} render={<Link href={item.url} />} icon={item.current ? 'check' : undefined}>
             {item.name}
         </DropdownMenuItem>
     );
@@ -348,13 +339,11 @@ function WorkspaceSwitcher({ sidebar }: { sidebar: SidebarProps }) {
                                 {organization.workspaces.map(workspaceItem)}
                                 {organization.workspaces.length === 0 &&
                                     (organization.current ? (
-                                        <DropdownMenuItem disabled>
-                                            <CheckIcon aria-hidden="true" />
+                                        <DropdownMenuItem disabled icon="check">
                                             {__('navigation.no_workspaces_yet')}
                                         </DropdownMenuItem>
                                     ) : (
-                                        <DropdownMenuItem onClick={() => post(organization.switchUrl)} data-test={`switch-organization-${organization.id}`}>
-                                            <ArrowRightIcon aria-hidden="true" />
+                                        <DropdownMenuItem onClick={() => post(organization.switchUrl)} data-test={`switch-organization-${organization.id}`} icon="arrow-right">
                                             {__('navigation.switch_to_name', { name: organization.name })}
                                         </DropdownMenuItem>
                                     ))}
@@ -362,11 +351,11 @@ function WorkspaceSwitcher({ sidebar }: { sidebar: SidebarProps }) {
                                     <DropdownMenuItem
                                         className="text-zinc-500 dark:text-zinc-400"
                                         data-test={`manage-workspaces-${organization.id}`}
+                                        icon="squares-plus"
                                         {...(organization.current
                                             ? { render: <Link href={organization.manageUrl} /> }
                                             : { onClick: () => post(organization.switchUrl, { to: 'workspaces' }) })}
                                     >
-                                        <SquaresPlusIcon aria-hidden="true" />
                                         {__('navigation.manage_workspaces')}
                                     </DropdownMenuItem>
                                 )}
@@ -376,8 +365,7 @@ function WorkspaceSwitcher({ sidebar }: { sidebar: SidebarProps }) {
                             <DropdownMenuGroup key={other.id}>
                                 <DropdownMenuSeparator />
                                 <DropdownMenuLabel data-test={`switcher-other-account-${other.id}`}>{other.name}</DropdownMenuLabel>
-                                <DropdownMenuItem onClick={() => post(other.signInUrl)} data-test={`sign-in-to-${other.id}`}>
-                                    <ArrowRightEndOnRectangleIcon aria-hidden="true" />
+                                <DropdownMenuItem onClick={() => post(other.signInUrl)} data-test={`sign-in-to-${other.id}`} icon="arrow-right-end-on-rectangle">
                                     {__('navigation.sign_in_to_name', { name: other.name })}
                                 </DropdownMenuItem>
                             </DropdownMenuGroup>
@@ -392,8 +380,7 @@ function WorkspaceSwitcher({ sidebar }: { sidebar: SidebarProps }) {
                         {switcher.manageUrl && (
                             <>
                                 <DropdownMenuSeparator />
-                                <DropdownMenuItem render={<Link href={switcher.manageUrl} />}>
-                                    <SquaresPlusIcon aria-hidden="true" />
+                                <DropdownMenuItem render={<Link href={switcher.manageUrl} />} icon="squares-plus">
                                     {__('navigation.manage_workspaces')}
                                 </DropdownMenuItem>
                             </>
@@ -488,8 +475,7 @@ export function UserMenu({ mobile = false }: { mobile?: boolean }) {
                 </div>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                    <DropdownMenuItem render={<Link href={urls.inbox!} />} data-test="inbox-link">
-                        <InboxIcon aria-hidden="true" />
+                    <DropdownMenuItem render={<Link href={urls.inbox!} />} data-test="inbox-link" icon="inbox">
                         {__('common.inbox')}
                         {unread > 0 && (
                             <Badge size="sm" variant="red" className="ms-auto" data-test="inbox-count">
@@ -497,18 +483,15 @@ export function UserMenu({ mobile = false }: { mobile?: boolean }) {
                             </Badge>
                         )}
                     </DropdownMenuItem>
-                    <DropdownMenuItem render={<Link href={urls.preferences!} />}>
-                        <CogIcon aria-hidden="true" />
+                    <DropdownMenuItem render={<Link href={urls.preferences!} />} icon="cog">
                         {__('navigation.preferences')}
                     </DropdownMenuItem>
                     {user.isOrgAdmin && (
-                        <DropdownMenuItem render={<Link href={urls.orgSettings!} />} data-test="org-settings-menu-item">
-                            <BuildingOfficeIcon aria-hidden="true" />
+                        <DropdownMenuItem render={<Link href={urls.orgSettings!} />} data-test="org-settings-menu-item" icon="building-office">
                             {__('navigation.org_settings')}
                         </DropdownMenuItem>
                     )}
-                    <DropdownMenuItem onClick={() => router.post(urls.logout!)} data-test="logout-button">
-                        <ArrowRightStartOnRectangleIcon aria-hidden="true" />
+                    <DropdownMenuItem onClick={() => router.post(urls.logout!)} data-test="logout-button" icon="arrow-right-start-on-rectangle">
                         {__('common.log_out')}
                     </DropdownMenuItem>
                 </DropdownMenuGroup>

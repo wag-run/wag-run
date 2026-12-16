@@ -15,7 +15,7 @@ export const PALETTE_DRAG_TYPE = 'application/wag-node';
  * path. Click a node to add it after the selected one, or drag it onto the
  * canvas.
  */
-export function Palette({ folders, onAdd }: { folders: PaletteFolder[]; onAdd: (type: string) => void }) {
+export function Palette({ width, folders, onAdd }: { width: number; folders: PaletteFolder[]; onAdd: (type: string) => void }) {
     const __ = useTrans();
     const [folder, setFolder] = useState('');
     const [query, setQuery] = useState('');
@@ -26,7 +26,8 @@ export function Palette({ folders, onAdd }: { folders: PaletteFolder[]; onAdd: (
 
     return (
         <aside
-            className="w-56 shrink-0 overflow-y-auto border-e border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900"
+            style={{ width }}
+            className="shrink-0 overflow-y-auto border-e border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900"
             data-test="palette"
             onKeyDown={(event) => {
                 if (event.key === 'Escape') {

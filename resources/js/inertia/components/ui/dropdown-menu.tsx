@@ -64,7 +64,7 @@ function DropdownMenuContent({
 
 /** The w-7 indent an item or heading without an icon gets when others in the menu have one. */
 function IconIndent() {
-  return <div className="hidden w-7 [[data-slot=dropdown-menu-content]:has(>[data-has-icon])_&]:block [[data-indent-icons]_&]:block" />
+  return <div className="hidden w-7 [[data-slot=dropdown-menu-content]:has([data-has-icon])_&]:block [[data-indent-icons]_&]:block" />
 }
 
 const itemColors = {

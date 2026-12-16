@@ -161,6 +161,8 @@ return [
         'versions' => 'Versions',
         'what_the_trigger_receives' => 'JSON the trigger receives, available to later nodes as trigger.*',
         'workflow_settings' => 'Workflow settings',
+        'resize_palette' => 'Resize node list',
+        'resize_settings_panel' => 'Resize settings panel',
         'masking' => [
             'tab' => 'Masking',
             'tab_with_count' => 'Masking · :count',
