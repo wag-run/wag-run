@@ -14,7 +14,7 @@ use App\Services\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AcceptInvitationTest extends TestCase
@@ -38,12 +38,8 @@ class AcceptInvitationTest extends TestCase
         $workspace = Workspace::factory()->create();
         [, $token] = $this->invite('invitee@example.com', $workspace);
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->set('name', 'Grace Hopper')
-            ->set('password', 'password')
-            ->set('password_confirmation', 'password')
-            ->call('register')
-            ->assertHasNoErrors()
+        $this->post(route('invitations.show.register', $token), ['name' => 'Grace Hopper', 'password' => 'password', 'password_confirmation' => 'password'])
+            ->assertSessionHasNoErrors()
             ->assertRedirectToRoute('dashboard');
 
         $user = User::firstWhere('email', 'invitee@example.com');
@@ -59,12 +55,8 @@ class AcceptInvitationTest extends TestCase
     {
         [, $token] = $this->invite('closed@example.com');
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->set('name', 'Closed Reg')
-            ->set('password', 'password')
-            ->set('password_confirmation', 'password')
-            ->call('register')
-            ->assertHasNoErrors();
+        $this->post(route('invitations.show.register', $token), ['name' => 'Closed Reg', 'password' => 'password', 'password_confirmation' => 'password'])
+            ->assertSessionHasNoErrors();
 
         $this->assertDatabaseHas('users', ['email' => 'closed@example.com']);
     }
@@ -73,11 +65,7 @@ class AcceptInvitationTest extends TestCase
     {
         [, $token] = $this->invite('second-admin@example.com', orgRole: OrgRole::Admin);
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->set('name', 'Second Admin')
-            ->set('password', 'password')
-            ->set('password_confirmation', 'password')
-            ->call('register');
+        $this->post(route('invitations.show.register', $token), ['name' => 'Second Admin', 'password' => 'password', 'password_confirmation' => 'password']);
 
         $this->assertTrue(User::firstWhere('email', 'second-admin@example.com')->isOrgAdmin());
     }
@@ -87,13 +75,10 @@ class AcceptInvitationTest extends TestCase
         [$invitation, $token] = $this->invite('late@example.com');
         $invitation->forceFill(['expires_at' => now()->subMinute()])->save();
 
-        $this->get(route('invitations.show', $token))->assertOk()->assertSee('Invitation unavailable');
+        $this->get(route('invitations.show', $token))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')->where('invitation', null));
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->set('name', 'Too Late')
-            ->set('password', 'password')
-            ->set('password_confirmation', 'password')
-            ->call('register')
+        $this->post(route('invitations.show.register', $token), ['name' => 'Too Late', 'password' => 'password', 'password_confirmation' => 'password'])
             ->assertForbidden();
 
         $this->assertDatabaseMissing('users', ['email' => 'late@example.com']);
@@ -104,17 +89,22 @@ class AcceptInvitationTest extends TestCase
         [$invitation, $token] = $this->invite('intended@example.com');
         $someoneElse = User::factory()->orgMember()->create();
 
-        Livewire::actingAs($someoneElse)
-            ->test('pages::invitations.show', ['token' => $token])
-            ->call('accept')
-            ->assertHasErrors(['invitation' => 'This invitation was sent to a different email address.']);
+        $this->actingAs($someoneElse)->get(route('invitations.show', $token))
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')
+                ->where('signedInAsInvited', false)
+                ->where('signedInEmail', $someoneElse->email));
+
+        $this->actingAs($someoneElse)
+            ->post(route('invitations.show.accept', $token))
+            ->assertSessionHasErrors(['invitation' => 'This invitation was sent to a different email address.']);
 
         $this->assertNull($invitation->fresh()->accepted_at);
     }
 
     public function test_unknown_token_shows_the_unavailable_page(): void
     {
-        $this->get(route('invitations.show', 'not-a-real-token'))->assertOk()->assertSee('Invitation unavailable');
+        $this->get(route('invitations.show', 'not-a-real-token'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')->where('invitation', null));
     }
 
     public function test_inviting_someone_already_in_the_organization_is_rejected(): void
@@ -147,10 +137,12 @@ class AcceptInvitationTest extends TestCase
         [, $token] = $this->invite('ada@example.com', $workspace);
         $user = $this->someoneInAnotherOrganization();
 
-        Livewire::actingAs($user)
-            ->test('pages::invitations.show', ['token' => $token])
-            ->call('accept')
-            ->assertHasNoErrors()
+        $this->actingAs($user)->get(route('invitations.show', $token))
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')->where('signedInAsInvited', true));
+
+        $this->actingAs($user)
+            ->post(route('invitations.show.accept', $token))
+            ->assertSessionHasNoErrors()
             ->assertRedirectToRoute('dashboard');
 
         $user->refresh();
@@ -169,10 +161,9 @@ class AcceptInvitationTest extends TestCase
         [, $token] = app(Invitations::class)->invite($inviting, 'ada@example.com', $inviter);
         $user = $this->someoneInAnotherOrganization();
 
-        Livewire::actingAs($user)
-            ->test('pages::invitations.show', ['token' => $token])
-            ->call('accept')
-            ->assertHasNoErrors();
+        $this->actingAs($user)
+            ->post(route('invitations.show.accept', $token))
+            ->assertSessionHasNoErrors();
 
         $user->refresh();
         $workspace = $user->workspaces()->where('organization_id', $inviting->id)->sole();
@@ -189,7 +180,7 @@ class AcceptInvitationTest extends TestCase
         $user = $this->someoneInAnotherOrganization();
 
         $this->actingAs($user)->withSession(['auth.signed_in_with' => ['method' => 'password']]);
-        Livewire::actingAs($user)->test('pages::invitations.show', ['token' => $token])->call('accept');
+        $this->post(route('invitations.show.accept', $token));
 
         $this->get(route('dashboard'))->assertRedirect(route('security.edit'));
     }
@@ -208,19 +199,20 @@ class AcceptInvitationTest extends TestCase
         OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Acme ID']);
         [, $token] = $this->invite('invitee@example.com', $workspace);
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->assertSee('Sign in with Acme ID')
-            ->assertSee('Create account and join');
+        $this->get(route('invitations.show', $token))
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')
+                ->where('providers.0.name', 'Acme ID')
+                ->where('passwordAllowed', true)
+                ->where('accountExists', false));
 
         $workspace->organization->update(['password_sign_in' => false]);
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->assertSee('Sign in with Acme ID')
-            ->assertDontSee('Create account and join')
-            ->set('name', 'Grace Hopper')
-            ->set('password', 'password')
-            ->set('password_confirmation', 'password')
-            ->call('register')
+        $this->get(route('invitations.show', $token))
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')
+                ->where('providers.0.name', 'Acme ID')
+                ->where('passwordAllowed', false));
+
+        $this->post(route('invitations.show.register', $token), ['name' => 'Grace Hopper', 'password' => 'password', 'password_confirmation' => 'password'])
             ->assertForbidden();
 
         $this->assertNull(User::firstWhere('email', 'invitee@example.com'));
@@ -234,10 +226,10 @@ class AcceptInvitationTest extends TestCase
         $provider = OidcProvider::factory()->for($workspace->organization)->create(['name' => 'Acme ID']);
         OidcDomain::factory()->for($provider, 'provider')->create(['domain' => 'acme.com']);
 
-        Livewire::test('pages::invitations.show', ['token' => $token])
-            ->assertSee("There's no way to sign in with this email address yet.")
-            ->assertDontSee('Sign in with Acme ID')
-            ->assertDontSee('Create account and join');
+        $this->get(route('invitations.show', $token))
+            ->assertInertia(fn (Assert $page) => $page->component('public/invitation')
+                ->has('providers', 0)
+                ->where('passwordAllowed', false));
     }
 
     public function test_inviting_an_email_no_sign_in_method_accepts_is_refused(): void

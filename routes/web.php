@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
+use App\Http\Controllers\Invitations\InvitationController;
 use App\Http\Controllers\OAuthConnectionController;
 use App\Http\Controllers\OidcController;
 use App\Http\Controllers\Prototype;
@@ -13,6 +14,7 @@ use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\WorkflowExportController;
 use App\Http\Controllers\WorkflowFileController;
 use App\Http\Controllers\WorkflowInstallController;
+use App\Http\Controllers\Workflows\WorkflowInstallPageController;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -20,7 +22,9 @@ use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard')->name('home');
 
-Route::livewire('invitations/{token}', 'pages::invitations.show')->name('invitations.show');
+Route::get('invitations/{token}', [InvitationController::class, 'show'])->name('invitations.show');
+Route::post('invitations/{token}/accept', [InvitationController::class, 'accept'])->middleware('auth')->name('invitations.show.accept');
+Route::post('invitations/{token}/register', [InvitationController::class, 'register'])->name('invitations.show.register');
 
 Route::any('hooks/{key}', WebhookController::class)
     ->middleware('throttle:120,1')
@@ -64,8 +68,10 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('integrations/oauth/{type}/callback', [OAuthConnectionController::class, 'callback'])
         ->middleware('throttle:30,1')->name('integrations.oauth.callback');
     Route::livewire('inbox', 'pages::inbox.index')->name('inbox');
-    Route::livewire('workflows/install/{token}', 'pages::workflows.install')
+    Route::get('workflows/install/{token}', [WorkflowInstallPageController::class, 'show'])
         ->middleware('throttle:30,1')->name('workflow-installs.show');
+    Route::post('workflows/install/{token}', [WorkflowInstallPageController::class, 'store'])
+        ->middleware('throttle:30,1')->name('workflow-installs.show.install');
     Route::get('notifications', fn () => redirect()->route('inbox'))->name('notifications');
 
     Route::prefix('w/{workspace}')
