@@ -28,6 +28,7 @@ return [
     'dashboard' => 'Dashboard',
     'data_store' => 'Data store',
     'delete' => 'Delete',
+    'double_click_to_collapse_panel' => 'Double-click to collapse panel',
     'double_click_to_reset_width' => 'Double-click to reset width',
     'done' => 'Done',
     'delete_account' => 'Delete account',

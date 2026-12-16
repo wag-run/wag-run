@@ -714,7 +714,7 @@ function Editor(props: EditorProps) {
                     </div>
 
                     {/* Inspector */}
-                    {settingsShown && <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('workflows.edit.resize_settings_panel')} test="inspector-resize-handle" />}
+                    {settingsShown && <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('workflows.edit.resize_settings_panel')} onCollapse={toggleSettings} test="inspector-resize-handle" />}
                     <aside style={{ width: inspectorWidth.width }} className={settingsShown ? 'shrink-0 overflow-x-hidden overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900' : 'hidden'} data-test="inspector">
                         {selection.length > 1 ? (
                             <MultiSelectPanel count={selection.length} />

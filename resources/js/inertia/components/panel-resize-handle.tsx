@@ -44,15 +44,18 @@ type HandleProps = {
     /** Which side of the handle the panel is on: dragging away from it widens it. */
     panelSide: 'start' | 'end';
     label: string;
+    /** For a panel that can be hidden: double-click or Enter hides it instead of resetting its width. */
+    onCollapse?: () => void;
     test?: string;
 };
 
 /**
  * The knob on a panel's edge, as on the sidebar's: drag to resize, arrow keys
- * to step, double-click or Enter to go back to the panel's usual width. It
+ * to step, double-click or Enter to hide the panel (onCollapse) or else to go
+ * back to its usual width. It
  * takes no room: it sits on the border between the panel and its neighbour.
  */
-export function PanelResizeHandle({ panel, panelSide, label, test }: HandleProps) {
+export function PanelResizeHandle({ panel, panelSide, label, onCollapse, test }: HandleProps) {
     const __ = useTrans();
     const [dragging, setDragging] = useState(false);
     const drag = useRef<{ x: number; from: number; direction: number; moved: boolean; latest: number } | null>(null);
@@ -64,6 +67,7 @@ export function PanelResizeHandle({ panel, panelSide, label, test }: HandleProps
         panel.setWidth(panel.initial);
         panel.save(panel.initial);
     };
+    const toggle = onCollapse ?? reset;
 
     return (
         <div className="relative z-20 w-0 shrink-0">
@@ -111,11 +115,11 @@ export function PanelResizeHandle({ panel, panelSide, label, test }: HandleProps
                 }}
                 onPointerUp={end}
                 onPointerCancel={end}
-                onDoubleClick={reset}
+                onDoubleClick={toggle}
                 onKeyDown={(event) => {
                     if (event.key === 'Enter' || event.key === ' ') {
                         event.preventDefault();
-                        reset();
+                        toggle();
 
                         return;
                     }
@@ -141,7 +145,7 @@ export function PanelResizeHandle({ panel, panelSide, label, test }: HandleProps
                             <div className="absolute start-1/2 top-1/2 h-10 w-2 -translate-1/2 rounded-full border border-zinc-400 bg-white opacity-0 transition-opacity group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100 group-data-[dragging=true]/resize:opacity-100 dark:border-zinc-500 dark:bg-zinc-800" />
                         }
                     />
-                    {!dragging && <TooltipContent side={panelSide === 'start' ? 'right' : 'left'}>{__('common.double_click_to_reset_width')}</TooltipContent>}
+                    {!dragging && <TooltipContent side={panelSide === 'start' ? 'right' : 'left'}>{onCollapse ? __('common.double_click_to_collapse_panel') : __('common.double_click_to_reset_width')}</TooltipContent>}
                 </Tooltip>
             </div>
         </div>
