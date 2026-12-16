@@ -9,7 +9,7 @@ use App\Models\Workspace;
 use App\Notifications\RunFailedNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -59,10 +59,12 @@ class NotificationsTest extends TestCase
         $failed = $this->runWorkflow($this->workflowOwnedBy($owner, $workspace, 'failed'));
         $notification = $owner->unreadNotifications()->sole();
 
-        $this->actingAs($owner)->get(route('inbox'))->assertOk()->assertSee('Run #'.substr(str_replace('-', '', $failed->id), -8).' of');
+        $this->actingAs($owner)->get(route('inbox'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/index')
+                ->where('items.data.0.title', fn (string $title) => str_starts_with($title, 'Run #'.substr(str_replace('-', '', $failed->id), -8).' of'))
+                ->where('items.data.0.read', false));
 
-        Livewire::actingAs($owner)->test('pages::inbox.index')
-            ->call('open', $notification->id)
+        $this->actingAs($owner)->post(route('inbox.open', $notification->id))
             ->assertRedirect(route('workspaces.executions.show', [$workspace, $failed]));
 
         $this->assertNotNull($notification->refresh()->read_at);
@@ -92,8 +94,9 @@ class NotificationsTest extends TestCase
         $this->runWorkflow($this->workflowOwnedBy($owner, $workspace, 'failed'));
         $someoneElse = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
-        Livewire::actingAs($someoneElse)->test('pages::inbox.index')
-            ->call('open', $owner->notifications()->sole()->id)
+        $this->actingAs($someoneElse)->post(route('inbox.open', $owner->notifications()->sole()->id))
             ->assertNotFound();
+
+        $this->assertNull($owner->notifications()->sole()->read_at);
     }
 }

@@ -5,13 +5,15 @@ namespace Tests\Feature\Runs;
 use App\Enums\AssignmentStatus;
 use App\Enums\ExecutionStatus;
 use App\Enums\WorkspaceRole;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\Assignment;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Notifications\AssignmentNotification;
+use App\Notifications\WorkflowNotification;
 use App\Services\Assignments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -42,18 +44,21 @@ class InboxTest extends TestCase
         $this->assertSame(WorkspaceRole::Guest, $approver->roleIn($workspace));
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))->assertOk()->assertSee('Refund order 42');
-        $this->actingAs($approver)->get(route('inbox'))->assertOk()->assertSee('Refund order 42');
+        $this->actingAs($approver)->get(route('inbox'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/index')->where('items.data.0.title', 'Approval requested: Refund order 42'));
 
-        Livewire::actingAs($approver)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $assignment])
-            ->assertDontSee('Run #')
-            ->set('comment', 'Fine by me')
-            ->call('approve')
-            ->assertHasNoErrors();
+        $this->actingAs($approver)->get(route('workspaces.inbox.show', [$workspace, $assignment]))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/show')->where('runLink', null));
+
+        $this->actingAs($approver)->post(route('workspaces.inbox.approve', [$workspace, $assignment]), ['comment' => 'Fine by me'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success')
+            ->assertInertiaFlash('toast.text', 'Approved. The workflow continues.');
 
         $assignment->refresh();
         $this->assertSame(AssignmentStatus::Approved, $assignment->status);
         $this->actingAs($approver)->get(route('workspaces.inbox.show', [$workspace, $assignment]))
-            ->assertSee('Answered by '.$approver->name);
+            ->assertInertia(fn (Assert $page) => $page->where('answer.by', fn (string $by) => str_starts_with($by, 'Answered by '.$approver->name)));
         $this->assertSame('Fine by me', $assignment->response['comment']);
         $this->assertSame(ExecutionStatus::Complete, $assignment->execution->status);
     }
@@ -87,14 +92,19 @@ class InboxTest extends TestCase
         ), $workspace));
         $assignment = Assignment::sole();
 
-        $page = Livewire::actingAs($assignee)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $assignment])
-            ->assertSee('Run #')
-            ->call('submit')
-            ->assertHasErrors('values.tracking');
+        $this->actingAs($assignee)->get(route('workspaces.inbox.show', [$workspace, $assignment]))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/show')
+                ->where('runLink.label', fn (string $label) => str_starts_with($label, 'Run #'))
+                ->where('fields.0.name', 'tracking'));
+
+        $this->actingAs($assignee)->post(route('workspaces.inbox.submit', [$workspace, $assignment]), ['values' => ['tracking' => '']])
+            ->assertSessionHasErrors('values.tracking');
 
         $this->assertTrue($assignment->refresh()->isPending());
 
-        $page->set('values.tracking', 'ZX-1')->call('submit')->assertHasNoErrors();
+        $this->actingAs($assignee)->post(route('workspaces.inbox.submit', [$workspace, $assignment]), ['values' => ['tracking' => 'ZX-1']])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success');
 
         $this->assertSame(['values' => ['tracking' => 'ZX-1']], $assignment->refresh()->response);
         $this->assertSame(ExecutionStatus::Complete, $assignment->execution->status);
@@ -110,8 +120,12 @@ class InboxTest extends TestCase
         $approver->workspaces()->attach($otherWorkspace, ['role' => WorkspaceRole::Guest->value]);
 
         $this->actingAs($admin)->get(route('workspaces.inbox.show', [$workspace, $assignment]))->assertForbidden();
+        $this->actingAs($admin)->post(route('workspaces.inbox.approve', [$workspace, $assignment]))->assertForbidden();
+        $this->actingAs($admin)->post(route('workspaces.inbox.reject', [$workspace, $assignment]))->assertForbidden();
         $this->actingAs($approver)->get(route('workspaces.inbox.show', [$otherWorkspace, $assignment]))->assertNotFound();
+        $this->actingAs($approver)->post(route('workspaces.inbox.approve', [$otherWorkspace, $assignment]))->assertNotFound();
         $this->actingAs($approver)->get(route('workspaces.inbox.show', [$workspace, $assignment]))->assertOk();
+        $this->assertTrue($assignment->refresh()->isPending());
     }
 
     public function test_approvals_and_tasks_in_the_inbox_say_whether_they_need_action_and_open_the_request(): void
@@ -126,24 +140,44 @@ class InboxTest extends TestCase
         ), $workspace));
         $task = Assignment::query()->where('title', 'Count the pallets')->sole();
 
-        Livewire::actingAs($approver)->test('pages::inbox.index')
-            ->assertSeeInOrder(['Count the pallets', 'Action needed', 'Refund order 42', 'Action needed'])
-            ->call('open', $approver->notifications()->where('data->assignment_id', $approval->id)->sole()->id)
+        $badges = fn (array $expected) => $this->actingAs($approver)->get(route('inbox'))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/index')
+                ->has('items.data', 2)
+                ->where('items.data.0.title', 'Task assigned: Count the pallets')
+                ->where('items.data.0.badge.test', $expected[0][0])
+                ->where('items.data.0.badge.label', $expected[0][1])
+                ->where('items.data.1.title', 'Approval requested: Refund order 42')
+                ->where('items.data.1.badge.test', $expected[1][0])
+                ->where('items.data.1.badge.label', $expected[1][1]));
+
+        $badges([['action-needed', 'Action needed'], ['action-needed', 'Action needed']]);
+
+        $this->actingAs($approver)->post(route('inbox.open', $approver->notifications()->where('data->assignment_id', $approval->id)->sole()->id))
             ->assertRedirect(route('workspaces.inbox.show', [$workspace, $approval]));
 
         app(Assignments::class)->submit($task, $approver, []);
         app(Assignments::class)->approve($approval, $approver);
 
-        Livewire::actingAs($approver)->test('pages::inbox.index')
-            ->assertSeeInOrder(['Count the pallets', 'Done', 'Refund order 42', 'Approved'])
-            ->assertDontSee('Action needed');
+        $badges([['done', 'Done'], ['outcome', 'Approved']]);
 
         $approval->update(['status' => AssignmentStatus::Rejected]);
         $task->update(['status' => AssignmentStatus::Expired]);
 
-        Livewire::actingAs($approver)->test('pages::inbox.index')
-            ->assertSeeInOrder(['Count the pallets', 'Expired', 'Refund order 42', 'Rejected'])
-            ->assertDontSeeHtml('data-test="done"');
+        $badges([['outcome', 'Expired'], ['outcome', 'Rejected']]);
+    }
+
+    public function test_an_item_linking_to_another_host_opens_in_a_full_page_load(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $user = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+        $user->notify(new WorkflowNotification('Deploy finished', 'All good.', 'https://elsewhere.example/runs/1', $workspace->id, ['database']));
+        $version = app(HandleInertiaRequests::class)->version(request());
+
+        $this->actingAs($user)->post(route('inbox.open', $user->notifications()->sole()->id), [], ['X-Inertia' => 'true', 'X-Inertia-Version' => $version])
+            ->assertStatus(409)
+            ->assertHeader('X-Inertia-Location', 'https://elsewhere.example/runs/1');
+
+        $this->assertSame(0, $user->unreadNotifications()->count());
     }
 
     public function test_opening_a_request_marks_its_inbox_item_read(): void
@@ -177,19 +211,26 @@ class InboxTest extends TestCase
         ), $workspace));
         $request = fn (User $user) => Assignment::query()->where('assignee_id', $user->id)->sole();
 
-        Livewire::actingAs($ada)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $request($ada)])
-            ->set('comment', 'Looks fine')
-            ->call('approve')
-            ->assertSeeInOrder([$ada->name, '(you)', 'Looks fine', 'Approved', $grace->name, 'Waiting', $linus->name, 'Waiting'])
-            ->assertSee('1 of 2 approvals so far');
+        $this->actingAs($ada)->post(route('workspaces.inbox.approve', [$workspace, $request($ada)]), ['comment' => 'Looks fine'])
+            ->assertSessionHasNoErrors();
+
+        $this->actingAs($ada)->get(route('workspaces.inbox.show', [$workspace, $request($ada)]))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/show')
+                ->where('approval.summary', '1 of 2 approvals so far')
+                ->where('approval.approvers.0', fn ($approver) => $approver['name'] === $ada->name && $approver['isYou'] && $approver['comment'] === 'Looks fine' && $approver['status']['label'] === 'Approved')
+                ->where('approval.approvers.1', fn ($approver) => $approver['name'] === $grace->name && ! $approver['isYou'] && $approver['status']['label'] === 'Waiting')
+                ->where('approval.approvers.2', fn ($approver) => $approver['name'] === $linus->name && $approver['status']['label'] === 'Waiting'));
 
         app(Assignments::class)->reject($request($grace), $grace, 'Too much');
         app(Assignments::class)->approve($request($linus), $linus);
 
-        Livewire::actingAs($ada)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $request($ada)])
-            ->assertSeeInOrder([$ada->name, 'Approved', $grace->name, 'Too much', 'Rejected', $linus->name, 'Approved'])
-            ->assertSee('Approved: 2 of 2 needed')
-            ->assertDontSeeHtml('data-test="answered"');
+        $this->actingAs($ada)->get(route('workspaces.inbox.show', [$workspace, $request($ada)]))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/show')
+                ->where('approval.summary', 'Approved: 2 of 2 needed')
+                ->where('approval.approvers.0', fn ($approver) => $approver['name'] === $ada->name && $approver['status']['label'] === 'Approved')
+                ->where('approval.approvers.1', fn ($approver) => $approver['name'] === $grace->name && $approver['comment'] === 'Too much' && $approver['status']['label'] === 'Rejected')
+                ->where('approval.approvers.2', fn ($approver) => $approver['name'] === $linus->name && $approver['status']['label'] === 'Approved')
+                ->where('answer', null));
     }
 
     public function test_an_approval_for_one_person_has_no_approvers_list(): void
@@ -198,8 +239,8 @@ class InboxTest extends TestCase
         $approver = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         $assignment = $this->startApproval($workspace, $approver);
 
-        Livewire::actingAs($approver)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $assignment])
-            ->assertDontSeeHtml('data-test="approvers"');
+        $this->actingAs($approver)->get(route('workspaces.inbox.show', [$workspace, $assignment]))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/show')->where('approval', null));
     }
 
     public function test_once_an_approval_is_decided_the_requests_still_waiting_show_why_they_closed(): void
@@ -214,9 +255,14 @@ class InboxTest extends TestCase
         app(Assignments::class)->approve(Assignment::query()->where('assignee_id', $ada->id)->sole(), $ada);
         $withdrawn = Assignment::query()->where('assignee_id', $grace->id)->sole();
 
-        Livewire::actingAs($grace)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $withdrawn])
-            ->assertSeeInOrder([$ada->name, 'Approved', $grace->name, '(you)', 'Withdrawn'])
-            ->assertSee('Approved: 1 of 1 needed')
-            ->assertDontSeeHtml('data-test="approve-button"');
+        $this->actingAs($grace)->get(route('workspaces.inbox.show', [$workspace, $withdrawn]))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/show')
+                ->where('approval.summary', 'Approved: 1 of 1 needed')
+                ->where('approval.approvers.0', fn ($approver) => $approver['name'] === $ada->name && $approver['status']['label'] === 'Approved')
+                ->where('approval.approvers.1', fn ($approver) => $approver['name'] === $grace->name && $approver['isYou'] && $approver['status']['label'] === 'Withdrawn')
+                ->where('assignment.pending', false));
+
+        $this->actingAs($grace)->post(route('workspaces.inbox.approve', [$workspace, $withdrawn]))
+            ->assertSessionHasErrors('assignment');
     }
 }
