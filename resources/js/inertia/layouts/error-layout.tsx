@@ -7,7 +7,7 @@ import type { SharedProps } from '@/types';
 
 /** The error pages' frame, as layouts/error.blade.php drew it: the wordmark top left, the page centred. */
 export default function ErrorLayout({ children }: { children: ReactNode }) {
-    const { urls, dashboardUrl } = usePage<SharedProps & { dashboardUrl?: string }>().props;
+    const { appUrls: urls, dashboardUrl } = usePage<SharedProps & { dashboardUrl?: string }>().props;
 
     useBodyClass('min-h-screen bg-zinc-50 antialiased dark:bg-zinc-900');
 

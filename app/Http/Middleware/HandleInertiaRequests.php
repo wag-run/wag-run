@@ -61,7 +61,8 @@ class HandleInertiaRequests extends Middleware
                     'isOrgAdmin' => $user->isOrgAdmin(),
                 ] : null,
             ],
-            'urls' => fn (): array => [
+            // Not "urls": a page's own props replace shared ones of the same name, and many pages pass their own urls.
+            'appUrls' => fn (): array => [
                 'home' => route('home'),
                 'dashboard' => route('dashboard'),
                 ...($user ? [

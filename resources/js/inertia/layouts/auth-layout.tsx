@@ -12,7 +12,7 @@ import type { SharedProps } from '@/types';
  * mode), as layouts/auth/simple.blade.php drew it.
  */
 export default function AuthLayout({ children }: { children: ReactNode }) {
-    const { urls } = usePage<SharedProps>().props;
+    const { appUrls: urls } = usePage<SharedProps>().props;
 
     useBodyClass('wag-brand-backdrop wag-noise min-h-screen antialiased');
 

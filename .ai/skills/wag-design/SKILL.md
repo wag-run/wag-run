@@ -63,7 +63,7 @@ These stay in the logo and outward-facing material (README, social images). They
 
 - **Greys.** Tailwind's `zinc` scale is remapped to neutral greys in `resources/css/app.css`, so `zinc-*` has no blue tint. Use `zinc-*` for every grey: text, borders, backgrounds.
 - **Accent.** `--color-accent` is near-black (`neutral-800`) in light mode and white in dark mode. The kit's primary buttons, focus rings and selection use it. Don't add a coloured accent.
-- **Surfaces.** The page is white (`zinc-900` dark). The sidebar is `zinc-50` (`zinc-900` dark) with the `.wag-noise` film-grain texture, the one decorative surface in the app. Switch tracks, checkboxes, radios and segmented radios carry a faint, finer speckle (`.wag-speckle`, from `resources/images/speckle.svg`), in a colour that contrasts with the track; it belongs to the Switch, Checkbox and Radio components, not to other controls.
+- **Surfaces.** The page is white (`zinc-900` dark). The sidebar is `zinc-50` (`zinc-900` dark) with the `.wag-noise` film-grain texture, the one decorative surface in the app. Switch tracks, checkboxes, radios and segmented radios carry the same film grain (`.wag-speckle`, over the control's own colour); it belongs to the Switch, Checkbox and Radio components, not to other controls.
 
 ### Colours that carry meaning
 

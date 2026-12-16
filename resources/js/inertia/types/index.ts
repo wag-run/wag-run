@@ -9,7 +9,8 @@ export type SharedProps = {
     auth: { user: AuthUser | null };
     sidebar: Sidebar | null;
     /** The app-wide links. Pages get the rest of their URLs as props from their controller. */
-    urls: { home: string; dashboard: string; inbox?: string; preferences?: string; orgSettings?: string; logout?: string };
+    /** The app's own links (sidebar, user menu, logos). Not "urls", which pages use for their own. */
+    appUrls: { home: string; dashboard: string; inbox?: string; preferences?: string; orgSettings?: string; logout?: string };
     inboxUnread: number;
     translations: Record<string, unknown>;
     errors: Record<string, string>;

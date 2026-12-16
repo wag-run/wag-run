@@ -180,7 +180,7 @@ export function Sidebar() {
             >
                 <div className="flex min-h-10 items-center justify-between gap-2" data-flux-sidebar-header="">
                     <Link
-                        href={usePage<SharedProps>().props.urls.dashboard}
+                        href={usePage<SharedProps>().props.appUrls.dashboard}
                         aria-label={usePage<SharedProps>().props.appName}
                         className={cn(
                             'flex h-10 min-w-0 items-center px-2 in-data-flux-sidebar-collapsed-desktop:w-10 in-data-flux-sidebar-collapsed-desktop:justify-center in-data-flux-sidebar-collapsed-desktop:px-0',
@@ -430,7 +430,7 @@ function ProfileAvatar({ initials, size = 'sm', badge = false }: { initials: str
 
 /** The account menu: in the sidebar on desktop, in the header on small screens (mobile). */
 export function UserMenu({ mobile = false }: { mobile?: boolean }) {
-    const { auth, inboxUnread, urls } = usePage<SharedProps>().props;
+    const { auth, inboxUnread, appUrls: urls } = usePage<SharedProps>().props;
     const __ = useTrans();
     const user = auth.user!;
     const unread = inboxUnread;

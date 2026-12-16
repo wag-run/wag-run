@@ -33,7 +33,7 @@ function RadioGroup({ label, description, descriptionTrailing, error, fieldClass
           data-group=""
           className={cn(
             variant === "segmented"
-              ? ["block flex p-1", "rounded-lg bg-zinc-800/5 dark:bg-white/10", "wag-speckle wag-speckle-surface relative", size === "sm" ? "-my-px h-[calc(2rem+2px)] px-[3px] py-[3px]" : "h-10 p-1"]
+              ? ["block flex p-1", "rounded-lg bg-zinc-800/5 dark:bg-white/10", "wag-speckle relative", size === "sm" ? "-my-px h-[calc(2rem+2px)] px-[3px] py-[3px]" : "h-10 p-1"]
               : "block *:data-[slot=field]:mb-3 [&>[data-slot=field]:has(>[data-slot=description])]:mb-4 [&>[data-slot=field]:last-child]:mb-0!",
             className
           )}

@@ -97,38 +97,7 @@ select:focus[data-flux-control] {
     background-image: url('../images/noise.svg');
 }
 
-/* Specks of dirt on a small control (a switch's track, a checkbox's or radio's box, a segmented radio's track and chosen segment), in a colour that shows on the track: dark on a light track, light on a dark one */
-.wag-speckle {
-    --wag-speckle-color: rgb(0 0 0 / 0.05);
-}
-
-/* On: the control itself (a switch) or its parent (a checkbox's or radio's box) carries the state */
-.wag-speckle:is([data-checked], [data-indeterminate]),
-:is([data-checked], [data-indeterminate]) > .wag-speckle,
-.dark .wag-speckle {
-    --wag-speckle-color: rgb(255 255 255 / 0.07);
-}
-
-.dark .wag-speckle:is([data-checked], [data-indeterminate]),
-.dark :is([data-checked], [data-indeterminate]) > .wag-speckle {
-    --wag-speckle-color: rgb(0 0 0 / 0.05);
-}
-
-/* Segmented radios: the track, and the chosen segment, a raised surface rather than the accent, so its specks follow the appearance alone */
-.wag-speckle.wag-speckle-surface,
-.wag-speckle-segment {
-    --wag-speckle-color: rgb(0 0 0 / 0.05);
-}
-
-.dark .wag-speckle.wag-speckle-surface,
-.dark .wag-speckle-segment {
-    --wag-speckle-color: rgb(255 255 255 / 0.07);
-}
-
-.wag-speckle-segment > * {
-    position: relative;
-}
-
+/* The sidebar's film grain on small controls: a switch's track, a checkbox's or radio's box, a segmented radio's track and chosen segment. On a pseudo-element, so it sits over the control's own colour */
 .wag-speckle::before,
 .wag-speckle-segment[data-checked]::before {
     content: '';
@@ -136,9 +105,11 @@ select:focus[data-flux-control] {
     inset: 0;
     border-radius: inherit;
     pointer-events: none;
-    background: var(--wag-speckle-color);
-    mask-image: url('../images/speckle.svg');
-    mask-size: 96px 96px;
+    background-image: url('../images/noise.svg');
+}
+
+.wag-speckle-segment > * {
+    position: relative;
 }
 
 /* Behind the sign-in, sign-up and other auth pages: the logo's navy, as on the marketing site's band. Pair it with wag-noise */

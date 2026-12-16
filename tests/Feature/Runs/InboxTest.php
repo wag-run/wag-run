@@ -70,12 +70,25 @@ class InboxTest extends TestCase
         $approver = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))
-            ->assertInertia(fn (Assert $page) => $page->where('urls.inbox', route('inbox'))->where('inboxUnread', 0));
+            ->assertInertia(fn (Assert $page) => $page->where('appUrls.inbox', route('inbox'))->where('inboxUnread', 0));
 
         $this->startApproval($workspace, $approver);
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))
-            ->assertInertia(fn (Assert $page) => $page->where('urls.inbox', route('inbox'))->where('inboxUnread', 1));
+            ->assertInertia(fn (Assert $page) => $page->where('appUrls.inbox', route('inbox'))->where('inboxUnread', 1));
+    }
+
+    public function test_the_user_menu_keeps_its_links_on_a_page_with_links_of_its_own(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+
+        $this->actingAs($editor)->get(route('workspaces.workflows', $workspace))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('urls.store', route('workspaces.workflows.store', $workspace))
+                ->where('appUrls.inbox', route('inbox'))
+                ->where('appUrls.preferences', route('profile.edit'))
+                ->where('appUrls.logout', route('logout')));
     }
 
     public function test_a_task_form_is_validated_before_the_run_continues(): void

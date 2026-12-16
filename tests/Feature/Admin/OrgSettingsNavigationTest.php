@@ -20,7 +20,7 @@ class OrgSettingsNavigationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.isOrgAdmin', true)
-                ->where('urls.orgSettings', route('admin.workspaces'))
+                ->where('appUrls.orgSettings', route('admin.workspaces'))
                 ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain(fn (array $item): bool => $item['url'] === route('admin.users'))));
     }
 
