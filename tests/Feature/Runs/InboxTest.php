@@ -11,6 +11,7 @@ use App\Models\Workspace;
 use App\Notifications\AssignmentNotification;
 use App\Services\Assignments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -41,7 +42,8 @@ class InboxTest extends TestCase
         $this->assertSame($assignment->id, $approver->notifications()->where('type', AssignmentNotification::class)->sole()->data['assignment_id']);
         $this->assertSame(WorkspaceRole::Guest, $approver->roleIn($workspace));
 
-        $this->actingAs($approver)->get(route('workspaces.show', $workspace))->assertOk()->assertSee('Refund order 42');
+        $this->actingAs($approver)->get(route('workspaces.show', $workspace))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('pendingAssignments.0.title', 'Refund order 42'));
         $this->actingAs($approver)->get(route('inbox'))->assertOk()->assertSee('Refund order 42');
 
         Livewire::actingAs($approver)->test('pages::inbox.show', ['workspace' => $workspace, 'assignment' => $assignment])
@@ -64,16 +66,12 @@ class InboxTest extends TestCase
         $approver = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))
-            ->assertSee('data-test="inbox-link"', false)
-            ->assertDontSee('data-test="inbox-count"', false)
-            ->assertDontSee('Account menu,');
+            ->assertInertia(fn (Assert $page) => $page->where('urls.inbox', route('inbox'))->where('inboxUnread', 0));
 
         $this->startApproval($workspace, $approver);
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))
-            ->assertSee('href="'.route('inbox').'"', false)
-            ->assertSeeInOrder(['data-test="inbox-count">', '1', '</div>'], false)
-            ->assertSee('Account menu, 1 unread item in your inbox');
+            ->assertInertia(fn (Assert $page) => $page->where('urls.inbox', route('inbox'))->where('inboxUnread', 1));
     }
 
     public function test_a_task_form_is_validated_before_the_run_continues(): void
