@@ -8,14 +8,11 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Support\DnsTxtLookup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
-/**
- * On the hosted version, an organization proves it controls an email domain
- * with a DNS TXT record before the domain routes people or speaks for them.
- */
 class DomainVerificationTest extends TestCase
 {
     use RefreshDatabase;
@@ -84,13 +81,12 @@ class DomainVerificationTest extends TestCase
         $domain = OidcDomain::factory()->for($this->provider, 'provider')->create(['domain' => 'acme.com']);
 
         $this->withSession(['login.email' => 'new@acme.com'])->get(route('login'))
-            ->assertDontSee('data-test="oidc-okta"', false)
-            ->assertSee('name="password"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')->has('providers', 0)->where('passwordAllowed', true));
 
         $domain->update(['verified_at' => now()]);
 
         $this->withSession(['login.email' => 'new@acme.com'])->get(route('login'))
-            ->assertSee('data-test="oidc-okta"', false);
+            ->assertInertia(fn (Assert $page) => $page->where('providers.0.slug', 'okta'));
     }
 
     public function test_a_provider_with_only_pending_domains_creates_no_accounts(): void

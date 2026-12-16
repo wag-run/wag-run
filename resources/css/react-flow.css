@@ -77,6 +77,32 @@
     border-style: dashed;
 }
 
+/* On a run: the card's border shows how its step went, and a step the run never reached fades whole, frame included */
+.react-flow__node-wag:has(.wag-node.run-complete) {
+    border-color: var(--color-green-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-failed) {
+    border-color: var(--color-red-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-waiting) {
+    border-color: var(--color-amber-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-running),
+.react-flow__node-wag:has(.wag-node.run-pending) {
+    border-color: var(--color-sky-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-not_run) {
+    @apply opacity-50;
+}
+
+.react-flow__node-wag .wag-node.run-not_run {
+    @apply opacity-100;
+}
+
 .react-flow__node-note.selected .wag-note {
     @apply outline-2 outline-offset-4 outline-accent;
 }

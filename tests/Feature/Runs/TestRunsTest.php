@@ -143,7 +143,9 @@ class TestRunsTest extends TestCase
         $response->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]));
         $this->assertTrue($execution->is_test);
 
-        $this->actingAs($editor)->get(route('workspaces.executions.show', [$workspace, $execution]))->assertSee('Test run')->assertSee('Draft');
+        $this->actingAs($editor)->get(route('workspaces.executions.show', [$workspace, $execution]))->assertInertia(fn (Assert $page) => $page
+            ->where('run.isTest', true)
+            ->where('run.details', fn (string $details) => str_contains($details, 'Draft')));
     }
 
     public function test_the_editor_asks_for_sample_data_shaped_like_what_the_trigger_receives(): void

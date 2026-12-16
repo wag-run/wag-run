@@ -9,6 +9,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use PHPUnit\Framework\Attributes\TestWith;
 use Tests\TestCase;
@@ -28,7 +29,7 @@ class PasswordResetTest extends TestCase
     {
         $response = $this->get(route('password.request'));
 
-        $response->assertOk()->assertSee('data-test="email-password-reset-link-button"', false);
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/forgot-password')->where('urls.email', route('password.email')));
     }
 
     public function test_reset_password_screen_can_be_rendered(): void
@@ -42,7 +43,7 @@ class PasswordResetTest extends TestCase
         Notification::assertSentTo($user, ResetPasswordNotification::class, function ($notification) {
             $response = $this->get(route('password.reset', $notification->token));
 
-            $response->assertOk()->assertSee('name="token" value="'.$notification->token.'"', false);
+            $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/reset-password')->where('token', $notification->token));
 
             return true;
         });

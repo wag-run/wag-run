@@ -85,7 +85,7 @@ class ManagedAccountsTest extends TestCase
         OidcProvider::factory()->for($this->acme)->create(['name' => 'Acme Entra']);
         $this->withSession(['login.email' => 'jo@agency.example']);
 
-        $this->get(route('login'))->assertSee('Agency')->assertSee('Acme');
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->component('auth/login')->where('organizations', fn ($organizations) => collect($organizations)->pluck('name')->sort()->values()->all() === ['Acme', 'Agency']));
 
         $this->withSession(['login.email' => 'jo@agency.example', 'login.organization' => $this->acme->id])
             ->get(route('login'))
@@ -98,9 +98,8 @@ class ManagedAccountsTest extends TestCase
         $other = Workspace::factory()->for(Organization::factory())->create();
         [, $token] = app(Invitations::class)->invite($other->organization, 'jo@agency.example', User::factory()->create());
 
-        Livewire::actingAs($this->managed)->test('pages::invitations.show', ['token' => $token])
-            ->call('accept')
-            ->assertHasErrors('invitation');
+        $this->actingAs($this->managed)->post(route('invitations.show.accept', $token))
+            ->assertSessionHasErrors('invitation');
 
         $this->assertFalse($this->managed->organizations()->whereKey($other->organization_id)->exists());
     }

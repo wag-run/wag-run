@@ -15,7 +15,7 @@ use App\Models\Workspace;
 use App\Services\Workflows;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -215,21 +215,20 @@ class TriggersTest extends TestCase
     {
         $trigger = $this->form();
 
-        $this->get(route('forms.show', $trigger->key))->assertOk()->assertSee('Join the beta')->assertSee('Email');
+        $this->get(route('forms.show', $trigger->key))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('public/form')
+                ->where('heading', 'Join the beta')
+                ->where('fields.0.label', 'Email')
+                ->where('successMessage', 'You are on the list.')
+                ->where('submitUrl', route('forms.submit', $trigger->key)));
 
-        Livewire::test('pages::forms.show', ['key' => $trigger->key])
-            ->set('values.email', 'not-an-email')
-            ->set('values.plan', 'enterprise')
-            ->call('submit')
-            ->assertHasErrors(['values.email', 'values.plan']);
+        $this->post(route('forms.submit', $trigger->key), ['values' => ['email' => 'not-an-email', 'plan' => 'enterprise']])
+            ->assertSessionHasErrors(['values.email', 'values.plan']);
         $this->assertSame(0, Execution::count());
 
-        Livewire::test('pages::forms.show', ['key' => $trigger->key])
-            ->set('values.email', 'ada@example.com')
-            ->set('values.plan', 'pro')
-            ->call('submit')
-            ->assertHasNoErrors()
-            ->assertSee('You are on the list.');
+        $this->post(route('forms.submit', $trigger->key), ['values' => ['email' => 'ada@example.com', 'plan' => 'pro']])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('submitted', true);
 
         $execution = Execution::sole();
         $this->assertSame('form', $execution->trigger_type);
@@ -245,11 +244,17 @@ class TriggersTest extends TestCase
         $this->actingAs(User::factory()->orgMember()->create())->get(route('forms.show', $trigger->key))->assertForbidden();
         $this->actingAs(User::factory()->memberOf($workspace, WorkspaceRole::Guest)->create())->get(route('forms.show', $trigger->key))->assertForbidden();
         $this->actingAs(User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create())->get(route('forms.show', $trigger->key))->assertOk();
+
+        auth()->logout();
+        $this->post(route('forms.submit', $trigger->key), ['values' => ['email' => 'ada@example.com']])->assertForbidden();
+        $this->actingAs(User::factory()->memberOf($workspace, WorkspaceRole::Guest)->create())->post(route('forms.submit', $trigger->key), ['values' => ['email' => 'ada@example.com']])->assertForbidden();
+        $this->assertSame(0, Execution::count());
     }
 
     public function test_unknown_form_is_not_found(): void
     {
         $this->get(route('forms.show', 'missing'))->assertNotFound();
+        $this->post(route('forms.submit', 'missing'))->assertNotFound();
     }
 
     public function test_manual_trigger_declares_rules_for_its_inputs(): void

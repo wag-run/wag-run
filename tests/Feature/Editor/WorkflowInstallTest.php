@@ -42,7 +42,7 @@ class WorkflowInstallTest extends TestCase
 
         $this->actingAs($editor)->get($installUrl)
             ->assertOk()
-            ->assertSee(__('workflows.install.install_link_unavailable'));
+            ->assertInertia(fn (Assert $page) => $page->component('public/workflow-install')->where('workflowName', null));
         $this->assertSame(1, Workflow::count(), 'an install link installs once');
     }
 
@@ -61,22 +61,20 @@ class WorkflowInstallTest extends TestCase
 
         $this->actingAs($editor)->get($installUrl)
             ->assertOk()
-            ->assertSee(__('workflows.install.install_name', ['name' => 'Welcome email']))
-            ->assertSeeInOrder(['Beta', 'Alpha'])
-            ->assertDontSee('Gamma');
+            ->assertInertia(fn (Assert $page) => $page->component('public/workflow-install')
+                ->where('workflowName', 'Welcome email')
+                ->where('workspaces', [['id' => $beta->id, 'name' => 'Beta'], ['id' => $alpha->id, 'name' => 'Alpha']]));
         $this->assertSame(0, Workflow::count(), 'nothing installs until a workspace is chosen');
 
         $token = basename($installUrl);
 
-        Livewire::actingAs($editor)->test('pages::workflows.install', ['token' => $token])
-            ->assertSet('workspaceId', (string) $beta->id)
-            ->set('workspaceId', (string) $viewOnly->id)
-            ->call('install')
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', $token), ['workspaceId' => (string) $viewOnly->id])
             ->assertForbidden();
 
-        Livewire::actingAs($editor)->test('pages::workflows.install', ['token' => $token])
-            ->set('workspaceId', (string) $alpha->id)
-            ->call('install')
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', $token), ['workspaceId' => ''])
+            ->assertSessionHasErrors('workspaceId');
+
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', $token), ['workspaceId' => (string) $alpha->id])
             ->assertRedirect(route('workspaces.workflows.edit', [$alpha, $workflow = Workflow::sole()]));
 
         $this->assertTrue($workflow->workspace->is($alpha));

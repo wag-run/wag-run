@@ -15,6 +15,7 @@ use App\Credentials\Types\SearchApiKey;
 use App\Credentials\Types\Smtp;
 use App\Credentials\Types\WagRunApi;
 use App\Enums\WorkspacePermission;
+use App\Http\Controllers\Auth\AuthorizeAppController;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\WorkflowApi;
@@ -128,7 +129,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configurePassport(): void
     {
         Passport::tokensCan(WorkflowApi::scopes());
-        Passport::authorizationView(fn (array $parameters) => response()->view('mcp.authorize', $parameters));
+        Passport::authorizationView(fn (array $parameters) => app(AuthorizeAppController::class)->show($parameters));
         Passport::personalAccessTokensExpireIn(now()->addYear());
     }
 

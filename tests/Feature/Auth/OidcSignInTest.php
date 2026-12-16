@@ -23,6 +23,7 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -379,11 +380,11 @@ class OidcSignInTest extends TestCase
         User::factory()->create(['email' => 'ada@example.com'])->organizations()->attach($this->provider->organization_id, ['role' => 'member']);
         $this->withSession(['login.email' => 'ada@example.com']);
 
-        $this->get(route('login'))->assertSee('Sign in with Acme ID');
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('providers.0.name', 'Acme ID'));
 
         $this->provider->update(['enabled' => false]);
 
-        $this->get(route('login'))->assertDontSee('Sign in with Acme ID');
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->has('providers', 0));
         $this->get(route('oidc.redirect', $this->provider))->assertNotFound();
     }
 
@@ -498,7 +499,7 @@ class OidcSignInTest extends TestCase
         $workspace = Workspace::factory()->for($this->provider->organization)->create();
         $token = $this->invite(workspace: $workspace);
 
-        $this->get(route('invitations.show', $token))->assertSee('Sign in with Acme ID');
+        $this->get(route('invitations.show', $token))->assertInertia(fn (Assert $page) => $page->component('public/invitation')->where('providers.0.name', 'Acme ID'));
 
         $this->signInWith()->assertRedirect(route('dashboard'));
 
