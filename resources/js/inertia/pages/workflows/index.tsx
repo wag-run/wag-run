@@ -77,7 +77,7 @@ export default function WorkflowsIndex({ workflows, canEdit, canViewRuns, urls }
                 subheading={__('workflows.index.build_workflows_from_triggers_and')}
                 actions={canEdit && (
                     <>
-                        <Button icon="arrow-up-tray" onClick={() => setImporting(true)}>{__('common.import')}</Button>
+                        <Button variant="outline" icon="arrow-up-tray" onClick={() => setImporting(true)}>{__('common.import')}</Button>
                         <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>{__('workflows.index.new_workflow')}</Button>
                     </>
                 )}
