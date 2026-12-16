@@ -29,6 +29,7 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
     const __ = useTrans();
     const confirm = useConfirm();
     const form = useForm({ name: '', scopes: defaultScopes });
+    const [creating, setCreating] = useState(false);
 
     // A new token comes once, as flash data, and shows in the dialog until it's closed.
     const flashed = (usePage().flash as { plainToken?: string } | undefined)?.plainToken;
@@ -42,7 +43,20 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
 
     const create = (event: FormEvent) => {
         event.preventDefault();
-        form.post(storeUrl, { preserveScroll: true, onSuccess: () => form.reset('name') });
+        form.post(storeUrl, {
+            preserveScroll: true,
+            onSuccess: () => {
+                // The new token's own dialog takes over from this one.
+                setCreating(false);
+                form.reset();
+            },
+        });
+    };
+
+    const openCreate = () => {
+        form.reset();
+        form.clearErrors();
+        setCreating(true);
     };
 
     const revoke = async (token: Token) => {
@@ -69,34 +83,13 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
                     {mcpUrl && <Input label={__('settings.api_tokens.mcp_server_url')} value={mcpUrl} readOnly copyable description={__('settings.api_tokens.add_this_url_to_an')} data-test="mcp-server-url" />}
                 </div>
 
-                <form onSubmit={create} className="space-y-4">
-                    <Heading>{__('settings.api_tokens.create_token')}</Heading>
-                    <Input
-                        value={form.data.name}
-                        onChange={(event) => form.setData('name', event.target.value)}
-                        label={__('common.name')}
-                        placeholder={__('settings.api_tokens.name_placeholder')}
-                        error={form.errors.name}
-                        required
-                    />
-                    <CheckboxGroup
-                        value={form.data.scopes}
-                        onValueChange={(value) => form.setData('scopes', value)}
-                        label={__('settings.api_tokens.access')}
-                        error={form.errors.scopes ?? Object.entries(form.errors).find(([key]) => key.startsWith('scopes.'))?.[1]}
-                    >
-                        {scopes.map((scope) => (
-                            <Checkbox key={scope.value} value={scope.value} label={scope.description} description={scope.value} />
-                        ))}
-                    </CheckboxGroup>
-                    <Text className="text-xs">{__('settings.api_tokens.tokens_act_as_you')}</Text>
-                    <Button type="submit" variant="primary" loading={form.processing} data-test="create-token">
-                        {__('settings.api_tokens.create_token')}
-                    </Button>
-                </form>
-
                 <div className="space-y-3">
-                    <Heading>{__('settings.api_tokens.your_tokens')}</Heading>
+                    <div className="flex items-center justify-between gap-4">
+                        <Heading>{__('settings.api_tokens.your_tokens')}</Heading>
+                        <Button size="sm" variant="outline" icon="plus" className="-my-1.5" onClick={openCreate} data-test="open-create-token">
+                            {__('settings.api_tokens.create_token')}
+                        </Button>
+                    </div>
                     {tokens.length ? (
                         tokens.map((token) => (
                             <div key={token.id} className="flex items-center justify-between gap-4">
@@ -132,6 +125,39 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
                     )}
                 </div>
             </div>
+
+            <Dialog open={creating} onOpenChange={setCreating}>
+                <DialogContent className="md:w-xl">
+                    <form onSubmit={create} className="space-y-6">
+                        <DialogTitle render={<Heading size="lg" />}>{__('settings.api_tokens.create_token')}</DialogTitle>
+                        <Input
+                            value={form.data.name}
+                            onChange={(event) => form.setData('name', event.target.value)}
+                            label={__('common.name')}
+                            placeholder={__('settings.api_tokens.name_placeholder')}
+                            error={form.errors.name}
+                            required
+                        />
+                        <CheckboxGroup
+                            value={form.data.scopes}
+                            onValueChange={(value) => form.setData('scopes', value)}
+                            label={__('settings.api_tokens.access')}
+                            error={form.errors.scopes ?? Object.entries(form.errors).find(([key]) => key.startsWith('scopes.'))?.[1]}
+                        >
+                            {scopes.map((scope) => (
+                                <Checkbox key={scope.value} value={scope.value} label={scope.description} description={scope.value} />
+                            ))}
+                        </CheckboxGroup>
+                        <Text className="text-xs">{__('settings.api_tokens.tokens_act_as_you')}</Text>
+                        <div className="flex justify-end gap-2">
+                            <DialogClose render={<Button variant="ghost" />}>{__('common.cancel')}</DialogClose>
+                            <Button type="submit" variant="primary" loading={form.processing} data-test="create-token">
+                                {__('settings.api_tokens.create_token')}
+                            </Button>
+                        </div>
+                    </form>
+                </DialogContent>
+            </Dialog>
 
             <Dialog open={plainToken !== null} onOpenChange={(open) => !open && setPlainToken(null)}>
                 <DialogContent className="md:w-lg">
