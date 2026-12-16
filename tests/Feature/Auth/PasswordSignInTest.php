@@ -9,7 +9,7 @@ use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class PasswordSignInTest extends TestCase
@@ -40,15 +40,34 @@ class PasswordSignInTest extends TestCase
         $this->organization->update(['password_sign_in' => false]);
     }
 
+    /**
+     * Once passwords are off, a request counts as signed in only through an
+     * enabled provider.
+     */
+    private function throughTheProvider(): static
+    {
+        return $this->withSession(['auth.signed_in_with' => ['method' => 'oidc', 'provider_id' => $this->provider->id]]);
+    }
+
+    /**
+     * What the email and password settings send.
+     *
+     * @return array{passwordSignIn: bool, twoFactor: string}
+     */
+    private function signInMethods(bool $passwordSignIn, string $twoFactor = 'optional'): array
+    {
+        return ['passwordSignIn' => $passwordSignIn, 'twoFactor' => $twoFactor];
+    }
+
     public function test_org_admins_turn_password_sign_in_off_once_a_provider_is_enabled(): void
     {
         $admin = $this->signedInThroughTheProvider(User::factory()->orgAdmin()->create());
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSet('passwordSignIn', true)
-            ->set('passwordSignIn', false)
-            ->call('saveSignInMethods')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)->get(route('admin.sign-in-providers'))
+            ->assertInertia(fn (Assert $page) => $page->component('admin/sign-in-providers')->where('passwordSignIn', true));
+
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasNoErrors();
 
         $this->assertFalse($this->organization->refresh()->password_sign_in);
         $this->assertDatabaseHas('audit_logs', ['action' => 'organization.settings_updated']);
@@ -58,16 +77,16 @@ class PasswordSignInTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSeeHtml('data-test="two-factor-summary">Optional<')
-            ->set('twoFactor', 'required')
-            ->assertSeeHtml('data-test="two-factor-summary">Optional<')
-            ->call('editPasswordSettings')
-            ->assertSet('twoFactor', 'optional')
-            ->set('twoFactor', 'required')
-            ->call('saveSignInMethods')
-            ->assertHasNoErrors()
-            ->assertSeeHtml('data-test="two-factor-summary">Required<');
+        $this->actingAs($admin)->get(route('admin.sign-in-providers'))->assertInertia(fn (Assert $page) => $page
+            ->where('twoFactor', 'optional')
+            ->where('twoFactorLabel', 'Optional'));
+
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(true, 'required'))
+            ->assertSessionHasNoErrors();
+
+        $this->throughTheProvider()->actingAs($admin)->get(route('admin.sign-in-providers'))->assertInertia(fn (Assert $page) => $page
+            ->where('twoFactor', 'required')
+            ->where('twoFactorLabel', 'Required'));
     }
 
     public function test_password_sign_in_cant_be_turned_off_without_an_enabled_provider(): void
@@ -75,10 +94,8 @@ class PasswordSignInTest extends TestCase
         $this->provider->update(['enabled' => false]);
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->set('passwordSignIn', false)
-            ->call('saveSignInMethods')
-            ->assertHasErrors('passwordSignIn');
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasErrors('passwordSignIn');
 
         $this->assertTrue($this->organization->refresh()->password_sign_in);
     }
@@ -87,15 +104,14 @@ class PasswordSignInTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->set('passwordSignIn', false)
-            ->call('saveSignInMethods')
-            ->assertHasErrors(['passwordSignIn' => 'Sign in with one of the enabled sign-in providers yourself first, to check it works for you, then turn password sign-in off.']);
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasErrors(['passwordSignIn' => 'Sign in with one of the enabled sign-in providers yourself first, to check it works for you, then turn password sign-in off.']);
 
         $this->assertTrue($this->organization->refresh()->password_sign_in);
 
         $this->signedInThroughTheProvider($admin);
-        $component->call('saveSignInMethods')->assertHasNoErrors();
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasNoErrors();
 
         $this->assertFalse($this->organization->refresh()->password_sign_in);
     }
@@ -106,15 +122,14 @@ class PasswordSignInTest extends TestCase
         $admin = $this->signedInThroughTheProvider(User::factory()->orgAdmin()->create(['name' => 'Ada', 'email' => 'ada@acme.com']));
         $consultant = User::factory()->orgMember()->create(['name' => 'Dana', 'email' => 'dana@consulting.example']);
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->set('passwordSignIn', false)
-            ->call('saveSignInMethods')
-            ->assertHasErrors(['passwordSignIn' => 'This would leave Dana with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.']);
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasErrors(['passwordSignIn' => 'This would leave Dana with no way to sign in. Add or turn on a sign-in provider that accepts their email address, or deactivate them, first.']);
 
         $this->assertTrue($this->organization->refresh()->password_sign_in);
 
         $consultant->organizations()->updateExistingPivot($this->organization->id, ['deactivated_at' => now()]);
-        $component->call('saveSignInMethods')->assertHasNoErrors();
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasNoErrors();
 
         $this->assertFalse($this->organization->refresh()->password_sign_in);
     }
@@ -128,15 +143,8 @@ class PasswordSignInTest extends TestCase
             User::factory()->orgMember()->create(['name' => $name, 'email' => strtolower($name).'@elsewhere.example']);
         }
 
-        $component = Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->set('passwordSignIn', false)
-            ->call('saveSignInMethods');
-
-        // The message holds a colon, which assertHasErrors would read as a rule name.
-        $this->assertSame(
-            'This would leave 5 people with no way to sign in: Bo, Cy, Di, and 2 others. Add or turn on a sign-in provider that accepts their email addresses, or deactivate them, first.',
-            $component->errors()->first('passwordSignIn'),
-        );
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), $this->signInMethods(false))
+            ->assertSessionHasErrors(['passwordSignIn' => 'This would leave 5 people with no way to sign in: Bo, Cy, Di, and 2 others. Add or turn on a sign-in provider that accepts their email addresses, or deactivate them, first.']);
     }
 
     public function test_saving_a_provider_leaves_the_password_switch_as_saved(): void
@@ -144,13 +152,17 @@ class PasswordSignInTest extends TestCase
         $this->turnPasswordsOff();
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
-            ->set('name', 'Okta SSO')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->throughTheProvider()->actingAs($admin)->put(route('admin.sign-in-provider.update', $this->provider), [
+            'name' => 'Okta SSO',
+            'issuer' => $this->provider->issuer,
+            'clientId' => $this->provider->client_id,
+            'scopes' => $this->provider->scopes,
+            'enabled' => true,
+        ])->assertSessionHasNoErrors();
 
         $this->assertFalse($this->organization()->refresh()->password_sign_in);
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')->assertSet('passwordSignIn', false);
+        $this->throughTheProvider()->actingAs($admin)->get(route('admin.sign-in-providers'))
+            ->assertInertia(fn (Assert $page) => $page->where('passwordSignIn', false));
     }
 
     public function test_the_last_enabled_provider_cant_be_turned_off_or_deleted_while_passwords_are_off(): void
@@ -158,10 +170,9 @@ class PasswordSignInTest extends TestCase
         $this->turnPasswordsOff();
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-provider', ['provider' => $this->provider])
-            ->set('enabled', false)
-            ->assertHasErrors('enabled')
-            ->call('delete', $this->provider->id);
+        $this->throughTheProvider()->actingAs($admin)->patch(route('admin.sign-in-provider.enabled', $this->provider), ['enabled' => false])
+            ->assertSessionHasErrors('enabled');
+        $this->throughTheProvider()->actingAs($admin)->delete(route('admin.sign-in-provider.destroy', $this->provider));
 
         $this->assertTrue($this->provider->refresh()->enabled);
     }
@@ -264,9 +275,8 @@ class PasswordSignInTest extends TestCase
         $this->actingAs($admin)->withSession($session)->get(route('security.edit'))->assertNotFound();
         $this->actingAs($admin)->withSession($session)->get(route('profile.edit'))->assertDontSee(route('security.edit'));
 
-        Livewire::actingAs($admin)->test('pages::admin.users')
-            ->assertDontSee(__('admin.users.generate_password_reset_link'))
-            ->call('generateResetLink', $member->id)
-            ->assertNotFound();
+        $this->actingAs($admin)->withSession($session)->get(route('admin.users'))->assertInertia(fn (Assert $page) => $page
+            ->where('users', fn ($users) => collect($users)->every(fn (array $user) => $user['canGenerateResetLink'] === false)));
+        $this->actingAs($admin)->withSession($session)->post(route('admin.users.reset-link', $member->id))->assertNotFound();
     }
 }

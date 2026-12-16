@@ -7,22 +7,36 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Mail;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class EmailSettingsTest extends TestCase
 {
     use RefreshDatabase;
 
+    /**
+     * @param  array<string, mixed>  $overrides
+     * @return array<string, mixed>
+     */
+    private function emailForm(array $overrides = []): array
+    {
+        return [
+            'enabled' => true, 'host' => 'smtp.acme.test', 'port' => '587', 'encryption' => 'tls',
+            'username' => 'robot', 'password' => 's3cret-pass', 'fromAddress' => 'robot@acme.test', 'fromName' => 'Acme',
+            ...$overrides,
+        ];
+    }
+
     public function test_org_admin_saves_smtp_settings_encrypted_and_keeps_the_password_when_left_empty(): void
     {
         $admin = User::factory()->orgAdmin()->create();
-        $page = Livewire::actingAs($admin)->test('pages::admin.email');
 
-        $page->set('enabled', true)->set('host', 'smtp.acme.test')->set('port', '587')->set('encryption', 'tls')
-            ->set('username', 'robot')->set('password', 's3cret-pass')->set('fromAddress', 'robot@acme.test')->set('fromName', 'Acme')
-            ->call('save')->assertHasNoErrors();
-        $page->set('host', 'mail.acme.test')->call('save')->assertHasNoErrors();
+        $this->actingAs($admin)->put(route('admin.email.update'), $this->emailForm())->assertSessionHasNoErrors();
+        $this->actingAs($admin)->get(route('admin.email'))->assertInertia(fn (Assert $page) => $page
+            ->component('admin/email')
+            ->where('hasPassword', true)
+            ->where('mail.host', 'smtp.acme.test'));
+        $this->actingAs($admin)->put(route('admin.email.update'), $this->emailForm(['host' => 'mail.acme.test', 'password' => '']))->assertSessionHasNoErrors();
 
         $this->assertSame([
             'host' => 'mail.acme.test', 'port' => 587, 'encryption' => 'tls', 'username' => 'robot', 'password' => 's3cret-pass',
@@ -36,10 +50,12 @@ class EmailSettingsTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.email')
-            ->set('enabled', true)->set('host', '')->set('fromAddress', 'not-an-address')
-            ->call('save')
-            ->assertHasErrors(['host' => 'required', 'fromAddress' => 'email']);
+        $this->actingAs($admin)
+            ->put(route('admin.email.update'), $this->emailForm(['host' => '', 'fromAddress' => 'not-an-address']))
+            ->assertSessionHasErrors([
+                'host' => 'The host field is required.',
+                'fromAddress' => 'The from address field must be a valid email address.',
+            ]);
 
         $this->assertNull($this->organization()->mail);
     }
@@ -49,7 +65,10 @@ class EmailSettingsTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $this->organization()->update(['mail' => ['host' => 'smtp.acme.test', 'port' => 587, 'from_address' => 'robot@acme.test']]);
 
-        Livewire::actingAs($admin)->test('pages::admin.email')->assertSet('enabled', true)->set('enabled', false)->call('save');
+        $this->actingAs($admin)->get(route('admin.email'))
+            ->assertInertia(fn (Assert $page) => $page->where('mail.enabled', true));
+
+        $this->actingAs($admin)->put(route('admin.email.update'), ['enabled' => false])->assertSessionHasNoErrors();
 
         $this->assertNull($this->organization()->mail);
     }
@@ -60,7 +79,7 @@ class EmailSettingsTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $this->organization()->update(['mail' => ['host' => 'smtp.acme.test', 'port' => 587, 'from_address' => 'robot@acme.test']]);
 
-        Livewire::actingAs($admin)->test('pages::admin.email')->call('sendTest');
+        $this->actingAs($admin)->post(route('admin.email.test'))->assertInertiaFlash('toast.variant', 'success');
 
         Mail::assertSent(WorkflowEmail::class, fn (WorkflowEmail $mail) => $mail->hasTo($admin->email) && $mail->mailer === 'organization');
     }

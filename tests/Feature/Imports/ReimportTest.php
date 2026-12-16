@@ -13,7 +13,7 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -112,27 +112,37 @@ class ReimportTest extends TestCase
 
     public function test_an_org_admin_updates_an_api_from_a_newer_file_in_the_edit_dialog(): void
     {
-        $page = Livewire::actingAs(User::factory()->orgAdmin()->create())
-            ->test('pages::admin.custom-nodes')
-            ->call('editImport', $this->import->id)
-            ->assertSeeHtml('data-tab="file"')
-            ->set('importFile', UploadedFile::fake()->createWithContent('old.json', $this->fixture('swagger-2.json')))
-            ->assertHasErrors(['importFile'])
-            ->assertSeeHtml('data-tabs-opens="file"')
-            ->set('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'])
-            ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk-v2.yaml', $this->fixture('helpdesk-v2.yaml')))
-            ->assertHasNoErrors()
-            ->assertSet('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'], 'what is checked in the dialog stays checked')
-            ->assertSeeHtml('data-test="newer-file-read"')
-            ->assertSeeHtmlInOrder(['Close a ticket', 'data-test="action-new"'])
-            ->assertSeeHtml('data-test="action-removed"');
+        $admin = User::factory()->orgAdmin()->create();
+        $read = fn (string $name, string $content, array $chosen) => $this->actingAs($admin)->postJson(route('admin.custom-nodes.read'), [
+            'importFile' => UploadedFile::fake()->createWithContent($name, $content),
+            'editingImport' => $this->import->id,
+            'apiActions' => $chosen,
+        ]);
 
-        $preview = array_column($page->get('importPreview')['actions'], 'status', 'key');
+        $this->actingAs($admin)->get(route('admin.custom-nodes'))->assertInertia(fn (Assert $page) => $page
+            ->where('imports.0.id', $this->import->id)
+            ->has('imports.0.edit.preview'));
+
+        $read('old.json', $this->fixture('swagger-2.json'), [])->assertJsonValidationErrors(['importFile']);
+
+        $chosen = ['list_tickets', 'create_ticket', 'get_ticket'];
+        $newer = $read('helpdesk-v2.yaml', $this->fixture('helpdesk-v2.yaml'), $chosen)->assertOk();
+
+        $this->assertEqualsCanonicalizing($chosen, $newer->json('apiActions'), 'what is checked in the dialog stays checked');
+        $this->assertNotEmpty($newer->json('apiTriggers'));
+        $preview = array_column($newer->json('preview.actions'), 'status', 'key');
         $this->assertSame(['list_tickets' => '', 'create_ticket' => '', 'close_ticket' => 'new', 'get_ticket' => 'removed'], $preview);
+        $this->assertSame('Close a ticket', collect($newer->json('preview.actions'))->firstWhere('key', 'close_ticket')['label']);
 
         $this->assertSame('/tickets', $this->import->actions()->where('key', 'list_tickets')->value('path'), 'nothing changes until it is saved');
 
-        $page->set('apiActions', ['list_tickets', 'close_ticket'])->call('saveEdit')->assertHasNoErrors();
+        $this->actingAs($admin)->put(route('admin.custom-nodes.update', $this->import->id), [
+            'importKey' => $newer->json('importKey'),
+            'apiName' => $this->import->name,
+            'apiBaseUrl' => $this->import->base_url,
+            'apiActions' => ['list_tickets', 'close_ticket'],
+            'apiTriggers' => $newer->json('apiTriggers'),
+        ])->assertSessionHasNoErrors();
 
         $actions = $this->actions();
         $this->assertSame('/v2/tickets', $actions['list_tickets']['path']);

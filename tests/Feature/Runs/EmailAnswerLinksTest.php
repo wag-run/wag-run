@@ -12,8 +12,8 @@ use App\Services\Assignments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Drawer\Utils;
-use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -133,12 +133,18 @@ class EmailAnswerLinksTest extends TestCase
         $url = AssignmentNotification::respondUrl($assignment, 'approve');
         $page = $this->get($url);
 
-        Livewire::actingAs(User::factory()->orgAdmin()->create())
-            ->test('pages::admin.settings')
-            ->assertSet('emailAnswerLinks', true)
-            ->set('emailAnswerLinks', false)
-            ->call('save')
-            ->assertHasNoErrors();
+        $admin = User::factory()->orgAdmin()->create();
+        $this->actingAs($admin)->get(route('admin.settings'))
+            ->assertInertia(fn (Assert $page) => $page->where('settings.emailAnswerLinks', true));
+        $this->actingAs($admin)->put(route('admin.settings.update'), [
+            'name' => $admin->currentOrganization->name,
+            'defaultRetentionDays' => 30,
+            'allowAccountDeletion' => true,
+            'firstWorkspaces' => true,
+            'emailAnswerLinks' => false,
+            'maxChainDepth' => 10,
+            'maxRunsPerMinute' => 60,
+        ])->assertSessionHasNoErrors();
         auth()->logout();
 
         $mail = (new AssignmentNotification($assignment->fresh(), ['mail']))->toMail($approver);
