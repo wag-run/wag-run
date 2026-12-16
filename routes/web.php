@@ -3,6 +3,9 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
+use App\Http\Controllers\Inbox\AssignmentController;
+use App\Http\Controllers\Inbox\InboxController;
+use App\Http\Controllers\Inbox\RespondController;
 use App\Http\Controllers\OAuthConnectionController;
 use App\Http\Controllers\OidcController;
 use App\Http\Controllers\Prototype;
@@ -37,14 +40,21 @@ Route::post('workflows/install', WorkflowInstallController::class)
 
 Route::livewire('forms/{key}', 'pages::forms.show')->name('forms.show');
 
-Route::livewire('approvals/{assignment}/{decision}', 'pages::inbox.respond')
+Route::get('approvals/{assignment}/{decision}', [RespondController::class, 'showApproval'])
     ->whereIn('decision', ['approve', 'reject'])
     ->middleware('throttle:30,1')
     ->name('approvals.respond');
+Route::post('approvals/{assignment}/{decision}', [RespondController::class, 'answer'])
+    ->whereIn('decision', ['approve', 'reject'])
+    ->middleware('throttle:30,1')
+    ->name('approvals.respond.answer');
 
-Route::livewire('tasks/{assignment}', 'pages::inbox.respond')
+Route::get('tasks/{assignment}', [RespondController::class, 'showTask'])
     ->middleware('throttle:30,1')
     ->name('tasks.respond');
+Route::post('tasks/{assignment}', [RespondController::class, 'submit'])
+    ->middleware('throttle:30,1')
+    ->name('tasks.respond.submit');
 
 Route::middleware('guest')->group(function () {
     Route::post('login/email', [SignInEmailController::class, 'store'])->name('login.email');
@@ -63,7 +73,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('organizations/{organization}/sign-in', SignInElsewhereController::class)->name('organizations.sign-in');
     Route::get('integrations/oauth/{type}/callback', [OAuthConnectionController::class, 'callback'])
         ->middleware('throttle:30,1')->name('integrations.oauth.callback');
-    Route::livewire('inbox', 'pages::inbox.index')->name('inbox');
+    Route::get('inbox', [InboxController::class, 'index'])->name('inbox');
+    Route::post('inbox/read', [InboxController::class, 'markAllRead'])->name('inbox.mark-all-read');
+    Route::post('inbox/{notification}/open', [InboxController::class, 'open'])->name('inbox.open');
     Route::livewire('workflows/install/{token}', 'pages::workflows.install')
         ->middleware('throttle:30,1')->name('workflow-installs.show');
     Route::get('notifications', fn () => redirect()->route('inbox'))->name('notifications');
@@ -91,8 +103,14 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('runs/{execution}/files/{file}', [WorkflowFileController::class, 'download'])
                 ->middleware('can:view-executions,workspace')->name('executions.files.download');
             Route::get('inbox', fn () => redirect()->route('inbox'))->name('inbox');
-            Route::livewire('inbox/{assignment}', 'pages::inbox.show')
+            Route::get('inbox/{assignment}', [AssignmentController::class, 'show'])
                 ->middleware('can:view-own-assignments,workspace')->name('inbox.show');
+            Route::post('inbox/{assignment}/approve', [AssignmentController::class, 'approve'])
+                ->middleware('can:view-own-assignments,workspace')->name('inbox.approve');
+            Route::post('inbox/{assignment}/reject', [AssignmentController::class, 'reject'])
+                ->middleware('can:view-own-assignments,workspace')->name('inbox.reject');
+            Route::post('inbox/{assignment}/submit', [AssignmentController::class, 'submit'])
+                ->middleware('can:view-own-assignments,workspace')->name('inbox.submit');
             Route::livewire('data-store', 'pages::workspaces.data-store')
                 ->middleware('can:view-data-store,workspace')->name('data-store');
             Route::livewire('secrets', 'pages::workspaces.secrets')

@@ -8,6 +8,7 @@ use App\Enums\WorkspaceRole;
 use App\Events\ExecutionsChanged;
 use App\Events\InboxChanged;
 use App\Events\WorkflowDraftChanged;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
@@ -17,6 +18,7 @@ use Illuminate\Broadcasting\PresenceChannel;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -68,9 +70,10 @@ class LiveUpdatesTest extends TestCase
 
         Event::fake([InboxChanged::class]);
 
-        Livewire::actingAs($this->user)->test('pages::inbox.index')->call('markAllRead');
+        $this->actingAs($this->user)->post(route('inbox.mark-all-read'))->assertRedirect();
 
         Event::assertDispatched(InboxChanged::class);
+        $this->assertSame(0, $this->user->unreadNotifications()->count());
     }
 
     public function test_the_account_menu_listens_for_inbox_changes_and_shows_the_unread_count(): void
@@ -89,14 +92,17 @@ class LiveUpdatesTest extends TestCase
 
     public function test_the_inbox_page_listens_for_inbox_changes_and_shows_new_items(): void
     {
-        $inbox = Livewire::actingAs($this->user)->test('pages::inbox.index')
-            ->assertDontSee('Deploy finished');
+        $this->actingAs($this->user)->get(route('inbox'))
+            ->assertInertia(fn (Assert $page) => $page->component('inbox/index')->has('items.data', 0));
 
-        $this->assertSame(['echo-private:users.'.$this->user->id.',.inbox.changed' => '$refresh'], $inbox->instance()->getListeners());
+        $this->actingAs($this->user)
+            ->get(route('inbox'), ['X-Inertia' => 'true', 'X-Inertia-Version' => app(HandleInertiaRequests::class)->version(request())])
+            ->assertJsonPath('liveProps.items.listeners', [['channel' => ['name' => 'users.'.$this->user->id, 'type' => 'private'], 'events' => ['inbox.changed']]]);
 
         $this->notifyUser();
 
-        $inbox->call('$refresh')->assertSee('Deploy finished');
+        $this->actingAs($this->user)->get(route('inbox'))
+            ->assertInertia(fn (Assert $page) => $page->where('items.data.0.title', 'Deploy finished'));
     }
 
     public function test_people_can_only_join_their_own_channel(): void
