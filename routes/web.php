@@ -3,6 +3,7 @@
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
+use App\Http\Controllers\Forms\FormController;
 use App\Http\Controllers\Inbox\AssignmentController;
 use App\Http\Controllers\Inbox\InboxController;
 use App\Http\Controllers\Inbox\RespondController;
@@ -38,7 +39,8 @@ Route::post('workflows/install', WorkflowInstallController::class)
     ->middleware('throttle:20,1')
     ->name('workflow-installs.store');
 
-Route::livewire('forms/{key}', 'pages::forms.show')->name('forms.show');
+Route::get('forms/{key}', [FormController::class, 'show'])->name('forms.show');
+Route::post('forms/{key}', [FormController::class, 'submit'])->name('forms.submit');
 
 Route::get('approvals/{assignment}/{decision}', [RespondController::class, 'showApproval'])
     ->whereIn('decision', ['approve', 'reject'])
