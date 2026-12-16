@@ -1,4 +1,3 @@
-import { ArrowDownTrayIcon, EllipsisHorizontalIcon, PauseCircleIcon, PencilSquareIcon, PlusIcon, TrashIcon } from '@heroicons/react/20/solid';
 import { Link, router, useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import { useConfirm } from '@/components/confirm';
@@ -65,8 +64,7 @@ export default function WorkflowsIndex({ workflows, canEdit, canViewRuns, urls }
                 heading={__('common.workflows')}
                 subheading={__('workflows.index.build_workflows_from_triggers_and')}
                 actions={canEdit && (
-                    <Button onClick={() => setCreating(true)}>
-                        <PlusIcon data-icon="inline-start" />
+                    <Button icon="plus" onClick={() => setCreating(true)}>
                         {__('workflows.index.new_workflow')}
                     </Button>
                 )}
@@ -102,7 +100,7 @@ export default function WorkflowsIndex({ workflows, canEdit, canViewRuns, urls }
                                     ) : (
                                         <Badge size="sm">{__('common.draft')}</Badge>
                                     )}
-                                    {!workflow.isEnabled && <Badge size="sm"><PauseCircleIcon />{__('common.disabled')}</Badge>}
+                                    {!workflow.isEnabled && <Badge size="sm" icon="pause-circle">{__('common.disabled')}</Badge>}
                                 </div>
                             </TableCell>
                             <TableCell className="text-zinc-500 dark:text-zinc-400">{workflow.triggers || '—'}</TableCell>
@@ -114,21 +112,19 @@ export default function WorkflowsIndex({ workflows, canEdit, canViewRuns, urls }
                             <TableCell>{workflow.owner}</TableCell>
                             <TableCell className="text-end">
                                 <DropdownMenu>
-                                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label={__('common.actions')} />}>
-                                        <EllipsisHorizontalIcon />
-                                    </DropdownMenuTrigger>
+                                    <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" icon="ellipsis-horizontal" aria-label={__('common.actions')} />} />
                                     <DropdownMenuContent align="end">
-                                        <DropdownMenuItem onClick={() => router.visit(workflow.urls.edit)}>
-                                            <PencilSquareIcon />{__('workflows.index.open_editor')}
+                                        <DropdownMenuItem icon="pencil-square" onClick={() => router.visit(workflow.urls.edit)}>
+                                            {__('workflows.index.open_editor')}
                                         </DropdownMenuItem>
-                                        <DropdownMenuItem onClick={() => window.location.assign(workflow.urls.export)}>
-                                            <ArrowDownTrayIcon />{__('workflows.index.export_json')}
+                                        <DropdownMenuItem icon="arrow-down-tray" onClick={() => window.location.assign(workflow.urls.export)}>
+                                            {__('workflows.index.export_json')}
                                         </DropdownMenuItem>
                                         {canEdit && (
                                             <>
                                                 <DropdownMenuSeparator />
-                                                <DropdownMenuItem variant="destructive" onClick={() => destroy(workflow)}>
-                                                    <TrashIcon />{__('common.delete')}
+                                                <DropdownMenuItem variant="destructive" icon="trash" onClick={() => destroy(workflow)}>
+                                                    {__('common.delete')}
                                                 </DropdownMenuItem>
                                             </>
                                         )}

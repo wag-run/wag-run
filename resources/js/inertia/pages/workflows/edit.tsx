@@ -1,4 +1,3 @@
-import { ArrowDownTrayIcon, ArrowLeftIcon, ArrowTopRightOnSquareIcon, ArrowUturnLeftIcon, ArrowUturnRightIcon, MagnifyingGlassIcon, PlayCircleIcon, TrashIcon } from '@heroicons/react/20/solid';
 import { Link, router, usePage } from '@inertiajs/react';
 import {
     Background,
@@ -23,7 +22,6 @@ import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Field, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { InputGroup, InputGroupAddon, InputGroupInput } from '@/components/ui/input-group';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTrans } from '@/lib/i18n';
 
@@ -223,9 +221,7 @@ function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRe
         <div className="-m-6 flex h-screen flex-col lg:-m-8">
             {/* Top bar */}
             <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
-                <Button size="icon-sm" variant="ghost" nativeButton={false} render={<Link href={urls.back} />} aria-label={__('workflows.edit.back_to_workflows')}>
-                    <ArrowLeftIcon />
-                </Button>
+                <Button size="icon-sm" variant="ghost" icon="arrow-left" nativeButton={false} render={<Link href={urls.back} />} aria-label={__('workflows.edit.back_to_workflows')} />
                 <Heading className="min-w-0 truncate">{workflow.name}</Heading>
                 {workflow.publishedVersion !== null && <Badge size="sm" variant="green">{__('common.published_vn', { n: workflow.publishedVersion })}</Badge>}
                 {workflow.hasUnpublishedChanges && <Badge size="sm" variant="amber">{__('workflows.edit.unpublished_draft')}</Badge>}
@@ -238,27 +234,23 @@ function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRe
                 {canEdit && (
                     <ButtonGroup>
                         <Tooltip>
-                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" disabled={!canUndo} onClick={() => send('post', 'undo')} aria-label={__('workflows.edit.undo')} />}>
-                                <ArrowUturnLeftIcon />
-                            </TooltipTrigger>
+                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" icon="arrow-uturn-left" disabled={!canUndo} onClick={() => send('post', 'undo')} aria-label={__('workflows.edit.undo')} />} />
                             <TooltipContent>{__('workflows.edit.undo_shortcut')}</TooltipContent>
                         </Tooltip>
                         <Tooltip>
-                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" disabled={!canRedo} onClick={() => send('post', 'redo')} aria-label={__('workflows.edit.redo')} />}>
-                                <ArrowUturnRightIcon />
-                            </TooltipTrigger>
+                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" icon="arrow-uturn-right" disabled={!canRedo} onClick={() => send('post', 'redo')} aria-label={__('workflows.edit.redo')} />} />
                             <TooltipContent>{__('workflows.edit.redo_shortcut')}</TooltipContent>
                         </Tooltip>
                     </ButtonGroup>
                 )}
-                <Button size="sm" variant="outline" nativeButton={false} render={<a href={urls.runs} />}>
-                    <PlayCircleIcon data-icon="inline-start" />{__('common.runs')}
+                <Button size="sm" variant="outline" icon="play-circle" nativeButton={false} render={<a href={urls.runs} />}>
+                    {__('common.runs')}
                 </Button>
-                <Button size="sm" variant="outline" nativeButton={false} render={<a href={urls.export} />}>
-                    <ArrowDownTrayIcon data-icon="inline-start" />{__('workflows.edit.export')}
+                <Button size="sm" variant="outline" icon="arrow-down-tray" nativeButton={false} render={<a href={urls.export} />}>
+                    {__('workflows.edit.export')}
                 </Button>
-                <Button size="sm" variant="outline" nativeButton={false} render={<a href={urls.livewire} />}>
-                    <ArrowTopRightOnSquareIcon data-icon="inline-start" />{__('prototype.open_in_current_editor')}
+                <Button size="sm" variant="outline" icon="arrow-top-right-on-square" nativeButton={false} render={<a href={urls.livewire} />}>
+                    {__('prototype.open_in_current_editor')}
                 </Button>
                 {canPublish && (
                     <Button size="sm" disabled={!workflow.hasUnpublishedChanges} onClick={() => router.post(`${urls.base}/publish`, {}, { only: RELOAD, preserveState: true })}>
@@ -331,18 +323,15 @@ function Palette({ items, onAdd }: { items: PaletteItem[]; onAdd: (type: string)
 
     return (
         <aside className="wag-noise flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-e border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900">
-            <InputGroup>
-                <InputGroupAddon>
-                    <MagnifyingGlassIcon />
-                </InputGroupAddon>
-                <InputGroupInput
-                    type="search"
-                    value={query}
-                    onChange={(event) => setQuery(event.target.value)}
-                    placeholder={__('workflows.edit.search_nodes')}
-                    aria-label={__('workflows.edit.search_nodes')}
-                />
-            </InputGroup>
+            <Input
+                type="search"
+                size="sm"
+                icon="magnifying-glass"
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder={__('workflows.edit.search_nodes')}
+                aria-label={__('workflows.edit.search_nodes')}
+            />
 
             {groups.map(([group, groupItems]) => (
                 <div key={group}>
@@ -396,7 +385,7 @@ function Inspector({ node, canEdit, livewireUrl, onRename, onDelete }: { node: N
                 <FieldLabel htmlFor="node-name">{__('common.name')}</FieldLabel>
                 <Input
                     id="node-name"
-                    className="h-8 rounded-md py-1.5"
+                    size="sm"
                     value={name}
                     disabled={!canEdit}
                     onChange={(event) => setName(event.target.value)}
@@ -407,15 +396,15 @@ function Inspector({ node, canEdit, livewireUrl, onRename, onDelete }: { node: N
 
             <div className="space-y-2">
                 <Text className="text-xs">{__('prototype.settings_not_here_yet')}</Text>
-                <Button size="sm" variant="outline" nativeButton={false} render={<a href={livewireUrl} />}>
-                    <ArrowTopRightOnSquareIcon data-icon="inline-start" />{__('prototype.open_in_current_editor')}
+                <Button size="sm" variant="outline" icon="arrow-top-right-on-square" nativeButton={false} render={<a href={livewireUrl} />}>
+                    {__('prototype.open_in_current_editor')}
                 </Button>
             </div>
 
             {canEdit && (
                 <div className="mt-auto">
-                    <Button size="sm" variant="ghost" onClick={onDelete} className="text-red-600 dark:text-red-400">
-                        <TrashIcon data-icon="inline-start" />{__('workflows.edit.delete_node')}
+                    <Button size="sm" variant="ghost" icon="trash" onClick={onDelete} className="text-red-600 dark:text-red-400">
+                        {__('workflows.edit.delete_node')}
                     </Button>
                 </div>
             )}
