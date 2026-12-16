@@ -13,7 +13,8 @@ use App\Services\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Notifications\AnonymousNotifiable;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use Inertia\Support\SessionKey;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class MembersTest extends TestCase
@@ -26,13 +27,12 @@ class MembersTest extends TestCase
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $colleague = User::factory()->orgMember()->create(['email' => 'colleague@example.com']);
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->set('email', 'Colleague@Example.com')
-            ->set('role', 'editor')
-            ->call('add')
-            ->assertHasNoErrors()
-            ->assertSet('inviteLink', null);
+        $this->actingAs($admin)
+            ->post(route('workspaces.members.store', $workspace), ['email' => 'Colleague@Example.com', 'role' => 'editor'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success');
+
+        $this->assertArrayNotHasKey('inviteLink', session(SessionKey::FLASH_DATA, []));
 
         $this->assertSame(WorkspaceRole::Editor, $colleague->roleIn($workspace));
         $this->assertDatabaseHas('audit_logs', ['action' => 'member.added', 'subject_id' => $colleague->id, 'workspace_id' => $workspace->id]);
@@ -44,19 +44,16 @@ class MembersTest extends TestCase
         $workspace = Workspace::factory()->create();
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        $page = Livewire::actingAs($admin)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->set('email', 'new@example.com')
-            ->set('role', 'viewer')
-            ->call('add')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)
+            ->post(route('workspaces.members.store', $workspace), ['email' => 'new@example.com', 'role' => 'viewer'])
+            ->assertSessionHasNoErrors();
 
         $invitation = Invitation::firstWhere('email', 'new@example.com');
 
         $this->assertSame($workspace->id, $invitation->workspace_id);
         $this->assertSame(WorkspaceRole::Viewer, $invitation->workspace_role);
         $this->assertSame(OrgRole::Member, $invitation->org_role);
-        $this->assertStringStartsWith(url('invitations').'/', $page->get('inviteLink'));
+        $this->assertStringStartsWith(url('invitations').'/', session(SessionKey::FLASH_DATA)['inviteLink']);
         Notification::assertSentTo(new AnonymousNotifiable, InvitationNotification::class,
             fn ($notification, $channels, $notifiable) => $notifiable->routes['mail'] === 'new@example.com');
     }
@@ -69,18 +66,19 @@ class MembersTest extends TestCase
         $stranger = User::factory()->create(['name' => 'Elsewhere Person', 'email' => 'elsewhere@example.com']);
         $stranger->organizations()->attach(Organization::factory()->create(), ['role' => OrgRole::Admin->value]);
 
-        $page = Livewire::actingAs($admin)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->set('email', 'elsewhere@example.com')
-            ->set('role', 'editor')
-            ->call('add')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)
+            ->post(route('workspaces.members.store', $workspace), ['email' => 'elsewhere@example.com', 'role' => 'editor'])
+            ->assertSessionHasNoErrors();
 
         $this->assertNull($stranger->roleIn($workspace));
         $this->assertFalse($stranger->organizations()->whereKey($workspace->organization_id)->exists());
-        $this->assertNotNull($page->get('inviteLink'));
+        $this->assertNotNull(session(SessionKey::FLASH_DATA)['inviteLink'] ?? null);
         $this->assertSame($workspace->id, Invitation::firstWhere('email', 'elsewhere@example.com')->workspace_id);
-        $page->assertDontSee('Elsewhere Person');
+        $this->assertStringNotContainsString('Elsewhere Person', json_encode(session(SessionKey::FLASH_DATA)));
+
+        $this->actingAs($admin)
+            ->get(route('workspaces.members', $workspace))
+            ->assertDontSee('Elsewhere Person');
     }
 
     public function test_admin_changes_a_role_and_removes_a_member(): void
@@ -89,13 +87,17 @@ class MembersTest extends TestCase
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $member = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        $page = Livewire::actingAs($admin)->test('pages::workspaces.members', ['workspace' => $workspace]);
+        $this->actingAs($admin)
+            ->get(route('workspaces.members', $workspace))
+            ->assertInertia(fn (Assert $page) => $page->component('workspaces/members')
+                ->where('canManage', true)
+                ->where('members', fn ($members) => collect($members)->pluck('name')->sort()->values()->all() === collect([$admin->name, $member->name])->sort()->values()->all()));
 
-        $page->call('changeRole', $member->id, 'editor');
+        $this->patch(route('workspaces.members.update', [$workspace, $member->id]), ['role' => 'editor'])->assertSessionHasNoErrors();
         $this->assertSame(WorkspaceRole::Editor, $member->roleIn($workspace));
         $this->assertDatabaseHas('audit_logs', ['action' => 'member.role_changed', 'subject_id' => $member->id]);
 
-        $page->call('remove', $member->id);
+        $this->delete(route('workspaces.members.destroy', [$workspace, $member->id]))->assertSessionHasNoErrors();
         $this->assertNull($member->roleIn($workspace));
         $this->assertDatabaseHas('audit_logs', ['action' => 'member.removed', 'subject_id' => $member->id]);
     }
@@ -109,25 +111,24 @@ class MembersTest extends TestCase
         Notification::fake();
         [$invitation] = app(Invitations::class)->invite($workspace->organization, 'pending@example.com', $viewer, workspace: $workspace);
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->set('email', $other->email)
-            ->call('add')
+        $this->actingAs($editor)
+            ->get(route('workspaces.members', $workspace))
+            ->assertInertia(fn (Assert $page) => $page->where('canManage', false)->where('invitations', []));
+
+        $this->actingAs($editor)
+            ->post(route('workspaces.members.store', $workspace), ['email' => $other->email, 'role' => 'editor'])
             ->assertForbidden();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->call('changeRole', $editor->id, 'admin')
+        $this->actingAs($editor)
+            ->patch(route('workspaces.members.update', [$workspace, $editor->id]), ['role' => 'admin'])
             ->assertForbidden();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->call('remove', $viewer->id)
+        $this->actingAs($editor)
+            ->delete(route('workspaces.members.destroy', [$workspace, $viewer->id]))
             ->assertForbidden();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.members', ['workspace' => $workspace])
-            ->call('revoke', $invitation->id)
+        $this->actingAs($editor)
+            ->delete(route('workspaces.members.invitations.destroy', [$workspace, $invitation->id]))
             ->assertForbidden();
 
         $this->assertNull($other->roleIn($workspace));

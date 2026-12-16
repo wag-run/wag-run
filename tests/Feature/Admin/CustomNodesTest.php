@@ -11,6 +11,7 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\Fixtures\Packages\Acme\AcmeServiceProvider;
@@ -52,7 +53,11 @@ class CustomNodesTest extends TestCase
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
 
         $editor = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow]);
-        $credentialTypes = array_keys(Livewire::actingAs($user)->test('pages::workspaces.credentials', ['workspace' => $this->workspace])->instance()->types());
+        $credentialTypes = [];
+        $this->actingAs($user)->get(route('workspaces.credentials', $this->workspace))
+            ->assertInertia(function (Assert $page) use (&$credentialTypes) {
+                $credentialTypes = $page->toArray()['props']['creatableTypes'];
+            });
 
         $this->assertSame(['acme.ping'], array_column($editor->instance()->palette()['Acme']['items'], 'type'));
         $this->assertContains('acme_account', $credentialTypes);

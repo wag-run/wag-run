@@ -9,7 +9,7 @@ use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class SecretsTest extends TestCase
@@ -21,13 +21,10 @@ class SecretsTest extends TestCase
         $workspace = Workspace::factory()->create();
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->set('key', 'stripe_key')
-            ->set('value', 'sk_live_plaintext')
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertSet('value', '');
+        $this->actingAs($admin)
+            ->post(route('workspaces.secrets.store', $workspace), ['key' => 'stripe_key', 'value' => 'sk_live_plaintext'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success');
 
         $stored = DB::table('secrets')->where('key', 'stripe_key')->value('value');
 
@@ -45,7 +42,7 @@ class SecretsTest extends TestCase
         $this->actingAs($admin)
             ->get(route('workspaces.secrets', $workspace))
             ->assertOk()
-            ->assertSee('db_password')
+            ->assertInertia(fn (Assert $page) => $page->component('workspaces/secrets')->where('secrets.0.key', 'db_password'))
             ->assertDontSee('hunter2-plaintext');
     }
 
@@ -56,14 +53,13 @@ class SecretsTest extends TestCase
         $elsewhere = Secret::factory()->create();
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->call('reveal', $secret->id)
-            ->assertReturned('revealed-value');
+        $this->actingAs($admin)
+            ->postJson(route('workspaces.secrets.reveal', [$workspace, $secret->id]))
+            ->assertOk()
+            ->assertExactJson(['value' => 'revealed-value']);
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->call('reveal', $elsewhere->id)
+        $this->actingAs($admin)
+            ->postJson(route('workspaces.secrets.reveal', [$workspace, $elsewhere->id]))
             ->assertNotFound();
 
         $this->assertDatabaseHas('audit_logs', [
@@ -81,10 +77,9 @@ class SecretsTest extends TestCase
         $secret = Secret::factory()->for($workspace)->create();
         $orgAdmin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($orgAdmin)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->call('reveal', $secret->id)
-            ->assertReturned($secret->value);
+        $this->actingAs($orgAdmin)
+            ->postJson(route('workspaces.secrets.reveal', [$workspace, $secret->id]))
+            ->assertExactJson(['value' => $secret->value]);
 
         $this->assertDatabaseHas('audit_logs', ['workspace_id' => $workspace->id, 'user_id' => $orgAdmin->id, 'action' => 'secret.revealed']);
     }
@@ -95,21 +90,24 @@ class SecretsTest extends TestCase
         $secret = Secret::factory()->for($workspace)->create();
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->call('reveal', $secret->id)
+        $this->actingAs($editor)
+            ->get(route('workspaces.secrets', $workspace))
+            ->assertInertia(fn (Assert $page) => $page->where('canManage', false)->where('canReveal', false));
+
+        $this->actingAs($editor)
+            ->postJson(route('workspaces.secrets.reveal', [$workspace, $secret->id]))
             ->assertForbidden();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->call('delete', $secret->id)
+        $this->actingAs($editor)
+            ->delete(route('workspaces.secrets.destroy', [$workspace, $secret->id]))
             ->assertForbidden();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->set('key', 'sneaky')
-            ->set('value', 'added-by-an-editor')
-            ->call('save')
+        $this->actingAs($editor)
+            ->put(route('workspaces.secrets.update', [$workspace, $secret->id]), ['key' => 'renamed', 'value' => 'changed-by-an-editor'])
+            ->assertForbidden();
+
+        $this->actingAs($editor)
+            ->post(route('workspaces.secrets.store', $workspace), ['key' => 'sneaky', 'value' => 'added-by-an-editor'])
             ->assertForbidden();
 
         $this->assertDatabaseMissing('audit_logs', ['action' => 'secret.revealed']);
@@ -123,13 +121,9 @@ class SecretsTest extends TestCase
         $secret = Secret::factory()->for($workspace)->create(['key' => 'token', 'value' => 'original']);
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.secrets', ['workspace' => $workspace])
-            ->call('edit', $secret->id)
-            ->assertSet('value', '')
-            ->set('description', 'Rotated quarterly')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)
+            ->put(route('workspaces.secrets.update', [$workspace, $secret->id]), ['key' => 'token', 'value' => '', 'description' => 'Rotated quarterly'])
+            ->assertSessionHasNoErrors();
 
         $secret->refresh();
         $this->assertSame('original', $secret->value);

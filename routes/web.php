@@ -13,6 +13,7 @@ use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\WorkflowExportController;
 use App\Http\Controllers\WorkflowFileController;
 use App\Http\Controllers\WorkflowInstallController;
+use App\Http\Controllers\Workspaces;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -73,7 +74,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         ->middleware(RememberCurrentWorkspace::class)
         ->scopeBindings()
         ->group(function () {
-            Route::livewire('/', 'pages::workspaces.overview')
+            Route::get('/', Workspaces\OverviewController::class)
                 ->middleware('can:view-own-assignments,workspace')->name('show');
             Route::livewire('workflows', 'pages::workflows.index')
                 ->middleware('can:view-workflows,workspace')->name('workflows');
@@ -93,19 +94,45 @@ Route::middleware(['auth', 'verified'])->group(function () {
             Route::get('inbox', fn () => redirect()->route('inbox'))->name('inbox');
             Route::livewire('inbox/{assignment}', 'pages::inbox.show')
                 ->middleware('can:view-own-assignments,workspace')->name('inbox.show');
-            Route::livewire('data-store', 'pages::workspaces.data-store')
-                ->middleware('can:view-data-store,workspace')->name('data-store');
-            Route::livewire('secrets', 'pages::workspaces.secrets')
-                ->middleware('can:view-secrets,workspace')->name('secrets');
-            Route::livewire('credentials', 'pages::workspaces.credentials')
-                ->middleware('can:view-credentials,workspace')->name('credentials');
+            Route::middleware('can:view-data-store,workspace')->controller(Workspaces\DataStoreController::class)->group(function () {
+                Route::get('data-store', 'index')->name('data-store');
+                Route::post('data-store', 'store')->name('data-store.store');
+                Route::put('data-store/{entry}', 'update')->name('data-store.update');
+                Route::patch('data-store/{entry}/read-only', 'toggleReadOnly')->name('data-store.read-only');
+                Route::delete('data-store/{entry}', 'destroy')->name('data-store.destroy');
+                Route::post('data-store/{entry}/items', 'storeItem')->name('data-store.items.store');
+                Route::put('data-store/{entry}/items/{item}', 'updateItem')->name('data-store.items.update');
+                Route::delete('data-store/{entry}/items/{item}', 'destroyItem')->name('data-store.items.destroy');
+            });
+            Route::middleware('can:view-secrets,workspace')->controller(Workspaces\SecretsController::class)->group(function () {
+                Route::get('secrets', 'index')->name('secrets');
+                Route::post('secrets', 'store')->name('secrets.store');
+                Route::put('secrets/{secret}', 'update')->name('secrets.update');
+                Route::delete('secrets/{secret}', 'destroy')->name('secrets.destroy');
+                Route::post('secrets/{secret}/reveal', 'reveal')->name('secrets.reveal');
+            });
+            Route::middleware('can:view-credentials,workspace')->controller(Workspaces\CredentialsController::class)->group(function () {
+                Route::get('credentials', 'index')->name('credentials');
+                Route::post('credentials', 'store')->name('credentials.store');
+                Route::post('credentials/connect', 'connectNew')->name('credentials.connect-new');
+                Route::put('credentials/{credential}', 'update')->name('credentials.update');
+                Route::delete('credentials/{credential}', 'destroy')->name('credentials.destroy');
+                Route::post('credentials/{credential}/reveal/{field}', 'reveal')->name('credentials.reveal');
+            });
             Route::get('credentials/{credential}/connect', [OAuthConnectionController::class, 'connect'])
                 ->middleware('can:manage-credentials,workspace')->name('credentials.connect');
-            Route::livewire('members', 'pages::workspaces.members')
-                ->middleware('can:view-members,workspace')->name('members');
-            Route::livewire('settings', 'pages::workspaces.settings')
+            Route::middleware('can:view-members,workspace')->controller(Workspaces\MembersController::class)->group(function () {
+                Route::get('members', 'index')->name('members');
+                Route::post('members', 'store')->name('members.store');
+                Route::patch('members/{member}', 'update')->name('members.update');
+                Route::delete('members/{member}', 'destroy')->name('members.destroy');
+                Route::delete('invitations/{invitation}', 'revokeInvitation')->name('members.invitations.destroy');
+            });
+            Route::get('settings', [Workspaces\SettingsController::class, 'edit'])
                 ->middleware('can:manage-settings,workspace')->name('settings');
-            Route::livewire('audit', 'pages::workspaces.audit')
+            Route::put('settings', [Workspaces\SettingsController::class, 'update'])
+                ->middleware('can:manage-settings,workspace')->name('settings.update');
+            Route::get('audit', Workspaces\AuditController::class)
                 ->middleware('can:view-audit-log,workspace')->name('audit');
 
             // Prototype: the workflows list and canvas on Inertia, React and React Flow.
