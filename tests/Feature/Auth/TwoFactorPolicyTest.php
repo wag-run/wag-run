@@ -8,6 +8,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class TwoFactorPolicyTest extends TestCase
@@ -99,6 +100,21 @@ class TwoFactorPolicyTest extends TestCase
         $this->post(route('logout'))->assertRedirect();
 
         $this->assertGuest();
+    }
+
+    public function test_required_lets_someone_without_it_set_it_up_from_security(): void
+    {
+        $user = User::factory()->orgMember()->create();
+        $this->policy('required');
+        $this->signInWithPassword($user);
+
+        $this->postJson(route('settings.two-factor.enable'))->assertOk()->assertJsonPath('enabled', false)->assertJsonStructure(['qrCodeSvg', 'manualSetupKey']);
+
+        $code = app(Google2FA::class)->getCurrentOtp(decrypt($user->fresh()->two_factor_secret));
+
+        $this->post(route('settings.two-factor.confirm'), ['code' => $code])->assertSessionHasNoErrors();
+        $this->assertTrue($user->fresh()->hasTwoFactorSetUp());
+        $this->assertNotSame(route('security.edit'), $this->get(route('dashboard'))->headers->get('Location'));
     }
 
     public function test_required_lets_people_with_it_through_but_not_turn_it_off(): void

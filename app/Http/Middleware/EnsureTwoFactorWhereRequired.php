@@ -40,11 +40,11 @@ class EnsureTwoFactorWhereRequired
     }
 
     /**
-     * The requests someone setting it up still needs: the Security page and
-     * its Livewire updates, and signing out.
+     * The requests someone setting it up still needs: the Security page, what
+     * it sends (two-factor setup and a new password), and signing out.
      */
     protected function isSetUpOrSignOut(Request $request): bool
     {
-        return $request->routeIs('security.edit', 'logout') || str_ends_with((string) $request->route()?->getName(), 'livewire.update');
+        return $request->routeIs('security.edit', 'security.password', 'settings.two-factor.*', 'logout');
     }
 }
