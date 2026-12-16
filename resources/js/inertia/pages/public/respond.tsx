@@ -1,10 +1,10 @@
+import { AuthHeader } from '@/components/auth-header';
 import { useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { FormFields, type FormFieldDefinition, type FormFieldValue } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
 import { FieldError } from '@/components/ui/field';
-import { Heading, Subheading } from '@/components/ui/heading';
 import { TextLink } from '@/components/ui/link';
 import { Text } from '@/components/ui/text';
 import { Textarea } from '@/components/ui/textarea';
@@ -29,18 +29,6 @@ type Props = {
     urls?: { answer: string; inApp: string };
     loginUrl?: string;
 };
-
-/** x-auth-header: the card's centred title and description. */
-function AuthHeader({ title, description }: { title: string; description: string }) {
-    return (
-        <div className="flex w-full flex-col text-center">
-            <Heading size="xl" level={1}>
-                {title}
-            </Heading>
-            <Subheading>{description}</Subheading>
-        </div>
-    );
-}
 
 /**
  * The form behind the buttons of an approval's or task's email. It posts
