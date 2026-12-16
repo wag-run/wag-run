@@ -609,7 +609,7 @@ function Editor(props: EditorProps) {
                     {can.edit && <Palette folders={palette} onAdd={(type) => send('post', 'nodes', { type, after: selected })} />}
 
                     {/* Canvas */}
-                    <div ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1' : 'wag-minimap-hidden relative min-w-0 flex-1'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+                    <div ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1 overflow-hidden' : 'wag-minimap-hidden relative min-w-0 flex-1 overflow-hidden'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
                         <button
                             type="button"
                             className="wag-minimap-toggle"
