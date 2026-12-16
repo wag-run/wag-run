@@ -15,15 +15,16 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class DataStoreInEditorTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -44,11 +45,33 @@ class DataStoreInEditorTest extends TestCase
         return Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger', 'node' => [$type, $config]], ['start->node'])]);
     }
 
-    private function editor(Workflow $workflow): Testable
+    private function editor(Workflow $workflow, ?string $node = null): TestResponse
     {
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
 
-        return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow]);
+        return $this->openEditor($user, $workflow, $node)->assertOk();
+    }
+
+    /**
+     * The names of the fields the selected node's panel shows.
+     *
+     * @param  iterable<array<string, mixed>>  $fields
+     * @return list<string>
+     */
+    private function fieldNames(iterable $fields): array
+    {
+        return collect($fields)->pluck('name')->all();
+    }
+
+    /**
+     * The labels of a field's options.
+     *
+     * @param  iterable<array{0: string, 1: string}>  $options
+     * @return list<string>
+     */
+    private function optionLabels(iterable $options): array
+    {
+        return collect($options)->pluck(1)->all();
     }
 
     /**
@@ -129,14 +152,13 @@ class DataStoreInEditorTest extends TestCase
     {
         $workflow = $this->draft('core.compose', ['template' => '{{ store.missing }}']);
 
-        $this->editor($workflow)
-            ->call('selectNode', 'node')
-            ->assertSeeHtml('data-test="node-problems"')
-            ->assertSee('{{ store.missing }} reads a data store entry that doesn\'t exist.')
-            ->call('selectNode', 'start')
-            ->assertDontSeeHtml('data-test="node-problems"')
-            ->call('publish')
-            ->assertSet('publishErrors', ['Node "node": {{ store.missing }} reads a data store entry that doesn\'t exist. Add it on the Data store page.']);
+        $this->editor($workflow, 'node')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.problems', fn ($problems) => collect($problems)->contains(fn (string $problem) => str_contains($problem, '{{ store.missing }} reads a data store entry that doesn\'t exist.'))));
+
+        $this->selectNode($workflow, 'start')->assertInertia(fn (Assert $page) => $page->where('inspector.problems', []));
+
+        $this->post($this->editorRoute('publish', $workflow))
+            ->assertInertiaFlash('publishErrors', ['Node "node": {{ store.missing }} reads a data store entry that doesn\'t exist. Add it on the Data store page.']);
     }
 
     public function test_the_update_node_offers_only_the_operations_that_fit_the_chosen_entrys_type(): void
@@ -163,18 +185,19 @@ class DataStoreInEditorTest extends TestCase
         StoreEntry::factory()->for($this->workspace)->type(ValueType::String)->collection()->create(['key' => 'notes']);
         $workflow = $this->draft('core.store_update', ['entry' => 'runs', 'operation' => 'increment', 'amount' => 2]);
 
-        $editor = $this->editor($workflow)->call('selectNode', 'node')
-            ->assertSeeHtml('wire:key="field-node-amount"')
-            ->assertDontSeeHtml('wire:key="field-node-item_key"')
-            ->assertSee('notes · String · Collection')->assertSee('runs · Number');
+        $this->editor($workflow, 'node')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.fields', fn ($fields) => in_array('amount', $this->fieldNames($fields), true) && ! in_array('item_key', $this->fieldNames($fields), true))
+            ->where('inspector.fields.0.name', 'entry')
+            ->where('inspector.fields.0.options', fn ($options) => in_array('notes · String · Collection', $this->optionLabels($options), true) && in_array('runs · Number', $this->optionLabels($options), true)));
 
-        $editor->set('form.entry', 'notes')
-            ->assertSet('form.operation', 'set')
-            ->assertSeeHtml('wire:key="field-node-item_key"')
-            ->assertDontSeeHtml('wire:key="field-node-amount"')
-            ->set('form.item_key', '{{ trigger.values.id }}')
-            ->set('form.operation', 'append')
-            ->set('form.value', 'hello');
+        $this->updateNode($workflow, 'node', ['form' => ['entry' => 'notes']])->assertSessionHasNoErrors();
+        $this->reloadEditor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.form.operation', 'set')
+            ->where('inspector.fields', fn ($fields) => in_array('item_key', $this->fieldNames($fields), true) && ! in_array('amount', $this->fieldNames($fields), true)));
+
+        $this->updateNode($workflow, 'node', ['form' => ['item_key' => '{{ trigger.values.id }}']]);
+        $this->updateNode($workflow, 'node', ['form' => ['operation' => 'append']]);
+        $this->updateNode($workflow, 'node', ['form' => ['value' => 'hello']]);
 
         $this->assertSame(
             ['entry' => 'notes', 'item_key' => '{{ trigger.values.id }}', 'operation' => 'append', 'value' => 'hello'],
@@ -197,8 +220,8 @@ class DataStoreInEditorTest extends TestCase
     {
         $workflow = $this->draft('core.store_update', ['entry' => 'gone', 'value' => 'x']);
 
-        $this->editor($workflow)->call('selectNode', 'node')
-            ->assertSee('gone (no longer exists)')
-            ->assertSee('There is no data store entry "gone".');
+        $this->editor($workflow, 'node')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.fields.0.options', fn ($options) => in_array('gone (no longer exists)', $this->optionLabels($options), true))
+            ->where('inspector.problems', fn ($problems) => collect($problems)->contains(fn (string $problem) => str_contains($problem, 'There is no data store entry "gone".'))));
     }
 }

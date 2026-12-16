@@ -14,13 +14,14 @@ use App\Services\ManualRuns;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class TestRunsTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     /**
      * @param  array<string, mixed>  $graph
@@ -125,18 +126,41 @@ class TestRunsTest extends TestCase
     public function test_the_editor_tests_the_draft_or_reports_why_it_cannot(): void
     {
         [$workspace, $workflow, $editor] = $this->draftWorkflow($this->graph(['start' => 'core.manual_trigger', 'fetch' => 'core.http_request'], ['start->fetch']));
-        $page = Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->assertSeeHtml('data-test="test-draft"');
+        $this->openEditor($editor, $workflow)->assertInertia(fn (Assert $page) => $page
+            ->component('workflows/edit')
+            ->where('can.test', true)
+            ->where('run.testFields', [])
+            ->where('run.testTriggerName', null));
 
-        $page->call('startTestRun')->assertSet('testErrors', ['Node "fetch" needs a value for "URL".']);
+        $this->post($this->editorRoute('test', $workflow))
+            ->assertRedirect($this->editorUrl($workflow))
+            ->assertInertiaFlash('testErrors', ['Node "fetch" needs a value for "URL".']);
         $this->assertSame(0, Execution::count());
 
-        $page->call('nodesChanged', ['type' => 'remove', 'nodes' => [['id' => 'fetch']]])->call('startTestRun');
+        $this->post($this->editorRoute('remove', $workflow), ['nodes' => ['fetch']]);
+        $response = $this->post($this->editorRoute('test', $workflow));
         $execution = Execution::sole();
-        $page->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]));
+        $response->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]));
         $this->assertTrue($execution->is_test);
 
         $this->actingAs($editor)->get(route('workspaces.executions.show', [$workspace, $execution]))->assertSee('Test run')->assertSee('Draft');
+    }
+
+    public function test_the_editor_asks_for_sample_data_shaped_like_what_the_trigger_receives(): void
+    {
+        [$workspace, $workflow, $editor] = $this->draftWorkflow($this->graph(
+            ['hook' => ['core.webhook_trigger', ['method' => 'POST', 'verification' => 'none']], 'echo' => ['core.compose', ['template' => 'Order {{ trigger.body.id }}']]],
+            ['hook->echo'],
+        ));
+
+        $sample = $this->openEditor($editor, $workflow)->assertInertia(fn (Assert $page) => $page->where('run.testTriggerName', 'hook'))->inertiaProps('run.samplePayload');
+        $this->assertSame(['method', 'headers', 'query', 'body'], array_keys(json_decode($sample, true)));
+
+        $this->post($this->editorRoute('test', $workflow), ['testPayload' => '[1, 2]'])->assertSessionHasErrors('testPayload');
+        $this->assertSame(0, Execution::count());
+
+        $this->post($this->editorRoute('test', $workflow), ['testPayload' => '{"body": {"id": 42}}']);
+        $this->assertSame('Order 42', $this->stepFor(Execution::sole(), 'echo')->output['value']);
     }
 
     public function test_people_who_cannot_edit_cannot_test_the_draft(): void
@@ -144,14 +168,8 @@ class TestRunsTest extends TestCase
         [$workspace, $workflow] = $this->draftWorkflow($this->greetingGraph());
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        Livewire::actingAs($viewer)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->assertDontSeeHtml('data-test="test-draft"')
-            ->call('startTestRun')
-            ->assertForbidden();
-
-        Livewire::actingAs($viewer)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->call('runTest')
-            ->assertForbidden();
+        $this->openEditor($viewer, $workflow)->assertInertia(fn (Assert $page) => $page->where('can.test', false));
+        $this->post($this->editorRoute('test', $workflow), ['testValues' => ['who' => 'Ada']])->assertForbidden();
 
         $this->assertSame(0, Execution::count());
     }

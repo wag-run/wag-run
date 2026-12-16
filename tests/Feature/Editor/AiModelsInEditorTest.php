@@ -10,15 +10,14 @@ use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\FakesMcpServers;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class AiModelsInEditorTest extends TestCase
 {
-    use FakesMcpServers, RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, FakesMcpServers, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -32,22 +31,25 @@ class AiModelsInEditorTest extends TestCase
     }
 
     /**
+     * Open the editor on an LLM call using an AI provider key with these
+     * settings, and list its models, as the "Load models" button does.
+     *
      * @param  array<string, mixed>  $config  the AI provider key's settings
      */
-    private function editor(array $config, string $model = ''): Testable
+    private function loadModels(array $config, string $model = ''): Workflow
     {
         Credential::factory()->for($this->workspace)->aiProvider()->create([
             'id' => $this->settingId('ai'),
             'config' => ['api_key' => 'sk-test', 'base_url' => null, ...$config],
         ]);
 
-        return $this->editorWith(['credential' => $this->settingId('ai'), 'model' => $model]);
+        return $this->loadModelsWith(['credential' => $this->settingId('ai'), 'model' => $model]);
     }
 
     /**
      * @param  array<string, mixed>  $config  the LLM call's settings
      */
-    private function editorWith(array $config): Testable
+    private function loadModelsWith(array $config): Workflow
     {
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(
             ['start' => 'core.manual_trigger', 'ask' => ['core.llm', ['prompt' => 'Hello', ...$config]]],
@@ -55,8 +57,25 @@ class AiModelsInEditorTest extends TestCase
         )]);
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
 
-        return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'ask');
+        $this->openEditor($user, $workflow, 'ask')->assertOk();
+
+        $this->post($this->editorRoute('nodes.ai-models', $workflow, ['node' => 'ask']))
+            ->assertRedirect($this->editorUrl($workflow, 'ask'))
+            ->assertInertiaFlash('aiModels.node', 'ask');
+
+        return $workflow;
+    }
+
+    /**
+     * The models listed, as the page receives them.
+     *
+     * @return array<string, string|null>|null
+     */
+    private function listedModels(): ?array
+    {
+        $models = $this->flashed('aiModels.models');
+
+        return $models === null ? null : (array) $models;
     }
 
     public function test_lists_an_openai_style_providers_chat_models_with_the_key(): void
@@ -65,11 +84,10 @@ class AiModelsInEditorTest extends TestCase
             ['id' => 'gpt-6'], ['id' => 'gpt-6-mini'], ['id' => 'text-embedding-3-large'], ['id' => 'whisper-1'], ['id' => 'gpt-image-1'],
         ]])]);
 
-        $this->editor(['provider' => 'openai'])
-            ->call('loadAiModels')
-            ->assertSet('aiModels.models', ['gpt-6' => null, 'gpt-6-mini' => null])
-            ->assertSee(['Reload models', 'Choose a model', 'Search models']);
+        $this->loadModels(['provider' => 'openai']);
 
+        $this->assertSame(['gpt-6' => null, 'gpt-6-mini' => null], $this->listedModels());
+        $this->assertNull($this->flashed('aiModels.error'));
         Http::assertSent(fn (Request $request) => $request->hasHeader('Authorization', 'Bearer sk-test'));
     }
 
@@ -79,11 +97,9 @@ class AiModelsInEditorTest extends TestCase
             ['id' => 'claude-sonnet-5-5', 'display_name' => 'Claude Sonnet 5.5'],
         ]])]);
 
-        $this->editor(['provider' => 'anthropic'])
-            ->call('loadAiModels')
-            ->assertSet('aiModels.models', ['claude-sonnet-5-5' => 'Claude Sonnet 5.5'])
-            ->assertSee('Claude Sonnet 5.5');
+        $this->loadModels(['provider' => 'anthropic']);
 
+        $this->assertSame(['claude-sonnet-5-5' => 'Claude Sonnet 5.5'], $this->listedModels());
         Http::assertSent(fn (Request $request) => $request->hasHeader('x-api-key', 'sk-test') && $request->hasHeader('anthropic-version'));
     }
 
@@ -94,10 +110,9 @@ class AiModelsInEditorTest extends TestCase
             ['name' => 'models/text-embedding-005', 'supportedGenerationMethods' => ['embedContent']],
         ]])]);
 
-        $this->editor(['provider' => 'gemini'])
-            ->call('loadAiModels')
-            ->assertSet('aiModels.models', ['gemini-3-pro' => 'Gemini 3 Pro']);
+        $this->loadModels(['provider' => 'gemini']);
 
+        $this->assertSame(['gemini-3-pro' => 'Gemini 3 Pro'], $this->listedModels());
         Http::assertSent(fn (Request $request) => $request->hasHeader('x-goog-api-key', 'sk-test'));
     }
 
@@ -105,10 +120,9 @@ class AiModelsInEditorTest extends TestCase
     {
         Http::fake(['api.cohere.com/v1/models*' => Http::response(['models' => [['name' => 'command-a']]])]);
 
-        $this->editor(['provider' => 'cohere'])
-            ->call('loadAiModels')
-            ->assertSet('aiModels.models', ['command-a' => null]);
+        $this->loadModels(['provider' => 'cohere']);
 
+        $this->assertSame(['command-a' => null], $this->listedModels());
         Http::assertSent(fn (Request $request) => str_contains($request->url(), 'endpoint=chat'));
     }
 
@@ -117,19 +131,18 @@ class AiModelsInEditorTest extends TestCase
         $this->workspace->update(['internal_allowlist' => ['ollama.corp.internal']]);
         Http::fake(['ollama.corp.internal:11434/api/tags' => Http::response(['models' => [['name' => 'llama4:8b'], ['name' => 'qwen3:14b']]])]);
 
-        $this->editor(['provider' => 'ollama', 'base_url' => 'http://ollama.corp.internal:11434', 'api_key' => ''])
-            ->call('loadAiModels')
-            ->assertSet('aiModels.models', ['llama4:8b' => null, 'qwen3:14b' => null]);
+        $this->loadModels(['provider' => 'ollama', 'base_url' => 'http://ollama.corp.internal:11434', 'api_key' => '']);
+
+        $this->assertSame(['llama4:8b' => null, 'qwen3:14b' => null], $this->listedModels());
     }
 
     public function test_an_internal_base_url_needs_the_workspace_allowlist(): void
     {
         Http::fake();
 
-        $this->editor(['provider' => 'ollama', 'base_url' => 'http://ollama.corp.internal:11434', 'api_key' => ''])
-            ->call('loadAiModels')
-            ->assertSee('internal address 10.20.0.7');
+        $this->loadModels(['provider' => 'ollama', 'base_url' => 'http://ollama.corp.internal:11434', 'api_key' => '']);
 
+        $this->assertStringContainsString('internal address 10.20.0.7', $this->flashed('aiModels.error'));
         Http::assertNothingSent();
     }
 
@@ -137,20 +150,19 @@ class AiModelsInEditorTest extends TestCase
     {
         Http::fake(['api.openai.com/*' => Http::response(['error' => ['message' => 'Incorrect API key provided.']], 401)]);
 
-        $this->editor(['provider' => 'openai'])
-            ->call('loadAiModels')
-            ->assertSet('aiModels.models', null)
-            ->assertSee('The provider refused (401): Incorrect API key provided.');
+        $this->loadModels(['provider' => 'openai']);
+
+        $this->assertNull($this->listedModels());
+        $this->assertSame('The provider refused (401): Incorrect API key provided.', $this->flashed('aiModels.error'));
     }
 
     public function test_asks_for_a_key_before_listing(): void
     {
         Http::fake();
 
-        $this->editorWith(['credential' => '', 'model' => ''])
-            ->call('loadAiModels')
-            ->assertSee('Choose an AI provider key to list its models.');
+        $this->loadModelsWith(['credential' => '', 'model' => '']);
 
+        $this->assertSame('Choose an AI provider key to list its models.', $this->flashed('aiModels.error'));
         Http::assertNothingSent();
     }
 
@@ -158,22 +170,10 @@ class AiModelsInEditorTest extends TestCase
     {
         Http::fake(['api.openai.com/v1/models' => Http::response(['data' => [['id' => 'gpt-6']]])]);
 
-        $editor = $this->editor(['provider' => 'openai'])
-            ->call('loadAiModels')
-            ->call('pickAiModel', 'gpt-6')
-            ->assertSet('form.model', 'gpt-6');
+        $workflow = $this->loadModels(['provider' => 'openai']);
+        $this->updateNode($workflow, 'ask', ['form' => ['model' => 'gpt-6']])->assertSessionHasNoErrors();
 
-        $this->assertSame('gpt-6', $editor->get('workflow')->fresh()->draft()->node('ask')->config['model']);
-    }
-
-    public function test_a_model_the_provider_did_not_list_cannot_be_picked_but_can_be_typed(): void
-    {
-        Http::fake(['api.openai.com/v1/models' => Http::response(['data' => [['id' => 'gpt-6']]])]);
-
-        $this->editor(['provider' => 'openai'], model: 'my-azure-deployment')
-            ->call('loadAiModels')
-            ->assertSee("The provider doesn't list this model")
-            ->call('pickAiModel', 'made-up-model')
-            ->assertSet('form.model', 'my-azure-deployment');
+        $this->assertSame('gpt-6', $workflow->fresh()->draft()->node('ask')->config['model']);
+        $this->assertSame('gpt-6', $this->editorProps($workflow, 'inspector.form.model'));
     }
 }

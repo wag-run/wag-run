@@ -21,14 +21,14 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
 use RuntimeException;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class FeedTriggerTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -228,13 +228,9 @@ class FeedTriggerTest extends TestCase
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['new' => ['core.feed_trigger', []]])]);
         Http::fake(['api.example.com/posts' => Http::response(['posts' => [['id' => 4], ['title' => 'No ID'], ['id' => 3], ['id' => 2], ['id' => 1]]])]);
 
-        $check = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'new')
-            ->set('form.url', 'https://api.example.com/posts')
-            ->set('form.format', 'json')
-            ->set('form.list_path', 'posts')
-            ->call('checkTrigger')
-            ->get('triggerCheck');
+        $this->openEditor($user, $workflow, 'new');
+        $this->post($this->editorRoute('nodes.check', $workflow, ['node' => 'new']), ['form' => ['url' => 'https://api.example.com/posts', 'format' => 'json', 'list_path' => 'posts']]);
+        $check = $this->flashed('triggerCheck.result');
 
         $this->assertSame(5, $check['total']);
         $this->assertSame(['4', '3', '2'], array_column($check['events'], 'id'));

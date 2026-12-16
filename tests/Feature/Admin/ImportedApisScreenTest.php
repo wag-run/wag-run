@@ -13,12 +13,13 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class ImportedApisScreenTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private User $admin;
 
@@ -115,11 +116,11 @@ class ImportedApisScreenTest extends TestCase
         $import = app(ImportedApis::class)->import($workspace->organization, $this->helpdesk(), enabled: ['list_tickets'])['import'];
         $user = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
-        $editor = fn () => Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow]);
+        $this->openEditor($user, $workflow);
 
-        $this->assertSame(["api.{$import->slug}.list_tickets"], array_column($editor()->instance()->palette()['Acme Helpdesk']['items'], 'type'));
-        $editor()->call('addNode', "api.{$import->slug}.create_ticket")->assertNotFound();
-        $editor()->call('addNode', "api.{$import->slug}.list_tickets")->assertHasNoErrors();
+        $this->assertSame(["api.{$import->slug}.list_tickets"], array_column($this->paletteFolder($workflow, 'Acme Helpdesk')['items'], 'type'));
+        $this->post($this->editorRoute('add', $workflow), ['type' => "api.{$import->slug}.create_ticket"])->assertNotFound();
+        $this->post($this->editorRoute('add', $workflow), ['type' => "api.{$import->slug}.list_tickets"])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertContains("api.{$import->slug}.list_tickets", array_column($workflow->refresh()->draft_graph['nodes'], 'type'));
 
         $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(
@@ -172,9 +173,19 @@ class ImportedApisScreenTest extends TestCase
         $import = app(ImportedApis::class)->import($workspace->organization, $this->helpdesk(), enabled: [])['import'];
         $user = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
-        $palette = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])->instance()->palette();
+        $this->openEditor($user, $workflow);
 
-        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($palette['Triggers › Acme Helpdesk']['items'], 'type'));
-        $this->assertArrayNotHasKey('Acme Helpdesk', $palette, 'no action is offered as a node');
+        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($this->paletteFolder($workflow, 'Triggers › Acme Helpdesk')['items'], 'type'));
+        $this->assertNull($this->paletteFolder($workflow, 'Acme Helpdesk'), 'no action is offered as a node');
+    }
+
+    /**
+     * The palette folder the editor lists under $key, such as "Acme" or "Triggers › Acme".
+     *
+     * @return array<string, mixed>|null
+     */
+    private function paletteFolder(Workflow $workflow, string $key): ?array
+    {
+        return collect($this->editorProps($workflow, 'palette'))->firstWhere('key', $key);
     }
 }

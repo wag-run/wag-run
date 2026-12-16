@@ -348,7 +348,7 @@ class ExecutionPagesTest extends TestCase
         $execution = $this->runWorkflow($workflow);
 
         $runEdges = Livewire::actingAs($editor)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])->instance()->canvas['edges'];
-        $editorEdges = Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])->instance()->canvas['edges'];
+        $editorEdges = $this->actingAs($editor)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))->assertOk()->inertiaProps('canvas.edges');
 
         $this->assertSame([CanvasMapper::EDGE_TYPE], array_values(array_unique([...array_column($runEdges, 'type'), ...array_column($editorEdges, 'type')])));
     }

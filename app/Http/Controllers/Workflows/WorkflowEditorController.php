@@ -173,17 +173,17 @@ class WorkflowEditorController extends EditorController
         $graph = $workflow->draft();
 
         if (! $graph->has($data['node']) || ! str_contains($template, '{{') || mb_strlen($template) > 20000) {
-            return response()->json(null);
+            return $this->previewResponse(null);
         }
 
         if (! ($data['each'] ?? false)) {
-            return response()->json(app(ExpressionPreview::class)->preview($workflow, $data['node'], $template));
+            return $this->previewResponse(app(ExpressionPreview::class)->preview($workflow, $data['node'], $template));
         }
 
         $node = $graph->node($data['node']);
         $field = collect($this->definitionOf($node)?->inputs() ?? [])->first(fn (Field $field) => $field->eachItemOf !== null);
 
-        return response()->json($field
+        return $this->previewResponse($field
             ? app(ExpressionPreview::class)->previewForEachItem($workflow, $node->id, (string) ($node->config[$field->eachItemOf] ?? ''), $template)
             : null);
     }
@@ -198,10 +198,21 @@ class WorkflowEditorController extends EditorController
         $template = (string) ($data['text'] ?? '');
 
         if (! str_contains($template, '{{') || mb_strlen($template) > RunVariables::STARTING_VALUE_MAX_LENGTH) {
-            return response()->json(null);
+            return $this->previewResponse(null);
         }
 
-        return response()->json(app(ExpressionPreview::class)->previewStartingValue($workflow, new GraphVariable((string) ($data['name'] ?? ''), (string) ($data['type'] ?? 'string'), $template)));
+        return $this->previewResponse(app(ExpressionPreview::class)->previewStartingValue($workflow, new GraphVariable((string) ($data['name'] ?? ''), (string) ($data['type'] ?? 'string'), $template)));
+    }
+
+    /**
+     * A preview as JSON, or JSON null when there is none to show: a plain
+     * response()->json(null) would send an empty object.
+     *
+     * @param  array<string, mixed>|null  $preview
+     */
+    protected function previewResponse(?array $preview): JsonResponse
+    {
+        return $preview === null ? new JsonResponse('null', json: true) : response()->json($preview);
     }
 
     /**

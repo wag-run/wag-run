@@ -10,7 +10,7 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -23,13 +23,11 @@ class WorkflowsIndexTest extends TestCase
         $workspace = Workspace::factory()->create();
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
-        $component = Livewire::actingAs($editor)
-            ->test('pages::workflows.index', ['workspace' => $workspace])
-            ->set('name', 'Onboarding')
-            ->call('create');
+        $response = $this->actingAs($editor)->post(route('workspaces.workflows.store', $workspace), ['name' => 'Onboarding']);
 
         $workflow = Workflow::sole();
-        $component->assertRedirect(route('workspaces.workflows.edit', [$workspace, $workflow]));
+        $response->assertRedirect(route('workspaces.workflows.edit', [$workspace, $workflow]));
+        $this->assertSame('Onboarding', $workflow->name);
         $this->assertSame($editor->id, $workflow->owner_id);
         $this->assertSame(['manual'], array_keys($workflow->draft()->nodes));
         $this->assertNull($workflow->published_version_id);
@@ -41,19 +39,15 @@ class WorkflowsIndexTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $workflow = Workflow::factory()->for($workspace)->create();
 
-        Livewire::actingAs($viewer)->test('pages::workflows.index', ['workspace' => $workspace])
-            ->set('name', 'Nope')
-            ->call('create')
-            ->assertForbidden();
+        $this->actingAs($viewer)->post(route('workspaces.workflows.store', $workspace), ['name' => 'Nope'])->assertForbidden();
 
-        Livewire::actingAs($viewer)->test('pages::workflows.index', ['workspace' => $workspace])
-            ->set('import', UploadedFile::fake()->createWithContent('nope.workflow.json', json_encode(WorkflowExport::export($workflow))))
-            ->call('importFile')
-            ->assertForbidden();
+        $this->post(route('workspaces.workflows.import', $workspace), [
+            'import' => UploadedFile::fake()->createWithContent('nope.workflow.json', json_encode(WorkflowExport::export($workflow))),
+        ])->assertForbidden();
 
-        Livewire::actingAs($viewer)->test('pages::workflows.index', ['workspace' => $workspace])
-            ->call('delete', $workflow->id)
-            ->assertForbidden();
+        $this->delete(route('workspaces.workflows.destroy', [$workspace, $workflow]))->assertForbidden();
+
+        $this->get(route('workspaces.workflows', $workspace))->assertInertia(fn (Assert $page) => $page->where('canEdit', false));
 
         $this->assertSame([$workflow->id], Workflow::pluck('id')->all());
     }
@@ -78,13 +72,12 @@ class WorkflowsIndexTest extends TestCase
         $json = $response->getContent();
         $this->assertSame(WorkflowExport::FORMAT, json_decode($json, true)['format']);
 
-        Livewire::actingAs($editor)
-            ->test('pages::workflows.index', ['workspace' => $workspace])
-            ->set('import', UploadedFile::fake()->createWithContent('nightly.workflow.json', $json))
-            ->call('importFile')
-            ->assertHasNoErrors();
+        $response = $this->post(route('workspaces.workflows.import', $workspace), [
+            'import' => UploadedFile::fake()->createWithContent('nightly.workflow.json', $json),
+        ])->assertSessionHasNoErrors();
 
         $imported = Workflow::latest('id')->first();
+        $response->assertRedirect(route('workspaces.workflows.edit', [$workspace, $imported]));
         $this->assertNotSame($source->id, $imported->id);
         $this->assertSame('Nightly sync', $imported->name);
         $this->assertSame('skip', $imported->concurrency->value);
@@ -96,10 +89,9 @@ class WorkflowsIndexTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.imported', 'subject_id' => $imported->id]);
 
         $elsewhere = Workspace::factory()->create();
-        Livewire::actingAs(User::factory()->memberOf($elsewhere, WorkspaceRole::Editor)->create())
-            ->test('pages::workflows.index', ['workspace' => $elsewhere])
-            ->set('import', UploadedFile::fake()->createWithContent('nightly.workflow.json', $json))
-            ->call('importFile');
+        $this->actingAs(User::factory()->memberOf($elsewhere, WorkspaceRole::Editor)->create())->post(route('workspaces.workflows.import', $elsewhere), [
+            'import' => UploadedFile::fake()->createWithContent('nightly.workflow.json', $json),
+        ]);
 
         $this->assertSame(['url' => 'https://x.test'], $elsewhere->workflows()->sole()->draft()->node('call')->config, 'a setting from another workspace is left to choose again');
     }
@@ -109,11 +101,9 @@ class WorkflowsIndexTest extends TestCase
         $workspace = Workspace::factory()->create();
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
-        Livewire::actingAs($editor)
-            ->test('pages::workflows.index', ['workspace' => $workspace])
-            ->set('import', UploadedFile::fake()->createWithContent('x.json', '{"nodes": []}'))
-            ->call('importFile')
-            ->assertHasErrors(['file' => 'This is not a workflow export file.']);
+        $this->actingAs($editor)->post(route('workspaces.workflows.import', $workspace), [
+            'import' => UploadedFile::fake()->createWithContent('x.json', '{"nodes": []}'),
+        ])->assertSessionHasErrors(['file' => 'This is not a workflow export file.']);
 
         $this->assertSame(0, Workflow::count());
     }
@@ -134,9 +124,11 @@ class WorkflowsIndexTest extends TestCase
 
         $this->actingAs($viewer)->get(route('workspaces.workflows', $workspace))
             ->assertOk()
-            ->assertSee('Inbound orders')
-            ->assertSee('Published v1')
-            ->assertSee('Webhook');
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workflows/index')
+                ->where('workflows.0.name', 'Inbound orders')
+                ->where('workflows.0.publishedVersion', 1)
+                ->where('workflows.0.triggers', 'Webhook'));
     }
 
     public function test_list_marks_disabled_workflows(): void
@@ -146,10 +138,12 @@ class WorkflowsIndexTest extends TestCase
         Workflow::factory()->for($workspace)->create(['name' => 'Running fine']);
         $list = fn () => $this->actingAs($viewer)->get(route('workspaces.workflows', $workspace))->assertOk();
 
-        $list()->assertDontSee('data-test="workflow-disabled"', false);
+        $list()->assertInertia(fn (Assert $page) => $page->where('workflows.0.name', 'Running fine')->where('workflows.0.isEnabled', true));
 
         Workflow::factory()->for($workspace)->disabled()->create(['name' => 'Switched off']);
-        $list()->assertSee('data-test="workflow-disabled"', false)->assertSee(__('common.disabled'));
+        $list()->assertInertia(fn (Assert $page) => $page
+            ->where('workflows.0.name', 'Running fine')->where('workflows.0.isEnabled', true)
+            ->where('workflows.1.name', 'Switched off')->where('workflows.1.isEnabled', false));
     }
 
     public function test_admins_delete_a_workflow_by_its_uuid(): void
@@ -158,10 +152,11 @@ class WorkflowsIndexTest extends TestCase
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $workflow = Workflow::factory()->for($workspace)->create(['name' => 'Old flow']);
 
-        Livewire::actingAs($admin)->test('pages::workflows.index', ['workspace' => $workspace])
-            ->assertSeeHtml("ok && \$wire.delete('{$workflow->id}')")
-            ->assertSeeHtml('Delete workflow?')
-            ->call('delete', $workflow->id);
+        $this->actingAs($admin)->get(route('workspaces.workflows', $workspace))
+            ->assertInertia(fn (Assert $page) => $page->where('workflows.0.urls.destroy', route('workspaces.workflows.destroy', [$workspace, $workflow->id])));
+
+        $this->delete(route('workspaces.workflows.destroy', [$workspace, $workflow->id]))
+            ->assertInertiaFlash('toast.text', __('workflows.index.workflow_deleted'));
 
         $this->assertModelMissing($workflow);
     }

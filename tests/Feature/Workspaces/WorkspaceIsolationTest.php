@@ -14,6 +14,7 @@ use App\Services\DataStore;
 use App\Services\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -135,8 +136,9 @@ class WorkspaceIsolationTest extends TestCase
         Workflow::factory()->for($this->workspace)->create(['name' => 'Own flow']);
         $workflow = Workflow::factory()->for($this->elsewhere)->create(['name' => 'Elsewhere flow']);
 
-        $this->page('workflows.index')->assertSee('Own flow')->assertDontSee('Elsewhere flow');
-        $this->page('workflows.index')->call('delete', $workflow->id)->assertNotFound();
+        $this->actingAs($this->admin)->get(route('workspaces.workflows', $this->workspace))
+            ->assertInertia(fn (Assert $page) => $page->has('workflows', 1)->where('workflows.0.name', 'Own flow'));
+        $this->delete(route('workspaces.workflows.destroy', [$this->workspace, $workflow]))->assertNotFound();
 
         $this->assertModelExists($workflow);
         $this->assertSame(0, AuditLog::count());

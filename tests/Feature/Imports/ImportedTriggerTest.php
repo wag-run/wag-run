@@ -23,13 +23,13 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Validation\ValidationException;
-use Livewire\Livewire;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class ImportedTriggerTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -249,25 +249,21 @@ class ImportedTriggerTest extends TestCase
             'eu.helpdesk.example.com/api/tickets?status=closed' => Http::response(['tickets' => []]),
         ]);
 
-        $editor = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'new')
-            ->set('form.credential', $this->settingId('helpdesk'))
-            ->set('form.status', 'open')
-            ->call('checkTrigger');
+        $this->openEditor($user, $workflow, 'new');
+        $this->post($this->editorRoute('nodes.check', $workflow, ['node' => 'new']), ['form' => ['credential' => $this->settingId('helpdesk'), 'status' => 'open']]);
 
-        $check = $editor->get('triggerCheck');
+        $check = $this->flashed('triggerCheck.result');
         $this->assertSame(5, $check['total']);
         $this->assertSame(['5', '4', '3'], array_column($check['events'], 'id'), 'the newest three, as runs would receive them');
         $this->assertSame('1 of 5 items has no value at id and would be skipped.', $check['warning']);
 
-        $editor->set('form.status', 'closed')->call('checkTrigger')->assertSet('triggerCheck', ['error' => 'The API\'s answer isn\'t a list.']);
+        $this->post($this->editorRoute('nodes.check', $workflow, ['node' => 'new']), ['form' => ['status' => 'closed']])
+            ->assertInertiaFlash('triggerCheck', ['node' => 'new', 'result' => ['error' => 'The API\'s answer isn\'t a list.']]);
 
         $this->assertSame(0, Execution::query()->count());
 
         $viewer = User::factory()->memberOf($this->workspace, WorkspaceRole::Viewer)->create();
-        Livewire::actingAs($viewer)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'new')
-            ->call('checkTrigger')
-            ->assertForbidden();
+        $this->openEditor($viewer, $workflow, 'new');
+        $this->post($this->editorRoute('nodes.check', $workflow, ['node' => 'new']))->assertForbidden();
     }
 }
