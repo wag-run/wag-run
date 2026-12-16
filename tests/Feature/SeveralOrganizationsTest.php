@@ -117,10 +117,15 @@ class SeveralOrganizationsTest extends TestCase
         $this->ada->workspaces()->attach($betaWorkspace, ['role' => WorkspaceRole::Editor->value]);
 
         $this->actingAs($this->ada)->get(route('workspaces.show', $acmeWorkspace))
-            ->assertSee('data-test="switcher-organization-'.$this->acme->id.'"', false)
-            ->assertSeeInOrder(['Acme', 'Acme ops', 'Beta', 'Beta ops'])
-            ->assertSee(route('workspaces.show', $betaWorkspace))
-            ->assertDontSee('Beta hidden');
+            ->assertDontSee('Beta hidden')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sidebar.switcher.grouped', true)
+                ->where('sidebar.switcher.organizations', fn ($organizations) => collect($organizations)
+                    ->map(fn ($organization) => [$organization['id'], $organization['name'], collect($organization['workspaces'])->map(fn ($workspace) => [$workspace['name'], $workspace['url']])->all()])
+                    ->all() === [
+                        [$this->acme->id, 'Acme', [['Acme ops', route('workspaces.show', $acmeWorkspace)]]],
+                        [$this->beta->id, 'Beta', [['Beta ops', route('workspaces.show', $betaWorkspace)]]],
+                    ]));
     }
 
     public function test_opening_another_organization_s_workspace_switches_into_it(): void
@@ -166,8 +171,10 @@ class SeveralOrganizationsTest extends TestCase
         $this->ada->workspaces()->attach($betaWorkspace, ['role' => WorkspaceRole::Editor->value]);
 
         $this->actingAs($this->ada)->get(route('workspaces.show', $acmeWorkspace))
-            ->assertSeeInOrder(['Acme ops', 'data-test="manage-workspaces-'.$this->acme->id.'"', 'Beta', 'Beta ops'], false)
-            ->assertDontSee('data-test="manage-workspaces-'.$this->beta->id.'"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sidebar.switcher.organizations', fn ($organizations) => collect($organizations)
+                    ->map(fn ($organization) => [$organization['name'], $organization['isAdmin'], collect($organization['workspaces'])->pluck('name')->all()])
+                    ->all() === [['Acme', true, ['Acme ops']], ['Beta', false, ['Beta ops']]]));
     }
 
     public function test_managing_another_organization_s_workspaces_switches_into_it_first(): void

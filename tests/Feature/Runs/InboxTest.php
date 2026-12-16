@@ -43,7 +43,8 @@ class InboxTest extends TestCase
         $this->assertSame($assignment->id, $approver->notifications()->where('type', AssignmentNotification::class)->sole()->data['assignment_id']);
         $this->assertSame(WorkspaceRole::Guest, $approver->roleIn($workspace));
 
-        $this->actingAs($approver)->get(route('workspaces.show', $workspace))->assertOk()->assertSee('Refund order 42');
+        $this->actingAs($approver)->get(route('workspaces.show', $workspace))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->where('pendingAssignments.0.title', 'Refund order 42'));
         $this->actingAs($approver)->get(route('inbox'))->assertOk()
             ->assertInertia(fn (Assert $page) => $page->component('inbox/index')->where('items.data.0.title', 'Approval requested: Refund order 42'));
 
@@ -69,16 +70,12 @@ class InboxTest extends TestCase
         $approver = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))
-            ->assertSee('data-test="inbox-link"', false)
-            ->assertDontSee('data-test="inbox-count"', false)
-            ->assertDontSee('Account menu,');
+            ->assertInertia(fn (Assert $page) => $page->where('urls.inbox', route('inbox'))->where('inboxUnread', 0));
 
         $this->startApproval($workspace, $approver);
 
         $this->actingAs($approver)->get(route('workspaces.show', $workspace))
-            ->assertSee('href="'.route('inbox').'"', false)
-            ->assertSeeInOrder(['data-test="inbox-count">', '1', '</div>'], false)
-            ->assertSee('Account menu, 1 unread item in your inbox');
+            ->assertInertia(fn (Assert $page) => $page->where('urls.inbox', route('inbox'))->where('inboxUnread', 1));
     }
 
     public function test_a_task_form_is_validated_before_the_run_continues(): void

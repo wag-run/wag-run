@@ -14,6 +14,7 @@ use App\Services\DataStore;
 use App\Services\Invitations;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Features\SupportTesting\Testable;
 use Livewire\Livewire;
 use Tests\TestCase;
@@ -50,17 +51,34 @@ class WorkspaceIsolationTest extends TestCase
         return Livewire::actingAs($this->admin)->test("pages::{$name}", ['workspace' => $this->workspace, ...$locked]);
     }
 
+    /**
+     * The props of one of the admin's own workspace's pages.
+     *
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed>
+     */
+    private function props(string $route, array $query = []): array
+    {
+        $props = [];
+        $this->actingAs($this->admin)->get(route($route, [$this->workspace, ...$query]))
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$props) {
+                $props = $page->toArray()['props'];
+            });
+
+        return $props;
+    }
+
     public function test_the_secrets_page_cannot_see_or_change_another_workspaces_secrets(): void
     {
         Secret::factory()->for($this->workspace)->create(['key' => 'own_key']);
         $secret = Secret::factory()->for($this->elsewhere)->create(['key' => 'elsewhere_key', 'value' => 'elsewhere-value', 'description' => 'Theirs']);
 
-        $this->page('workspaces.secrets')->assertSee('own_key')->assertDontSee('elsewhere_key');
-        $this->page('workspaces.secrets')->call('edit', $secret->id)->assertNotFound();
-        $this->page('workspaces.secrets')->call('reveal', $secret->id)->assertNotFound();
-        $this->page('workspaces.secrets')->call('delete', $secret->id)->assertNotFound();
-        $this->page('workspaces.secrets', ['editingId' => $secret->id])->set('key', 'elsewhere_key')->set('value', 'taken')->call('save')->assertNotFound();
-        $this->page('workspaces.secrets')->set('key', 'elsewhere_key')->set('value', 'own-value')->call('save')->assertHasNoErrors();
+        $this->assertSame(['own_key'], array_column($this->props('workspaces.secrets')['secrets'], 'key'));
+        $this->postJson(route('workspaces.secrets.reveal', [$this->workspace, $secret->id]))->assertNotFound();
+        $this->delete(route('workspaces.secrets.destroy', [$this->workspace, $secret->id]))->assertNotFound();
+        $this->put(route('workspaces.secrets.update', [$this->workspace, $secret->id]), ['key' => 'elsewhere_key', 'value' => 'taken'])->assertNotFound();
+        $this->post(route('workspaces.secrets.store', $this->workspace), ['key' => 'elsewhere_key', 'value' => 'own-value'])->assertSessionHasNoErrors();
 
         $secret->refresh();
         $this->assertSame([$this->elsewhere->id, 'elsewhere_key', 'elsewhere-value', 'Theirs'], [$secret->workspace_id, $secret->key, $secret->value, $secret->description]);
@@ -74,11 +92,10 @@ class WorkspaceIsolationTest extends TestCase
         $credential = Credential::factory()->for($this->elsewhere)->create(['description' => 'Elsewhere API']);
         $config = $credential->config;
 
-        $this->page('workspaces.credentials')->assertSee('Own API')->assertDontSee('Elsewhere API');
-        $this->page('workspaces.credentials')->call('edit', $credential->id)->assertNotFound();
-        $this->page('workspaces.credentials')->call('reveal', $credential->id, 'token')->assertNotFound();
-        $this->page('workspaces.credentials')->call('delete', $credential->id)->assertNotFound();
-        $this->page('workspaces.credentials', ['editingId' => $credential->id])->set('description', 'Taken')->set('config.token', 'taken')->call('save')->assertNotFound();
+        $this->assertSame(['Own API'], array_column($this->props('workspaces.credentials')['credentials'], 'description'));
+        $this->postJson(route('workspaces.credentials.reveal', [$this->workspace, $credential->id, 'token']))->assertNotFound();
+        $this->delete(route('workspaces.credentials.destroy', [$this->workspace, $credential->id]))->assertNotFound();
+        $this->put(route('workspaces.credentials.update', [$this->workspace, $credential->id]), ['type' => $credential->type, 'description' => 'Taken', 'config' => ['token' => 'taken']])->assertNotFound();
 
         $credential->refresh();
         $this->assertSame([$this->elsewhere->id, 'Elsewhere API', $config], [$credential->workspace_id, $credential->description, $credential->config]);
@@ -92,16 +109,18 @@ class WorkspaceIsolationTest extends TestCase
         $items = StoreEntry::factory()->for($this->elsewhere)->collection()->holding(['T-9' => 'theirs'])->create(['key' => 'elsewhere_items']);
         $item = $items->values()->sole();
 
-        $this->page('workspaces.data-store')->assertSee('own_items')->assertDontSee('elsewhere_entry')->assertDontSee('elsewhere_items');
-        $this->page('workspaces.data-store')->call('edit', $entry->id)->assertNotFound();
-        $this->page('workspaces.data-store', ['editingId' => $entry->id])->set('value', 'taken')->call('save')->assertNotFound();
-        $this->page('workspaces.data-store')->call('toggleReadOnly', $entry->id)->assertNotFound();
-        $this->page('workspaces.data-store')->call('delete', $entry->id)->assertNotFound();
-        $this->page('workspaces.data-store')->call('browse', $items->id)->assertNotFound();
-        $this->page('workspaces.data-store', ['browsingId' => $items->id])->set('itemKey', 'T-2')->set('itemValue', 'taken')->call('saveItem')->assertNotFound();
-        $this->page('workspaces.data-store')->call('browse', $own->id)->call('editItem', $item->id)->assertNotFound();
-        $this->page('workspaces.data-store')->call('browse', $own->id)->call('deleteItem', $item->id)->assertNotFound();
-        $this->page('workspaces.data-store', ['browsingId' => $own->id, 'editingItemId' => $item->id])->set('itemValue', 'taken')->call('saveItem')->assertNotFound();
+        $this->assertSame(['own_items'], array_column($this->props('workspaces.data-store')['entries'], 'key'));
+        $this->get(route('workspaces.data-store', [$this->workspace, 'browse' => $items->id]))->assertNotFound();
+
+        $this->get(route('workspaces.data-store', [$this->workspace, 'browse' => $own->id, 'edit' => $entry->id, 'edit_item' => $item->id]))
+            ->assertInertia(fn (Assert $page) => $page->reloadOnly(['editing', 'editingItem'], fn (Assert $reloaded) => $reloaded->where('editing', null)->where('editingItem', null)));
+
+        $this->put(route('workspaces.data-store.update', [$this->workspace, $entry->id]), ['value' => 'taken'])->assertNotFound();
+        $this->patch(route('workspaces.data-store.read-only', [$this->workspace, $entry->id]))->assertNotFound();
+        $this->delete(route('workspaces.data-store.destroy', [$this->workspace, $entry->id]))->assertNotFound();
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $items->id]), ['itemKey' => 'T-2', 'itemValue' => 'taken'])->assertNotFound();
+        $this->put(route('workspaces.data-store.items.update', [$this->workspace, $own->id, $item->id]), ['itemValue' => 'taken'])->assertNotFound();
+        $this->delete(route('workspaces.data-store.items.destroy', [$this->workspace, $own->id, $item->id]))->assertNotFound();
 
         $this->assertFalse($entry->refresh()->read_only);
         $this->assertSame('theirs', app(DataStore::class)->read($entry));
@@ -117,12 +136,12 @@ class WorkspaceIsolationTest extends TestCase
         app(Invitations::class)->invite($this->workspace->organization, 'invited-here@example.com', $this->admin, workspace: $this->workspace);
         [$invitation] = app(Invitations::class)->invite($this->elsewhere->organization, 'invited-elsewhere@example.com', $outsider, workspace: $this->elsewhere);
 
-        $this->page('workspaces.members')
-            ->assertSee($this->admin->email)->assertDontSee('outsider@example.com')
-            ->assertSee('invited-here@example.com')->assertDontSee('invited-elsewhere@example.com');
-        $this->page('workspaces.members')->call('changeRole', $outsider->id, 'admin')->assertNotFound();
-        $this->page('workspaces.members')->call('remove', $outsider->id)->assertNotFound();
-        $this->page('workspaces.members')->call('revoke', $invitation->id)->assertNotFound();
+        $props = $this->props('workspaces.members');
+        $this->assertSame([$this->admin->email], array_column($props['members'], 'email'));
+        $this->assertSame(['invited-here@example.com'], array_column($props['invitations'], 'email'));
+        $this->patch(route('workspaces.members.update', [$this->workspace, $outsider->id]), ['role' => 'admin'])->assertNotFound();
+        $this->delete(route('workspaces.members.destroy', [$this->workspace, $outsider->id]))->assertNotFound();
+        $this->delete(route('workspaces.members.invitations.destroy', [$this->workspace, $invitation->id]))->assertNotFound();
 
         $this->assertSame(WorkspaceRole::Viewer, $outsider->roleIn($this->elsewhere));
         $this->assertNull($outsider->roleIn($this->workspace));
