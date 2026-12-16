@@ -60,8 +60,7 @@ Under **Preferences → API tokens**, give the token a name, choose what it may 
 | `workflows:read` | List workspaces and workflows |
 | `workflows:write` | Create workflows and change their drafts, through the MCP server |
 | `runs:read` | List runs and see their steps |
-| `runs:write` | Start and cancel runs |
-| `mcp:servers` | Call the tools of workflows published as [MCP servers](../02-building-workflows/02-triggers.md#mcp-server), in workspaces you belong to, and nothing else |
+| `runs:write` | Start and cancel runs, including calling the tools of workflows published as [MCP servers](../02-building-workflows/02-triggers.md#mcp-server) for **Members of this workspace** |
 
 Send the token in the `Authorization` header:
 
