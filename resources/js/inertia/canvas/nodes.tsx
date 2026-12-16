@@ -13,6 +13,9 @@ export type CanvasNodeContext = {
     onOpen?: (nodeId: string) => void;
 };
 
+/** A handle as WireFlow drew it: a small round dot (React Flow's base styles leave it square). */
+const HANDLE = 'size-2! rounded-full';
+
 export const CanvasNodes = createContext<CanvasNodeContext>({});
 
 /** A node's data as CanvasMapper sends it, plus the reached flag the editor adds. */
@@ -58,7 +61,7 @@ export function WagNode({ id, data }: NodeProps<Node<WagNodeData>>) {
                 onOpen?.(id);
             }}
         >
-            {!data.isTrigger && <Handle type="target" position={Position.Left} id="in" />}
+            {!data.isTrigger && <Handle type="target" position={Position.Left} id="in" className={HANDLE} />}
             <div className="absolute -end-2 -top-2.5 flex -space-x-1.5" data-test="node-editors">
                 {editorsOn?.(id).map((person) => (
                     <span
@@ -88,13 +91,13 @@ export function WagNode({ id, data }: NodeProps<Node<WagNodeData>>) {
                 {data.ports.map((port) => (
                     <div key={port.id} className="wag-port">
                         <span>{port.label}</span>
-                        <Handle type="source" position={Position.Right} id={port.id} />
+                        <Handle type="source" position={Position.Right} id={port.id} className={HANDLE} />
                     </div>
                 ))}
                 {data.hasErrorPort && (
                     <div className="wag-port wag-port-error">
                         <span>{__('workflows.editor.on_error')}</span>
-                        <Handle type="source" position={Position.Right} id="error" className="wag-handle-error" />
+                        <Handle type="source" position={Position.Right} id="error" className={cx(HANDLE, 'wag-handle-error')} />
                     </div>
                 )}
             </div>

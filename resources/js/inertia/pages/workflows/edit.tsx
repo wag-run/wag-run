@@ -1,8 +1,5 @@
 import { Link, router, usePage } from '@inertiajs/react';
 import {
-    Background,
-    BackgroundVariant,
-    Controls,
     MiniMap,
     ReactFlow,
     ReactFlowProvider,
@@ -14,44 +11,46 @@ import {
     type Node,
 } from '@xyflow/react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { NoteNode, reachedFrom, WagNode, type WagNodeData } from '@/canvas/nodes';
+import { CanvasControls, Dots, FIT_VIEW } from '@/canvas/controls';
+import { EditorContext, postJson, useEditor, type EditorContextValue, type SendMethod, type SendOptions } from '@/canvas/editor/context';
+import { RunDialog, TestDialog, VersionsDialog } from '@/canvas/editor/dialogs';
+import { CanvasMenu, EdgeTrash, MenuItem, MenuSeparator, type ContextMenu } from '@/canvas/editor/menus';
+import { NodeInspector } from '@/canvas/editor/node-inspector';
+import { Palette, PALETTE_DRAG_TYPE } from '@/canvas/editor/palette';
+import { PresenceAvatars, usePresence } from '@/canvas/editor/presence';
+import type { EditorFlash, EditorProps, McpTool, TriggerCheck } from '@/canvas/editor/types';
+import { WorkflowSettings } from '@/canvas/editor/workflow-settings';
+import { CanvasNodes, NoteNode, reachedFrom, WagNode, type WagNodeData } from '@/canvas/nodes';
+import type { Preview } from '@/components/code/types';
 import { useConfirm } from '@/components/confirm';
-import { Heading, Text } from '@/components/page-heading';
+import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
-import { Field, FieldLabel } from '@/components/ui/field';
-import { Input } from '@/components/ui/input';
+import { Callout, CalloutText } from '@/components/ui/callout';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { FieldError } from '@/components/ui/field';
+import { Heading } from '@/components/ui/heading';
+import { Separator } from '@/components/ui/separator';
+import { showToast } from '@/components/ui/sonner';
+import { Spacer } from '@/components/ui/spacer';
+import { Text } from '@/components/ui/text';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTrans } from '@/lib/i18n';
-
-type CanvasEdge = { id: string; source: string; sourceHandle: string; target: string; targetHandle: string; type: string; label?: string; class?: string };
-
-type PaletteItem = { type: string; label: string; description: string; iconHtml: string; group: string; isTrigger: boolean };
-
-type Props = {
-    workflow: { id: string; name: string; publishedVersion: number | null; hasUnpublishedChanges: boolean; revision: number; savedAt: string | null };
-    canvas: { nodes: Node[]; edges: CanvasEdge[] };
-    palette: PaletteItem[];
-    canEdit: boolean;
-    canPublish: boolean;
-    canUndo: boolean;
-    canRedo: boolean;
-    urls: { back: string; livewire: string; runs: string; export: string; base: string };
-};
+import type { SharedProps } from '@/types';
 
 const nodeTypes = { wag: WagNode, note: NoteNode };
 
-/** The props every change sends back: the canvas and what depends on it. */
-const RELOAD = ['workflow', 'canvas', 'canUndo', 'canRedo', 'errors'];
+/** Props every change can leave as they were. */
+const UNCHANGING = ['palette', 'functions', 'translations', 'sidebar'];
 
 /**
- * Prototype of pages::workflows.edit on React Flow: the palette, the canvas
- * and a small inspector. Each change is one request that saves the draft
- * and returns the canvas, queued so each one sends the revision the last
- * one left, as the Livewire editor's round trips do.
+ * The workflow editor: the palette, the canvas and the settings panel. Each
+ * change is one request that saves the draft and comes back to the editor,
+ * queued so each one goes after the last, as the Livewire editor's round
+ * trips did.
  */
-export default function WorkflowEditor(props: Props) {
+export default function WorkflowEditor(props: EditorProps) {
     return (
         <ReactFlowProvider>
             <Editor {...props} />
@@ -59,112 +58,411 @@ export default function WorkflowEditor(props: Props) {
     );
 }
 
-function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRedo, urls }: Props) {
+function Editor(props: EditorProps) {
+    const { workflow, can, history, canvas, palette, selected, inspector, urls } = props;
     const __ = useTrans();
     const confirm = useConfirm();
     const flow = useReactFlow();
-    const page = usePage<{ errors: { publish?: string | string[] } }>();
-    const flash = page.flash as { added?: string };
+    const page = usePage<SharedProps>();
+    const errors = page.props.errors ?? {};
+    const me = page.props.auth.user?.id ?? null;
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
-    const [selectedId, setSelectedId] = useState<string | null>(null);
     const [saving, setSaving] = useState(0);
-    const revision = useRef(workflow.revision);
+    const [menu, setMenu] = useState<ContextMenu | null>(null);
+    const [settingsShown, setSettingsShown] = useState(() => localStorage.getItem('wag.settingsPanel') !== 'hidden');
+    const settingsForNode = useRef(false);
+    const [minimap, setMinimap] = useState(() => localStorage.getItem('wag.minimap') === 'shown');
+    const [interactive, setInteractive] = useState(true);
+    const [triggerCheck, setTriggerCheck] = useState<{ node: string; result: TriggerCheck } | null>(null);
+    const [checking, setChecking] = useState(false);
+    const [mcpTools, setMcpTools] = useState<{ node: string; tools: Record<string, McpTool> | null; error: string | null } | null>(null);
+    const [aiModels, setAiModels] = useState<{ node: string; models: Record<string, string> | null; error: string | null } | null>(null);
+    const [openRows, setOpenRows] = useState<string[]>([]);
+    const [maskPathAdded, setMaskPathAdded] = useState<string | null>(null);
+    const [publishErrors, setPublishErrors] = useState<string[]>([]);
+    const [testErrors, setTestErrors] = useState<string[]>([]);
+    const [settingsToken, setSettingsToken] = useState(0);
+    const [testPayload, setTestPayload] = useState(props.run.samplePayload);
+    const [runOpen, setRunOpen] = useState(false);
+    const [testOpen, setTestOpen] = useState(false);
+    const [versionsOpen, setVersionsOpen] = useState(false);
+    const canvasRef = useRef<HTMLDivElement>(null);
     const queue = useRef<Promise<void>>(Promise.resolve());
-    const centerOnAdd = useRef(false);
+    const latest = useRef({ selected, revision: workflow.revision });
 
-    revision.current = workflow.revision;
+    latest.current = { selected, revision: workflow.revision };
 
-    /*
-     * Send one change. Changes go one after another, each with the draft
-     * revision the previous one left, so quick drags don't trip over each
-     * other or get cancelled.
-     */
-    const send = useCallback((method: 'post' | 'patch', path: string, data: Record<string, unknown> = {}) => {
-        if (!canEdit) {
-            return;
-        }
-
+    const send = useCallback((method: SendMethod, path: string, data: Record<string, unknown> = {}, options: SendOptions = {}) => {
         setSaving((count) => count + 1);
         queue.current = queue.current.then(() => new Promise<void>((resolve) => {
-            router[method](`${urls.base}/${path}`, { ...data, revision: revision.current } as never, {
-                only: RELOAD,
+            router.visit(path ? `${urls.base}/${path}` : urls.base, {
+                method,
+                data: data as never,
                 preserveState: true,
                 preserveScroll: true,
                 async: true,
-                onSuccess: (next) => {
-                    revision.current = (next.props.workflow as Props['workflow']).revision;
-                },
+                except: UNCHANGING,
+                forceFormData: options.forceFormData,
+                onError: (errors) => options.onError?.(errors as Record<string, string>),
+                onSuccess: () => options.onSuccess?.(),
                 onFinish: () => {
                     setSaving((count) => count - 1);
+                    options.onFinish?.();
                     resolve();
                 },
             });
         }));
-    }, [canEdit, urls.base]);
+    }, [urls.base]);
+
+    const select = useCallback((nodeId: string | null) => {
+        queue.current = queue.current.then(() => new Promise<void>((resolve) => {
+            router.get(urls.self, nodeId ? { node: nodeId } : {}, { preserveState: true, preserveScroll: true, replace: true, async: true, except: UNCHANGING, onFinish: () => resolve() });
+        }));
+    }, [urls.self]);
+
+    // The settings panel, remembered in this browser; opened for a node, it closes again on the next click on the canvas.
+    const toggleSettings = () => {
+        settingsForNode.current = false;
+        setSettingsShown((shown) => {
+            localStorage.setItem('wag.settingsPanel', shown ? 'hidden' : 'shown');
+
+            return !shown;
+        });
+    };
+    const showSettingsForNode = useCallback(() => {
+        setSettingsShown((shown) => {
+            if (!shown) {
+                settingsForNode.current = true;
+            }
+
+            return true;
+        });
+    }, []);
+    const nodeDeselected = () => {
+        if (settingsForNode.current) {
+            settingsForNode.current = false;
+            setSettingsShown(false);
+        }
+    };
+
+    const confirmNodeDelete = useCallback((count: number) => confirm({
+        title: count === 1 ? __('workflows.edit.delete_node_question') : __('workflows.edit.delete_count_nodes_question', { count }),
+        message: __('workflows.edit.delete_nodes_message'),
+        confirm: __('common.delete'),
+    }), [confirm, __]);
+
+    const removeNodes = useCallback((ids: string[], edgeIds: string[] = []) => {
+        const removedEdges = edges.filter((edge) => edgeIds.includes(edge.id));
+
+        send('post', 'remove', {
+            nodes: ids,
+            edges: removedEdges.map((edge) => ({ source: edge.source, sourceHandle: edge.sourceHandle, target: edge.target })),
+        });
+    }, [edges, send]);
 
     // Draw what the server sent, keeping the selection.
     useEffect(() => {
         const reached = reachedFrom(canvas.nodes, canvas.edges);
 
         setNodes((current) => {
-            const selected = new Set(current.filter((node) => node.selected).map((node) => node.id));
+            const selectedIds = new Set(current.filter((node) => node.selected).map((node) => node.id));
 
             return canvas.nodes.map((node) => ({
                 ...node,
-                selected: selected.has(node.id),
-                connectable: canEdit && node.connectable !== false,
+                selected: selectedIds.has(node.id),
+                connectable: can.edit && node.connectable !== false,
                 data: { ...node.data, noInput: node.type === 'wag' && !reached.has(node.id) },
             }));
         });
-        setEdges(canvas.edges.map((edge) => ({
-            ...edge,
-            type: 'default',
-            className: [edge.class, !reached.has(edge.source) && 'wag-edge-no-input'].filter(Boolean).join(' '),
-            labelBgPadding: [6, 3] as [number, number],
-            labelBgBorderRadius: 4,
-        })));
-    }, [canvas, canEdit, setNodes, setEdges]);
+        setEdges((current) => {
+            const selectedIds = new Set(current.filter((edge) => edge.selected).map((edge) => edge.id));
 
-    // Select a node just added from the palette, and bring one added by a click into view.
-    useEffect(() => {
-        const added = flash?.added;
+            return canvas.edges.map((edge) => ({
+                id: edge.id,
+                source: edge.source,
+                sourceHandle: edge.sourceHandle,
+                target: edge.target,
+                targetHandle: edge.targetHandle,
+                label: edge.label,
+                type: 'default',
+                selected: selectedIds.has(edge.id),
+                className: [...(edge.class ?? '').split(' ').filter((name) => name && !['wag-edge-error', 'wag-edge-no-input'].includes(name)), edge.sourceHandle === 'error' && 'wag-edge-error', !reached.has(edge.source) && 'wag-edge-no-input'].filter(Boolean).join(' '),
+                labelBgPadding: [6, 3] as [number, number],
+                labelBgBorderRadius: 4,
+            }));
+        });
+    }, [canvas, can.edit, setNodes, setEdges]);
 
-        if (added) {
-            setSelectedId(added);
-            setNodes((current) => current.map((node) => ({ ...node, selected: node.id === added })));
+    // What the server flashes back after a change.
+    useEffect(() => router.on('flash', (event) => {
+        const flash = event.detail.flash as EditorFlash;
 
-            const node = canvas.nodes.find((candidate) => candidate.id === added);
+        if (flash.draftChanged) {
+            confirm({ title: flash.draftChanged.title, message: flash.draftChanged.message, confirm: __('workflows.edit.reload_draft'), danger: false }).then((ok) => ok && send('post', 'reload'));
+        }
 
-            if (node && centerOnAdd.current) {
-                flow.setCenter(node.position.x + 110, node.position.y + 40, { zoom: flow.getZoom(), duration: 300 });
+        if (flash.settingsChanged) {
+            confirm({ title: __('workflows.edit.these_settings_have_changed'), message: __('workflows.edit.settings_changed_so_not_saved'), confirm: __('workflows.edit.reload_settings'), danger: false })
+                .then((ok) => ok && send('post', 'settings/reload', {}, { onSuccess: () => setSettingsToken((token) => token + 1) }));
+        }
+
+        if (flash.publishErrors) {
+            setPublishErrors(flash.publishErrors);
+        }
+
+        if (flash.published) {
+            setPublishErrors([]);
+            setSettingsToken((token) => token + 1);
+        }
+
+        if (flash.testErrors) {
+            setTestErrors(flash.testErrors);
+        }
+
+        if (flash.triggerCheck) {
+            setTriggerCheck(flash.triggerCheck);
+        }
+
+        if (flash.mcpTools) {
+            setMcpTools(flash.mcpTools);
+        }
+
+        if (flash.aiModels) {
+            setAiModels(flash.aiModels);
+        }
+
+        if (flash.openRow) {
+            const opened = flash.openRow;
+
+            setOpenRows((rows) => [...rows.filter((row) => row !== opened), opened]);
+        }
+
+        if (flash.removedRow) {
+            const { field, index } = flash.removedRow;
+
+            // Rows after the removed one move up, and keep whether they were open.
+            setOpenRows((rows) => rows.flatMap((row) => {
+                const match = row.match(/^(.*)\.(\d+)$/);
+
+                if (!match || match[1] !== field) {
+                    return [row];
+                }
+
+                const at = Number(match[2]);
+
+                return at === index ? [] : [at > index ? `${field}.${at - 1}` : row];
+            }));
+        }
+
+        if (flash.maskPathAdded) {
+            setMaskPathAdded(flash.maskPathAdded);
+            setTimeout(() => setMaskPathAdded(null));
+        }
+
+        if (flash.selectNodes) {
+            const ids = new Set(flash.selectNodes);
+
+            setNodes((current) => current.map((node) => ({ ...node, selected: ids.has(node.id) })));
+        }
+
+        if (flash.added) {
+            const added = flash.added;
+
+            setNodes((current) => current.map((node) => ({ ...node, selected: node.id === added.id })));
+
+            if (added.center) {
+                flow.setCenter(added.center.x, added.center.y, { zoom: flow.getZoom(), duration: 300 });
             }
         }
-    }, [flash?.added, setNodes]);
+    }), [confirm, send, flow, setNodes, __]);
 
-    // Undo and redo from the keyboard, outside text fields.
+    const selection = useMemo(() => nodes.filter((node) => node.selected).map((node) => node.id), [nodes]);
+    const latestSelection = useRef(selection);
+
+    latestSelection.current = selection;
+
+    const positionsOf = (ids: string[]) => ids.map((id) => flow.getNode(id)).filter((node): node is Node => !!node).map((node) => ({ id: node.id, x: node.position.x, y: node.position.y }));
+
+    // Line the selected nodes up on an edge or centre line, or space them evenly between the first and the last, and save it.
+    const arrange = (how: string) => {
+        const chosen = selection.map((id) => flow.getNode(id)).filter((node): node is Node => !!node);
+
+        if (!can.edit || chosen.length < 2) {
+            return;
+        }
+
+        const width = (node: Node) => node.measured?.width ?? 220;
+        const height = (node: Node) => node.measured?.height ?? 80;
+        const left = Math.min(...chosen.map((node) => node.position.x));
+        const right = Math.max(...chosen.map((node) => node.position.x + width(node)));
+        const top = Math.min(...chosen.map((node) => node.position.y));
+        const bottom = Math.max(...chosen.map((node) => node.position.y + height(node)));
+        const moved = new Map(chosen.map((node) => [node.id, { ...node.position }]));
+
+        const spread = (axis: 'x' | 'y', size: (node: Node) => number) => {
+            const sorted = [...chosen].sort((a, b) => a.position[axis] - b.position[axis]);
+            const gap = (sorted[sorted.length - 1].position[axis] - sorted[0].position[axis] - sorted.slice(0, -1).reduce((sum, node) => sum + size(node), 0)) / (sorted.length - 1);
+            let at = sorted[0].position[axis];
+
+            sorted.forEach((node) => {
+                moved.get(node.id)![axis] = Math.round(at);
+                at += size(node) + gap;
+            });
+        };
+
+        const moves: Record<string, (node: Node) => void> = {
+            left: (node) => (moved.get(node.id)!.x = left),
+            center: (node) => (moved.get(node.id)!.x = Math.round((left + right) / 2 - width(node) / 2)),
+            right: (node) => (moved.get(node.id)!.x = right - width(node)),
+            top: (node) => (moved.get(node.id)!.y = top),
+            middle: (node) => (moved.get(node.id)!.y = Math.round((top + bottom) / 2 - height(node) / 2)),
+            bottom: (node) => (moved.get(node.id)!.y = bottom - height(node)),
+        };
+
+        if (how === 'horizontal') {
+            spread('x', width);
+        } else if (how === 'vertical') {
+            spread('y', height);
+        } else if (moves[how]) {
+            chosen.forEach(moves[how]);
+        } else {
+            return;
+        }
+
+        setNodes((current) => current.map((node) => (moved.has(node.id) ? { ...node, position: moved.get(node.id)! } : node)));
+        send('patch', 'positions', { positions: [...moved].map(([id, position]) => ({ id, ...position })) });
+    };
+
+    // The keyboard: Escape, select all, copy, cut, paste, undo and redo, outside text fields; arrow-key moves are saved once the keys rest.
     useEffect(() => {
+        const isTyping = (target: EventTarget | null) => (target as Element | null)?.closest?.('input, textarea, select, [contenteditable]:not([contenteditable="false"]), .cm-editor') != null;
+        let moveTimer: ReturnType<typeof setTimeout> | undefined;
+
         const onKeydown = (event: KeyboardEvent) => {
-            if (!(event.metaKey || event.ctrlKey) || (event.target as HTMLElement).closest('input, textarea, [contenteditable]')) {
+            if (event.altKey || isTyping(event.target) || document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+                return;
+            }
+
+            const chosen = latestSelection.current;
+
+            if (event.key === 'Escape' && !(event.metaKey || event.ctrlKey) && chosen.length) {
+                setNodes((current) => current.map((node) => ({ ...node, selected: false })));
+                select(null);
+
+                return;
+            }
+
+            if (!(event.metaKey || event.ctrlKey)) {
                 return;
             }
 
             const key = event.key.toLowerCase();
 
-            if (key === 'z' || key === 'y') {
+            if (key === 'a' && !event.shiftKey) {
                 event.preventDefault();
-                send('post', key === 'y' || event.shiftKey ? 'redo' : 'undo');
+                setNodes((current) => current.map((node) => ({ ...node, selected: true })));
+
+                if (flow.getNodes().length !== 1) {
+                    select(null);
+                }
+
+                return;
+            }
+
+            if (key === 'c' && chosen.length && !window.getSelection()?.toString()) {
+                event.preventDefault();
+                send('post', 'copy', { nodes: chosen });
+
+                return;
+            }
+
+            if (!can.edit) {
+                return;
+            }
+
+            if (key === 'z' && !event.shiftKey) {
+                event.preventDefault();
+                send('post', 'undo');
+            } else if ((key === 'z' && event.shiftKey) || (key === 'y' && !event.metaKey)) {
+                event.preventDefault();
+                send('post', 'redo');
+            } else if (key === 'x' && chosen.length) {
+                event.preventDefault();
+                send('post', 'cut', { nodes: chosen });
+            } else if (key === 'v') {
+                event.preventDefault();
+                send('post', 'paste');
             }
         };
 
+        const onKeyup = (event: KeyboardEvent) => {
+            if (!can.edit || !event.key.startsWith('Arrow') || isTyping(event.target) || !latestSelection.current.length) {
+                return;
+            }
+
+            clearTimeout(moveTimer);
+            moveTimer = setTimeout(() => send('patch', 'positions', { positions: positionsOf(latestSelection.current) }), 400);
+        };
+
         window.addEventListener('keydown', onKeydown);
+        window.addEventListener('keyup', onKeyup);
 
-        return () => window.removeEventListener('keydown', onKeydown);
-    }, [send]);
+        return () => {
+            clearTimeout(moveTimer);
+            window.removeEventListener('keydown', onKeydown);
+            window.removeEventListener('keyup', onKeyup);
+        };
+    }, [can.edit, select, send, flow, setNodes]); // eslint-disable-line react-hooks/exhaustive-deps
 
-    const selected = useMemo(() => nodes.find((node) => node.id === selectedId && node.type === 'wag') as Node<WagNodeData> | undefined, [nodes, selectedId]);
+    const { people, editorsOn } = usePresence({
+        workflowId: workflow.id,
+        me,
+        hasSelection: () => latest.current.selected !== null,
+        announceFocus: () => void postJson(`${urls.base}/focus`, {}),
+        revision: () => latest.current.revision,
+        sync: () => send('post', 'sync'),
+    });
 
-    const onConnect = (connection: Connection) => send('post', 'connect', { source: connection.source, sourceHandle: connection.sourceHandle, target: connection.target });
+    const openNode = useCallback((nodeId: string) => {
+        select(nodeId);
+        showSettingsForNode();
+    }, [select, showSettingsForNode]);
+
+    const canvasNodes = useMemo(() => ({ editorsOn, onOpen: openNode }), [editorsOn, openNode]);
+
+    const previewField = useCallback((node: string, each: boolean) => async (text: string) => postJson<Preview>(`${urls.base}/preview`, { node, text, each }), [urls.base]);
+    const previewStartingValue = useCallback((name: string, type: string) => async (text: string) => postJson<Preview>(`${urls.base}/preview-starting-value`, { name, type, text }), [urls.base]);
+
+    const toggleRow = useCallback((key: string) => setOpenRows((rows) => (rows.includes(key) ? rows.filter((row) => row !== key) : [...rows, key])), []);
+
+    const context: EditorContextValue = {
+        ...props,
+        send,
+        select,
+        showSettingsForNode,
+        confirmNodeDelete,
+        removeNodes: (ids) => removeNodes(ids),
+        triggerCheck,
+        checking,
+        setChecking,
+        mcpTools,
+        aiModels,
+        openRows,
+        toggleRow,
+        setTestPayload: (payload) => {
+            setTestPayload(payload);
+            showToast({ text: __('workflows.edit.test_sample_set'), variant: 'success' });
+        },
+        maskPathAdded,
+        errors,
+        previewField,
+        previewStartingValue,
+        selection,
+        arrange,
+    };
+
+    const onConnect = (connection: Connection) => send('post', 'connections', { source: connection.source, sourceHandle: connection.sourceHandle, target: connection.target });
 
     // The quick checks the browser can make while dragging; the server checks the rest.
     const isValidConnection = (connection: Connection | Edge) => {
@@ -173,242 +471,312 @@ function Editor({ workflow, canvas, palette, canEdit, canPublish, canUndo, canRe
         return connection.source !== connection.target && target?.type === 'wag' && !(target.data as WagNodeData).isTrigger;
     };
 
-    const onBeforeDelete = async ({ nodes: removing }: { nodes: Node[]; edges: Edge[] }) => {
-        if (removing.length === 0) {
-            return true;
-        }
+    const onBeforeDelete = async ({ nodes: removing, edges: removingEdges }: { nodes: Node[]; edges: Edge[] }) => (removing.length === 0 ? { nodes: removing, edges: removingEdges } : (await confirmNodeDelete(removing.length)) && { nodes: removing, edges: removingEdges });
 
-        return confirm({
-            title: removing.length === 1 ? __('workflows.edit.delete_node_question') : __('workflows.edit.delete_count_nodes_question', { count: removing.length }),
-            message: __('workflows.edit.delete_nodes_message'),
-            confirm: __('common.delete'),
-        });
-    };
-
-    const onDelete = ({ nodes: removed, edges: removedEdges }: { nodes: Node[]; edges: Edge[] }) => {
-        if (removed.some((node) => node.id === selectedId)) {
-            setSelectedId(null);
-        }
-
-        send('post', 'remove', {
-            nodes: removed.map((node) => node.id),
-            edges: removedEdges.map((edge) => ({ source: edge.source, sourceHandle: edge.sourceHandle, target: edge.target })),
-        });
-    };
-
-    const onNodeDragStop = (_event: unknown, _node: Node, dragged: Node[]) => send('patch', 'positions', {
-        positions: dragged.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })),
+    const onDelete = ({ nodes: removed, edges: removedEdges }: { nodes: Node[]; edges: Edge[] }) => send('post', 'remove', {
+        nodes: removed.map((node) => node.id),
+        edges: removedEdges.map((edge) => ({ source: edge.source, sourceHandle: edge.sourceHandle, target: edge.target })),
     });
 
     const onDrop = (event: React.DragEvent) => {
-        event.preventDefault();
-        const type = event.dataTransfer.getData('application/wag-node');
+        const type = event.dataTransfer.getData(PALETTE_DRAG_TYPE);
 
         if (type) {
-            centerOnAdd.current = false;
+            event.preventDefault();
             send('post', 'nodes', { type, position: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) });
         }
     };
 
-    const deleteSelected = async () => {
-        if (selected && await onBeforeDelete({ nodes: [selected], edges: [] })) {
-            onDelete({ nodes: [selected], edges: [] });
+    const menuAt = (event: React.MouseEvent | MouseEvent) => {
+        event.preventDefault();
+        const bounds = canvasRef.current!.getBoundingClientRect();
+
+        return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
+    };
+
+    const menuNodes = (nodeId: string) => (selection.includes(nodeId) ? selection : [nodeId]);
+
+    const deleteFromMenu = async (ids: string[], edgeIds: string[] = []) => {
+        setMenu(null);
+
+        if (ids.length === 0 || await confirmNodeDelete(ids.length)) {
+            removeNodes(ids, edgeIds);
         }
     };
 
-    const publishErrors = ([] as string[]).concat(page.props.errors?.publish ?? []);
+    const runButton = <Button size="sm" variant="outline" icon="play" onClick={() => setRunOpen(true)} data-test="run-button">{__('common.run')}</Button>;
+    const settingsLabel = settingsShown ? __('workflows.edit.hide_settings_panel') : __('workflows.edit.show_settings_panel');
 
     return (
-        <div className="-m-6 flex h-screen flex-col lg:-m-8">
-            {/* Top bar */}
-            <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
-                <Button size="icon-sm" variant="ghost" icon="arrow-left" nativeButton={false} render={<Link href={urls.back} />} aria-label={__('workflows.edit.back_to_workflows')} />
-                <Heading className="min-w-0 truncate">{workflow.name}</Heading>
-                {workflow.publishedVersion !== null && <Badge size="sm" variant="green">{__('common.published_vn', { n: workflow.publishedVersion })}</Badge>}
-                {workflow.hasUnpublishedChanges && <Badge size="sm" variant="amber">{__('workflows.edit.unpublished_draft')}</Badge>}
-                <span className="text-xs text-zinc-500 dark:text-zinc-400">
-                    {saving > 0 ? __('workflows.edit.saving') : workflow.savedAt && __('workflows.edit.draft_saved_time', { time: workflow.savedAt })}
-                </span>
+        <EditorContext.Provider value={context}>
+            <div className="-m-6 flex h-screen flex-col lg:-m-8" data-editor-root>
+                {/* Top bar */}
+                <div className="flex flex-wrap items-center gap-3 border-b border-zinc-200 bg-white px-4 py-2 dark:border-zinc-700 dark:bg-zinc-900">
+                    <Button size="sm" variant="ghost" icon="arrow-left" nativeButton={false} render={<Link href={urls.back} />} aria-label={__('workflows.edit.back_to_workflows')} />
+                    <div className="min-w-0">
+                        <Heading className="truncate">{workflow.name}</Heading>
+                    </div>
+                    {workflow.publishedVersion !== null && <Badge size="sm" variant="green">{__('common.published_vn', { n: workflow.publishedVersion ?? '' })}</Badge>}
+                    {workflow.hasUnpublishedChanges && (
+                        <>
+                            <Badge size="sm" variant="amber" data-test="draft-badge">{__('workflows.edit.unpublished_draft')}</Badge>
+                            {workflow.publishedVersion !== null && can.edit && (
+                                <Button
+                                    size="xs"
+                                    variant="ghost"
+                                    icon="arrow-uturn-left"
+                                    onClick={() => confirm({
+                                        title: __('workflows.edit.discard_draft_question'),
+                                        message: __('workflows.edit.discard_your_changes_and_go_back', { n: workflow.publishedVersion ?? '' }),
+                                        confirm: __('workflows.edit.discard_draft'),
+                                    }).then((ok) => ok && send('post', 'discard'))}
+                                    data-test="discard-draft"
+                                >
+                                    {__('workflows.edit.discard_draft')}
+                                </Button>
+                            )}
+                        </>
+                    )}
+                    {workflow.draftChangedLabel && (
+                        <Badge render={<button type="button" />} size="sm" variant="amber" icon="arrow-path" onClick={() => send('post', 'reload')} data-test="draft-changed-badge">{workflow.draftChangedLabel}</Badge>
+                    )}
+                    <Text className="text-xs">{saving > 0 ? __('workflows.edit.saving') : workflow.savedLabel}</Text>
 
-                <div className="flex-1" />
+                    <Spacer />
 
-                {canEdit && (
-                    <ButtonGroup>
-                        <Tooltip>
-                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" icon="arrow-uturn-left" disabled={!canUndo} onClick={() => send('post', 'undo')} aria-label={__('workflows.edit.undo')} />} />
-                            <TooltipContent>{__('workflows.edit.undo_shortcut')}</TooltipContent>
-                        </Tooltip>
-                        <Tooltip>
-                            <TooltipTrigger render={<Button variant="outline" size="icon-sm" icon="arrow-uturn-right" disabled={!canRedo} onClick={() => send('post', 'redo')} aria-label={__('workflows.edit.redo')} />} />
-                            <TooltipContent>{__('workflows.edit.redo_shortcut')}</TooltipContent>
-                        </Tooltip>
-                    </ButtonGroup>
-                )}
-                <Button size="sm" variant="outline" icon="play-circle" nativeButton={false} render={<a href={urls.runs} />}>
-                    {__('common.runs')}
-                </Button>
-                <Button size="sm" variant="outline" icon="arrow-down-tray" nativeButton={false} render={<a href={urls.export} />}>
-                    {__('workflows.edit.export')}
-                </Button>
-                <Button size="sm" variant="outline" icon="arrow-top-right-on-square" nativeButton={false} render={<a href={urls.livewire} />}>
-                    {__('prototype.open_in_current_editor')}
-                </Button>
-                {canPublish && (
-                    <Button size="sm" disabled={!workflow.hasUnpublishedChanges} onClick={() => router.post(`${urls.base}/publish`, {}, { only: RELOAD, preserveState: true })}>
-                        {__('workflows.edit.publish')}
-                    </Button>
-                )}
-            </div>
-
-            {publishErrors.length > 0 && (
-                <div className="border-b border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700 dark:border-red-500/30 dark:bg-red-500/10 dark:text-red-300" role="alert">
-                    <div className="font-medium">{__('workflows.edit.fix_these_before_publishing')}</div>
-                    <ul className="mt-1 list-disc ps-5">
-                        {publishErrors.map((error) => <li key={error}>{error}</li>)}
-                    </ul>
+                    <PresenceAvatars people={people} />
+                    {can.edit && (
+                        <ButtonGroup>
+                            <Button size="sm" variant="outline" icon="arrow-uturn-left" onClick={() => send('post', 'undo')} disabled={!history.canUndo} tooltip={__('workflows.edit.undo_shortcut')} aria-label={__('workflows.edit.undo')} data-test="undo-button" />
+                            <Button size="sm" variant="outline" icon="arrow-uturn-right" onClick={() => send('post', 'redo')} disabled={!history.canRedo} tooltip={__('workflows.edit.redo_shortcut')} aria-label={__('workflows.edit.redo')} data-test="redo-button" />
+                        </ButtonGroup>
+                    )}
+                    <Button size="sm" variant="outline" icon="play-circle" nativeButton={false} render={<Link href={urls.runs} />}>{__('common.runs')}</Button>
+                    <Button size="sm" variant="outline" icon="clock" onClick={() => setVersionsOpen(true)}>{__('workflows.edit.versions')}</Button>
+                    <Button size="sm" variant="outline" icon="arrow-down-tray" nativeButton={false} render={<a href={urls.export} />}>{__('workflows.edit.export')}</Button>
+                    {can.run ? (
+                        <ButtonGroup>
+                            {workflow.hasUnpublishedChanges ? (
+                                <Tooltip>
+                                    <TooltipTrigger render={runButton} />
+                                    <TooltipContent>{__('workflows.edit.runs_the_published_version_not')}</TooltipContent>
+                                </Tooltip>
+                            ) : runButton}
+                            {can.test && (
+                                <DropdownMenu>
+                                    <DropdownMenuTrigger render={<Button size="sm" variant="outline" icon="chevron-down" aria-label={__('workflows.edit.more_ways_to_run')} data-test="run-menu" />} />
+                                    <DropdownMenuContent align="end">
+                                        <DropdownMenuItem icon="play" onClick={() => setRunOpen(true)}>{__('workflows.edit.run_published_version', { n: workflow.publishedVersion ?? '' })}</DropdownMenuItem>
+                                        <DropdownMenuItem icon="beaker" onClick={() => setTestOpen(true)} data-test="test-draft">{__('workflows.edit.test_draft')}</DropdownMenuItem>
+                                    </DropdownMenuContent>
+                                </DropdownMenu>
+                            )}
+                        </ButtonGroup>
+                    ) : can.test && (
+                        <Button size="sm" variant="outline" icon="beaker" onClick={() => setTestOpen(true)} data-test="test-draft">{__('workflows.edit.test_draft')}</Button>
+                    )}
+                    {can.publish && (
+                        <Button size="sm" variant="primary" icon="rocket-launch" onClick={() => { setPublishErrors([]); send('post', 'publish'); }} data-test="publish-button">{__('workflows.edit.publish')}</Button>
+                    )}
                 </div>
-            )}
+                {errors.run && <FieldError className="mx-4 mt-2">{errors.run}</FieldError>}
 
-            <div className="flex min-h-0 flex-1">
-                {canEdit && <Palette items={palette} onAdd={(type) => { centerOnAdd.current = true; send('post', 'nodes', { type, after: selected?.id }); }} />}
-
-                {/* Canvas */}
-                <div className="relative min-w-0 flex-1" onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
-                    <ReactFlow
-                        nodes={nodes}
-                        edges={edges}
-                        nodeTypes={nodeTypes}
-                        onNodesChange={onNodesChange}
-                        onEdgesChange={onEdgesChange}
-                        onConnect={onConnect}
-                        isValidConnection={isValidConnection}
-                        onBeforeDelete={onBeforeDelete}
-                        onDelete={onDelete}
-                        onNodeDragStop={onNodeDragStop}
-                        onNodeClick={(_event, node) => setSelectedId(node.id)}
-                        onPaneClick={() => setSelectedId(null)}
-                        nodesDraggable={canEdit}
-                        nodesConnectable={canEdit}
-                        edgesReconnectable={false}
-                        deleteKeyCode={canEdit ? ['Backspace', 'Delete'] : null}
-                        fitView
-                        fitViewOptions={{ maxZoom: 1 }}
-                        proOptions={{ hideAttribution: true }}
+                {props.pendingInstall && (
+                    <Callout
+                        variant="warning"
+                        icon="arrow-down-tray"
+                        className="m-3"
+                        heading={__('workflows.install.keep_this_workflow')}
+                        data-test="pending-install"
+                        actions={(
+                            <>
+                                <Button size="sm" variant="primary" onClick={() => send('post', 'install/keep')} data-test="keep-install">{__('workflows.install.keep_workflow')}</Button>
+                                <Button size="sm" variant="ghost" onClick={() => send('post', 'install/cancel')} data-test="cancel-install">{__('workflows.install.cancel_install')}</Button>
+                            </>
+                        )}
                     >
-                        <Background variant={BackgroundVariant.Dots} gap={20} size={1.5} />
-                        <Controls showInteractive={false} />
-                        <MiniMap pannable zoomable />
-                    </ReactFlow>
-                </div>
+                        <CalloutText>{__('workflows.install.this_workflow_was_just_installed', { workspace: props.workspaceName })}</CalloutText>
+                    </Callout>
+                )}
 
-                {selected && <Inspector node={selected} canEdit={canEdit} livewireUrl={urls.livewire} onRename={(name) => send('patch', 'rename', { node: selected.id, name })} onDelete={deleteSelected} />}
-            </div>
-        </div>
-    );
-}
+                {testErrors.length > 0 && <ErrorList heading={__('workflows.edit.fix_these_before_testing')} errors={testErrors} test="test-errors" />}
+                {publishErrors.length > 0 && <ErrorList heading={__('workflows.edit.fix_these_before_publishing')} errors={publishErrors} />}
 
-/**
- * The palette: every node a person can add, grouped by folder and
- * searchable. Click to add after the selected node, or drag onto the canvas.
- */
-function Palette({ items, onAdd }: { items: PaletteItem[]; onAdd: (type: string) => void }) {
-    const __ = useTrans();
-    const [query, setQuery] = useState('');
+                <div className="relative flex min-h-0 flex-1">
+                    {/* The settings panel's toggle stays in the same corner whether the panel is open or closed */}
+                    <Button size="sm" variant="ghost" icon="panel-right" className="absolute! end-2 top-2 z-20" onClick={toggleSettings} aria-label={settingsLabel} title={settingsLabel} data-test="settings-panel-toggle" />
 
-    const groups = useMemo(() => {
-        const needle = query.trim().toLowerCase();
-        const matching = items.filter((item) => !needle || `${item.label} ${item.description}`.toLowerCase().includes(needle));
+                    {can.edit && <Palette folders={palette} onAdd={(type) => send('post', 'nodes', { type, after: selected })} />}
 
-        return Object.entries(Object.groupBy(matching, (item) => item.group || (item.isTrigger ? __('common.triggers') : '')));
-    }, [items, query, __]);
-
-    return (
-        <aside className="wag-noise flex w-64 shrink-0 flex-col gap-3 overflow-y-auto border-e border-zinc-200 bg-zinc-50 p-3 dark:border-zinc-700 dark:bg-zinc-900">
-            <Input
-                type="search"
-                size="sm"
-                icon="magnifying-glass"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-                placeholder={__('workflows.edit.search_nodes')}
-                aria-label={__('workflows.edit.search_nodes')}
-            />
-
-            {groups.map(([group, groupItems]) => (
-                <div key={group}>
-                    {group && <div className="px-2 pb-1 text-xs font-medium text-zinc-500 dark:text-zinc-400">{group}</div>}
-                    {groupItems!.map((item) => (
+                    {/* Canvas */}
+                    <div ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1 overflow-hidden' : 'wag-minimap-hidden relative min-w-0 flex-1 overflow-hidden'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
                         <button
-                            key={item.type}
                             type="button"
-                            draggable
-                            onDragStart={(event) => {
-                                event.dataTransfer.setData('application/wag-node', item.type);
-                                event.dataTransfer.effectAllowed = 'move';
-                            }}
-                            onClick={() => onAdd(item.type)}
-                            title={item.description}
-                            className="flex w-full cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-start text-sm text-zinc-800 hover:bg-zinc-200/70 dark:text-zinc-200 dark:hover:bg-zinc-800"
-                        >
-                            <span className={item.isTrigger ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500'} dangerouslySetInnerHTML={{ __html: item.iconHtml }} />
-                            <span className="truncate">{item.label}</span>
-                        </button>
-                    ))}
-                </div>
-            ))}
-            {groups.length === 0 && <Text className="px-2 text-xs">{__('workflows.edit.no_matching_nodes')}</Text>}
+                            className="wag-minimap-toggle"
+                            onClick={() => setMinimap((shown) => {
+                                localStorage.setItem('wag.minimap', shown ? 'hidden' : 'shown');
 
-            <Text className="mt-auto px-2 text-xs">{__('workflows.edit.click_or_drag_to_add')}</Text>
-        </aside>
+                                return !shown;
+                            })}
+                            title={minimap ? __('workflows.edit.hide_minimap') : __('workflows.edit.show_minimap')}
+                            aria-label={minimap ? __('workflows.edit.hide_minimap') : __('workflows.edit.show_minimap')}
+                            aria-pressed={minimap}
+                            data-test="minimap-toggle"
+                        >
+                            {minimap ? <Icon name="x-mark" variant="micro" className="size-3.5" /> : <Icon name="map" variant="mini" className="size-4" />}
+                        </button>
+                        <CanvasNodes.Provider value={canvasNodes}>
+                            <ReactFlow
+                                nodes={nodes}
+                                edges={edges}
+                                nodeTypes={nodeTypes}
+                                onNodesChange={onNodesChange}
+                                onEdgesChange={onEdgesChange}
+                                onConnect={onConnect}
+                                isValidConnection={isValidConnection}
+                                onBeforeDelete={onBeforeDelete}
+                                onDelete={onDelete}
+                                onNodeDragStop={(_event, _node, dragged) => send('patch', 'positions', { positions: dragged.map((node) => ({ id: node.id, x: node.position.x, y: node.position.y })) })}
+                                onNodeClick={(event, node) => !(event.shiftKey || event.metaKey || event.ctrlKey) && node.id !== selected && select(node.id)}
+                                onPaneClick={() => {
+                                    setMenu(null);
+                                    nodeDeselected();
+
+                                    if (selected) {
+                                        select(null);
+                                    }
+                                }}
+                                onNodeContextMenu={can.edit ? (event, node) => setMenu({ scope: 'node', ...menuAt(event), node: node.id }) : undefined}
+                                onSelectionContextMenu={can.edit ? (event) => setMenu({ scope: 'selection', ...menuAt(event) }) : undefined}
+                                onPaneContextMenu={can.edit ? (event) => setMenu({ scope: 'pane', ...menuAt(event), position: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) }) : undefined}
+                                onEdgeContextMenu={can.edit ? (event, edge) => setMenu({ scope: 'edge', ...menuAt(event), edge: edge.id }) : undefined}
+                                nodesDraggable={can.edit && interactive}
+                                nodesConnectable={can.edit}
+                                edgesReconnectable={false}
+                                deleteKeyCode={can.edit ? ['Backspace', 'Delete'] : null}
+                                selectionKeyCode="Shift"
+                                multiSelectionKeyCode={['Meta', 'Control', 'Shift']}
+                                panOnDrag={interactive}
+                                zoomOnScroll={interactive}
+                                zoomOnPinch={interactive}
+                                zoomOnDoubleClick={false}
+                                fitView
+                                fitViewOptions={FIT_VIEW}
+                                proOptions={{ hideAttribution: true }}
+                            >
+                                <Dots />
+                                {minimap && <MiniMap pannable zoomable className="flow-minimap" />}
+                            </ReactFlow>
+                        </CanvasNodes.Provider>
+                        <CanvasControls interactive={interactive} onToggleInteractive={() => setInteractive((value) => !value)} target={canvasRef} />
+
+                        {can.edit && <EdgeTrash edges={edges} onRemove={(id) => removeNodes([], [id])} />}
+
+                        {menu?.scope === 'node' && (
+                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
+                                <MenuItem icon="document-duplicate" label={__('workflows.edit.copy')} keys={__('workflows.edit.copy_keys')} onClick={() => { send('post', 'copy', { nodes: menuNodes(menu.node) }); setMenu(null); }} test="node-menu-copy" />
+                                <MenuItem icon="scissors" label={__('workflows.edit.cut')} keys={__('workflows.edit.cut_keys')} onClick={() => { send('post', 'cut', { nodes: menuNodes(menu.node) }); setMenu(null); }} test="node-menu-cut" />
+                                <MenuItem icon="trash" label={__('common.delete')} keys={__('workflows.edit.delete_keys')} danger onClick={() => deleteFromMenu(menuNodes(menu.node))} test="node-menu-delete" />
+                                <MenuSeparator />
+                                <MenuItem icon="adjustments-horizontal" label={__('workflows.edit.node_settings')} onClick={() => { openNode(menu.node); setMenu(null); }} test="node-menu-settings" />
+                            </CanvasMenu>
+                        )}
+                        {menu?.scope === 'selection' && (
+                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
+                                <MenuItem icon="document-duplicate" label={__('workflows.edit.copy')} keys={__('workflows.edit.copy_keys')} onClick={() => { send('post', 'copy', { nodes: selection }); setMenu(null); }} />
+                                <MenuItem icon="scissors" label={__('workflows.edit.cut')} keys={__('workflows.edit.cut_keys')} onClick={() => { send('post', 'cut', { nodes: selection }); setMenu(null); }} />
+                                <MenuItem icon="trash" label={__('common.delete')} keys={__('workflows.edit.delete_keys')} danger onClick={() => deleteFromMenu(selection, edges.filter((edge) => edge.selected).map((edge) => edge.id))} />
+                            </CanvasMenu>
+                        )}
+                        {menu?.scope === 'pane' && (
+                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
+                                <MenuItem icon="clipboard-document" label={__('workflows.edit.paste_here')} keys={__('workflows.edit.paste_keys')} disabled={!history.hasClipboard} onClick={() => { send('post', 'paste', { at: menu.position }); setMenu(null); }} test="pane-menu-paste" />
+                                <MenuItem icon="arrow-uturn-left" label={__('workflows.edit.undo')} keys={__('workflows.edit.undo_keys')} disabled={!history.canUndo} onClick={() => { send('post', 'undo'); setMenu(null); }} />
+                                <MenuItem icon="arrow-uturn-right" label={__('workflows.edit.redo')} keys={__('workflows.edit.redo_keys')} disabled={!history.canRedo} onClick={() => { send('post', 'redo'); setMenu(null); }} />
+                                <MenuSeparator />
+                                <MenuItem icon="pencil-square" label={__('workflows.edit.add_sticky_note')} onClick={() => { send('post', 'nodes', { type: 'core.note', position: menu.position }); setMenu(null); }} test="pane-menu-add-note" />
+                                <MenuItem icon="adjustments-horizontal" label={__('workflows.edit.workflow_settings')} onClick={() => { setMenu(null); select(null); showSettingsForNode(); }} test="pane-menu-workflow-settings" />
+                            </CanvasMenu>
+                        )}
+                        {menu?.scope === 'edge' && (
+                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
+                                <MenuItem icon="trash" label={__('workflows.edit.delete_connection')} danger onClick={() => { removeNodes([], [menu.edge]); setMenu(null); }} test="edge-menu-delete" />
+                            </CanvasMenu>
+                        )}
+                    </div>
+
+                    {/* Inspector */}
+                    <aside className={settingsShown ? 'w-96 shrink-0 overflow-x-hidden overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900' : 'hidden'} data-test="inspector">
+                        {selection.length > 1 ? (
+                            <MultiSelectPanel count={selection.length} />
+                        ) : (
+                            <div data-test="single-inspector">
+                                {inspector ? <NodeInspector key={inspector.node} inspector={inspector} /> : <WorkflowSettings reloadToken={settingsToken} />}
+                            </div>
+                        )}
+                    </aside>
+                </div>
+
+                <RunDialog open={runOpen} onOpenChange={setRunOpen} />
+                <TestDialog open={testOpen} onOpenChange={setTestOpen} payload={testPayload} onPayloadChange={setTestPayload} />
+                <VersionsDialog open={versionsOpen} onOpenChange={setVersionsOpen} />
+            </div>
+        </EditorContext.Provider>
     );
 }
 
-/**
- * The selected node: its name, type and ID. Settings stay in the Livewire
- * editor for now.
- */
-function Inspector({ node, canEdit, livewireUrl, onRename, onDelete }: { node: Node<WagNodeData>; canEdit: boolean; livewireUrl: string; onRename: (name: string) => void; onDelete: () => void }) {
+function ErrorList({ heading, errors, test }: { heading: string; errors: string[]; test?: string }) {
+    return (
+        <Callout variant="danger" icon="exclamation-triangle" className="m-3" heading={heading} data-test={test}>
+            <ul className="list-disc ps-5 text-sm">
+                {errors.map((error) => <li key={error}>{error}</li>)}
+            </ul>
+        </Callout>
+    );
+}
+
+/** Several nodes selected: what can be done to all of them. */
+function MultiSelectPanel({ count }: { count: number }) {
     const __ = useTrans();
-    const [name, setName] = useState(node.data.name);
-
-    useEffect(() => setName(node.data.name), [node.id, node.data.name]);
-
-    const save = () => name.trim() && name !== node.data.name && onRename(name.trim());
+    const editor = useEditor();
+    const aligns: Array<[string, string]> = [
+        ['left', __('workflows.edit.align_left')],
+        ['center', __('workflows.edit.align_center')],
+        ['right', __('workflows.edit.align_right')],
+        ['top', __('workflows.edit.align_top')],
+        ['middle', __('workflows.edit.align_middle')],
+        ['bottom', __('workflows.edit.align_bottom')],
+    ];
 
     return (
-        <aside className="flex w-80 shrink-0 flex-col gap-6 overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900">
-            <div>
-                <Heading size="lg">{node.data.name}</Heading>
-                <div className="mt-1 font-mono text-xs text-zinc-500 dark:text-zinc-400">{node.data.typeLabel} · {node.id}</div>
+        <div data-test="multi-select-panel">
+            <Heading className="pe-8">{__('workflows.edit.count_nodes_selected', { count })}</Heading>
+            <Text className="mb-4 text-xs">{editor.can.edit ? __('workflows.edit.several_selected_help') : __('workflows.edit.several_selected_view_only_help')}</Text>
+            <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="outline" icon="document-duplicate" onClick={() => editor.send('post', 'copy', { nodes: editor.selection })} data-test="multi-copy">{__('workflows.edit.copy')}</Button>
+                {editor.can.edit && (
+                    <>
+                        <Button size="sm" variant="outline" icon="scissors" onClick={() => editor.send('post', 'cut', { nodes: editor.selection })} data-test="multi-cut">{__('workflows.edit.cut')}</Button>
+                        <Button size="sm" variant="outline" icon="square-2-stack" onClick={() => editor.send('post', 'duplicate', { nodes: editor.selection })} data-test="multi-duplicate">{__('workflows.edit.duplicate')}</Button>
+                        <Button size="sm" variant="danger" icon="trash" onClick={() => { const ids = [...editor.selection]; editor.confirmNodeDelete(ids.length).then((ok) => ok && editor.removeNodes(ids)); }} data-test="multi-delete">{__('common.delete')}</Button>
+                    </>
+                )}
             </div>
-
-            <Field>
-                <FieldLabel htmlFor="node-name">{__('common.name')}</FieldLabel>
-                <Input
-                    id="node-name"
-                    size="sm"
-                    value={name}
-                    disabled={!canEdit}
-                    onChange={(event) => setName(event.target.value)}
-                    onBlur={save}
-                    onKeyDown={(event) => event.key === 'Enter' && save()}
-                />
-            </Field>
-
-            <div className="space-y-2">
-                <Text className="text-xs">{__('prototype.settings_not_here_yet')}</Text>
-                <Button size="sm" variant="outline" icon="arrow-top-right-on-square" nativeButton={false} render={<a href={livewireUrl} />}>
-                    {__('prototype.open_in_current_editor')}
-                </Button>
-            </div>
-
-            {canEdit && (
-                <div className="mt-auto">
-                    <Button size="sm" variant="ghost" icon="trash" onClick={onDelete} className="text-red-600 dark:text-red-400">
-                        {__('workflows.edit.delete_node')}
-                    </Button>
-                </div>
+            {editor.can.edit && (
+                <>
+                    <Separator className="my-4" />
+                    <Heading>{__('workflows.edit.align')}</Heading>
+                    <div className="mt-2 grid grid-cols-3 gap-2">
+                        {aligns.map(([edge, label]) => <Button key={edge} size="sm" variant="outline" onClick={() => editor.arrange(edge)} data-test={`multi-align-${edge}`}>{label}</Button>)}
+                    </div>
+                    <Heading className="mt-4">{__('workflows.edit.distribute')}</Heading>
+                    <Text className="text-xs">{__('workflows.edit.distribute_help')}</Text>
+                    <div className="mt-2 grid grid-cols-2 gap-2">
+                        <Button size="sm" variant="outline" disabled={count < 3} onClick={() => editor.arrange('horizontal')} data-test="multi-distribute-horizontal">{__('workflows.edit.distribute_horizontally')}</Button>
+                        <Button size="sm" variant="outline" disabled={count < 3} onClick={() => editor.arrange('vertical')} data-test="multi-distribute-vertical">{__('workflows.edit.distribute_vertically')}</Button>
+                    </div>
+                </>
             )}
-        </aside>
+        </div>
     );
 }

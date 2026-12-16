@@ -2,8 +2,10 @@
 
 namespace Tests\Feature\Editor;
 
+use App\Engine\NodeRegistry;
 use App\Engine\Redactor;
 use App\Enums\WorkspaceRole;
+use App\Http\Controllers\Workflows\InspectorProps;
 use App\Models\AuditLog;
 use App\Models\Secret;
 use App\Models\User;
@@ -11,14 +13,15 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class MaskingInEditorTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -36,11 +39,48 @@ class MaskingInEditorTest extends TestCase
         ), $this->workspace);
     }
 
-    private function editor(WorkspaceRole $role = WorkspaceRole::Editor): Testable
+    /**
+     * Open the editor with a node selected.
+     */
+    private function editor(string $node, WorkspaceRole $role = WorkspaceRole::Editor): TestResponse
     {
         $user = User::factory()->memberOf($this->workspace, $role)->create();
 
-        return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $this->workflow]);
+        return $this->openEditor($user, $this->workflow, $node)->assertOk();
+    }
+
+    /**
+     * What the selected node's masking tab shows now: what the last run
+     * masked (ran, rows, count) and the node's always and never lists.
+     *
+     * @return array<string, mixed>
+     */
+    private function masking(): array
+    {
+        return $this->editorProps($this->workflow, 'inspector.masking');
+    }
+
+    /**
+     * What the last run masked in a node's output, worked out as the
+     * editor does, for a node whose panel has no masking tab to show it.
+     *
+     * @return array{ran: bool, rows: list<array<string, mixed>>, count: int}
+     */
+    private function lastRunMasking(string $nodeId): array
+    {
+        $node = $this->workflow->draft()->node($nodeId);
+
+        return (new InspectorProps($this->workflow, $this->workspace))->lastRunMasking($node, app(NodeRegistry::class)->make($node->type));
+    }
+
+    private function dontMask(int $index): TestResponse
+    {
+        return $this->post($this->editorRoute('nodes.dont-mask', $this->workflow, ['node' => 'start']), ['index' => $index]);
+    }
+
+    private function addMaskPath(string $list, string $path): TestResponse
+    {
+        return $this->post($this->editorRoute('nodes.masking.add', $this->workflow, ['node' => 'start']), ['list' => $list, 'path' => $path]);
     }
 
     /**
@@ -60,20 +100,23 @@ class MaskingInEditorTest extends TestCase
 
     public function test_the_masking_tab_lists_what_the_last_run_masked_and_why_with_a_count(): void
     {
-        $this->editor()->call('selectNode', 'start')->assertSee(__('workflows.edit.masking.no_run_yet'));
+        $this->editor('start')->assertInertia(fn (Assert $page) => $page->where('inspector.masking.ran', false));
 
         $this->runWorkflow($this->workflow, ['body' => ['token' => 'tok-1', 'items' => [['api_key' => 'k-1'], ['api_key' => 'k-2']], 'next_page_token' => 'p-2'], 'headers' => ['Authorization' => 'Bearer abcdefghij']]);
 
-        $editor = $this->editor()->call('selectNode', 'start');
+        $masking = $this->editor('start')->inertiaProps('inspector');
         $this->assertSame([
             ['body.token', 'Built-in name: token', true],
             ['body.items[*].api_key', 'Built-in name: api_key', true],
             ['body.next_page_token', 'Built-in name: *_token', true],
             ['headers.Authorization', 'Built-in header: Authorization', true],
-        ], array_map(fn (array $row) => [$row['path'], $row['reason'], $row['can_unmask']], $editor->get('lastRunMasking')['rows']));
-        $editor->assertSee('Masking · 4')->assertSeeHtmlInOrder(['data-test="inspector-panel-masking"', 'body.items[*].api_key', 'data-test="dont-mask"']);
+        ], array_map(fn (array $row) => [$row['path'], $row['reason'], $row['can_unmask']], $masking['masking']['rows']));
+        $this->assertSame(4, $masking['masking']['count']);
+        $this->assertContains('masking', $masking['tabs']);
 
-        $this->editor()->call('selectNode', 'login')->assertSet('lastRunMasking.rows.0.path', 'token')->assertSet('lastRunMasking.count', 1);
+        $login = $this->lastRunMasking('login');
+        $this->assertSame('token', $login['rows'][0]['path']);
+        $this->assertSame(1, $login['count']);
     }
 
     public function test_dont_mask_adds_the_path_to_never_mask_which_the_next_run_follows(): void
@@ -81,10 +124,13 @@ class MaskingInEditorTest extends TestCase
         $input = ['body' => ['token' => 'tok-1', 'next_page_token' => 'cursor-2']];
         $this->runWorkflow($this->workflow, $input);
 
-        $editor = $this->editor()->call('selectNode', 'start')->call('dontMask', 1);
+        $this->editor('start');
+        $this->dontMask(1)->assertRedirect($this->editorUrl($this->workflow, 'start'));
 
         $this->assertSame(['never' => ['body.next_page_token']], $this->workflow->refresh()->draft()->node('start')->masking);
-        $editor->assertSet('lastRunMasking.count', 1)->assertSee(__('workflows.edit.masking.turned_off_by_never_mask'));
+        $masking = $this->masking();
+        $this->assertSame(1, $masking['count']);
+        $this->assertSame([['body.token', false], ['body.next_page_token', true]], array_map(fn (array $row) => [$row['path'], $row['never']], $masking['rows']), 'the row now says Never mask turned it off');
         $this->assertSame(['node' => 'start', 'list' => 'never', 'path' => 'body.next_page_token'], AuditLog::query()->where('action', 'workflow.masking_added')->sole()->metadata);
 
         app(Workflows::class)->publish($this->workflow->refresh());
@@ -98,21 +144,25 @@ class MaskingInEditorTest extends TestCase
         $input = ['body' => ['note' => 'Bearer abcdefghijkl', 'copy' => 'Bearer workspace-secret-1']];
         $this->runWorkflow($this->workflow, $input);
 
-        $editor = $this->editor()->call('selectNode', 'start')
-            ->assertSeeHtmlInOrder(['body.note', 'data-test="dont-mask"', 'body.copy', 'data-test="dont-mask"'])
-            ->call('dontMask', 0)->call('dontMask', 1);
+        $this->editor('start')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.masking.rows.0.path', 'body.note')->where('inspector.masking.rows.0.can_unmask', true)
+            ->where('inspector.masking.rows.1.path', 'body.copy')->where('inspector.masking.rows.1.can_unmask', true));
+        $this->dontMask(0);
+        $this->dontMask(1);
 
         $this->assertSame(['never' => ['body.note', 'body.copy']], $this->workflow->refresh()->draft()->node('start')->masking);
-        $editor->assertSet('lastRunMasking.count', 0);
+        $this->assertSame(0, $this->masking()['count']);
 
         app(Workflows::class)->publish($this->workflow->refresh());
         $run = $this->runWorkflow($this->workflow->refresh(), $input);
         $this->assertSame(['body' => ['note' => 'Bearer abcdefghijkl', 'copy' => 'Bearer '.Redactor::MASK]], $run->input);
 
-        $this->editor()->call('selectNode', 'start')
-            ->assertSet('lastRunMasking.rows', [['path' => 'body.copy', 'reason' => __('workflows.edit.masking.reason_known'), 'can_unmask' => false, 'never' => false]])
-            ->assertSet('lastRunMasking.count', 1)
-            ->assertDontSeeHtml('data-test="dont-mask"');
+        $this->editor('start')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.masking.rows', [['path' => 'body.copy', 'reason' => __('workflows.edit.masking.reason_known'), 'can_unmask' => false, 'never' => false]])
+            ->where('inspector.masking.count', 1));
+
+        $this->dontMask(0);
+        $this->assertSame(['never' => ['body.note', 'body.copy']], $this->workflow->refresh()->draft()->node('start')->masking, 'a known secret cannot be let through');
     }
 
     public function test_what_never_mask_let_through_is_not_listed_or_masked_on_later_nodes(): void
@@ -120,11 +170,10 @@ class MaskingInEditorTest extends TestCase
         $this->workflow = $this->publishedWorkflow($this->withNeverMask($this->workflow->draft()->toArray(), 'start', 'body.next_page_token'), $this->workspace);
         $this->runWorkflow($this->workflow, ['body' => ['next_page_token' => 'cursor-2', 'token' => 'tok-1']]);
 
-        $editor = $this->editor()->call('selectNode', 'login')
-            ->assertSet('lastRunMasking.rows', [])
-            ->assertSet('lastRunMasking.count', 0);
+        $this->editor('login');
+        $this->assertSame(['ran' => true, 'rows' => [], 'count' => 0], $this->lastRunMasking('login'));
 
-        $preview = data_get($editor->call('previewTemplate', '{{ trigger.body }}')->effects, 'returns.0');
+        $preview = $this->postJson($this->editorRoute('preview', $this->workflow), ['node' => 'login', 'text' => '{{ trigger.body }}'])->assertOk()->json();
         $this->assertSame(['next_page_token' => 'cursor-2', 'token' => Redactor::MASK], json_decode($preview['value'], true));
     }
 
@@ -132,28 +181,29 @@ class MaskingInEditorTest extends TestCase
     {
         $this->runWorkflow($this->workflow, ['body' => ['config' => '{"identity": "me", "secret": "hunter2-literal"}']]);
 
-        $this->editor()->call('selectNode', 'start')
-            ->assertSet('lastRunMasking.rows', [[
+        $this->editor('start')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.masking.rows', [[
                 'path' => 'body.config',
                 'reason' => __('workflows.edit.masking.reason_in_json', ['reason' => __('workflows.edit.masking.reason_field', ['name' => 'secret'])]),
                 'can_unmask' => true,
                 'never' => false,
             ]])
-            ->assertSee('Built-in name: secret, inside JSON text');
+            ->where('inspector.masking.rows.0.reason', 'Built-in name: secret, inside JSON text'));
     }
 
     public function test_always_and_never_mask_paths_are_added_checked_and_removed(): void
     {
-        $editor = $this->editor()->call('selectNode', 'start')
-            ->set('newMaskPath.always', 'body..token')->call('addMaskPath', 'always')->assertHasErrors('newMaskPath.always')
-            ->set('newMaskPath.always', ' data[*]["license.key"] ')->call('addMaskPath', 'always')->assertHasNoErrors()
-            ->set('newMaskPath.never', 'cursor_token')->call('addMaskPath', 'never')
-            ->assertSet('newMaskPath', ['always' => '', 'never' => ''])
-            ->assertSeeHtmlInOrder(['data-test="mask-always"', 'data[*][&quot;license.key&quot;]', 'data-test="mask-never"', 'cursor_token']);
+        $this->editor('start');
+        $this->addMaskPath('always', 'body..token')->assertSessionHasErrors('newMaskPath.always');
+        $this->addMaskPath('always', ' data[*]["license.key"] ')->assertSessionHasNoErrors()->assertInertiaFlash('maskPathAdded', 'always');
+        $this->addMaskPath('never', 'cursor_token')->assertSessionHasNoErrors()->assertInertiaFlash('maskPathAdded', 'never');
 
+        $this->reloadEditor($this->workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.masking.always', ['data[*]["license.key"]'])
+            ->where('inspector.masking.never', ['cursor_token']));
         $this->assertSame(['always' => ['data[*]["license.key"]'], 'never' => ['cursor_token']], $this->workflow->refresh()->draft()->node('start')->masking);
 
-        $editor->call('removeMaskPath', 'always', 0);
+        $this->delete($this->editorRoute('nodes.masking.remove', $this->workflow, ['node' => 'start']), ['list' => 'always', 'index' => 0]);
         $this->assertSame(['never' => ['cursor_token']], $this->workflow->refresh()->draft()->node('start')->masking);
         $this->assertSame(
             ['workflow.masking_added', 'workflow.masking_added', 'workflow.masking_removed'],
@@ -165,11 +215,14 @@ class MaskingInEditorTest extends TestCase
     {
         $this->runWorkflow($this->workflow, ['body' => ['token' => 'tok-1']]);
 
-        $this->editor(WorkspaceRole::Viewer)->call('selectNode', 'start')
-            ->assertSeeHtmlInOrder(['data-test="inspector-panel-masking"', '<fieldset class="min-w-0 space-y-6" disabled>', 'body.token'])
-            ->assertDontSeeHtml('data-test="dont-mask"')
-            ->assertDontSeeHtml('data-test="mask-always-input"')
-            ->call('addMaskPath', 'always')
-            ->assertForbidden();
+        $this->editor('start', WorkspaceRole::Viewer)->assertInertia(fn (Assert $page) => $page
+            ->where('can.edit', false)
+            ->where('inspector.tabs', fn ($tabs) => collect($tabs)->contains('masking'))
+            ->where('inspector.masking.rows.0.path', 'body.token'));
+
+        $this->addMaskPath('always', 'body.token')->assertForbidden();
+        $this->dontMask(0)->assertForbidden();
+        $this->delete($this->editorRoute('nodes.masking.remove', $this->workflow, ['node' => 'start']), ['list' => 'always', 'index' => 0])->assertForbidden();
+        $this->assertSame([], $this->workflow->refresh()->draft()->node('start')->masking);
     }
 }

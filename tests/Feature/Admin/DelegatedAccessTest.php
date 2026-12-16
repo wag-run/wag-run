@@ -17,11 +17,12 @@ use Illuminate\Support\Facades\Http;
 use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
+use Tests\Concerns\EditsWorkflows;
 use Tests\TestCase;
 
 class DelegatedAccessTest extends TestCase
 {
-    use RefreshDatabase;
+    use EditsWorkflows, RefreshDatabase;
 
     private const ISSUER = 'https://id.example.com';
 
@@ -78,9 +79,10 @@ class DelegatedAccessTest extends TestCase
         $editor = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => ['nodes' => [['id' => 'call', 'type' => 'core.http_request', 'name' => 'Call', 'config' => []]], 'edges' => []]]);
 
-        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'call')
-            ->assertSee('Orders API (as the caller)');
+        $this->openEditor($editor, $workflow, 'call')->assertOk();
+        $credential = collect($this->editorProps($workflow, 'inspector.fields'))->firstWhere('name', 'credential');
+
+        $this->assertContains('Orders API (as the caller)', array_column($credential['options'], 1));
     }
 
     public function test_an_entry_offered_to_some_workspaces_only_needs_one_and_is_not_offered_elsewhere(): void

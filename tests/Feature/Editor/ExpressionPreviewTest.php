@@ -9,15 +9,15 @@ use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
+use Closure;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class ExpressionPreviewTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     protected function setUp(): void
     {
@@ -37,21 +37,26 @@ class ExpressionPreviewTest extends TestCase
         );
     }
 
-    private function editorFor(Workflow $workflow, string $nodeId): Testable
+    /**
+     * Open the editor on a node, and give back what previews a template
+     * in one of its fields: fn (string $template, bool $eachItem = false).
+     */
+    private function editorFor(Workflow $workflow, string $nodeId): Closure
     {
         $user = User::factory()->memberOf($workflow->workspace, WorkspaceRole::Editor)->create();
+        $this->openEditor($user, $workflow, $nodeId)->assertOk();
 
-        return Livewire::actingAs($user)
-            ->test('pages::workflows.edit', ['workspace' => $workflow->workspace, 'workflow' => $workflow])
-            ->call('selectNode', $nodeId);
+        return fn (string $template, bool $eachItem = false): ?array => json_decode($this->postJson($this->editorRoute('preview', $workflow), ['node' => $nodeId, 'text' => $template, 'each' => $eachItem])
+            ->assertOk()
+            ->getContent(), true);
     }
 
     /**
      * @return array<string, string>|null
      */
-    private function preview(Testable $editor, string $template): ?array
+    private function preview(Closure $editor, string $template): ?array
     {
-        return data_get($editor->call('previewTemplate', $template)->effects, 'returns.0');
+        return $editor($template);
     }
 
     public function test_without_runs_functions_are_worked_out_and_references_read_as_empty(): void
@@ -102,7 +107,7 @@ class ExpressionPreviewTest extends TestCase
         $this->runWorkflow($workflow, ['orders' => [['amount' => 250], ['amount' => 5]]]);
         $editor = $this->editorFor($workflow, 'keep');
 
-        $preview = data_get($editor->call('previewItemTemplate', '{{ item.amount * 2 }} at {{ index }}')->effects, 'returns.0');
+        $preview = $editor('{{ item.amount * 2 }} at {{ index }}', true);
 
         $this->assertSame('500 at 0', $preview['value']);
         $this->assertStringEndsWith("for the array's first item", $preview['source']);

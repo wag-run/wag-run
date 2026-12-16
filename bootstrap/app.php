@@ -32,7 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
 
         // Secret, credential and data store values are kept exactly as typed, spaces included, as the Livewire pages kept them.
         $middleware->trimStrings(except: [
-            fn (Request $request): bool => $request->is('w/*/secrets', 'w/*/secrets/*', 'w/*/credentials', 'w/*/credentials/*', 'w/*/data-store', 'w/*/data-store/*'),
+            fn (Request $request): bool => $request->is('w/*/secrets', 'w/*/secrets/*', 'w/*/credentials', 'w/*/credentials/*', 'w/*/data-store', 'w/*/data-store/*', 'w/*/workflows/*/nodes/*', 'w/*/workflows/*/variables', 'w/*/workflows/*/variables/*', 'w/*/workflows/*/preview', 'w/*/workflows/*/preview-starting-value', 'w/*/workflows/*/run', 'w/*/workflows/*/test'),
         ]);
 
         $middleware->api(append: [

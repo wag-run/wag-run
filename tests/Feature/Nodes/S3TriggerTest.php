@@ -21,14 +21,14 @@ use Aws\S3\Exception\S3Exception;
 use DateTimeImmutable;
 use GuzzleHttp\Psr7\Response;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Psr\Http\Message\RequestInterface;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class S3TriggerTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -221,10 +221,9 @@ class S3TriggerTest extends TestCase
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['new' => ['core.s3_trigger', $this->config()]])]);
         $this->storageAnswers([$this->listing(['a.csv' => 1, 'b.csv' => 4, 'c.csv' => 3, 'd.csv' => 2])]);
 
-        $check = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'new')
-            ->call('checkTrigger')
-            ->get('triggerCheck');
+        $this->openEditor($user, $workflow, 'new');
+        $this->post($this->editorRoute('nodes.check', $workflow, ['node' => 'new']))->assertRedirect($this->editorUrl($workflow, 'new'));
+        $check = $this->flashed('triggerCheck.result');
 
         $this->assertSame(4, $check['total']);
         $this->assertSame(['b.csv', 'c.csv', 'd.csv'], array_column($check['events'], 'key'));

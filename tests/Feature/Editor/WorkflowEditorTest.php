@@ -15,16 +15,17 @@ use App\Services\Workflows;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Gate;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\Fixtures\Packages\Acme\AcmeServiceProvider;
 use Tests\TestCase;
 
 class WorkflowEditorTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     /**
      * @param  array<string, mixed>|null  $graph
@@ -42,9 +43,40 @@ class WorkflowEditorTest extends TestCase
         return [$workspace, $workflow, $user];
     }
 
-    private function editor(Workspace $workspace, Workflow $workflow, User $user): Testable
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function act(string $method, string $action, Workflow $workflow, array $data = [], array $parameters = []): TestResponse
     {
-        return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow]);
+        return $this->{$method}($this->editorRoute($action, $workflow, $parameters), $data);
+    }
+
+    /**
+     * A node as the canvas draws it.
+     *
+     * @return array<string, mixed>
+     */
+    private function canvasNode(Workflow $workflow, string $id): array
+    {
+        return collect($this->editorProps($workflow, 'canvas.nodes'))->firstWhere('id', $id);
+    }
+
+    /**
+     * One of the selected node's fields, as the settings panel shows it.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function inspectorField(Workflow $workflow, string $name): ?array
+    {
+        return collect($this->editorProps($workflow, 'inspector.fields'))->firstWhere('name', $name);
+    }
+
+    /**
+     * @param  array<string, mixed>  $changes
+     */
+    private function saveSettings(Workflow $workflow, array $changes): TestResponse
+    {
+        return $this->put($this->editorRoute('settings', $workflow), [...$this->editorProps($workflow, 'settings.values'), ...$changes]);
     }
 
     public function test_viewers_see_the_editor_read_only_and_guests_are_refused(): void
@@ -53,35 +85,16 @@ class WorkflowEditorTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $guest = User::factory()->memberOf($workspace, WorkspaceRole::Guest)->create();
 
-        $this->actingAs($viewer)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))
+        $this->openEditor($viewer, $workflow)
             ->assertOk()
-            ->assertDontSee('data-test="palette-core.http_request"', false)
-            ->assertDontSee('data-test="publish-button"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('workflows/edit')
+                ->where('can.edit', false)
+                ->where('can.publish', false)
+                ->where('palette', [])
+                ->has('canvas.nodes', 3));
 
         $this->actingAs($guest)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))->assertForbidden();
-    }
-
-    public function test_viewers_can_move_around_the_canvas_without_unlocking_it(): void
-    {
-        [$workspace, $workflow] = $this->setUpEditor();
-        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
-
-        $html = $this->editor($workspace, $workflow, $viewer)->html();
-
-        $this->assertStringContainsString('flowCanvas(', $html);
-        $this->assertDoesNotMatchRegularExpression('/interactive(\\\\u0022|&quot;|"):false/', $html);
-    }
-
-    public function test_the_canvas_template_is_wired_to_mark_nodes_no_trigger_leads_to(): void
-    {
-        [$workspace, $workflow, $user] = $this->setUpEditor();
-
-        $this->actingAs($user)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))
-            ->assertOk()
-            ->assertSee('wagHasNoInput(node.id, nodes, edges)', false)
-            ->assertSee('data-test="no-input"', false)
-            ->assertSee('x-data="wagEdgeClasses"', false)
-            ->assertSee('No input');
     }
 
     public function test_a_workflow_from_another_workspace_is_not_found(): void
@@ -96,10 +109,11 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+        $this->openEditor($viewer, $workflow);
 
-        $this->editor($workspace, $workflow, $viewer)->call('addNode', 'core.compose')->assertForbidden();
-        $this->editor($workspace, $workflow, $viewer)->call('canConnect', 'check', 'start')->assertReturned(['allowed' => false, 'reason' => 'You can view this workflow but not edit it.']);
-        $this->editor($workspace, $workflow, $viewer)->call('nodesChanged', ['type' => 'remove', 'nodes' => [['id' => 'fetch']]]);
+        $this->act('post', 'add', $workflow, ['type' => 'core.compose'])->assertForbidden();
+        $this->act('post', 'connect', $workflow, ['source' => 'check', 'sourceHandle' => 'true', 'target' => 'start'])->assertForbidden();
+        $this->act('post', 'remove', $workflow, ['nodes' => ['fetch']])->assertRedirect($this->editorUrl($workflow));
 
         $this->assertCount(3, $workflow->refresh()->draft()->nodes);
     }
@@ -107,13 +121,15 @@ class WorkflowEditorTest extends TestCase
     public function test_adding_a_node_saves_it_with_defaults_after_the_selected_node(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
+        $this->openEditor($user, $workflow, 'check');
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'check')
-            ->call('addNode', 'core.compose')
-            ->assertSet('selected', 'compose')
-            ->call('selectNode', 'check')
-            ->call('addNode', 'core.compose');
+        $this->act('post', 'add', $workflow, ['type' => 'core.compose', 'after' => 'check'])
+            ->assertRedirect($this->editorUrl($workflow, 'compose'))
+            ->assertInertiaFlash('added.id', 'compose');
+        $this->assertSame('compose', $this->selectedNode($workflow));
+
+        $this->selectNode($workflow, 'check');
+        $this->act('post', 'add', $workflow, ['type' => 'core.compose', 'after' => 'check']);
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame(['parse_json' => false], $graph->node('compose')->config);
@@ -124,11 +140,11 @@ class WorkflowEditorTest extends TestCase
     public function test_a_node_dropped_on_the_canvas_lands_where_it_was_dropped_without_connecting(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
+        $this->openEditor($user, $workflow, 'check');
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'check')
-            ->call('addNode', 'core.compose', ['x' => 610.4, 'y' => 330])
-            ->assertSet('selected', 'compose');
+        $this->act('post', 'add', $workflow, ['type' => 'core.compose', 'position' => ['x' => 610.4, 'y' => 330], 'after' => 'check'])
+            ->assertRedirect($this->editorUrl($workflow, 'compose'));
+        $this->assertSame('compose', $this->selectedNode($workflow));
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame(['x' => 500.0, 'y' => 300.0], $graph->node('compose')->position);
@@ -138,30 +154,36 @@ class WorkflowEditorTest extends TestCase
     public function test_undo_and_redo_step_through_draft_changes_and_a_new_change_clears_redo(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
-        $editor = $this->editor($workspace, $workflow, $user)->assertSet('canUndo', false);
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page->where('history.canUndo', false));
 
-        $editor->call('addNode', 'core.compose')->call('moveNode', 'compose', ['x' => 900, 'y' => 40]);
+        $this->act('post', 'add', $workflow, ['type' => 'core.compose']);
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'compose', 'x' => 900, 'y' => 40]]]);
 
-        $editor->call('undo')->assertSet('canRedo', true);
+        $this->act('post', 'undo', $workflow);
+        $this->assertTrue($this->editorProps($workflow, 'history.canRedo'));
         $this->assertSame(['x' => 300.0, 'y' => 160.0], $workflow->refresh()->draft()->node('compose')->position);
 
-        $editor->call('undo')->assertSet('canUndo', false)->assertSet('selected', null);
+        $this->act('post', 'undo', $workflow);
+        $this->assertFalse($this->editorProps($workflow, 'history.canUndo'));
+        $this->assertNull($this->selectedNode($workflow));
         $this->assertFalse($workflow->refresh()->draft()->has('compose'));
 
-        $editor->call('redo');
+        $this->act('post', 'redo', $workflow);
         $this->assertTrue($workflow->refresh()->draft()->has('compose'));
 
-        $editor->call('moveNode', 'fetch', ['x' => 5, 'y' => 5])->assertSet('canRedo', false);
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'fetch', 'x' => 5, 'y' => 5]]]);
+        $this->assertFalse($this->editorProps($workflow, 'history.canRedo'));
     }
 
     public function test_copied_nodes_paste_with_new_ids_their_connections_and_an_offset(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
-        $editor = $this->editor($workspace, $workflow, $user);
+        $this->openEditor($user, $workflow);
         $original = $workflow->draft();
 
-        $editor->call('copyNodes', ['fetch', 'check', 'missing'])->assertSet('hasClipboard', true);
-        $editor->call('pasteNodes');
+        $this->act('post', 'copy', $workflow, ['nodes' => ['fetch', 'check', 'missing']])->assertInertiaFlash('toast.text', 'Copied 2 nodes.');
+        $this->assertTrue($this->editorProps($workflow, 'history.hasClipboard'));
+        $this->act('post', 'paste', $workflow)->assertInertiaFlash('selectNodes', ['fetch_2', 'check_2']);
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame($graph->node('fetch')->config, $graph->node('fetch_2')->config);
@@ -169,7 +191,7 @@ class WorkflowEditorTest extends TestCase
         $this->assertTrue($graph->hasEdge('fetch_2', 'main', 'check_2'));
         $this->assertSame([], $graph->incoming('fetch_2'), 'connections to nodes outside the copy are left out');
 
-        $editor->call('pasteNodes', ['x' => 1000, 'y' => 500]);
+        $this->act('post', 'paste', $workflow, ['at' => ['x' => 1000, 'y' => 500]]);
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame(['x' => 1000.0, 'y' => 500.0], $graph->node('fetch_3')->position, 'the copy starts at the position given');
@@ -178,12 +200,13 @@ class WorkflowEditorTest extends TestCase
     public function test_cut_removes_the_nodes_and_keeps_them_for_pasting(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'check');
+        $this->openEditor($user, $workflow, 'check');
 
-        $editor->call('cutNodes', ['check'])->assertSet('selected', null);
+        $this->act('post', 'cut', $workflow, ['nodes' => ['check']]);
+        $this->assertNull($this->selectedNode($workflow));
         $this->assertFalse($workflow->refresh()->draft()->has('check'));
 
-        $editor->call('pasteNodes');
+        $this->act('post', 'paste', $workflow);
         $this->assertTrue($workflow->refresh()->draft()->has('check'));
     }
 
@@ -191,19 +214,21 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $original = $workflow->draft();
-        $editor = $this->editor($workspace, $workflow, $user);
+        $this->openEditor($user, $workflow);
 
-        $editor->call('moveNodes', [
+        $this->act('patch', 'move', $workflow, ['positions' => [
             ['id' => 'fetch', 'x' => 500.4, 'y' => 40],
             ['id' => 'check', 'x' => 800, 'y' => 40.6],
             ['id' => 'missing', 'x' => 1, 'y' => 1],
-        ])->assertSet('canUndo', true);
+        ]]);
+        $this->assertTrue($this->editorProps($workflow, 'history.canUndo'));
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame(['x' => 500.0, 'y' => 40.0], $graph->node('fetch')->position);
         $this->assertSame(['x' => 800.0, 'y' => 41.0], $graph->node('check')->position);
 
-        $editor->call('undo')->assertSet('canUndo', false);
+        $this->act('post', 'undo', $workflow);
+        $this->assertFalse($this->editorProps($workflow, 'history.canUndo'));
 
         $graph = $workflow->refresh()->draft();
         $this->assertEquals($original->node('fetch')->position, $graph->node('fetch')->position);
@@ -214,21 +239,22 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $position = $workflow->draft()->node('fetch')->position;
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('moveNodes', [['id' => 'fetch', 'x' => $position['x'], 'y' => $position['y']]])
-            ->assertSet('canUndo', false);
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'fetch', 'x' => $position['x'], 'y' => $position['y']]]]);
+
+        $this->assertFalse($this->editorProps($workflow, 'history.canUndo'));
     }
 
     public function test_duplicate_copies_nodes_and_their_connections_without_touching_the_clipboard(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $original = $workflow->draft();
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('duplicateNodes', ['fetch', 'check'])
-            ->assertSet('hasClipboard', false)
-            ->assertSet('selected', null);
+        $this->act('post', 'duplicate', $workflow, ['nodes' => ['fetch', 'check']])->assertInertiaFlash('selectNodes', ['fetch_2', 'check_2']);
+        $this->assertFalse($this->editorProps($workflow, 'history.hasClipboard'));
+        $this->assertNull($this->selectedNode($workflow));
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame($graph->node('fetch')->config, $graph->node('fetch_2')->config);
@@ -242,9 +268,10 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $original = $workflow->draft()->toArray();
+        $this->openEditor($viewer, $workflow);
 
-        $this->editor($workspace, $workflow, $viewer)->call('moveNodes', [['id' => 'fetch', 'x' => 900, 'y' => 900]]);
-        $this->editor($workspace, $workflow, $viewer)->call('duplicateNodes', ['fetch'])->assertForbidden();
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'fetch', 'x' => 900, 'y' => 900]]]);
+        $this->act('post', 'duplicate', $workflow, ['nodes' => ['fetch']])->assertForbidden();
 
         $this->assertSame($original, $workflow->refresh()->draft()->toArray());
     }
@@ -253,11 +280,12 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
-        $editor = $this->editor($workspace, $workflow, $viewer);
+        $this->openEditor($viewer, $workflow);
 
-        $editor->call('copyNodes', ['fetch'])->assertSet('hasClipboard', true);
-        $editor->call('pasteNodes')->assertForbidden();
-        $this->editor($workspace, $workflow, $viewer)->call('undo')->assertForbidden();
+        $this->act('post', 'copy', $workflow, ['nodes' => ['fetch']]);
+        $this->assertTrue($this->editorProps($workflow, 'history.hasClipboard'));
+        $this->act('post', 'paste', $workflow)->assertForbidden();
+        $this->act('post', 'undo', $workflow)->assertForbidden();
         $this->assertFalse($workflow->refresh()->draft()->has('fetch_2'));
     }
 
@@ -285,11 +313,11 @@ class WorkflowEditorTest extends TestCase
         );
         $graph['nodes'][1]['name'] = 'HTTP call';
         [$workspace, $workflow, $user] = $this->setUpEditor($graph);
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('canConnect', $source, $target, $port, 'in')
-            ->assertReturned(['allowed' => false, 'reason' => $reason])
-            ->call('onConnect', $source, $target, $port, 'in');
+        $this->act('post', 'connect', $workflow, ['source' => $source, 'sourceHandle' => $port, 'target' => $target])
+            ->assertRedirect($this->editorUrl($workflow))
+            ->assertInertiaFlash('toast', ['text' => $reason, 'variant' => 'danger']);
 
         $this->assertSame($graph['edges'], $workflow->refresh()->draft_graph['edges']);
     }
@@ -297,37 +325,48 @@ class WorkflowEditorTest extends TestCase
     public function test_canvas_events_update_the_saved_draft(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'fetch')->set('errorPath', true);
+        $this->openEditor($user, $workflow, 'fetch');
+        $this->updateNode($workflow, 'fetch', ['errorPath' => true]);
 
-        $editor->call('canConnect', 'fetch', 'check', 'error', 'in')->assertReturned(true);
-        $editor->call('onConnect', 'fetch', 'check', 'error', 'in');
+        $this->act('post', 'connect', $workflow, ['source' => 'fetch', 'sourceHandle' => 'error', 'target' => 'check'])->assertInertiaFlashMissing('toast');
         $this->assertTrue($workflow->refresh()->draft()->hasEdge('fetch', 'error', 'check'));
 
-        $editor->call('moveNode', 'fetch', ['x' => 412.6, 'y' => 98.2]);
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'fetch', 'x' => 412.6, 'y' => 98.2]]]);
         $this->assertSame(['x' => 413.0, 'y' => 98.0], $workflow->refresh()->draft()->node('fetch')->position);
 
-        $editor->call('edgesChanged', ['type' => 'remove', 'edges' => [['id' => 'client-id', 'source' => 'fetch', 'sourceHandle' => 'error', 'target' => 'check']]]);
+        $this->act('post', 'remove', $workflow, ['edges' => [['source' => 'fetch', 'sourceHandle' => 'error', 'target' => 'check']]]);
         $this->assertFalse($workflow->refresh()->draft()->hasEdge('fetch', 'error', 'check'));
 
-        $editor->call('nodesChanged', ['type' => 'remove', 'nodes' => [['id' => 'fetch']]]);
+        $this->act('post', 'remove', $workflow, ['nodes' => ['fetch']])->assertRedirect($this->editorUrl($workflow));
         $graph = $workflow->refresh()->draft();
         $this->assertFalse($graph->has('fetch'));
         $this->assertSame([], $graph->edges);
         $this->assertNotNull($workflow->draft_updated_at);
+        $this->assertNull($this->selectedNode($workflow), 'removing the selected node closes its settings');
+    }
+
+    public function test_node_settings_keep_their_leading_and_trailing_whitespace(): void
+    {
+        [, $workflow, $user] = $this->setUpEditor($this->graph(['start' => 'core.manual_trigger', 'echo' => 'core.compose'], ['start->echo']));
+        $this->openEditor($user, $workflow, 'echo');
+
+        $this->updateNode($workflow, 'echo', ['form' => ['template' => "  Hello {{ trigger.values.name }} \n"]])->assertSessionHasNoErrors();
+
+        $this->assertSame("  Hello {{ trigger.values.name }} \n", $workflow->refresh()->draft()->node('echo')->config['template']);
     }
 
     public function test_inspector_edits_save_the_node_config(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'fetch')
-            ->assertSet('form.url', 'https://api.example.com')
-            ->set('nodeName', 'Fetch order')
-            ->set('form.method', 'POST')
-            ->set('form.headers', [['key' => 'X-Order', 'value' => '{{ trigger.values.id }}'], ['key' => '', 'value' => 'ignored']])
-            ->set('retry.max_retries', 3)
-            ->assertHasNoErrors();
+        $this->openEditor($user, $workflow, 'fetch')->assertInertia(fn (Assert $page) => $page->where('inspector.form.url', 'https://api.example.com'));
+
+        $this->updateNode($workflow, 'fetch', ['nodeName' => 'Fetch order'])->assertSessionHasNoErrors();
+        $this->updateNode($workflow, 'fetch', ['form' => ['method' => 'POST']])->assertSessionHasNoErrors();
+        $this->updateNode($workflow, 'fetch', ['form' => ['headers' => [['key' => 'X-Order', 'value' => '{{ trigger.values.id }}'], ['key' => '', 'value' => 'ignored']]]])->assertSessionHasNoErrors();
+        $this->updateNode($workflow, 'fetch', ['retry' => ['max_retries' => 3]])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect($this->editorUrl($workflow, 'fetch'));
 
         $node = $workflow->refresh()->draft()->node('fetch');
         $this->assertSame('Fetch order', $node->name);
@@ -336,28 +375,43 @@ class WorkflowEditorTest extends TestCase
         $this->assertSame(['max_retries' => 3, 'backoff_seconds' => 30], $node->retry);
     }
 
+    public function test_invalid_node_settings_are_refused_with_errors(): void
+    {
+        [$workspace, $workflow, $user] = $this->setUpEditor();
+        $this->openEditor($user, $workflow, 'fetch');
+
+        $this->updateNode($workflow, 'fetch', ['nodeName' => ''])->assertSessionHasErrors('nodeName');
+        $this->updateNode($workflow, 'fetch', ['nodeName' => 'Fetch', 'retry' => ['max_retries' => 26]])->assertSessionHasErrors('retry.max_retries');
+
+        $this->assertSame('fetch', $workflow->refresh()->draft()->node('fetch')->name);
+    }
+
     public function test_a_while_loop_is_named_after_its_setting_until_it_is_renamed(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
+        $this->openEditor($user, $workflow, 'fetch');
 
-        $editor = $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'fetch')
-            ->call('addNode', 'core.while_loop')
-            ->assertSet('selected', 'while_loop')
-            ->assertSet('nodeName', 'While loop')
-            ->assertSet('form.max_iterations', 100)
-            ->assertSee('Checked before each iteration, so the loop may not run at all if false.')
-            ->set('form.check_after', true)
-            ->assertSet('nodeName', 'Do while loop')
-            ->assertSeeHtml('data-test="inspector-heading"')
-            ->assertSee('Checked after each iteration, so the loop runs at least once.');
+        $this->act('post', 'add', $workflow, ['type' => 'core.while_loop', 'after' => 'fetch']);
+        $this->assertSame('while_loop', $this->selectedNode($workflow));
+        $this->reloadEditor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.nodeName', 'While loop')
+            ->where('inspector.form.max_iterations', fn ($value) => $value == 100));
+        $this->assertStringContainsString('Checked before each iteration, so the loop may not run at all if false.', $this->inspectorField($workflow, 'condition')['description']);
+
+        $this->updateNode($workflow, 'while_loop', ['form' => ['check_after' => true]]);
+        $this->reloadEditor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.nodeName', 'Do while loop')
+            ->where('inspector.heading', 'Do while loop'));
+        $this->assertStringContainsString('Checked after each iteration, so the loop runs at least once.', $this->inspectorField($workflow, 'condition')['description']);
 
         $node = $workflow->refresh()->draft()->node('while_loop');
         $this->assertSame('Do while loop', $node->name);
         $this->assertSame('Do while loop', app(CanvasMapper::class)->node($node)['data']['typeLabel']);
         $this->assertSame(['each iteration', 'done'], array_column(app(CanvasMapper::class)->node($node)['data']['ports'], 'label'));
 
-        $editor->set('nodeName', 'Pages')->set('form.check_after', false)->assertSet('nodeName', 'Pages');
+        $this->updateNode($workflow, 'while_loop', ['nodeName' => 'Pages']);
+        $this->updateNode($workflow, 'while_loop', ['form' => ['check_after' => false]]);
+        $this->assertSame('Pages', $this->editorProps($workflow, 'inspector.nodeName'));
 
         $node = $workflow->refresh()->draft()->node('while_loop');
         $this->assertSame('Pages', $node->name);
@@ -370,19 +424,20 @@ class WorkflowEditorTest extends TestCase
             ['start' => 'core.manual_trigger', 'fetch' => ['core.http_request', ['url' => 'x']], 'check' => ['core.conditional', ['condition' => '{{ true }}']], 'compose' => 'core.compose'],
             ['start->fetch', 'fetch->check', 'fetch:error->compose'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user);
+        $this->openEditor($user, $workflow);
 
-        $this->assertTrue(collect($editor->get('canvas')['nodes'])->firstWhere('id', 'fetch')['data']['hasErrorPort'], 'a node with error connections keeps its error output');
-        $this->assertFalse(collect($editor->get('canvas')['nodes'])->firstWhere('id', 'check')['data']['hasErrorPort']);
+        $this->assertTrue($this->canvasNode($workflow, 'fetch')['data']['hasErrorPort'], 'a node with error connections keeps its error output');
+        $this->assertFalse($this->canvasNode($workflow, 'check')['data']['hasErrorPort']);
 
-        $editor->call('selectNode', 'fetch')->assertSet('errorPath', true)->set('errorPath', false);
+        $this->selectNode($workflow, 'fetch')->assertInertia(fn (Assert $page) => $page->where('inspector.errorPath', true));
+        $this->updateNode($workflow, 'fetch', ['errorPath' => false]);
 
         $graph = $workflow->refresh()->draft();
         $this->assertFalse($graph->node('fetch')->errorPath);
         $this->assertFalse($graph->hasEdge('fetch', 'error', 'compose'));
         $this->assertTrue($graph->hasEdge('fetch', 'main', 'check'));
 
-        $editor->set('errorPath', true);
+        $this->updateNode($workflow, 'fetch', ['errorPath' => true]);
         $this->assertTrue($workflow->refresh()->draft()->node('fetch')->errorPath);
     }
 
@@ -392,15 +447,16 @@ class WorkflowEditorTest extends TestCase
             ['start' => 'core.manual_trigger', 'fetch' => ['core.http_request', ['url' => 'x']], 'merge' => 'core.merge'],
             ['start->fetch', 'fetch->merge'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user);
 
-        $editor->call('selectNode', 'fetch')->assertSet('waitForAll', false)->assertSee('data-test="wait-for-all-checkbox"', false)->set('waitForAll', true);
-        $editor->call('moveNode', 'fetch', ['x' => 40, 'y' => 60]);
+        $this->openEditor($user, $workflow, 'fetch')->assertInertia(fn (Assert $page) => $page->where('inspector.waitForAll', false)->where('inspector.canWaitForAll', true));
+        $this->updateNode($workflow, 'fetch', ['waitForAll' => true]);
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'fetch', 'x' => 40, 'y' => 60]]]);
         $this->assertTrue($workflow->refresh()->draft()->node('fetch')->waitForAll);
         $this->assertTrue($workflow->draft()->toArray()['nodes'][1]['wait_for_all']);
 
-        $editor->call('selectNode', 'merge')->assertDontSee('data-test="wait-for-all-checkbox"', false)->set('waitForAll', true);
-        $editor->call('selectNode', 'start')->assertDontSee('data-test="wait-for-all-checkbox"', false);
+        $this->selectNode($workflow, 'merge')->assertInertia(fn (Assert $page) => $page->where('inspector.canWaitForAll', false));
+        $this->updateNode($workflow, 'merge', ['waitForAll' => true]);
+        $this->selectNode($workflow, 'start')->assertInertia(fn (Assert $page) => $page->where('inspector.canWaitForAll', false));
         $this->assertFalse($workflow->refresh()->draft()->node('merge')->waitForAll);
     }
 
@@ -411,16 +467,17 @@ class WorkflowEditorTest extends TestCase
                 'a' => 'core.compose', 'b' => 'core.compose', 'c' => 'core.compose', 'other' => 'core.compose'],
             ['start->route', 'route:case_1->a', 'route:case_2->b', 'route:case_3->c', 'route:default->other'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user);
+        $this->openEditor($user, $workflow, 'route');
 
-        $editor->call('selectNode', 'route')->call('removeRow', 'cases', 0);
+        $this->act('delete', 'nodes.rows.remove', $workflow, ['field' => 'cases', 'index' => 0], ['node' => 'route'])
+            ->assertInertiaFlash('removedRow', ['field' => 'cases', 'index' => 0]);
 
         $graph = $workflow->refresh()->draft();
         $this->assertSame([['value' => 'pro'], ['value' => 'team']], $graph->node('route')->config['cases']);
         $connections = array_map(fn ($edge) => "{$edge->sourcePort}->{$edge->target}", $graph->outgoing('route'));
         sort($connections);
         $this->assertSame(['case_1->b', 'case_2->c', 'default->other'], $connections);
-        $this->assertSame(['= pro', '= team', 'default'], array_column(collect($editor->get('canvas')['nodes'])->firstWhere('id', 'route')['data']['ports'], 'label'));
+        $this->assertSame(['= pro', '= team', 'default'], array_column($this->canvasNode($workflow, 'route')['data']['ports'], 'label'));
     }
 
     public function test_an_mcp_server_triggers_tools_take_arguments_and_removing_a_tool_moves_later_outputs_up(): void
@@ -433,28 +490,29 @@ class WorkflowEditorTest extends TestCase
                 'a' => 'core.compose', 'b' => 'core.compose', 'c' => 'core.compose'],
             ['server:tool_1->a', 'server:tool_2->b', 'server:resource_1->c'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'server');
+        $this->openEditor($user, $workflow, 'server');
 
-        $editor->call('addRow', 'tools.1.arguments')
-            ->set('form.tools.1.arguments.0.name', 'order_id')
-            ->set('form.tools.1.arguments.0.required', true)
-            ->call('addRow', 'tools.1.arguments')
-            ->call('removeRow', 'tools.1.arguments', 1);
+        $this->act('post', 'nodes.rows.add', $workflow, ['field' => 'tools.1.arguments'], ['node' => 'server']);
+        $tools = $this->editorProps($workflow, 'inspector.form.tools');
+        $tools[1]['arguments'][0] = [...$tools[1]['arguments'][0], 'name' => 'order_id', 'required' => true];
+        $this->updateNode($workflow, 'server', ['form' => ['tools' => $tools]])->assertSessionHasNoErrors();
+        $this->act('post', 'nodes.rows.add', $workflow, ['field' => 'tools.1.arguments'], ['node' => 'server']);
+        $this->act('delete', 'nodes.rows.remove', $workflow, ['field' => 'tools.1.arguments', 'index' => 1], ['node' => 'server']);
 
         $this->assertSame(
             [['name' => 'order_id', 'type' => 'string', 'required' => true]],
             $workflow->refresh()->draft()->node('server')->config['tools'][1]['arguments'],
         );
-        $this->assertSame(['get_order', 'refund_order', 'orders://{id}'], array_column(collect($editor->get('canvas')['nodes'])->firstWhere('id', 'server')['data']['ports'], 'label'));
+        $this->assertSame(['get_order', 'refund_order', 'orders://{id}'], array_column($this->canvasNode($workflow, 'server')['data']['ports'], 'label'));
 
-        $editor->call('removeRow', 'tools', 0);
+        $this->act('delete', 'nodes.rows.remove', $workflow, ['field' => 'tools', 'index' => 0], ['node' => 'server']);
 
         $connections = array_map(fn ($edge) => "{$edge->sourcePort}->{$edge->target}", $workflow->refresh()->draft()->outgoing('server'));
         sort($connections);
         $this->assertSame(['resource_1->c', 'tool_1->b'], $connections);
     }
 
-    public function test_an_mcp_server_triggers_entries_fold_to_a_summary_until_opened_and_a_new_one_opens(): void
+    public function test_an_mcp_server_triggers_entries_fold_to_a_summary_and_a_new_one_opens(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [
@@ -463,32 +521,19 @@ class WorkflowEditorTest extends TestCase
             ], 'resources' => [['name' => 'Order', 'uri' => 'orders://{id}', 'source' => 'workflow']],
                 'prompts' => [['name' => 'summarize-order', 'description' => 'Summarize an order.', 'arguments' => [['name' => 'order_id']], 'message' => 'Summarize {order_id}.']]]]],
         ));
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'server');
+        $this->openEditor($user, $workflow, 'server');
 
-        $editor->assertSee(['get_order', 'Only reads data · 2 arguments', 'refund_order', 'Deletes or overwrites data · 1 argument', 'orders://{id} · The workflow', 'Summarize an order. · 1 argument', 'Add tool', 'Add prompt'])
-            ->assertDontSeeHtml('form.tools.0.description');
+        $tools = $this->inspectorField($workflow, 'tools');
+        $this->assertTrue($tools['foldRows']);
+        $this->assertSame('Add tool', $tools['addLabel']);
+        $this->assertSame([['get_order', 'Only reads data · 2 arguments'], ['refund_order', 'Deletes or overwrites data · 1 argument']], array_map(fn (array $row) => [$row['title'], $row['summary']], $tools['rows']));
+        $this->assertSame('orders://{id} · The workflow', $this->inspectorField($workflow, 'resources')['rows'][0]['summary']);
+        $this->assertSame('Summarize an order. · 1 argument', $this->inspectorField($workflow, 'prompts')['rows'][0]['summary']);
+        $this->assertSame('Add prompt', $this->inspectorField($workflow, 'prompts')['addLabel']);
 
-        $editor->call('toggleRow', 'tools', 0)->assertSeeHtml('form.tools.0.description')->assertDontSeeHtml('form.tools.1.description');
-
-        $editor->call('addRow', 'tools')->assertSet('openRows', ['tools.0', 'tools.2']);
-
-        // Removing the first tool moves the others up, each staying open or folded.
-        $editor->call('removeRow', 'tools', 0)->assertSet('openRows', ['tools.1']);
-        $editor->call('toggleRow', 'tools', 1)->assertSet('openRows', []);
-
-        $editor->call('toggleRow', 'resources', 0)->call('selectNode', 'server')->assertSet('openRows', ['resources.0']);
-    }
-
-    public function test_a_viewer_can_open_a_folded_entry_to_read_it(): void
-    {
-        [$workspace, $workflow] = $this->setUpEditor($this->graph(
-            ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
-        ));
-        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
-
-        $this->editor($workspace, $workflow, $viewer)->call('selectNode', 'server')
-            ->call('toggleRow', 'tools', 0)
-            ->assertSeeHtml('form.tools.0.description');
+        $this->act('post', 'nodes.rows.add', $workflow, ['field' => 'tools'], ['node' => 'server'])->assertInertiaFlash('openRow', 'tools.2');
+        $this->act('delete', 'nodes.rows.remove', $workflow, ['field' => 'tools', 'index' => 0], ['node' => 'server'])->assertInertiaFlash('removedRow', ['field' => 'tools', 'index' => 0]);
+        $this->assertSame(['refund_order', __('workflows.editor.untitled')], array_column($this->inspectorField($workflow, 'tools')['rows'], 'title'));
     }
 
     public function test_an_mcp_server_trigger_shows_its_address_and_how_to_connect_once_published(): void
@@ -497,19 +542,28 @@ class WorkflowEditorTest extends TestCase
             ['server' => ['core.mcp_server_trigger', ['server_name' => 'desk', 'access' => 'members', 'tools' => [['name' => 'get_order', 'arguments' => []]]]]],
         ));
 
-        $this->editor($workspace, $workflow, $user)->call('selectNode', 'server')
-            ->assertSee('Gets its URL when the workflow is published.')
-            ->call('publish')
-            ->assertSee(['Server URL', 'claude mcp add --transport http desk '.$workflow->triggers()->sole()->url()]);
+        $this->openEditor($user, $workflow, 'server')->assertInertia(fn (Assert $page) => $page->where('inspector.trigger', ['kind' => 'pending']));
+        $this->act('post', 'publish', $workflow)->assertInertiaFlash('toast.variant', 'success');
+
+        $url = $workflow->triggers()->sole()->url();
+        $this->reloadEditor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.trigger.kind', 'mcp')
+            ->where('inspector.trigger.url', $url)
+            ->where('inspector.trigger.command', 'claude mcp add --transport http desk '.$url));
     }
 
     public function test_trigger_other_workflow_does_not_offer_the_workflow_itself(): void
     {
-        [$workspace, $workflow, $user] = $this->setUpEditor();
+        [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
+            ['start' => 'core.manual_trigger', 'call' => 'core.run_workflow'],
+            ['start->call'],
+        ));
         $other = Workflow::factory()->for($workspace)->create(['name' => 'Billing']);
         Workflow::factory()->create(['name' => 'In another workspace']);
 
-        $this->editor($workspace, $workflow, $user)->assertSet('choices.workflows', [$other->id => 'Billing']);
+        $this->openEditor($user, $workflow, 'call');
+
+        $this->assertSame([[$other->id, 'Billing']], $this->inspectorField($workflow, 'workflow')['options']);
     }
 
     public function test_compose_and_conditions_offer_the_data_picker_which_inserts_placeholders(): void
@@ -518,27 +572,32 @@ class WorkflowEditorTest extends TestCase
             ['start' => 'core.manual_trigger', 'build' => ['core.compose', ['template' => 'Hi']], 'check' => ['core.conditional', ['condition' => '{{ true }}']]],
             ['start->build', 'build->check'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user);
+        $paths = fn (): array => collect($this->editorProps($workflow, 'inspector.picker'))->pluck('items')->flatten(1)->pluck('path')->all();
 
-        $editor->call('selectNode', 'build')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ execution.id }}"');
-        $editor->call('selectNode', 'check')->assertSeeHtml('data-test="data-picker"')->assertSeeHtml('data-token="{{ nodes.build.output.value }}"');
-        $editor->assertSeeHtml('data-test="function-picker"')->assertSeeHtml('data-function="upper"')->assertSee('text.upper()');
+        $this->openEditor($user, $workflow, 'build');
+        $this->assertContains('execution.id', $paths());
+
+        $this->selectNode($workflow, 'check');
+        $this->assertContains('nodes.build.output.value', $paths());
+
+        $upper = collect($this->editorProps($workflow, 'functions'))->pluck('items')->flatten(1)->firstWhere('name', 'upper');
+        $this->assertSame('text.upper()', $upper['signature']);
     }
 
-    public function test_rows_of_a_templated_list_offer_the_data_picker_and_preview_but_other_lists_do_not(): void
+    public function test_rows_of_a_templated_list_offer_the_data_picker_but_other_lists_do_not(): void
     {
         $this->registerFixtureNodes();
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['start' => 'core.manual_trigger', 'append' => ['row', ['values' => [['value' => '{{ trigger.values.name }}']]]], 'route' => ['core.switch', ['value' => 'x', 'cases' => [['value' => 'pro']]]]],
             ['start->append', 'append->route'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user);
 
-        $editor->call('selectNode', 'append')
-            ->assertSeeHtmlInOrder(['data-test="list-sub-field" data-templated', 'data-test="template-editor"', 'name="form.values.0.value"', 'data-test="data-picker"', 'data-test="expression-preview"']);
-        $editor->call('selectNode', 'route')
-            ->assertSeeHtml('data-test="list-sub-field"')
-            ->assertDontSeeHtml('data-test="list-sub-field" data-templated');
+        $this->openEditor($user, $workflow, 'append');
+        $this->assertTrue($this->inspectorField($workflow, 'values')['pickable']);
+        $this->assertNotEmpty($this->editorProps($workflow, 'inspector.picker'));
+
+        $this->selectNode($workflow, 'route');
+        $this->assertFalse($this->inspectorField($workflow, 'cases')['pickable']);
     }
 
     public function test_the_rows_of_a_list_show_the_help_of_their_fields(): void
@@ -548,10 +607,12 @@ class WorkflowEditorTest extends TestCase
             ['start->extract'],
         ));
 
-        $this->editor($workspace, $workflow, $user)->call('selectNode', 'extract')
-            ->assertSee(__('nodes.extract_html.selector_help'))
-            ->assertSee(__('nodes.extract_html.attribute_help'))
-            ->assertSee(__('nodes.extract_html.every_match_help'));
+        $this->openEditor($user, $workflow, 'extract');
+        $help = array_column($this->inspectorField($workflow, 'fields')['fields'], 'description');
+
+        $this->assertContains(__('nodes.extract_html.selector_help'), $help);
+        $this->assertContains(__('nodes.extract_html.attribute_help'), $help);
+        $this->assertContains(__('nodes.extract_html.every_match_help'), $help);
     }
 
     public function test_a_json_body_gets_the_json_editor_and_a_raw_body_the_text_editor(): void
@@ -560,39 +621,45 @@ class WorkflowEditorTest extends TestCase
             ['start' => 'core.manual_trigger', 'fetch' => ['core.http_request', ['url' => 'https://api.example.com', 'body_type' => 'json', 'body' => '{"id": {{ trigger.values.id }}}']]],
             ['start->fetch'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'fetch');
 
-        $editor->assertSeeHtml('data-test="json-editor"')->assertSeeHtml('data-test="json-format"')->assertSeeHtml('data-test="data-picker"')
-            ->assertSeeHtml('style="display: none" x-show="state === \'valid\'"')
-            ->assertSeeHtml('style="display: none" x-show="state === \'invalid\'"')
-            ->assertSeeHtml('data-signature="text.trim()"')
-            ->assertSeeHtmlInOrder(['data-test="template-editor"', 'wire:model.live.debounce.600ms="form.url"', 'wag-code-single']);
+        $this->openEditor($user, $workflow, 'fetch');
+        $this->assertTrue($this->inspectorField($workflow, 'body')['json']);
+        $this->assertTrue($this->inspectorField($workflow, 'body')['pickable']);
+        $this->assertFalse($this->inspectorField($workflow, 'url')['json']);
 
-        $editor->set('form.body_type', 'raw')
-            ->assertDontSeeHtml('data-test="json-editor"')
-            ->assertSeeHtmlInOrder(['data-test="template-editor"', 'wire:model.live.debounce.600ms="form.body"', 'data-test="data-picker"', 'data-test="expression-preview"']);
+        $this->updateNode($workflow, 'fetch', ['form' => ['body_type' => 'raw']]);
+        $this->assertFalse($this->inspectorField($workflow, 'body')['json']);
+        $this->assertTrue($this->inspectorField($workflow, 'body')['pickable']);
         $this->assertSame('{"id": {{ trigger.values.id }}}', $workflow->refresh()->draft()->node('fetch')->config['body']);
     }
 
-    public function test_a_cron_schedule_is_put_into_words_with_its_next_runs_and_offers_presets(): void
+    public function test_a_cron_schedule_is_put_into_words_with_its_next_runs(): void
     {
         $this->travelTo(CarbonImmutable::parse('2026-11-27 15:00', 'UTC'));
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['tick' => ['core.schedule_trigger', ['mode' => 'cron', 'cron' => '0 9 * * 1-5', 'timezone' => 'America/New_York']]],
         ));
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'tick');
+        $this->openEditor($user, $workflow, 'tick');
 
-        $editor->assertSeeHtml('data-test="cron-presets"')
-            ->assertSeeHtml('data-test="timezone-field"')
-            ->assertSeeHtml('<optgroup label="Europe">')
-            ->assertSeeHtml('value="America/New_York"')
-            ->assertSee('At 09:00 on weekdays')
-            ->assertSee('Next runs (America/New_York)')
-            ->assertSee('Mon 30 Nov 2026, 09:00');
+        $cron = $this->inspectorField($workflow, 'cron')['cron'];
+        $this->assertTrue($cron['valid']);
+        $this->assertSame('At 09:00 on weekdays', $cron['description']);
+        $this->assertSame('America/New_York', $cron['timezone']);
+        $this->assertSame('Mon 30 Nov 2026, 09:00', $cron['nextRuns'][0]);
+        $timezones = $this->inspectorField($workflow, 'timezone')['timezones'];
+        $this->assertContains('Europe', array_column($timezones, 'label'));
+        $this->assertContains('America/New_York', collect($timezones)->pluck('zones')->flatten(1)->pluck(0)->all());
 
-        $editor->set('form.cron', 'every day')->assertSee('Not a valid cron expression.')->assertDontSee('Next runs');
-        $editor->set('form.cron', '0 9 * * *')->set('form.timezone', 'Mars/Olympus')->assertSee('Every day at 09:00')->assertSee('Mars/Olympus is not a time zone')
-            ->assertSee('Mars/Olympus (not a known time zone)');
+        $this->updateNode($workflow, 'tick', ['form' => ['cron' => 'every day']]);
+        $cron = $this->inspectorField($workflow, 'cron')['cron'];
+        $this->assertFalse($cron['valid']);
+        $this->assertSame([], $cron['nextRuns']);
+
+        $this->updateNode($workflow, 'tick', ['form' => ['cron' => '0 9 * * *', 'timezone' => 'Mars/Olympus']]);
+        $cron = $this->inspectorField($workflow, 'cron')['cron'];
+        $this->assertSame('Every day at 09:00', $cron['description']);
+        $this->assertFalse($cron['knownTimezone']);
+        $this->assertSame([['Mars/Olympus', 'Mars/Olympus (not a known time zone)']], $this->inspectorField($workflow, 'timezone')['timezones'][0]['zones']);
     }
 
     public function test_publishing_refuses_an_invalid_cron_expression_or_time_zone(): void
@@ -600,8 +667,9 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['tick' => ['core.schedule_trigger', ['mode' => 'cron', 'cron' => 'every day', 'timezone' => 'Mars/Olympus']]],
         ));
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)->call('publish')->assertSet('publishErrors', [
+        $this->act('post', 'publish', $workflow)->assertInertiaFlash('publishErrors', [
             'Node "tick": Not a valid cron expression. Use five parts: minute, hour, day of the month, month, and day of the week.',
             'Node "tick": Mars/Olympus is not a time zone this server knows, such as Europe/London or America/New_York.',
         ]);
@@ -615,14 +683,13 @@ class WorkflowEditorTest extends TestCase
         app(Workflows::class)->saveDraft($workflow, $workflow->draft());
         app(Workflows::class)->publish($workflow, $owner);
 
-        $this->actingAs($user)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))
-            ->assertSee('data-test="run-button"', false)
-            ->assertDontSee('Runs the published version, not the draft.');
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('can.run', true)
+            ->where('workflow.hasUnpublishedChanges', false));
 
-        $this->editor($workspace, $workflow, $user)->call('moveNode', 'start', ['x' => 10, 'y' => 10]);
+        $this->act('patch', 'move', $workflow, ['positions' => [['id' => 'start', 'x' => 10, 'y' => 10]]]);
 
-        $this->actingAs($user)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))
-            ->assertSee('Runs the published version, not the draft.');
+        $this->assertTrue($this->editorProps($workflow, 'workflow.hasUnpublishedChanges'));
     }
 
     public function test_discarding_the_draft_returns_to_the_published_version_and_can_be_undone(): void
@@ -630,16 +697,17 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow, $user] = $this->setUpEditor();
         app(Workflows::class)->saveDraft($workflow, $workflow->draft());
         app(Workflows::class)->publish($workflow, $user);
-        $editor = $this->editor($workspace, $workflow, $user)->call('addNode', 'core.compose');
+        $this->openEditor($user, $workflow);
+        $this->act('post', 'add', $workflow, ['type' => 'core.compose']);
         $this->assertTrue($workflow->refresh()->hasUnpublishedChanges());
 
-        $editor->assertSeeHtml('data-test="discard-draft"')->assertSeeHtml('ok && $wire.discardDraft()')->call('discardDraft');
+        $this->act('post', 'discard', $workflow)->assertInertiaFlash('toast.variant', 'success');
 
         $this->assertFalse($workflow->refresh()->hasUnpublishedChanges());
         $this->assertFalse($workflow->draft()->has('compose'));
         $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.draft_discarded']);
 
-        $editor->call('undo');
+        $this->act('post', 'undo', $workflow);
         $this->assertTrue($workflow->refresh()->draft()->has('compose'));
     }
 
@@ -648,21 +716,23 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        $this->editor($workspace, $workflow, $viewer)
-            ->assertDontSeeHtml('data-test="discard-draft"')
-            ->call('discardDraft')
-            ->assertForbidden();
+        $this->openEditor($viewer, $workflow)->assertInertia(fn (Assert $page) => $page->where('can.edit', false));
+        $this->act('post', 'discard', $workflow)->assertForbidden();
     }
 
     public function test_publish_reports_problems_or_creates_a_version(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(['start' => 'core.manual_trigger', 'fetch' => 'core.http_request'], ['start->fetch']));
-        $editor = $this->editor($workspace, $workflow, $user);
+        $this->openEditor($user, $workflow);
 
-        $editor->call('publish')->assertSet('publishErrors', ['Node "fetch" needs a value for "URL".']);
+        $this->act('post', 'publish', $workflow)->assertInertiaFlash('publishErrors', ['Node "fetch" needs a value for "URL".']);
         $this->assertNull($workflow->refresh()->published_version_id);
 
-        $editor->call('selectNode', 'fetch')->set('form.url', 'https://api.example.com')->call('publish')->assertSet('publishErrors', []);
+        $this->selectNode($workflow, 'fetch');
+        $this->updateNode($workflow, 'fetch', ['form' => ['url' => 'https://api.example.com']]);
+        $this->act('post', 'publish', $workflow)
+            ->assertInertiaFlashMissing('publishErrors')
+            ->assertInertiaFlash('toast.variant', 'success');
 
         $this->assertSame(1, $workflow->refresh()->publishedVersion->number);
         $this->assertFalse($workflow->hasUnpublishedChanges());
@@ -674,8 +744,9 @@ class WorkflowEditorTest extends TestCase
         $v1 = app(Workflows::class)->publish($workflow);
         app(Workflows::class)->saveDraft($workflow, $workflow->draft()->withoutNode('check'));
         app(Workflows::class)->publish($workflow->refresh());
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)->call('rollback', $v1->id);
+        $this->act('post', 'rollback', $workflow, [], ['version' => $v1->id])->assertInertiaFlash('toast.variant', 'success');
 
         $workflow->refresh();
         $this->assertSame(3, $workflow->publishedVersion->number);
@@ -687,25 +758,31 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        $this->editor($workspace, $workflow, $viewer)->call('publish')->assertForbidden();
-        $this->editor($workspace, $workflow, $viewer)->set('name', 'Sneaky')->call('saveSettings')->assertForbidden();
+        $this->openEditor($viewer, $workflow);
+        $this->act('post', 'publish', $workflow)->assertForbidden();
+        $this->saveSettings($workflow, ['name' => 'Sneaky'])->assertForbidden();
 
         $published = app(Workflows::class)->publish($workflow);
-        $this->editor($workspace, $workflow, $viewer)->call('rollback', $published->id)->assertForbidden();
+        $this->act('post', 'rollback', $workflow, [], ['version' => $published->id])->assertForbidden();
         $this->assertSame(1, $workflow->versions()->count());
 
-        $this->editor($workspace, $workflow, $user)
-            ->set('name', 'Renamed')
-            ->set('concurrency', 'skip')
-            ->set('customRetention', true)
-            ->set('retentionDays', 7)
-            ->set('customRunLimit', true)
-            ->set('maxRunsPerMinute', '0')
-            ->call('saveSettings')
-            ->assertHasErrors(['maxRunsPerMinute' => 'min'])
-            ->set('maxRunsPerMinute', '200')
-            ->call('saveSettings')
-            ->assertHasNoErrors();
+        $this->openEditor($user, $workflow);
+        $this->saveSettings($workflow, [
+            'name' => 'Renamed',
+            'concurrency' => 'skip',
+            'customRetention' => true,
+            'retentionDays' => 7,
+            'customRunLimit' => true,
+            'maxRunsPerMinute' => '0',
+        ])->assertSessionHasErrors('maxRunsPerMinute');
+        $this->saveSettings($workflow, [
+            'name' => 'Renamed',
+            'concurrency' => 'skip',
+            'customRetention' => true,
+            'retentionDays' => 7,
+            'customRunLimit' => true,
+            'maxRunsPerMinute' => '200',
+        ])->assertSessionHasNoErrors()->assertInertiaFlash('toast.variant', 'success');
 
         $workflow->refresh();
         $this->assertSame('Renamed', $workflow->name);
@@ -718,15 +795,15 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
 
-        $editor = $this->editor($workspace, $workflow, $user)->assertSet('enabled', true)->set('enabled', false);
-        $this->assertTrue($workflow->refresh()->is_enabled, 'nothing changes until the settings are saved');
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page->where('settings.values.enabled', true));
 
-        $editor->call('saveSettings')->assertHasNoErrors();
+        $this->saveSettings($workflow, ['enabled' => false])->assertSessionHasNoErrors();
         $this->assertFalse($workflow->refresh()->is_enabled);
         $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.disabled', 'workspace_id' => $workspace->id]);
         $this->assertDatabaseMissing('audit_logs', ['action' => 'workflow.settings_updated']);
 
-        $this->editor($workspace, $workflow, $user)->assertSet('enabled', false)->set('enabled', true)->set('name', 'Renamed')->call('saveSettings');
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page->where('settings.values.enabled', false));
+        $this->saveSettings($workflow, ['enabled' => true, 'name' => 'Renamed']);
         $this->assertTrue($workflow->refresh()->is_enabled);
         $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.enabled', 'workspace_id' => $workspace->id]);
         $this->assertDatabaseHas('audit_logs', ['action' => 'workflow.settings_updated', 'workspace_id' => $workspace->id]);
@@ -738,10 +815,11 @@ class WorkflowEditorTest extends TestCase
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         Gate::before(fn (User $user, string $ability) => $user->is($editor) && $ability === 'publish-workflows' ? false : null);
 
-        $this->editor($workspace, $workflow, $editor)->set('name', 'Renamed')->call('saveSettings')->assertHasNoErrors();
+        $this->openEditor($editor, $workflow);
+        $this->saveSettings($workflow, ['name' => 'Renamed'])->assertSessionHasNoErrors();
         $this->assertSame('Renamed', $workflow->refresh()->name);
 
-        $this->editor($workspace, $workflow, $editor)->set('enabled', false)->call('saveSettings')->assertForbidden();
+        $this->saveSettings($workflow, ['enabled' => false])->assertForbidden();
         $this->assertTrue($workflow->refresh()->is_enabled);
     }
 
@@ -749,8 +827,9 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $workflow->forceFill(['is_enabled' => false])->save();
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)->call('publish')->assertHasNoErrors();
+        $this->act('post', 'publish', $workflow)->assertSessionHasNoErrors()->assertInertiaFlashMissing('publishErrors');
 
         $this->assertNotNull($workflow->refresh()->published_version_id);
         $this->assertFalse($workflow->is_enabled);
@@ -760,11 +839,10 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
 
-        $this->actingAs($user)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))
-            ->assertOk()
-            ->assertSee('data-test="palette-core.http_request"', false)
-            ->assertDontSee('data-test="palette-core.note"', false)
-            ->assertSee(__('workflows.edit.add_sticky_note'));
+        $types = collect($this->openEditor($user, $workflow)->assertOk()->inertiaProps('palette'))->pluck('items')->flatten(1)->pluck('type');
+
+        $this->assertContains('core.http_request', $types);
+        $this->assertNotContains('core.note', $types);
     }
 
     public function test_the_palette_nests_an_apps_triggers_under_triggers_in_a_group_named_for_the_app(): void
@@ -772,7 +850,7 @@ class WorkflowEditorTest extends TestCase
         $this->app->register(AcmeServiceProvider::class);
         [$workspace, $workflow, $user] = $this->setUpEditor();
 
-        $palette = $this->editor($workspace, $workflow, $user)->instance()->palette();
+        $palette = collect($this->openEditor($user, $workflow)->inertiaProps('palette'))->keyBy('key');
         $types = fn (string $folder) => array_column($palette[$folder]['items'], 'type');
 
         $this->assertSame('Triggers', $palette['']['groups'][0]['name']);
@@ -785,14 +863,13 @@ class WorkflowEditorTest extends TestCase
     public function test_a_sticky_note_goes_where_the_canvas_was_clicked_and_its_text_and_color_save(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
+        $this->openEditor($user, $workflow, 'check');
 
-        $editor = $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'check')
-            ->call('addNode', 'core.note', ['x' => 500, 'y' => 400])
-            ->assertSet('selected', 'note')
-            ->set('form.text', "Ask finance before\nchanging the limit")
-            ->set('form.color', 'blue')
-            ->set('form.opacity', '50');
+        $this->act('post', 'add', $workflow, ['type' => 'core.note', 'position' => ['x' => 500, 'y' => 400]]);
+        $this->assertSame('note', $this->selectedNode($workflow));
+        $this->updateNode($workflow, 'note', ['form' => ['text' => "Ask finance before\nchanging the limit"]]);
+        $this->updateNode($workflow, 'note', ['form' => ['color' => 'blue']]);
+        $this->updateNode($workflow, 'note', ['form' => ['opacity' => '50']]);
 
         $graph = $workflow->refresh()->draft_graph;
         $note = collect($graph['nodes'])->firstWhere('id', 'note');
@@ -800,7 +877,8 @@ class WorkflowEditorTest extends TestCase
         $this->assertEquals(['x' => 390, 'y' => 370], $note['position']);
         $this->assertSame([], collect($graph['edges'])->filter(fn (array $edge) => $edge['target'] === 'note')->all());
 
-        $canvasNote = collect($editor->instance()->canvas['nodes'])->firstWhere('id', 'note');
+        $canvasNote = $this->canvasNode($workflow, 'note');
+        $this->assertSame('note', $canvasNote['type']);
         $this->assertTrue($canvasNote['data']['isNote']);
         $this->assertSame("Ask finance before\nchanging the limit", $canvasNote['data']['text']);
         $this->assertSame(50, $canvasNote['data']['opacity']);
@@ -813,10 +891,11 @@ class WorkflowEditorTest extends TestCase
             ['start' => 'core.manual_trigger', 'fetch' => ['core.http_request', ['url' => 'https://api.example.com']], 'note' => ['core.note', ['text' => 'Hi']]],
             ['start->fetch'],
         ));
+        $this->openEditor($user, $workflow);
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('canConnect', 'fetch', 'note', 'main', 'in')
-            ->assertReturned(['allowed' => false, 'reason' => 'Sticky notes cannot be connected.']);
+        $this->act('post', 'connect', $workflow, ['source' => 'fetch', 'sourceHandle' => 'main', 'target' => 'note'])
+            ->assertInertiaFlash('toast', ['text' => 'Sticky notes cannot be connected.', 'variant' => 'danger']);
+        $this->assertSame([], $workflow->refresh()->draft()->incoming('note'));
 
         $this->assertContains('Sticky notes cannot be connected.', app(GraphValidator::class)->validate(WorkflowGraph::fromArray($this->graph(
             ['start' => 'core.manual_trigger', 'note' => ['core.note', ['text' => 'Hi']]],
@@ -839,8 +918,9 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['start' => 'core.manual_trigger', 'note' => ['core.note', ['text' => "# Refunds\n**Ask** finance\nfirst\n\n- [x] checked\n\n[Policy](https://wiki.example.com/refunds) <script>alert(1)</script> [trap](javascript:alert(1))"]]],
         ));
+        $this->openEditor($user, $workflow);
 
-        $html = collect($this->editor($workspace, $workflow, $user)->instance()->canvas['nodes'])->firstWhere('id', 'note')['data']['html'];
+        $html = $this->canvasNode($workflow, 'note')['data']['html'];
 
         $this->assertStringContainsString('<h1>Refunds</h1>', $html);
         $this->assertStringContainsString("<strong>Ask</strong> finance<br>\nfirst", $html);
@@ -855,39 +935,29 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['start' => 'core.manual_trigger', 'note' => ['core.note', ['text' => 'Hi']]],
         ));
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'note');
-        $colorOf = fn () => collect($editor->instance()->canvas['nodes'])->firstWhere('id', 'note')['data'];
+        $this->openEditor($user, $workflow, 'note');
+        $colorOf = function (string $color) use ($workflow): array {
+            $this->updateNode($workflow, 'note', ['form' => ['color' => $color]]);
 
-        $editor->set('form.color', 'blue');
-        unset($editor->instance()->canvas);
-        $this->assertSame(['blue', null], [$colorOf()['color'], $colorOf()['custom']]);
+            return $this->canvasNode($workflow, 'note')['data'];
+        };
 
-        $editor->set('form.color', '#1E3A8A');
-        unset($editor->instance()->canvas);
-        $this->assertSame(['fill' => '#1e3a8a', 'line' => '#9aa6ca', 'ink' => '#fafaf9'], $colorOf()['custom']);
-
-        $editor->set('form.color', '#FFF');
-        unset($editor->instance()->canvas);
-        $this->assertSame(['fill' => '#ffffff', 'line' => '#ffffff', 'ink' => '#1c1917'], $colorOf()['custom']);
-
-        $editor->set('form.color', 'red');
-        unset($editor->instance()->canvas);
-        $this->assertSame(['yellow', null], [$colorOf()['color'], $colorOf()['custom']]);
+        $this->assertSame(['blue', null], [$colorOf('blue')['color'], $colorOf('blue')['custom']]);
+        $this->assertSame(['fill' => '#1e3a8a', 'line' => '#9aa6ca', 'ink' => '#fafaf9'], $colorOf('#1E3A8A')['custom']);
+        $this->assertSame(['fill' => '#ffffff', 'line' => '#ffffff', 'ink' => '#1c1917'], $colorOf('#FFF')['custom']);
+        $this->assertSame(['yellow', null], [$colorOf('red')['color'], $colorOf('red')['custom']]);
     }
 
     public function test_node_settings_are_split_into_settings_behavior_and_outputs_tabs(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'fetch')
-            ->assertSeeHtmlInOrder([
-                'wire:model.live.debounce.600ms="nodeName"', 'nodes.fetch.output', 'data-test="node-id-edit"',
-                'data-tab="settings"', 'data-tab="behavior"', 'data-tab="outputs"',
-                'data-test="inspector-panel-settings"', 'name="form.url"',
-                'data-test="inspector-panel-behavior"', 'data-test="retry-toggle"', 'data-test="error-path-checkbox"', 'data-test="wait-for-all-checkbox"',
-                'data-test="inspector-panel-outputs"', 'data-test="node-outputs"', '<code>status</code>',
-            ]);
+        $this->openEditor($user, $workflow, 'fetch')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.node', 'fetch')
+            ->where('inspector.kind', 'action')
+            ->where('inspector.tabs', ['settings', 'behavior', 'outputs', 'masking'])
+            ->where('inspector.fields', fn ($fields) => collect($fields)->contains('name', 'url')));
+        $this->assertContains('status', array_column($this->editorProps($workflow, 'inspector.outputs'), 'name'));
     }
 
     public function test_a_trigger_has_no_behavior_tab_and_a_node_without_fields_or_outputs_has_no_settings_or_masking_tab(): void
@@ -896,49 +966,37 @@ class WorkflowEditorTest extends TestCase
             ['start' => 'core.manual_trigger', 'fetch' => ['core.http_request', ['url' => 'x']], 'merge' => 'core.merge', 'stop' => 'core.terminate'],
             ['start->fetch', 'fetch->merge', 'merge->stop'],
         ));
-        $editor = $this->editor($workspace, $workflow, $user);
+        $this->openEditor($user, $workflow);
 
-        $editor->call('selectNode', 'start')
-            ->assertSet('inspectorTabs', ['settings', 'outputs', 'masking'])
-            ->assertDontSeeHtml('data-tab="behavior"')
-            ->assertSeeHtmlInOrder(['data-test="trigger-reference"', 'data-test="inspector-tabs"']);
-
-        $editor->call('selectNode', 'merge')
-            ->assertSet('inspectorTabs', ['behavior', 'outputs', 'masking'])
-            ->assertDontSeeHtml('data-tab="settings"');
-
-        $editor->call('selectNode', 'stop')
-            ->assertSet('inspectorTabs', ['settings', 'behavior', 'outputs'])
-            ->assertDontSeeHtml('data-tab="masking"');
+        $this->selectNode($workflow, 'start')->assertInertia(fn (Assert $page) => $page->where('inspector.kind', 'trigger')->where('inspector.tabs', ['settings', 'outputs', 'masking']));
+        $this->selectNode($workflow, 'merge')->assertInertia(fn (Assert $page) => $page->where('inspector.tabs', ['behavior', 'outputs', 'masking']));
+        $this->selectNode($workflow, 'stop')->assertInertia(fn (Assert $page) => $page->where('inspector.tabs', ['settings', 'behavior', 'outputs']));
     }
 
-    public function test_node_problems_show_above_the_tabs(): void
+    public function test_node_problems_are_shown_with_its_settings(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(
             ['start' => 'core.manual_trigger', 'build' => ['core.compose', ['template' => '{{ vars.missing }}']]],
             ['start->build'],
         ));
 
-        $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'build')
-            ->assertSeeHtmlInOrder(['data-test="node-problems"', 'data-test="inspector-tabs"']);
+        $this->openEditor($user, $workflow, 'build');
+
+        $this->assertNotEmpty($this->editorProps($workflow, 'inspector.problems'));
     }
 
     public function test_viewers_see_every_tab_of_node_settings_read_only(): void
     {
         [$workspace, $workflow] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
-        $disabled = '<fieldset class="min-w-0 space-y-4" disabled>';
 
-        $this->editor($workspace, $workflow, $viewer)
-            ->call('selectNode', 'fetch')
-            ->assertSeeHtmlInOrder([
-                $disabled, 'wire:model.live.debounce.600ms="nodeName"',
-                'data-test="inspector-panel-settings"', $disabled, 'name="form.url"',
-                'data-test="inspector-panel-behavior"', $disabled, 'data-test="retry-toggle"',
-                'data-test="inspector-panel-outputs"', 'data-test="node-outputs"',
-            ])
-            ->assertDontSeeHtml('data-test="node-id-edit"');
+        $this->openEditor($viewer, $workflow, 'fetch')->assertInertia(fn (Assert $page) => $page
+            ->where('can.edit', false)
+            ->where('inspector.tabs', ['settings', 'behavior', 'outputs', 'masking'])
+            ->where('inspector.fields', fn ($fields) => collect($fields)->contains('name', 'url')));
+
+        $this->updateNode($workflow, 'fetch', ['nodeName' => 'Sneaky'])->assertForbidden();
+        $this->assertSame('fetch', $workflow->refresh()->draft()->node('fetch')->name);
     }
 
     public function test_retries_are_off_until_turned_on_and_turning_them_off_clears_them(): void
@@ -946,18 +1004,18 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $retryOf = fn () => collect($workflow->refresh()->draft_graph['nodes'])->firstWhere('id', 'fetch')['retry'] ?? null;
 
-        $editor = $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'fetch')
-            ->assertSet('retryEnabled', false)
-            ->assertDontSeeHtml('data-test="retry-settings"')
-            ->set('retryEnabled', true)
-            ->assertSeeHtml('data-test="retry-settings"');
+        $this->openEditor($user, $workflow, 'fetch')->assertInertia(fn (Assert $page) => $page->where('inspector.retryEnabled', false));
+        $this->updateNode($workflow, 'fetch', ['retryEnabled' => true]);
+        $this->assertTrue($this->editorProps($workflow, 'inspector.retryEnabled'));
         $this->assertSame(['max_retries' => 3, 'backoff_seconds' => 30], $retryOf());
 
-        $editor->set('retry.max_retries', 5)->call('deselect')->call('selectNode', 'fetch')->assertSet('retryEnabled', true);
+        $this->updateNode($workflow, 'fetch', ['retry' => ['max_retries' => 5]]);
+        $this->selectNode($workflow, null);
+        $this->selectNode($workflow, 'fetch')->assertInertia(fn (Assert $page) => $page->where('inspector.retryEnabled', true));
         $this->assertSame(5, $retryOf()['max_retries']);
 
-        $editor->set('retryEnabled', false)->assertDontSeeHtml('data-test="retry-settings"');
+        $this->updateNode($workflow, 'fetch', ['retryEnabled' => false]);
+        $this->assertFalse($this->editorProps($workflow, 'inspector.retryEnabled'));
         $this->assertNull($retryOf());
     }
 
@@ -973,17 +1031,15 @@ class WorkflowEditorTest extends TestCase
             ],
             ['start->fetch', 'fetch->check', 'check:true->filter', 'fetch->fetch_2'],
         ));
+        $this->openEditor($user, $workflow, 'fetch');
 
-        $editor = $this->editor($workspace, $workflow, $user)
-            ->call('selectNode', 'fetch')
-            ->call('startEditingNodeId')
-            ->assertSeeHtml('data-test="node-id-form"')
-            ->set('newNodeId', ' lookup ')
-            ->call('saveNodeId')
-            ->assertHasNoErrors()
-            ->assertSet('selected', 'lookup')
-            ->assertSet('editingNodeId', false)
-            ->assertSee('nodes.lookup.output');
+        $this->act('patch', 'nodes.id', $workflow, ['newNodeId' => ' lookup '], ['node' => 'fetch'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect($this->editorUrl($workflow, 'lookup'))
+            ->assertInertiaFlash('selectNodes', ['lookup'])
+            ->assertInertiaFlash('toast.variant', 'success');
+        $this->assertSame('lookup', $this->selectedNode($workflow));
+        $this->assertSame('lookup', $this->editorProps($workflow, 'inspector.node'));
 
         $graph = $workflow->refresh()->draft();
         $this->assertFalse($graph->has('fetch'));
@@ -997,7 +1053,7 @@ class WorkflowEditorTest extends TestCase
         $this->assertSame('{{ nodes.fetch_2.output.url }}', $graph->node('fetch_2')->config['url'], 'a longer id that starts the same is left alone');
         $this->assertSame([], app(GraphValidator::class)->validate($graph));
 
-        $editor->call('undo');
+        $this->act('post', 'undo', $workflow);
         $this->assertTrue($workflow->refresh()->draft()->has('fetch'));
     }
 
@@ -1005,20 +1061,16 @@ class WorkflowEditorTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();
         $original = $workflow->draft_graph;
-        $editor = $this->editor($workspace, $workflow, $user)->call('selectNode', 'fetch')->call('startEditingNodeId');
+        $this->openEditor($user, $workflow, 'fetch');
+        $rename = fn (string $node, string $id) => $this->act('patch', 'nodes.id', $workflow, ['newNodeId' => $id], ['node' => $node]);
 
-        $editor->set('newNodeId', 'check')->call('saveNodeId')->assertHasErrors('newNodeId')->assertSee('Another node already uses the ID check.');
-        $editor->set('newNodeId', '2fetch')->call('saveNodeId')->assertHasErrors('newNodeId');
-        $editor->set('newNodeId', 'fetch-order')->call('saveNodeId')->assertHasErrors('newNodeId');
-        $editor->set('newNodeId', str_repeat('a', 65))->call('saveNodeId')->assertHasErrors('newNodeId');
-        $editor->call('cancelEditingNodeId')->assertSet('editingNodeId', false)->assertHasNoErrors();
+        $rename('fetch', 'check')->assertSessionHasErrors(['newNodeId' => 'Another node already uses the ID check.']);
+        $rename('fetch', '2fetch')->assertSessionHasErrors('newNodeId');
+        $rename('fetch', 'fetch-order')->assertSessionHasErrors('newNodeId');
+        $rename('fetch', str_repeat('a', 65))->assertSessionHasErrors('newNodeId');
 
-        $editor->call('selectNode', 'start')
-            ->assertSeeHtml('data-test="trigger-reference"')
-            ->assertDontSeeHtml('data-test="node-id-edit"')
-            ->set('newNodeId', 'begin')
-            ->call('saveNodeId')
-            ->assertHasErrors('newNodeId');
+        $this->selectNode($workflow, 'start')->assertInertia(fn (Assert $page) => $page->where('inspector.kind', 'trigger'));
+        $rename('start', 'begin')->assertSessionHasErrors('newNodeId');
 
         $this->assertSame($original, $workflow->refresh()->draft_graph);
     }
@@ -1028,12 +1080,8 @@ class WorkflowEditorTest extends TestCase
         [$workspace, $workflow] = $this->setUpEditor();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        $this->editor($workspace, $workflow, $viewer)
-            ->call('selectNode', 'fetch')
-            ->assertDontSeeHtml('data-test="node-id-edit"')
-            ->set('newNodeId', 'lookup')
-            ->call('saveNodeId')
-            ->assertForbidden();
+        $this->openEditor($viewer, $workflow, 'fetch')->assertInertia(fn (Assert $page) => $page->where('can.edit', false));
+        $this->act('patch', 'nodes.id', $workflow, ['newNodeId' => 'lookup'], ['node' => 'fetch'])->assertForbidden();
 
         $this->assertTrue($workflow->refresh()->draft()->has('fetch'));
     }
@@ -1045,24 +1093,16 @@ class WorkflowEditorTest extends TestCase
             'signup' => ['core.form_trigger', ['title' => 'Signup', 'access' => 'public', 'fields' => [['name' => 'email', 'label' => 'Email', 'type' => 'email']]]],
         ]));
 
-        $this->editor($workspace, $workflow, $user)->call('selectNode', 'hook')
-            ->assertSeeHtml('data-test="trigger-url"')
-            ->assertSee('Gets its URL when the workflow is published.');
+        $this->openEditor($user, $workflow, 'hook')->assertInertia(fn (Assert $page) => $page->where('inspector.trigger', ['kind' => 'pending']));
 
         app(Workflows::class)->publish($workflow, $user);
         $hookUrl = $workflow->triggers()->where('node_id', 'hook')->sole()->url();
         $formUrl = $workflow->triggers()->where('node_id', 'signup')->sole()->url();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        $this->editor($workspace, $workflow, $viewer)
-            ->assertDontSee($hookUrl)
-            ->call('selectNode', 'hook')
-            ->assertSee('Webhook URL')
-            ->assertSee($hookUrl)
-            ->assertDontSee('Gets its URL when the workflow is published.')
-            ->call('selectNode', 'signup')
-            ->assertSee('Form URL')
-            ->assertSee($formUrl);
+        $this->openEditor($viewer, $workflow)->assertInertia(fn (Assert $page) => $page->where('inspector', null));
+        $this->selectNode($workflow, 'hook')->assertInertia(fn (Assert $page) => $page->where('inspector.trigger', ['kind' => 'url', 'url' => $hookUrl, 'label' => 'Webhook URL']));
+        $this->selectNode($workflow, 'signup')->assertInertia(fn (Assert $page) => $page->where('inspector.trigger', ['kind' => 'url', 'url' => $formUrl, 'label' => 'Form URL']));
     }
 
     public function test_an_event_trigger_shows_how_its_events_are_arriving(): void
@@ -1070,15 +1110,11 @@ class WorkflowEditorTest extends TestCase
         $this->app->register(AcmeServiceProvider::class);
         [$workspace, $workflow, $user] = $this->setUpEditor($this->graph(['rows' => 'acme.tick']));
         $trigger = WorkflowTrigger::query()->create(['workflow_id' => $workflow->id, 'workspace_id' => $workspace->id, 'node_id' => 'rows', 'type' => WorkflowTrigger::POLL, 'state' => ['checked_at' => now()->subMinutes(3)->toIso8601String()]]);
-        $editor = $this->editor($workspace, $workflow, $user);
 
-        $editor->assertDontSeeHtml('data-test="event-trigger-status"')
-            ->call('selectNode', 'rows')
-            ->assertSeeHtml('data-test="event-trigger-status"')
-            ->assertSee('Last checked 3 minutes ago.')
-            ->assertDontSeeHtml('data-test="trigger-url"');
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page->where('inspector', null));
+        $this->selectNode($workflow, 'rows')->assertInertia(fn (Assert $page) => $page->where('inspector.trigger', ['kind' => 'event', 'error' => false, 'text' => 'Last checked 3 minutes ago.']));
 
         $trigger->update(['state' => ['error' => 'The sheet is gone.']]);
-        $editor->call('selectNode', 'rows')->assertSee('Not working: The sheet is gone.');
+        $this->selectNode($workflow, 'rows')->assertInertia(fn (Assert $page) => $page->where('inspector.trigger', ['kind' => 'event', 'error' => true, 'text' => 'Not working: The sheet is gone.']));
     }
 }

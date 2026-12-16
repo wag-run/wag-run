@@ -11,7 +11,7 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\Fixtures\Packages\Acme\AcmeServiceProvider;
 use Tests\TestCase;
@@ -22,7 +22,7 @@ use Tests\TestCase;
  */
 class PackagedNodesTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     protected function setUp(): void
     {
@@ -56,12 +56,9 @@ class PackagedNodesTest extends TestCase
         $user = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
 
-        $palette = Livewire::actingAs($user)
-            ->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->instance()
-            ->palette();
+        $this->openEditor($user, $workflow)->assertOk();
 
-        $this->assertSame(['acme.ping'], array_column($palette['Acme']['items'], 'type'));
+        $this->assertSame(['acme.ping'], array_column($this->paletteFolder($workflow, 'Acme')['items'], 'type'));
         $this->assertTrue($this->app->make(CredentialTypeRegistry::class)->has('acme_account'));
     }
 
@@ -74,5 +71,15 @@ class PackagedNodesTest extends TestCase
         $this->assertSame('acme/wag-nodes', $credentialTypes->packageOf('acme_account'));
         $this->assertNull($nodes->packageOf('core.http_request'));
         $this->assertNull($credentialTypes->packageOf('api_token'));
+    }
+
+    /**
+     * The palette folder the editor lists under $key, such as "Acme" or "Triggers › Acme".
+     *
+     * @return array<string, mixed>|null
+     */
+    private function paletteFolder(Workflow $workflow, string $key): ?array
+    {
+        return collect($this->editorProps($workflow, 'palette'))->firstWhere('key', $key);
     }
 }

@@ -15,16 +15,17 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Testing\TestResponse;
 use Illuminate\Validation\ValidationException;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\TestWith;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class VariablesInEditorTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -49,11 +50,19 @@ class VariablesInEditorTest extends TestCase
         ]]);
     }
 
-    private function editor(Workflow $workflow, WorkspaceRole $role = WorkspaceRole::Editor): Testable
+    private function editor(Workflow $workflow, WorkspaceRole $role = WorkspaceRole::Editor, ?string $node = null): TestResponse
     {
         $user = User::factory()->memberOf($this->workspace, $role)->create();
 
-        return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow]);
+        return $this->openEditor($user, $workflow, $node)->assertOk();
+    }
+
+    /**
+     * @param  array<string, string>  $form
+     */
+    private function addVariable(Workflow $workflow, array $form): TestResponse
+    {
+        return $this->post($this->editorRoute('variables.store', $workflow), ['variableForm' => [...['name' => '', 'type' => 'string', 'value' => ''], ...$form]]);
     }
 
     /**
@@ -154,58 +163,60 @@ class VariablesInEditorTest extends TestCase
     {
         $workflow = $this->draft(['total' => ['number', '{{ vars.other }}']], 'core.compose', ['template' => '{{ vars.missing }}']);
 
-        $this->editor($workflow)
-            ->assertSeeHtml('data-test="variable-problems"')
-            ->assertSee('Variable "total": A starting value can read trigger, store, and execution, but not vars.')
-            ->call('selectNode', 'node')
-            ->assertSeeHtml('data-test="node-problems"')
-            ->assertSee('{{ vars.missing }} reads a variable this workflow doesn\'t declare.')
-            ->call('publish')
-            ->assertSet('publishErrors', [
+        $this->editor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('variables.problems', ['Variable "total": A starting value can read trigger, store, and execution, but not vars.']));
+
+        $this->selectNode($workflow, 'node')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.problems.0', fn (string $problem) => str_contains($problem, '{{ vars.missing }} reads a variable this workflow doesn\'t declare.')));
+
+        $this->post($this->editorRoute('publish', $workflow))
+            ->assertInertiaFlash('publishErrors', [
                 'Variable "total": A starting value can read trigger, store, and execution, but not vars.',
                 'Node "node": {{ vars.missing }} reads a variable this workflow doesn\'t declare. Add it under Variables in the workflow settings.',
             ]);
+        $this->assertNull($workflow->refresh()->publishedVersion);
     }
 
     public function test_adding_editing_and_deleting_a_variable_saves_the_draft_and_can_be_undone(): void
     {
         $workflow = $this->draft([]);
-        $editor = $this->editor($workflow);
+        $this->editor($workflow);
 
-        $editor->call('addVariable')
-            ->set('variableForm.name', 'attempts')->set('variableForm.type', 'number')->set('variableForm.value', '3')
-            ->call('saveVariable')->assertHasNoErrors()
-            ->assertSee('attempts')
-            ->assertSet('canUndo', true);
+        $this->addVariable($workflow, ['name' => 'attempts', 'type' => 'number', 'value' => '3'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('variableSaved', true);
+        $this->reloadEditor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('variables.list.0.name', 'attempts')
+            ->where('variables.list.0.type', 'number')
+            ->where('variables.list.0.value', '3')
+            ->where('history.canUndo', true));
         $this->assertSame(['attempts' => ['type' => 'number', 'value' => '3']], $this->declared($workflow));
 
-        $editor->call('editVariable', 'attempts')
-            ->assertSet('variableForm', ['name' => 'attempts', 'type' => 'number', 'value' => '3'])
-            ->set('variableForm.name', 'renamed')->set('variableForm.type', 'string')->set('variableForm.value', 'none')
-            ->call('saveVariable')->assertHasNoErrors();
+        $this->put($this->editorRoute('variables.update', $workflow, ['name' => 'attempts']), ['variableForm' => ['name' => 'renamed', 'type' => 'string', 'value' => 'none']])
+            ->assertSessionHasNoErrors();
         $this->assertSame(['attempts' => ['type' => 'string', 'value' => 'none']], $this->declared($workflow));
 
-        $editor->call('undo');
+        $this->post($this->editorRoute('undo', $workflow));
         $this->assertSame(['attempts' => ['type' => 'number', 'value' => '3']], $this->declared($workflow));
 
-        $editor->call('deleteVariable', 'attempts');
+        $this->delete($this->editorRoute('variables.destroy', $workflow, ['name' => 'attempts']));
         $this->assertSame([], $this->declared($workflow));
         $this->assertArrayNotHasKey('variables', $workflow->refresh()->draft_graph);
 
-        $editor->call('undo');
+        $this->post($this->editorRoute('undo', $workflow));
         $this->assertSame(['attempts'], array_keys($this->declared($workflow)));
     }
 
     public function test_the_form_refuses_a_bad_or_taken_name_and_a_starting_value_that_cannot_start_a_run(): void
     {
         $workflow = $this->draft(['taken' => ['string', '']]);
-        $editor = $this->editor($workflow)->call('addVariable');
+        $this->editor($workflow);
 
-        $editor->set('variableForm.name', 'has-dash')->call('saveVariable')->assertHasErrors(['variableForm.name' => 'regex']);
-        $editor->set('variableForm.name', 'taken')->call('saveVariable')->assertHasErrors(['variableForm.name' => 'not_in']);
-        $editor->set('variableForm.name', 'fresh')->set('variableForm.type', 'number')->set('variableForm.value', 'lots')
-            ->call('saveVariable')->assertHasErrors('variableForm.value')->assertSee('Expected Number, but got the text "lots".');
-        $editor->set('variableForm.value', '{{ vars.taken }}')->call('saveVariable')->assertHasErrors('variableForm.value');
+        $this->addVariable($workflow, ['name' => 'has-dash'])->assertSessionHasErrors(['variableForm.name' => __('common.use_letters_numbers_and_underscores')]);
+        $this->addVariable($workflow, ['name' => 'taken'])->assertSessionHasErrors(['variableForm.name' => __('workflows.edit.variable_name_taken')]);
+        $this->addVariable($workflow, ['name' => 'fresh', 'type' => 'number', 'value' => 'lots'])
+            ->assertSessionHasErrors(['variableForm.value' => 'Expected Number, but got the text "lots".']);
+        $this->addVariable($workflow, ['name' => 'fresh', 'type' => 'number', 'value' => '{{ vars.taken }}'])->assertSessionHasErrors('variableForm.value');
 
         $this->assertSame(['taken'], array_keys($this->declared($workflow)));
     }
@@ -214,13 +225,12 @@ class VariablesInEditorTest extends TestCase
     {
         $workflow = $this->draft(['attempts' => ['number', '3']]);
 
-        $this->editor($workflow, WorkspaceRole::Viewer)
-            ->assertSee('attempts')
-            ->assertDontSeeHtml('data-test="add-variable"')
-            ->assertDontSeeHtml('data-test="edit-variable"');
-        $this->editor($workflow, WorkspaceRole::Viewer)->call('addVariable')->assertForbidden();
-        $this->editor($workflow, WorkspaceRole::Viewer)->set('variableForm.name', 'sneaky')->call('saveVariable')->assertForbidden();
-        $this->editor($workflow, WorkspaceRole::Viewer)->call('deleteVariable', 'attempts')->assertForbidden();
+        $this->editor($workflow, WorkspaceRole::Viewer)->assertInertia(fn (Assert $page) => $page
+            ->where('variables.list.0.name', 'attempts')
+            ->where('can.edit', false));
+        $this->addVariable($workflow, ['name' => 'sneaky'])->assertForbidden();
+        $this->put($this->editorRoute('variables.update', $workflow, ['name' => 'attempts']), ['variableForm' => ['type' => 'string', 'value' => 'x']])->assertForbidden();
+        $this->delete($this->editorRoute('variables.destroy', $workflow, ['name' => 'attempts']))->assertForbidden();
 
         $this->assertSame(['attempts'], array_keys($this->declared($workflow)));
     }
@@ -235,14 +245,14 @@ class VariablesInEditorTest extends TestCase
         $this->assertSame(['attempts'], array_keys($first->toGraph()->variables));
         $this->assertFalse($workflow->refresh()->hasUnpublishedChanges());
 
-        $editor = $this->editor($workflow);
-        $editor->call('addVariable')->set('variableForm.name', 'cursor')->call('saveVariable');
+        $this->editor($workflow);
+        $this->addVariable($workflow, ['name' => 'cursor'])->assertSessionHasNoErrors();
         $this->assertTrue($workflow->refresh()->hasUnpublishedChanges());
 
-        $editor->call('discardDraft');
+        $this->post($this->editorRoute('discard', $workflow))->assertInertiaFlash('toast.variant', 'success');
         $this->assertSame(['attempts'], array_keys($this->declared($workflow)));
 
-        $editor->call('addVariable')->set('variableForm.name', 'cursor')->call('saveVariable');
+        $this->addVariable($workflow, ['name' => 'cursor'])->assertSessionHasNoErrors();
         $workflows->publish($workflow->refresh());
         $workflows->rollback($workflow->refresh(), $first);
 
@@ -263,14 +273,19 @@ class VariablesInEditorTest extends TestCase
         $this->assertSame(['set'], $offered('enabled'));
         $this->assertSame(['set'], $offered('undeclared'));
 
-        $this->editor($workflow)->call('selectNode', 'node')
-            ->assertSee('runs · Number')->assertSee('log · String')
-            ->assertSeeHtml('wire:key="field-node-amount"')
-            ->set('form.variable', 'log')
-            ->assertSet('form.operation', 'set')
-            ->assertDontSeeHtml('wire:key="field-node-amount"')
-            ->set('form.operation', 'append')
-            ->set('form.value', 'hello');
+        $fieldNames = fn (array $fields) => array_column($fields, 'name');
+
+        $this->editor($workflow, node: 'node')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.fields.0.options', fn ($options) => in_array(['runs', 'runs · Number'], collect($options)->all(), true) && in_array(['log', 'log · String'], collect($options)->all(), true))
+            ->where('inspector.fields', fn ($fields) => in_array('amount', $fieldNames(collect($fields)->all()), true)));
+
+        $this->updateNode($workflow, 'node', ['form' => ['variable' => 'log']])->assertSessionHasNoErrors();
+        $this->reloadEditor($workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.form.operation', 'set')
+            ->where('inspector.fields', fn ($fields) => ! in_array('amount', $fieldNames(collect($fields)->all()), true)));
+
+        $this->updateNode($workflow, 'node', ['form' => ['operation' => 'append']]);
+        $this->updateNode($workflow, 'node', ['form' => ['value' => 'hello']]);
 
         $this->assertSame(
             ['variable' => 'log', 'operation' => 'append', 'value' => 'hello'],
@@ -282,9 +297,9 @@ class VariablesInEditorTest extends TestCase
     {
         $workflow = $this->draft([], 'core.variable_update', ['variable' => 'gone', 'value' => 'x']);
 
-        $this->editor($workflow)->call('selectNode', 'node')
-            ->assertSee('gone (not declared)')
-            ->assertSee('This workflow has no variable "gone".');
+        $this->editor($workflow, node: 'node')->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.fields.0.options', fn ($options) => in_array(['gone', 'gone (not declared)'], collect($options)->all(), true))
+            ->where('inspector.problems', fn ($problems) => collect($problems)->contains(fn (string $problem) => str_contains($problem, 'This workflow has no variable "gone".'))));
     }
 
     public function test_the_starting_value_field_has_an_insert_data_picker_that_follows_the_draft(): void
@@ -295,24 +310,26 @@ class VariablesInEditorTest extends TestCase
             ['start->node'],
         )]);
 
-        $editor = $this->editor($workflow)
-            ->assertSeeHtmlInOrder(['data-test="starting-value-field"', 'data-test="template-editor"', 'wire:model="variableForm.value"', 'data-test="data-picker"'])
-            ->assertSeeHtml('data-path="trigger.values.order_id"')
-            ->assertSeeHtml('data-path="store.cursor"')
-            ->assertSeeHtml('data-path="execution.id"')
-            ->assertDontSeeHtml('data-path="nodes.node.output.value"');
+        $picker = $this->editor($workflow)->inertiaProps('variables.picker');
+        $paths = json_encode($picker);
 
-        $this->assertSame(['Trigger: start', 'Data store', 'Run'], array_column($editor->instance()->startingValuePicker(), 'label'));
+        $this->assertSame(['Trigger: start', 'Data store', 'Run'], array_column($picker, 'label'));
+        $this->assertStringContainsString('"trigger.values.order_id"', $paths);
+        $this->assertStringContainsString('"store.cursor"', $paths);
+        $this->assertStringContainsString('"execution.id"', $paths);
+        $this->assertStringNotContainsString('"nodes.node.output.value"', $paths);
 
-        $this->editor($workflow, WorkspaceRole::Viewer)->assertSeeHtml('data-test="starting-value-field"');
+        $this->assertSame($picker, $this->editor($workflow, WorkspaceRole::Viewer)->inertiaProps('variables.picker'));
     }
 
     /**
      * @return array<string, string>|null
      */
-    private function startingValuePreview(Testable $editor, string $type, string $template): ?array
+    private function startingValuePreview(Workflow $workflow, string $type, string $template): ?array
     {
-        return data_get($editor->set('variableForm.type', $type)->call('previewStartingValue', $template)->effects, 'returns.0');
+        $response = $this->postJson($this->editorRoute('preview-starting-value', $workflow), ['type' => $type, 'text' => $template])->assertOk()->assertHeader('Content-Type', 'application/json')->getContent();
+
+        return json_decode($response, true);
     }
 
     public function test_a_starting_value_previews_as_the_value_a_run_would_start_with(): void
@@ -323,35 +340,35 @@ class VariablesInEditorTest extends TestCase
 
         $this->assertSame(
             ['status' => 'value', 'value' => '250', 'type' => 'number', 'source' => __('workflows.editor.preview_no_runs_yet')],
-            $this->startingValuePreview($editor, 'number', '{{ store.threshold }}'),
+            $this->startingValuePreview($workflow, 'number', '{{ store.threshold }}'),
         );
-        $this->assertSame('0', $this->startingValuePreview($editor, 'number', '{{ trigger.values.amount }}')['value']);
-        $this->assertSame('empty', $this->startingValuePreview($editor, 'string', '{{ execution.started_at }}')['status']);
-        $this->assertNull($this->startingValuePreview($editor, 'number', '12'));
+        $this->assertSame('0', $this->startingValuePreview($workflow, 'number', '{{ trigger.values.amount }}')['value']);
+        $this->assertSame('empty', $this->startingValuePreview($workflow, 'string', '{{ execution.started_at }}')['status']);
+        $this->assertNull($this->startingValuePreview($workflow, 'number', '12'));
 
         $run = $this->runWorkflow($workflow, ['values' => ['amount' => '12.5', 'tags' => '["a","b"]']]);
-        $editor = $this->editor($workflow);
 
-        $amount = $this->startingValuePreview($editor, 'number', '{{ trigger.values.amount }}');
+        $amount = $this->startingValuePreview($workflow, 'number', '{{ trigger.values.amount }}');
         $this->assertSame(['value', '12.5', 'number'], [$amount['status'], $amount['value'], $amount['type']]);
         $this->assertStringContainsString(Execution::reference($run->id), $amount['source']);
-        $this->assertSame('array', $this->startingValuePreview($editor, 'array', '{{ trigger.values.tags }}')['type']);
-        $this->assertSame($run->started_at->toIso8601String(), $this->startingValuePreview($editor, 'datetime', '{{ execution.started_at }}')['value']);
+        $this->assertSame('array', $this->startingValuePreview($workflow, 'array', '{{ trigger.values.tags }}')['type']);
+        $this->assertSame($run->started_at->toIso8601String(), $this->startingValuePreview($workflow, 'datetime', '{{ execution.started_at }}')['value']);
     }
 
     public function test_a_starting_value_that_would_stop_a_run_from_starting_previews_the_reason(): void
     {
         StoreEntry::factory()->for($this->workspace)->holding('soon')->create(['key' => 'label']);
-        $editor = $this->editor($this->draft([]));
+        $workflow = $this->draft([]);
+        $this->editor($workflow);
 
         $this->assertSame(
             ['status' => 'error', 'value' => __('workflows.editor.starting_value_cannot_read', ['name' => 'nodes'])],
-            array_slice($this->startingValuePreview($editor, 'string', '{{ nodes.node.output.value }}'), 0, 2),
+            array_slice($this->startingValuePreview($workflow, 'string', '{{ nodes.node.output.value }}'), 0, 2),
         );
         $this->assertSame(
             ['status' => 'error', 'value' => __('engine.values.not_a_type', ['type' => 'Number', 'given' => 'the text "soon"'])],
-            array_slice($this->startingValuePreview($editor, 'number', '{{ store.label }}'), 0, 2),
+            array_slice($this->startingValuePreview($workflow, 'number', '{{ store.label }}'), 0, 2),
         );
-        $this->assertSame(__('workflows.editor.starting_value_cannot_be_read'), $this->startingValuePreview($editor, 'string', '{{ upper( }}')['value']);
+        $this->assertSame(__('workflows.editor.starting_value_cannot_be_read'), $this->startingValuePreview($workflow, 'string', '{{ upper( }}')['value']);
     }
 }
