@@ -15,6 +15,7 @@ import { NoteNode, WagNode } from '@/canvas/nodes';
 import { JsonViewer } from '@/components/code';
 import { useConfirm } from '@/components/confirm';
 import { Icon } from '@/components/icon';
+import { PanelResizeHandle, usePanelWidth } from '@/components/panel-resize-handle';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout, CalloutText } from '@/components/ui/callout';
@@ -160,6 +161,7 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
     }, [canvas, activeEdges]);
 
     const [interactive, setInteractive] = useState(true);
+    const inspectorWidth = usePanelWidth({ storageKey: 'wag.runPanelWidth', initial: 448, min: 320, max: 800 });
 
     return (
         <div className="-m-6 flex h-screen flex-col lg:-m-8">
@@ -236,7 +238,8 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                 </div>
 
                 {/* Steps and step detail */}
-                <aside className="w-[28rem] shrink-0 overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" data-test="run-inspector">
+                <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('runs.show.resize_steps_panel')} test="run-panel-resize-handle" />
+                <aside style={{ width: inspectorWidth.width }} className="shrink-0 overflow-y-auto border-s border-zinc-200 bg-white p-4 dark:border-zinc-700 dark:bg-zinc-900" data-test="run-inspector">
                     {selected ? (
                         <StepDetail step={selected} onSelect={select} />
                     ) : (
