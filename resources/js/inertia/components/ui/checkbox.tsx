@@ -46,12 +46,14 @@ function CheckboxControl({ className, id, ...props }: CheckboxPrimitive.Root.Pro
           "group-data-disabled/checkbox:border-zinc-200 dark:group-data-disabled/checkbox:border-white/5",
           "group-data-checked/checkbox:border-transparent group-data-indeterminate/checkbox:border-transparent",
           "[print-color-adjust:exact]",
+          // wag.run: the switch's specks of dirt, under the check
+          "wag-speckle relative",
           "bg-white dark:bg-white/10",
           "group-data-checked/checkbox:bg-[var(--color-accent)] group-data-indeterminate/checkbox:bg-[var(--color-accent)]"
         )}
       >
-        <Icon name="check" variant="micro" className="hidden text-[var(--color-accent-foreground)] [[data-checked]:not([data-indeterminate])>*>&]:block" />
-        <Icon name="minus" variant="micro" className="hidden text-[var(--color-accent-foreground)] group-data-indeterminate/checkbox:block" />
+        <Icon name="check" variant="micro" className="relative hidden text-[var(--color-accent-foreground)] [[data-checked]:not([data-indeterminate])>*>&]:block" />
+        <Icon name="minus" variant="micro" className="relative hidden text-[var(--color-accent-foreground)] group-data-indeterminate/checkbox:block" />
       </div>
     </CheckboxPrimitive.Root>
   )
