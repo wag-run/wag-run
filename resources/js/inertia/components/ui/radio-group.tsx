@@ -33,7 +33,7 @@ function RadioGroup({ label, description, descriptionTrailing, error, fieldClass
           data-group=""
           className={cn(
             variant === "segmented"
-              ? ["block flex p-1", "rounded-lg bg-zinc-800/5 dark:bg-white/10", size === "sm" ? "-my-px h-[calc(2rem+2px)] px-[3px] py-[3px]" : "h-10 p-1"]
+              ? ["block flex p-1", "rounded-lg bg-zinc-800/5 dark:bg-white/10", "wag-speckle wag-speckle-surface relative", size === "sm" ? "-my-px h-[calc(2rem+2px)] px-[3px] py-[3px]" : "h-10 p-1"]
               : "block *:data-[slot=field]:mb-3 [&>[data-slot=field]:has(>[data-slot=description])]:mb-4 [&>[data-slot=field]:last-child]:mb-0!",
             className
           )}
@@ -62,6 +62,8 @@ function Radio({ label, description, icon, iconVariant = "mini", fieldClassName,
         data-slot="radio-segmented"
         className={cn(
           "group/radio flex flex-1 items-center justify-center gap-2 whitespace-nowrap",
+          // wag.run: the specks of dirt, on the chosen segment as on the track
+          "wag-speckle-segment relative",
           "rounded-md data-checked:shadow-xs",
           "text-sm font-medium text-zinc-600 hover:text-zinc-800 data-checked:text-zinc-800 dark:text-white/70 dark:hover:text-white dark:data-checked:text-white",
           "data-checked:bg-white dark:data-checked:bg-white/20",

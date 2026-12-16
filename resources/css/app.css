@@ -97,7 +97,7 @@ select:focus[data-flux-control] {
     background-image: url('../images/noise.svg');
 }
 
-/* Specks of dirt on a small control (a switch's track, a checkbox's or radio's box), in a colour that shows on the track: dark on a light track, light on a dark one */
+/* Specks of dirt on a small control (a switch's track, a checkbox's or radio's box, a segmented radio's track and chosen segment), in a colour that shows on the track: dark on a light track, light on a dark one */
 .wag-speckle {
     --wag-speckle-color: rgb(0 0 0 / 0.05);
 }
@@ -114,7 +114,23 @@ select:focus[data-flux-control] {
     --wag-speckle-color: rgb(0 0 0 / 0.05);
 }
 
-.wag-speckle::before {
+/* Segmented radios: the track, and the chosen segment, a raised surface rather than the accent, so its specks follow the appearance alone */
+.wag-speckle.wag-speckle-surface,
+.wag-speckle-segment {
+    --wag-speckle-color: rgb(0 0 0 / 0.05);
+}
+
+.dark .wag-speckle.wag-speckle-surface,
+.dark .wag-speckle-segment {
+    --wag-speckle-color: rgb(255 255 255 / 0.07);
+}
+
+.wag-speckle-segment > * {
+    position: relative;
+}
+
+.wag-speckle::before,
+.wag-speckle-segment[data-checked]::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -122,7 +138,7 @@ select:focus[data-flux-control] {
     pointer-events: none;
     background: var(--wag-speckle-color);
     mask-image: url('../images/speckle.svg');
-    mask-size: 48px 48px;
+    mask-size: 96px 96px;
 }
 
 /* Behind the sign-in, sign-up and other auth pages: the logo's navy, as on the marketing site's band. Pair it with wag-noise */
