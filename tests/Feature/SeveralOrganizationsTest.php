@@ -10,12 +10,9 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
-/**
- * Someone can be in more than one organization: they pick one when signing
- * in, and switch between them from the workspace switcher.
- */
 class SeveralOrganizationsTest extends TestCase
 {
     use RefreshDatabase;
@@ -40,9 +37,9 @@ class SeveralOrganizationsTest extends TestCase
     public function test_someone_in_several_organizations_picks_one_before_the_ways_in(): void
     {
         $this->withSession(['login.email' => 'ada@example.com'])->get(route('login'))
-            ->assertSee('data-test="organization-picker"', false)
-            ->assertSeeInOrder(['Acme', 'Beta'])
-            ->assertDontSee('name="password"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')
+                ->where('organizations', [['id' => $this->acme->id, 'name' => 'Acme'], ['id' => $this->beta->id, 'name' => 'Beta']])
+                ->has('providers', 0));
     }
 
     public function test_someone_in_one_active_organization_sees_no_picker(): void
@@ -50,9 +47,9 @@ class SeveralOrganizationsTest extends TestCase
         $this->ada->organizations()->updateExistingPivot($this->beta->id, ['deactivated_at' => now()]);
 
         $this->withSession(['login.email' => 'ada@example.com'])->get(route('login'))
-            ->assertDontSee('data-test="organization-picker"', false)
-            ->assertDontSee('Beta')
-            ->assertSee('name="password"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')
+                ->has('organizations', 0)
+                ->where('passwordAllowed', true));
     }
 
     public function test_the_chosen_organization_s_ways_in_are_shown(): void
@@ -67,9 +64,10 @@ class SeveralOrganizationsTest extends TestCase
             ->assertSessionHas('login.organization', $this->beta->id);
 
         $this->get(route('login'))
-            ->assertDontSee('data-test="organization-picker"', false)
-            ->assertSee('data-test="oidc-beta-sso"', false)
-            ->assertDontSee('name="password"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('auth/login')
+                ->has('organizations', 0)
+                ->where('providers', fn ($providers) => collect($providers)->pluck('slug')->contains('beta-sso'))
+                ->where('passwordAllowed', false));
     }
 
     public function test_an_organization_the_email_is_not_active_in_cannot_be_chosen(): void

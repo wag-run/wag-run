@@ -90,8 +90,11 @@ class ApiTokensTest extends TestCase
             'code_challenge_method' => 'S256',
         ]))
             ->assertOk()
-            ->assertSee('Connect Claude to wag.run?')
-            ->assertSee(__('api.scopes.mcp_use'))
-            ->assertSee('data-test="authorize-app"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('public/authorize')
+                ->where('title', 'Connect Claude to wag.run?')
+                ->where('clientName', 'Claude')
+                ->where('scopes', [__('api.scopes.mcp_use')])
+                ->where('redirectUri', 'https://claude.ai/callback')
+                ->where('email', $user->email));
     }
 }

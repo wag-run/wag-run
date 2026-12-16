@@ -7,6 +7,7 @@ use Illuminate\Auth\Events\Verified;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\URL;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -27,7 +28,7 @@ class EmailVerificationTest extends TestCase
 
         $response = $this->actingAs($user)->get(route('verification.notice'));
 
-        $response->assertOk()->assertSee('Resend verification email');
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/verify-email')->where('linkSent', false));
     }
 
     public function test_unverified_users_are_redirected_to_the_email_verification_prompt(): void

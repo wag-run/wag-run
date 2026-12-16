@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -84,12 +85,12 @@ class FirstUserRegistrationTest extends TestCase
     public function test_the_sign_up_page_sends_people_to_sign_in_once_the_install_is_set_up(): void
     {
         $this->get(route('register'))->assertOk();
-        $this->get(route('login'))->assertSee(route('register'));
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('canRegister', true)->where('urls.register', route('register')));
 
         Organization::factory()->create();
 
         $this->get(route('register'))->assertRedirect(route('login'));
-        $this->get(route('login'))->assertDontSee(route('register'));
+        $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('canRegister', false));
     }
 
     /**

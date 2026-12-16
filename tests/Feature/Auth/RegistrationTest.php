@@ -3,6 +3,7 @@
 namespace Tests\Feature\Auth;
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 use Tests\TestCase;
 
@@ -21,7 +22,7 @@ class RegistrationTest extends TestCase
     {
         $response = $this->get(route('register'));
 
-        $response->assertOk()->assertSee('data-test="register-user-button"', false);
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('auth/register')->where('urls.register', route('register.store')));
     }
 
     public function test_new_users_can_register(): void
