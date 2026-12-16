@@ -77,7 +77,7 @@ class InboxController extends Controller
         $assignments = $ids->isEmpty() ? collect() : Assignment::query()->whereIn('id', $ids)->get()->keyBy('id');
 
         return [
-            'data' => collect($page->items())->map(fn (DatabaseNotification $item): array => [
+            'data' => array_values(collect($page->items())->map(fn (DatabaseNotification $item): array => [
                 'id' => $item->id,
                 'icon' => $item->data['icon'] ?? 'bell',
                 'title' => $item->data['title'] ?? '',
@@ -86,7 +86,7 @@ class InboxController extends Controller
                 'created' => $item->created_at->diffForHumans(),
                 'badge' => $this->badge($assignments->get($item->data['assignment_id'] ?? '')),
                 'openUrl' => route('inbox.open', $item->id),
-            ])->all(),
+            ])->all()),
             'current_page' => $page->currentPage(),
             'last_page' => $page->lastPage(),
             'total' => $page->total(),

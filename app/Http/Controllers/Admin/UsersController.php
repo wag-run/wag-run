@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Admin;
 use App\Enums\OrgRole;
 use App\Models\Invitation;
 use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\User;
 use App\Services\Invitations;
 use App\Services\UserDirectory;
@@ -26,10 +27,12 @@ class UsersController extends AdminController
     public function index(UserDirectory $directory): Response
     {
         $organization = Organization::current();
+        $memberships = OrganizationMembership::query()->where('organization_id', $organization->id)->get()->keyBy('user_id');
 
         return $this->render('admin/users', __('admin.users.title'), [
             'roles' => array_map(fn (OrgRole $role): array => ['value' => $role->value, 'label' => $role->label()], OrgRole::cases()),
-            'users' => $organization->users()->orderBy('name')->get()->map(function (User $user) use ($directory, $organization): array {
+            'users' => $organization->users()->orderBy('name')->get()->map(function (User $user) use ($directory, $organization, $memberships): array {
+                $membership = $memberships->get($user->id);
                 $controlsCredentials = $directory->controlsCredentialsOf($user);
 
                 return [
@@ -37,9 +40,9 @@ class UsersController extends AdminController
                     'name' => $user->name,
                     'email' => $user->email,
                     'managed' => $user->isManaged(),
-                    'admin' => $user->membership->role === OrgRole::Admin,
-                    'role' => $user->membership->role->label(),
-                    'deactivated' => $user->membership->deactivated_at !== null,
+                    'admin' => $membership?->role === OrgRole::Admin,
+                    'role' => $membership?->role->label(),
+                    'deactivated' => $membership?->deactivated_at !== null,
                     'canGenerateResetLink' => $organization->password_sign_in && $controlsCredentials,
                     'canResetTwoFactor' => $user->hasTwoFactorSetUp() && $controlsCredentials,
                     'urls' => [

@@ -39,9 +39,9 @@ class ErrorPage
             'title' => __("errors.{$key}.title"),
             'message' => __("errors.{$key}.message", ['app' => $app]),
             'label' => __('errors.error_code', ['code' => $status]),
-            'retry' => $retry ? __('errors.try_again') : null,
-            'dashboard' => $dashboard ? __('errors.go_to_the_dashboard') : null,
-            'back' => $retry ? null : __('errors.go_back'),
+            'retry' => $retry ? (string) __('errors.try_again') : null,
+            'dashboard' => $dashboard ? (string) __('errors.go_to_the_dashboard') : null,
+            'back' => $retry ? null : (string) __('errors.go_back'),
             'dashboardUrl' => route('dashboard'),
         ];
     }

@@ -65,11 +65,11 @@ class AuditController extends Controller
                 'id' => $entry->id,
                 'when' => $entry->created_at->diffForHumans(),
                 'at' => $entry->created_at->toIso8601String(),
-                'who' => $entry->user?->name ?? __('common.system'),
+                'who' => $entry->user->name ?? __('common.system'),
                 'action' => Lang::has('audit.actions.'.$entry->action) ? __('audit.actions.'.$entry->action) : $entry->action,
                 'color' => str_ends_with($entry->action, 'revealed') ? 'amber' : (str_ends_with($entry->action, 'deleted') || str_ends_with($entry->action, 'removed') ? 'red' : 'zinc'),
                 'subject' => $entry->subject_label,
-                'workspace' => $entry->workspace?->name ?? ($entry->metadata['workspace'] ?? '—'),
+                'workspace' => $entry->workspace->name ?? ($entry->metadata['workspace'] ?? '—'),
                 'details' => collect($entry->metadata ?? [])
                     ->map(fn ($value, $key): string => $key.': '.(is_array($value) ? implode(', ', $value) : $value))
                     ->values(),

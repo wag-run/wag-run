@@ -35,6 +35,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passport\Passport;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -110,7 +111,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configurePassport(): void
     {
         Passport::tokensCan(WorkflowApi::scopes());
-        Passport::authorizationView(fn (array $parameters) => app(AuthorizeAppController::class)->show($parameters));
+        Passport::authorizationView(fn (array $parameters): SymfonyResponse => app(AuthorizeAppController::class)->show(...$parameters)->toResponse(request()));
         Passport::personalAccessTokensExpireIn(now()->addYear());
     }
 

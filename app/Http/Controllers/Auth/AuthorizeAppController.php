@@ -18,20 +18,21 @@ use Laravel\Passport\Scope;
 class AuthorizeAppController extends Controller
 {
     /**
-     * @param  array{client: Client, user: User, scopes: array<int, Scope>, request: Request, authToken: string}  $parameters
+     * Called with what Passport gives its authorization view, by name.
+     *
+     * @param  array<int, Scope>  $scopes
      */
-    public function show(array $parameters): Response
+    public function show(Client $client, User $user, array $scopes, Request $request, string $authToken): Response
     {
-        $client = $parameters['client'];
 
         return Inertia::render('public/authorize', [
             'title' => __('api.authorize.title', ['app' => $client->name]),
             'clientName' => $client->name,
-            'email' => $parameters['user']->email,
-            'scopes' => collect($parameters['scopes'])->map(fn (Scope $scope): string => $scope->description)->values(),
-            'redirectUri' => $parameters['request']->query('redirect_uri', $client->redirect_uris[0] ?? null),
+            'email' => $user->email,
+            'scopes' => collect($scopes)->map(fn (Scope $scope): string => $scope->description)->values(),
+            'redirectUri' => $request->query('redirect_uri', $client->redirect_uris[0] ?? null),
             'clientId' => $client->id,
-            'authToken' => $parameters['authToken'],
+            'authToken' => $authToken,
             'csrfToken' => csrf_token(),
             'urls' => [
                 'approve' => route('passport.authorizations.approve'),

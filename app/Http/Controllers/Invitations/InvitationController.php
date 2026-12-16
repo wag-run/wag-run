@@ -46,8 +46,8 @@ class InvitationController extends Controller
             'title' => __('invitations.show.title'),
             'invitation' => $invitation?->isPending() ? [
                 'email' => $invitation->email,
-                'target' => $invitation->workspace?->name ?? $invitation->organization->name,
-                'inviter' => $invitation->inviter?->name ?? __('common.admin'),
+                'target' => $invitation->workspace->name ?? $invitation->organization->name,
+                'inviter' => $invitation->inviter->name ?? __('common.admin'),
             ] : null,
             'signedInEmail' => $user?->email,
             'signedInAsInvited' => $user && $invitation && Str::lower($user->email) === $invitation->email,
@@ -72,7 +72,7 @@ class InvitationController extends Controller
     {
         $invitation = $this->invitation($token);
 
-        abort_unless($invitation, 404);
+        abort_if($invitation === null, 404);
 
         $invitations->accept($invitation, $request->user());
 

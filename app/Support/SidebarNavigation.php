@@ -5,6 +5,7 @@ namespace App\Support;
 use App\Enums\OrgRole;
 use App\Enums\WorkspacePermission;
 use App\Models\Organization;
+use App\Models\OrganizationMembership;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Http\Request;
@@ -108,6 +109,7 @@ class SidebarNavigation
     {
         $switchable = $user->accessibleWorkspaces();
         $organizations = $user->organizations()->wherePivotNull('deactivated_at')->orderBy('name')->get();
+        $memberships = OrganizationMembership::query()->where('user_id', $user->id)->get()->keyBy('organization_id');
         $otherAccounts = $user->otherAccountOrganizations();
         $grouped = $organizations->count() > 1 || $otherAccounts->isNotEmpty();
 
@@ -132,7 +134,7 @@ class SidebarNavigation
 
         return [
             'grouped' => true,
-            'organizations' => $organizations->map(function (Organization $organization) use ($user, $current, $switchable, $item): array {
+            'organizations' => $organizations->map(function (Organization $organization) use ($user, $current, $switchable, $item, $memberships): array {
                 $isCurrent = (bool) $current?->is($organization);
                 $workspaces = $isCurrent ? $switchable : $user->accessibleWorkspacesIn($organization);
 
@@ -142,7 +144,7 @@ class SidebarNavigation
                     'current' => $isCurrent,
                     'workspaces' => $workspaces->map($item)->values()->all(),
                     'switchUrl' => route('organizations.switch', $organization),
-                    'isAdmin' => $organization->membership->role === OrgRole::Admin,
+                    'isAdmin' => $memberships->get($organization->id)?->role === OrgRole::Admin,
                     'manageUrl' => route('admin.workspaces'),
                 ];
             })->values()->all(),

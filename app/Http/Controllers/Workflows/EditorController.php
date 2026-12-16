@@ -82,7 +82,7 @@ abstract class EditorController extends Controller
     {
         $id = session($this->sessionKey($workflow, 'changed_by'));
 
-        return $id === null ? $workflow->draftUpdatedBy : User::find($id);
+        return is_string($id) ? User::find($id) : $workflow->draftUpdatedBy;
     }
 
     /**
@@ -135,12 +135,12 @@ abstract class EditorController extends Controller
 
     protected function fingerprintNode(?GraphNode $node): ?string
     {
-        return $node ? md5(json_encode([$node->type, $node->name, $node->config, $node->retry, $node->errorPath, $node->waitForAll, $node->masking])) : null;
+        return $node ? md5(json_encode([$node->type, $node->name, $node->config, $node->retry, $node->errorPath, $node->waitForAll, $node->masking], JSON_THROW_ON_ERROR)) : null;
     }
 
     protected function fingerprintSettings(Workflow $workflow): string
     {
-        return md5(json_encode($workflow->only(['name', 'description', 'concurrency', 'is_enabled', 'retention_days', 'max_runs_per_minute'])));
+        return md5(json_encode($workflow->only(['name', 'description', 'concurrency', 'is_enabled', 'retention_days', 'max_runs_per_minute']), JSON_THROW_ON_ERROR));
     }
 
     /**
@@ -161,6 +161,7 @@ abstract class EditorController extends Controller
      */
     protected function panel(Workflow $workflow): ?array
     {
+        /** @var array{node: string, fingerprint: ?string, nodeName: string, form: array<string, mixed>, retry: array{max_retries: int|string, backoff_seconds: int|string}, retryEnabled: bool, errorPath: bool, waitForAll: bool}|null $panel as putPanel() keeps it */
         $panel = session($this->sessionKey($workflow, 'panel'));
 
         return is_array($panel) && $workflow->draft()->has($panel['node']) ? $panel : null;
@@ -223,8 +224,10 @@ abstract class EditorController extends Controller
      */
     protected function announceFocus(Workflow $workflow, ?string $nodeId): void
     {
-        if (Auth::user()->can('edit-workflows', $workflow->workspace)) {
-            EditorFocusChanged::dispatch($workflow->id, Auth::id(), $nodeId);
+        $user = Auth::user();
+
+        if ($user->can('edit-workflows', $workflow->workspace)) {
+            EditorFocusChanged::dispatch($workflow->id, $user->id, $nodeId);
         }
     }
 
@@ -368,7 +371,7 @@ abstract class EditorController extends Controller
         }
 
         return ctype_digit($row) && $sub !== null && ! str_contains($sub, '.')
-            ? collect($list?->fields ?? [])->first(fn (Field $nested) => $nested->name === $sub && $nested->type === Field::LIST)
+            ? collect($list->fields ?? [])->first(fn (Field $nested) => $nested->name === $sub && $nested->type === Field::LIST)
             : null;
     }
 

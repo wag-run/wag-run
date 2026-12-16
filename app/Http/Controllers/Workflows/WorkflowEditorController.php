@@ -112,7 +112,7 @@ class WorkflowEditorController extends EditorController
                     'id' => $version->id,
                     'number' => $version->number,
                     'live' => $version->id === $workflow->published_version_id,
-                    'meta' => collect([$version->creator?->name ?? __('workflows.edit.unknown'), $version->created_at->diffForHumans(), $version->note ?: null])->filter()->join(' · '),
+                    'meta' => collect([$version->creator->name ?? __('workflows.edit.unknown'), $version->created_at->diffForHumans(), $version->note ?: null])->filter()->join(' · '),
                     'rollbackUrl' => $routeTo('rollback', ['version' => $version->id]),
                 ])->all(),
             'urls' => [
@@ -257,23 +257,30 @@ class WorkflowEditorController extends EditorController
             ];
         }
 
-        $folders = ['' => ['key' => '', 'name' => '', 'groups' => [], 'items' => []]];
+        $folders = ['' => ''];
+        $groups = [];
+        $items = [];
 
         foreach ([...$entries['triggers'], ...$entries['actions']] as [$path, $item]) {
             $parent = '';
 
             foreach ($path as $depth => $name) {
                 $key = implode(' › ', array_slice($path, 0, $depth + 1));
-                $folders[$key] ??= ['key' => $key, 'name' => $name, 'groups' => [], 'items' => []];
-                $folders[$parent]['groups'][$key] ??= ['key' => $key, 'name' => $name, 'icon' => $item['icon'], 'count' => 0];
-                $folders[$parent]['groups'][$key]['count']++;
+                $folders[$key] ??= $name;
+                $groups[$parent][$key] ??= ['key' => $key, 'name' => $name, 'icon' => $item['icon'], 'count' => 0];
+                $groups[$parent][$key]['count']++;
                 $parent = $key;
             }
 
-            $folders[$parent]['items'][] = $item;
+            $items[$parent][] = $item;
         }
 
-        return array_values(array_map(fn (array $folder) => [...$folder, 'groups' => array_values($folder['groups'])], $folders));
+        return array_map(fn (string $key, string $name): array => [
+            'key' => $key,
+            'name' => $name,
+            'groups' => array_values($groups[$key] ?? []),
+            'items' => $items[$key] ?? [],
+        ], array_keys($folders), $folders);
     }
 
     /**

@@ -49,7 +49,7 @@ class WorkflowInstallPageController extends Controller
         $validated = $request->validate(['workspaceId' => ['required', 'string']]);
 
         $workspace = $installs->workspacesFor($request->user())->firstWhere('id', $validated['workspaceId']);
-        abort_unless($workspace, 403);
+        abort_if($workspace === null, 403);
 
         $workflow = $installs->install($token, $workspace, $request->user());
 

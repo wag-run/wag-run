@@ -231,13 +231,13 @@ class CanvasController extends EditorController
 
         $data = $request->validate(['at' => ['nullable', 'array'], 'at.x' => ['numeric'], 'at.y' => ['numeric']]);
         $clipboard = session(self::CLIPBOARD_KEY);
+        $nodes = is_array($clipboard) ? array_values(array_map(fn (array $node) => GraphNode::fromArray($node), $clipboard['nodes'] ?? [])) : [];
 
-        if (! is_array($clipboard) || ($clipboard['nodes'] ?? []) === []) {
+        if ($nodes === []) {
             return $this->backToEditor($workspace, $workflow);
         }
 
         $at = $data['at'] ?? null;
-        $nodes = array_map(fn (array $node) => GraphNode::fromArray($node), $clipboard['nodes']);
         $pasted = (int) ($clipboard['pasted'] ?? 0) + 1;
         [$dx, $dy] = $at !== null
             ? [round((float) ($at['x'] ?? 0)) - min(array_map(fn ($node) => $node->position['x'], $nodes)), round((float) ($at['y'] ?? 0)) - min(array_map(fn ($node) => $node->position['y'], $nodes))]

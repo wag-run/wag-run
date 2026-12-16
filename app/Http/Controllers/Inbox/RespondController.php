@@ -59,7 +59,7 @@ class RespondController extends Controller
      */
     protected function respond(Request $request, ?Assignment $assignment, string $answer, callable $callback): RedirectResponse
     {
-        abort_unless($assignment, 403);
+        abort_if($assignment === null, 403);
 
         $callback($assignment);
 
@@ -146,7 +146,7 @@ class RespondController extends Controller
      */
     protected function outcome(Assignment $assignment, Assignments $assignments): string
     {
-        if ($assignment->status === AssignmentStatus::Cancelled && $assignment->type === AssignmentType::Approval && $assignment->step) {
+        if ($assignment->status === AssignmentStatus::Cancelled && $assignment->type === AssignmentType::Approval) {
             return $assignments->approvalProgress($assignment->step)['decision'] ?? 'withdrawn';
         }
 

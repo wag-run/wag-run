@@ -341,11 +341,10 @@ class CustomNodesController extends AdminController
 
     protected function authLabel(?string $credentialType): ?string
     {
-        return match ($credentialType) {
-            'api_token' => __('admin.custom_nodes.auth_api_token'),
-            'http_basic' => __('admin.custom_nodes.auth_http_basic'),
-            'oauth2' => __('admin.custom_nodes.auth_oauth2'),
-            default => null,
-        };
+        if (! in_array($credentialType, ['api_token', 'http_basic', 'oauth2'], true)) {
+            return null;
+        }
+
+        return __("admin.custom_nodes.auth_{$credentialType}");
     }
 }

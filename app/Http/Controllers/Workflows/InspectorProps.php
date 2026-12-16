@@ -20,6 +20,7 @@ use App\Engine\Nodes\Triggers\WebhookTrigger;
 use App\Engine\PreviewableTrigger;
 use App\Engine\Redactor;
 use App\Enums\NodeKind;
+use App\Enums\ValueType;
 use App\Models\DelegatedAccess;
 use App\Models\ExecutionStep;
 use App\Models\Workflow;
@@ -28,6 +29,7 @@ use App\Models\Workspace;
 use App\Services\ManualRuns;
 use App\Support\CronDescription;
 use App\Support\TimeZones;
+use Carbon\CarbonImmutable;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
@@ -40,7 +42,7 @@ use Illuminate\Support\Facades\Auth;
 class InspectorProps
 {
     /**
-     * @var array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array<string, mixed>>, workflows: array<string, string>, users: array<string, string>}|null
+     * @var array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array{type: ValueType, collection: bool, read_only: bool}>, workflows: array<string, string>, users: array<string, string>}|null
      */
     protected ?array $choices = null;
 
@@ -130,7 +132,7 @@ class InspectorProps
      * Choices for credential, secret, workflow and user fields. Settings are
      * listed by description and stored by UUID.
      *
-     * @return array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array<string, mixed>>, workflows: array<string, string>, users: array<string, string>}
+     * @return array{credentials: array<string, array{type: string, label: string}>, secrets: array<string, string>, storeEntries: array<string, array{type: ValueType, collection: bool, read_only: bool}>, workflows: array<string, string>, users: array<string, string>}
      */
     public function choices(): array
     {
@@ -214,6 +216,7 @@ class InspectorProps
             Field::SECRET => $this->choices()['secrets'],
             Field::WORKFLOW => $this->choices()['workflows'],
             Field::USER => $this->choices()['users'],
+            default => [],
         };
 
         // Accounts connect from the node only through the install's app. Without one, say what to set
@@ -254,7 +257,7 @@ class InspectorProps
             'timezone' => $timezone,
             'knownTimezone' => TimeZones::isKnown($timezone),
             'nextRuns' => $valid && TimeZones::isKnown($timezone)
-                ? array_map(fn ($run) => $run->locale(app()->getLocale())->isoFormat('ddd D MMM YYYY, HH:mm'), CronDescription::nextRuns($expression, $timezone))
+                ? array_map(fn (CarbonImmutable $run): string => $run->isoFormat('ddd D MMM YYYY, HH:mm'), CronDescription::nextRuns($expression, $timezone))
                 : [],
         ];
     }

@@ -82,7 +82,7 @@ class FormController extends Controller
             ->with('workflow.publishedVersion', 'workflow.workspace')
             ->first();
 
-        abort_unless($trigger, 404);
+        abort_if($trigger === null, 404);
 
         return $trigger;
     }

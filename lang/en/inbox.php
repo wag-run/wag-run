@@ -30,7 +30,6 @@ return [
         'approved_the_workflow_continues' => 'Approved. The workflow continues.',
         'approvers' => 'Approvers',
         'comment_optional' => 'Comment (optional)',
-        'deleted_user' => 'Deleted user',
         'reject' => 'Reject',
         'rejected_the_workflow_continues_down' => 'Rejected. The workflow continues down its rejected path.',
         'respond_by_time_relative_with' => 'Respond by :time (:relative). With no response the step fails.',

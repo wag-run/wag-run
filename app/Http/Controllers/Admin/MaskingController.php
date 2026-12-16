@@ -22,7 +22,7 @@ class MaskingController extends AdminController
         return $this->render('admin/masking', __('admin.masking.title'), [
             'builtIn' => [
                 'names' => [...Redactor::SENSITIVE_HEADERS, ...Redactor::SENSITIVE_FIELDS],
-                'value_patterns' => array_values(Redactor::VALUE_PATTERNS),
+                'value_patterns' => Redactor::VALUE_PATTERNS,
             ],
             'sensitiveKeys' => collect(Organization::current()->sensitive_keys)
                 ->values()

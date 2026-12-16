@@ -34,7 +34,7 @@ class DataStoreController extends Controller
         $search = (string) $request->query('q', '');
         $itemSearch = (string) $request->query('items_q', '');
         $browsing = $request->filled('browse')
-            ? $workspace->storeEntries()->where('is_collection', true)->findOrFail($request->query('browse'))
+            ? $workspace->storeEntries()->where('is_collection', true)->findOrFail($request->string('browse')->value())
             : null;
 
         $entries = $workspace->storeEntries()
@@ -83,12 +83,12 @@ class DataStoreController extends Controller
             'url' => route('workspaces.data-store', $workspace),
             // The whole current value of the entry or item being edited, loaded when its form opens.
             'editing' => Inertia::optional(function () use ($request, $workspace, $store): ?array {
-                $entry = $workspace->storeEntries()->find($request->query('edit'));
+                $entry = $workspace->storeEntries()->find($request->string('edit')->value());
 
                 return $entry ? ['id' => $entry->id, 'value' => $entry->is_collection ? '' : $this->toInput($entry->type, $store->read($entry))] : null;
             }),
             'editingItem' => Inertia::optional(function () use ($request, $browsing): ?array {
-                $item = $browsing?->values()->find($request->query('edit_item'));
+                $item = $browsing?->values()->find($request->string('edit_item')->value());
 
                 return $item ? ['id' => $item->id, 'value' => $this->toInput($browsing->type, $item->decoded())] : null;
             }),
@@ -268,6 +268,7 @@ class DataStoreController extends Controller
     }
 
     /**
+     * @param  LengthAwarePaginator<array-key, mixed>  $paginator
      * @return array{current_page: int, last_page: int, from: int|null, to: int|null, total: int}
      */
     private function paginatorProps(LengthAwarePaginator $paginator): array
@@ -304,12 +305,20 @@ class DataStoreController extends Controller
     }
 
     /**
+     * Keep the rows whose column contains $search, with %, _ and ! in the
+     * search matched as themselves. The column is qualified with its table,
+     * so "key", reserved in MySQL, needs no quoting.
+     *
      * @param  Builder<covariant \Illuminate\Database\Eloquent\Model>  $query
+     * @param  'key'|'item_key'  $column
      */
     private function whereContains(Builder $query, string $column, string $search): void
     {
         $query->whereRaw(
-            $query->getQuery()->getGrammar()->wrap($column)." like ? escape '!'",
+            match ($column) {
+                'key' => "store_entries.key like ? escape '!'",
+                'item_key' => "store_values.item_key like ? escape '!'",
+            },
             ['%'.preg_replace('/[!%_]/', '!$0', trim($search)).'%'],
         );
     }

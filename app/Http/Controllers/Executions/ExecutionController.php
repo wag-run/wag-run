@@ -164,13 +164,13 @@ class ExecutionController extends Controller
      */
     protected function details(Execution $execution): string
     {
-        return collect([
+        return implode(' · ', array_filter([
             $execution->version->label(),
             __('runs.trigger_types.'.$execution->trigger_type),
             $execution->triggeredBy ? __('runs.show.by_name', ['name' => $execution->triggeredBy->name]) : null,
             $execution->started_at?->toDayDateTimeString() ?? __('runs.queued_time', ['time' => $execution->created_at->toDayDateTimeString()]),
             $execution->durationForHumans(),
-        ])->filter()->join(' · ');
+        ]));
     }
 
     /**
@@ -295,21 +295,18 @@ class ExecutionController extends Controller
 
         $repeatingLoops = $steps->filter(fn (ExecutionStep $candidate) => (bool) ($candidate->state['repeat'] ?? false))->pluck('id')->values()->all();
 
-        return $steps
+        return array_values($steps
             ->where('node_id', $step->node_id)
             ->groupBy('scope_key')
-            ->map(fn ($attempts, string $scope) => [
+            ->sortBy(fn (Collection $attempts) => $attempts->first()->id)
+            ->map(fn (Collection $attempts, string $scope) => [
                 'scope' => $scope,
                 'label' => (string) RunCanvas::scopeLabel($scope),
                 'counted' => ! in_array(Scope::innermost($scope)['loop_step_id'] ?? null, $repeatingLoops, true),
                 'step_id' => $attempts->last()->id,
                 'status' => $attempts->last()->status,
-                'first_id' => $attempts->first()->id,
             ])
-            ->sortBy('first_id')
-            ->map(fn (array $iteration) => array_diff_key($iteration, ['first_id' => true]))
-            ->values()
-            ->all();
+            ->all());
     }
 
     /**
@@ -363,9 +360,13 @@ class ExecutionController extends Controller
 
         $entry = DelegatedAccess::query()->with('provider')->find(DelegatedAccess::idFromReference($reference));
 
+        if (! $entry) {
+            return ['label' => __('delegated_access.title'), 'tokenFrom' => null];
+        }
+
         return [
-            'label' => $entry?->label() ?? __('delegated_access.title'),
-            'tokenFrom' => $entry ? __('delegated_access.run.token_from_value', ['provider' => $entry->provider->name, 'method' => $entry->method->label()]) : null,
+            'label' => $entry->label(),
+            'tokenFrom' => __('delegated_access.run.token_from_value', ['provider' => $entry->provider->name, 'method' => $entry->method->label()]),
         ];
     }
 

@@ -32,6 +32,7 @@ use Illuminate\Support\Carbon;
  * @property-read Organization $organization
  * @property-read Collection<int, OidcDomain> $domains
  * @property-read Collection<int, DelegatedAccess> $delegatedAccesses
+ * @property-read int $ready_count linked identities with a refresh token, when counted with withCount('identities as ready_count')
  */
 #[Fillable(['name', 'issuer', 'client_id', 'client_secret', 'scopes', 'enabled', 'allow_registration', 'trust_email'])]
 #[Hidden(['client_secret'])]

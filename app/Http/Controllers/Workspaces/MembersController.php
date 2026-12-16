@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Invitation;
 use App\Models\User;
 use App\Models\Workspace;
+use App\Models\WorkspaceMembership;
 use App\Services\Invitations;
 use App\Services\WorkspaceManager;
 use Illuminate\Http\RedirectResponse;
@@ -26,6 +27,7 @@ class MembersController extends Controller
     public function index(Request $request, Workspace $workspace): Response
     {
         $canManage = $request->user()->can('manage-members', $workspace);
+        $memberships = WorkspaceMembership::query()->where('workspace_id', $workspace->id)->get()->keyBy('user_id');
 
         return Inertia::render('workspaces/members', [
             'title' => __('common.members').' · '.$workspace->name,
@@ -37,8 +39,8 @@ class MembersController extends Controller
                 'id' => $member->id,
                 'name' => $member->name,
                 'email' => $member->email,
-                'role' => $member->membership->role->value,
-                'roleLabel' => $member->membership->role->label(),
+                'role' => $memberships->get($member->id)?->role->value,
+                'roleLabel' => $memberships->get($member->id)?->role->label(),
                 'updateUrl' => route('workspaces.members.update', [$workspace, $member->id]),
                 'removeUrl' => route('workspaces.members.destroy', [$workspace, $member->id]),
             ])->values(),

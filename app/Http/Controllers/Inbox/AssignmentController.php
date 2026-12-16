@@ -64,7 +64,7 @@ class AssignmentController extends Controller
                 'summary' => $this->summary($approval),
                 'approvers' => $approval['approvers']->map(fn (Assignment $approver): array => [
                     'id' => $approver->id,
-                    'name' => $approver->assignee?->name ?? __('inbox.show.deleted_user'),
+                    'name' => $approver->assignee->name,
                     'isYou' => $approver->is($assignment),
                     'comment' => $approver->response['comment'] ?? null,
                     'responded' => $approver->responded_at?->diffForHumans(),
@@ -78,7 +78,7 @@ class AssignmentController extends Controller
                     ? __('inbox.show.answered_by_name_time', ['name' => $assignment->responder->name, 'time' => $assignment->responded_at?->diffForHumans()])
                     : __('inbox.show.answered_time', ['time' => $assignment->responded_at?->diffForHumans()]),
                 'comment' => $assignment->response['comment'] ?? null,
-                'values' => collect($assignment->response['values'] ?? [])->map(fn (mixed $value, string $key): array => [
+                'values' => collect((array) ($assignment->response['values'] ?? []))->map(fn (mixed $value, string $key): array => [
                     'key' => $key,
                     'label' => collect($fields)->firstWhere('name', $key)['label'] ?? $key,
                     'value' => self::displayValue($value),
@@ -132,7 +132,7 @@ class AssignmentController extends Controller
      */
     public static function fields(Assignment $assignment): array
     {
-        return array_values(array_filter($assignment->fields ?? [], fn (mixed $field) => is_array($field) && filled($field['name'] ?? null)));
+        return array_values(array_filter($assignment->fields ?? [], fn (array $field) => filled($field['name'] ?? null)));
     }
 
     protected function respond(Request $request, Assignment $assignment, callable $callback, string $message): RedirectResponse
@@ -154,7 +154,7 @@ class AssignmentController extends Controller
      */
     protected function approval(Assignment $assignment, Assignments $assignments): ?array
     {
-        if ($assignment->type !== AssignmentType::Approval || ! $assignment->step) {
+        if ($assignment->type !== AssignmentType::Approval) {
             return null;
         }
 
@@ -168,12 +168,19 @@ class AssignmentController extends Controller
      */
     protected function summary(array $approval): ?string
     {
-        return match (true) {
-            $approval['decision'] === 'approved' => __('inbox.show.summary_approved', ['approvals' => $approval['approvals'], 'required' => $approval['required']]),
-            $approval['decision'] === 'rejected' => __('inbox.show.summary_rejected', ['required' => $approval['required']]),
-            $approval['approvers']->contains(fn (Assignment $approver) => $approver->isPending()) => trans_choice('inbox.show.summary_waiting', $approval['required'], ['approvals' => $approval['approvals'], 'required' => $approval['required']]),
-            default => null,
-        };
+        if ($approval['decision'] === 'approved') {
+            return __('inbox.show.summary_approved', ['approvals' => $approval['approvals'], 'required' => $approval['required']]);
+        }
+
+        if ($approval['decision'] === 'rejected') {
+            return __('inbox.show.summary_rejected', ['required' => $approval['required']]);
+        }
+
+        if ($approval['approvers']->contains(fn (Assignment $approver) => $approver->isPending())) {
+            return trans_choice('inbox.show.summary_waiting', $approval['required'], ['approvals' => $approval['approvals'], 'required' => $approval['required']]);
+        }
+
+        return null;
     }
 
     /**
