@@ -540,7 +540,7 @@ export function SidebarToggle() {
 /**
  * The handle on the desktop sidebar's edge: drag to resize (snapping shut
  * under 180px), double-click or Enter to collapse or expand, arrow keys to
- * resize. Ported from wagSidebarResize in resources/js/app.js.
+ * resize.
  */
 function ResizeHandle() {
     const state = useSidebar();

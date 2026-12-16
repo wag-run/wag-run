@@ -1,7 +1,7 @@
 /*
- * Prototype: the React Flow canvas themed to match the WireFlow one
- * (alpineflow-theme-flux.css), using React Flow's --xy-* variables. The
- * wag-node and wag-note classes in app.css draw the cards themselves.
+ * The workflow canvas (the editor and the run page) on React Flow, themed
+ * through React Flow's --xy-* variables. The wag-node and wag-note classes
+ * in app.css draw the cards themselves.
  */
 @import '@xyflow/react/dist/base.css';
 @reference './app.css';

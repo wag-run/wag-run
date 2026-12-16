@@ -32,7 +32,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passport\Passport;
@@ -72,15 +71,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
-        // While Livewire and React pages live side by side: a wire:navigate link
-        // into a React page, whose scripts differ, loads it in full.
-        Vite::useScriptTagAttributes(['data-navigate-track' => 'reload']);
-
         $this->configureDefaults();
         $this->configureAuthorization();
         $this->configureDevCommands();
         $this->configurePassport();
-        $this->configureUploads();
         $this->configureUserProvider();
         $this->configureNetworkGuard();
     }
@@ -106,19 +100,6 @@ class AppServiceProvider extends ServiceProvider
     protected function configureUserProvider(): void
     {
         Auth::provider('eloquent', fn (Application $app, array $config) => new SharedAccountUserProvider($app->make('hash'), $config['model']));
-    }
-
-    /**
-     * Livewire refuses uploads over 12 MB unless told otherwise, so let form
-     * and task uploads go up to the size a workflow file may be.
-     */
-    protected function configureUploads(): void
-    {
-        config(['livewire.temporary_file_upload.rules' => [
-            'required',
-            'file',
-            'max:'.intdiv((int) config('workflows.files.max_bytes'), 1024),
-        ]]);
     }
 
     /**

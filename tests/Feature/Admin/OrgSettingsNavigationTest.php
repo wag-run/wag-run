@@ -18,10 +18,10 @@ class OrgSettingsNavigationTest extends TestCase
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('data-test="org-settings-menu-item"', false)
-            ->assertSee('href="'.route('admin.workspaces').'"', false)
-            ->assertDontSee('href="'.route('admin.users').'"', false)
-            ->assertSee('Preferences');
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.isOrgAdmin', true)
+                ->where('urls.orgSettings', route('admin.workspaces'))
+                ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain(fn (array $item): bool => $item['url'] === route('admin.users'))));
     }
 
     public function test_members_do_not_see_org_settings_in_the_user_menu(): void
@@ -30,8 +30,7 @@ class OrgSettingsNavigationTest extends TestCase
 
         $this->actingAs($member)->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee('data-test="org-settings-menu-item"', false)
-            ->assertSee('Preferences');
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.isOrgAdmin', false));
     }
 
     #[DataProvider('orgSettingsRoutes')]

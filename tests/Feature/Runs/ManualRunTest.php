@@ -56,14 +56,14 @@ class ManualRunTest extends TestCase
         $this->assertSame(['value' => 'Refund 120'], $this->stepFor($execution, 'say')->output);
     }
 
-    public function test_an_inertia_visit_that_starts_a_run_leaves_for_the_run_page(): void
+    public function test_an_inertia_visit_that_starts_a_run_goes_on_to_the_run_page(): void
     {
         [$workspace, $workflow, $user] = $this->setUpWorkflow();
         $this->openEditor($user, $workflow);
 
         $response = $this->withHeader('X-Inertia', 'true')->post($this->editorRoute('run', $workflow), ['runValues' => ['amount' => '5']]);
 
-        $response->assertStatus(409)->assertHeader('X-Inertia-Location', route('workspaces.executions.show', [$workspace, Execution::sole()]));
+        $response->assertRedirect(route('workspaces.executions.show', [$workspace, Execution::sole()]));
     }
 
     public function test_missing_required_inputs_are_reported_on_the_form(): void

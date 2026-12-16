@@ -1,5 +1,6 @@
 import { Handle, Position, type Node, type NodeProps } from '@xyflow/react';
 import { createContext, useContext } from 'react';
+import { Icon } from '@/components/icon';
 import { cn as cx } from '@/lib/utils';
 import { useTrans } from '@/lib/i18n';
 
@@ -23,7 +24,7 @@ export type WagNodeData = {
     name: string;
     type: string;
     typeLabel: string;
-    iconHtml: string;
+    icon: string;
     isTrigger: boolean;
     unknown: boolean;
     ports: Array<{ id: string; label: string }>;
@@ -75,7 +76,9 @@ export function WagNode({ id, data }: NodeProps<Node<WagNodeData>>) {
                 ))}
             </div>
             <div className="wag-node-header">
-                <span className="wag-node-icon" dangerouslySetInnerHTML={{ __html: data.iconHtml }} />
+                <span className="wag-node-icon">
+                    <Icon name={data.icon} variant="mini" className="size-4" />
+                </span>
                 <div className="min-w-0">
                     <div className="truncate font-medium">{data.name}</div>
                     <div className="truncate text-xs text-zinc-500">{data.typeLabel} · {id}</div>
@@ -129,7 +132,7 @@ export function NoteNode({ id, data }: NodeProps<Node<NoteNodeData>>) {
 
 /**
  * The ids of the nodes a run can get to: the triggers, and every node some
- * trigger leads to. The same walk as window.wagReached in app.js.
+ * trigger leads to.
  */
 export function reachedFrom(nodes: Node[], edges: Array<{ source: string; target: string }>): Set<string> {
     const reached = new Set(nodes.filter((node) => (node.data as Partial<WagNodeData>).isTrigger).map((node) => node.id));

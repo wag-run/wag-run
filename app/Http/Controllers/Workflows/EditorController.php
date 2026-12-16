@@ -20,7 +20,6 @@ use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 
@@ -383,22 +382,11 @@ abstract class EditorController extends Controller
         $canvas = app(CanvasMapper::class)->toCanvas($graph);
         $canvas['nodes'] = array_map(function (array $node): array {
             $node['type'] = ($node['data']['isNote'] ?? false) ? 'note' : 'wag';
-            $node['data']['iconHtml'] = self::iconHtml($node['data']['icon']);
 
             return $node;
         }, $canvas['nodes']);
 
         return $canvas;
-    }
-
-    /**
-     * A Flux icon as HTML, for the canvas nodes, which draw it as it is.
-     */
-    public static function iconHtml(string $name): string
-    {
-        static $rendered = [];
-
-        return $rendered[$name] ??= Blade::render('<flux:icon :icon="$icon" variant="mini" class="size-4" />', ['icon' => $name]);
     }
 
     /**

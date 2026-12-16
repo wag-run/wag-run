@@ -1,8 +1,7 @@
 /**
  * The CodeMirror side of the code editors and viewers. It is a chunk of its
  * own, loaded through load.ts the first time a page shows one, so pages
- * without code never pay for it. A port of resources/js/code-editor.js,
- * which the Livewire pages still use.
+ * without code never pay for it.
  *
  * The editors are styled from resources/css/app.css (the wag-code classes),
  * so they follow the app's colours and dark mode with no theme of their own.

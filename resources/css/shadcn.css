@@ -1,14 +1,14 @@
 /*
  * shadcn/ui theme for the React (Inertia) pages, mapped onto wag.run's design
  * brief: neutral greys (zinc-*), a black accent in light mode and white in
- * dark, red for destructive, and the same surfaces Flux uses. Imported by
- * app.css so the utilities (bg-primary, border-input, ...) are generated in
- * the same build.
+ * dark, red for destructive, and the surfaces the app had under Flux.
+ * Imported by app.css so the utilities (bg-primary, border-input, ...) are
+ * generated in the same build.
  *
  * Deliberately left out of shadcn's defaults: the radius scale (rounded-*
- * stays Tailwind's, which the Livewire pages use), --color-accent (Flux's
- * accent; shadcn's hover colour is --muted here instead), and the base
- * layer's body and border styles, so nothing changes on Livewire pages.
+ * stays Tailwind's), --color-accent (the app's own accent, from app.css;
+ * shadcn's hover colour is --muted here instead), and the base layer's body
+ * and border styles.
  */
 @import 'tw-animate-css';
 

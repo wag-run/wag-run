@@ -2,8 +2,8 @@
 
 namespace App\Http\Controllers\Settings;
 
+use App\Actions\Logout;
 use App\Concerns\ProfileValidationRules;
-use App\Livewire\Actions\Logout;
 use App\Models\Organization;
 use App\Services\UserDirectory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;

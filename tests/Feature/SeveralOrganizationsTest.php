@@ -144,7 +144,12 @@ class SeveralOrganizationsTest extends TestCase
         $this->ada->forceFill(['current_organization_id' => $this->acme->id])->save();
 
         $this->actingAs($this->ada)->get(route('dashboard'))
-            ->assertSee('data-test="switch-organization-'.$this->beta->id.'"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sidebar.switcher.organizations', fn ($organizations) => collect($organizations)
+                    ->contains(fn (array $organization): bool => $organization['id'] === $this->beta->id
+                        && ! $organization['current']
+                        && $organization['workspaces'] === []
+                        && $organization['switchUrl'] === route('organizations.switch', $this->beta))));
 
         $this->actingAs($this->ada)->post(route('organizations.switch', $this->beta))
             ->assertRedirect(route('dashboard'));

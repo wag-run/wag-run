@@ -2,7 +2,6 @@
 
 use App\Http\Controllers\Admin;
 use App\Http\Controllers\DashboardController;
-use App\Http\Controllers\Dev\CodeGalleryController;
 use App\Http\Controllers\EventWebhookController;
 use App\Http\Controllers\Executions\ExecutionController;
 use App\Http\Controllers\Executions\ExecutionsController;
@@ -25,7 +24,6 @@ use App\Http\Controllers\Workspaces;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
-use Inertia\Inertia;
 
 Route::redirect('/', '/dashboard')->name('home');
 
@@ -284,23 +282,3 @@ Route::middleware(['auth', 'verified'])->group(function () {
 });
 
 require __DIR__.'/settings.php';
-
-/*
- * TEMPORARY, local only: galleries for comparing Flux with its React
- * replacements during the move to React. Remove once it's done.
- * /dev/flux and /dev/ui: every Flux component the app uses, and the kit.
- * /dev/code and /dev/code-flux: the code widgets, React and Blade.
- */
-if (app()->isLocal()) {
-    Route::view('dev/flux', 'dev.flux-gallery');
-
-    Route::get('dev/ui', function () {
-        Inertia::setRootView('dev.ui-gallery-root');
-
-        return Inertia::render('dev/ui-gallery');
-    });
-
-    Route::get('dev/code', [CodeGalleryController::class, 'show']);
-    Route::post('dev/code/preview', [CodeGalleryController::class, 'preview']);
-    Route::livewire('dev/code-flux', 'pages::dev.code-flux');
-}

@@ -14,8 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 /**
  * Running a workflow from the editor: its published version, or a test run
- * of the draft. Both go to the new run, with a full page load while the
- * run's page is still a Livewire one.
+ * of the draft. Both go to the new run.
  */
 class RunController extends Controller
 {
@@ -34,7 +33,7 @@ class RunController extends Controller
                 ->all());
         }
 
-        return Inertia::location(route('workspaces.executions.show', [$workspace, $execution]));
+        return redirect()->route('workspaces.executions.show', [$workspace, $execution]);
     }
 
     /**
@@ -63,6 +62,6 @@ class RunController extends Controller
                 ->all());
         }
 
-        return Inertia::location(route('workspaces.executions.show', [$workspace, $execution]));
+        return redirect()->route('workspaces.executions.show', [$workspace, $execution]);
     }
 }

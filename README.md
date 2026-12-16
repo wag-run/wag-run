@@ -8,7 +8,7 @@ Self-hosted workflow automation app built for collaboration. Build workflows on 
 
 ![The workflow editor with the Refund approval demo workflow open: the node palette on the left, the workflow on the canvas with an approval node branching into approved and rejected paths, and an action node's settings in the panel on the right](docs/images/editor-overview.png)
 
-Built with Laravel 13, Livewire 4, Flux, and [WireFlow](https://github.com/getartisanflow/wireflow) for the canvas.
+Built with Laravel 13, Inertia, React, and [React Flow](https://reactflow.dev) for the canvas.
 
 ## Features
 
@@ -75,7 +75,7 @@ Where things are:
 |---|---|
 | `app/Engine` | The engine: coordinator, step runner, graph, templates, editor helpers, and nodes |
 | `app/Services` | Workflows, assignments, invitations, mail, and workspace management |
-| `resources/views/pages` | Livewire single-file page components |
+| `resources/js/inertia/pages` | The pages, in React through Inertia |
 | `database/seeders/DemoWorkflowSeeder.php` | The demo workflows |
 
 ## Extending

@@ -1,7 +1,6 @@
 /**
  * Finding {{ }} placeholders in text, the way the server reads them. Shared
- * by the fields' checks and the code editor's colouring. A port of
- * resources/js/placeholders.js, which the Livewire pages still use.
+ * by the fields' checks and the code editor's colouring.
  */
 
 /**
