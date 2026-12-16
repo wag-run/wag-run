@@ -1,22 +1,26 @@
 import { router } from '@inertiajs/react';
 import { useEffect } from 'react';
-import { toast } from 'sonner';
-import { Toaster } from '@/components/ui/sonner';
+import { showToast, Toaster, type ToastOptions } from '@/components/ui/sonner';
+
+type FlashToast = string | ToastOptions;
 
 /**
- * flux:toast for Inertia pages: shows the session's 'toast' and 'error'
- * flashes after each visit, through shadcn's Sonner toaster.
+ * flux:toast.group for Inertia pages: after each visit, shows the session's
+ * 'toast' flash ({ text, heading?, variant? }, as Flux::toast() takes, or
+ * plain text) and its 'error' flash as a danger toast.
  */
 export function FlashToasts() {
     useEffect(() => router.on('success', (event) => {
-        const flash = (event.detail.page.props.flash ?? {}) as { toast?: string; error?: string };
+        const flash = (event.detail.page.props.flash ?? {}) as { toast?: FlashToast | null; error?: string | null };
 
-        if (flash.toast) {
-            toast.success(flash.toast);
+        if (typeof flash.toast === 'string' && flash.toast !== '') {
+            showToast({ text: flash.toast, variant: 'success' });
+        } else if (flash.toast && typeof flash.toast === 'object' && flash.toast.text) {
+            showToast(flash.toast);
         }
 
         if (flash.error) {
-            toast.error(flash.error);
+            showToast({ text: flash.error, variant: 'danger' });
         }
     }), []);
 
