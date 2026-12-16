@@ -345,6 +345,16 @@ class WorkflowEditorTest extends TestCase
         $this->assertNull($this->selectedNode($workflow), 'removing the selected node closes its settings');
     }
 
+    public function test_node_settings_keep_their_leading_and_trailing_whitespace(): void
+    {
+        [, $workflow, $user] = $this->setUpEditor($this->graph(['start' => 'core.manual_trigger', 'echo' => 'core.compose'], ['start->echo']));
+        $this->openEditor($user, $workflow, 'echo');
+
+        $this->updateNode($workflow, 'echo', ['form' => ['template' => "  Hello {{ trigger.values.name }} \n"]])->assertSessionHasNoErrors();
+
+        $this->assertSame("  Hello {{ trigger.values.name }} \n", $workflow->refresh()->draft()->node('echo')->config['template']);
+    }
+
     public function test_inspector_edits_save_the_node_config(): void
     {
         [$workspace, $workflow, $user] = $this->setUpEditor();

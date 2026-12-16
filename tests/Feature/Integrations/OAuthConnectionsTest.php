@@ -10,7 +10,7 @@ use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -124,13 +124,17 @@ class OAuthConnectionsTest extends TestCase
     {
         $credential = $this->provider(['access_token' => 'kept-token']);
 
-        Livewire::actingAs($this->admin)
-            ->test('pages::workspaces.credentials', ['workspace' => $this->workspace])
-            ->call('edit', $credential->id)
-            ->set('description', 'Renamed')
-            ->call('save')
-            ->assertHasNoErrors()
-            ->assertNoRedirect();
+        $editConfig = null;
+        $this->actingAs($this->admin)
+            ->get(route('workspaces.credentials', $this->workspace))
+            ->assertInertia(function (Assert $page) use (&$editConfig) {
+                $editConfig = $page->toArray()['props']['credentials'][0]['editConfig'];
+            });
+
+        $this->from(route('workspaces.credentials', $this->workspace))
+            ->put(route('workspaces.credentials.update', [$this->workspace, $credential->id]), ['type' => 'oauth2', 'description' => 'Renamed', 'config' => $editConfig])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect(route('workspaces.credentials', $this->workspace));
 
         $this->assertSame('kept-token', $credential->refresh()->config['access_token']);
         $this->assertSame('Renamed', $credential->description);

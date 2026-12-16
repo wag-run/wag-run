@@ -7,7 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class WorkspaceSettingsTest extends TestCase
@@ -19,18 +19,21 @@ class WorkspaceSettingsTest extends TestCase
         $workspace = Workspace::factory()->create();
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.settings', ['workspace' => $workspace])
-            ->set('allowlist', "10.0.0.0/8\n*.Corp.Internal, 10.0.0.0/8")
-            ->set('customRetention', true)
-            ->set('retentionDays', 7)
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)
+            ->put(route('workspaces.settings.update', $workspace), ['allowlist' => "10.0.0.0/8\n*.Corp.Internal, 10.0.0.0/8", 'customRetention' => true, 'retentionDays' => 7])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success');
 
         $workspace->refresh();
         $this->assertSame(['10.0.0.0/8', '*.corp.internal'], $workspace->internal_allowlist);
         $this->assertSame(7, $workspace->effectiveRetentionDays());
         $this->assertDatabaseHas('audit_logs', ['action' => 'workspace.settings_updated', 'workspace_id' => $workspace->id]);
+
+        $this->get(route('workspaces.settings', $workspace))
+            ->assertInertia(fn (Assert $page) => $page->component('workspaces/settings')
+                ->where('allowlist', "10.0.0.0/8\n*.corp.internal")
+                ->where('customRetention', true)
+                ->where('retentionDays', 7));
     }
 
     public function test_rejects_invalid_allowlist_entries_by_name(): void
@@ -38,12 +41,9 @@ class WorkspaceSettingsTest extends TestCase
         $workspace = Workspace::factory()->create(['internal_allowlist' => ['10.0.0.1']]);
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        $page = Livewire::actingAs($admin)
-            ->test('pages::workspaces.settings', ['workspace' => $workspace])
-            ->set('allowlist', "10.0.0.0/8\nhttp://bad")
-            ->call('save');
-
-        $this->assertSame('Not a valid host, IP address, or CIDR range: http://bad', $page->errors()->first('allowlist'));
+        $this->actingAs($admin)
+            ->put(route('workspaces.settings.update', $workspace), ['allowlist' => "10.0.0.0/8\nhttp://bad", 'customRetention' => false])
+            ->assertSessionHasErrors(['allowlist' => 'Not a valid host, IP address, or CIDR range: http://bad']);
 
         $this->assertSame(['10.0.0.1'], $workspace->fresh()->internal_allowlist);
     }
@@ -54,10 +54,9 @@ class WorkspaceSettingsTest extends TestCase
         $workspace = Workspace::factory()->create(['retention_days' => 14]);
         $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::workspaces.settings', ['workspace' => $workspace])
-            ->set('customRetention', false)
-            ->call('save');
+        $this->actingAs($admin)
+            ->put(route('workspaces.settings.update', $workspace), ['customRetention' => false, 'retentionDays' => 14, 'allowlist' => ''])
+            ->assertSessionHasNoErrors();
 
         $this->assertNull($workspace->fresh()->retention_days);
         $this->assertSame(90, $workspace->fresh()->effectiveRetentionDays());

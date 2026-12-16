@@ -14,6 +14,7 @@ use App\Models\Workspace;
 use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\Concerns\EditsWorkflows;
 use Tests\TestCase;
@@ -163,7 +164,9 @@ class DelegatedAccessTest extends TestCase
         $this->actingAs($member)->get(route('admin.delegated-access', $this->provider))->assertForbidden();
 
         $admin = User::factory()->memberOf($this->workspace, WorkspaceRole::Admin)->create();
-        Livewire::actingAs($admin)->test('pages::workspaces.credentials', ['workspace' => $this->workspace])
-            ->assertDontSee(__('delegated_access.title'));
+        $this->actingAs($admin)->get(route('workspaces.credentials', $this->workspace))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('creatableTypes', fn ($types) => ! in_array(DelegatedAccess::CREDENTIAL_TYPE, collect($types)->all(), true))
+                ->where('types', fn ($types) => ! collect($types)->pluck('label')->contains(__('delegated_access.title'))));
     }
 }
