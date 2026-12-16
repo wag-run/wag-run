@@ -12,6 +12,7 @@
         "php": "^8.4",
         "devizzent/cebe-php-openapi": "^1.1",
         "getartisanflow/wireflow": "^0.2.4@alpha",
+        "inertiajs/inertia-laravel": "^3.8",
         "investbrainapp/investbrain-wag-nodes": "0.1.0",
         "laravel/ai": "^1.4",
         "laravel/chisel": "^0.1.0",

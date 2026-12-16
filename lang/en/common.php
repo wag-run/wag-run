@@ -20,6 +20,7 @@ return [
     'cancel' => 'Cancel',
     'cancelled' => 'Cancelled',
     'choose' => 'Choose…',
+    'close' => 'Close',
     'complete' => 'Complete',
     'confirm' => 'Confirm',
     'confirm_password' => 'Confirm password',

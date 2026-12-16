@@ -1,0 +1,73 @@
+/*
+ * shadcn/ui theme for the React (Inertia) pages, mapped onto wag.run's design
+ * brief: neutral greys (zinc-*), a black accent in light mode and white in
+ * dark, red for destructive, and the same surfaces Flux uses. Imported by
+ * app.css so the utilities (bg-primary, border-input, ...) are generated in
+ * the same build.
+ *
+ * Deliberately left out of shadcn's defaults: the radius scale (rounded-*
+ * stays Tailwind's, which the Livewire pages use), --color-accent (Flux's
+ * accent; shadcn's hover colour is --muted here instead), and the base
+ * layer's body and border styles, so nothing changes on Livewire pages.
+ */
+@import 'tw-animate-css';
+
+:root {
+    --background: var(--color-white);
+    --foreground: var(--color-zinc-800);
+    --card: var(--color-white);
+    --card-foreground: var(--color-zinc-800);
+    --popover: var(--color-white);
+    --popover-foreground: var(--color-zinc-800);
+    --primary: var(--color-neutral-800);
+    --primary-foreground: var(--color-white);
+    --secondary: color-mix(in oklab, var(--color-zinc-800) 5%, transparent);
+    --secondary-foreground: var(--color-zinc-800);
+    --muted: var(--color-zinc-100);
+    --muted-foreground: var(--color-zinc-500);
+    --destructive: var(--color-red-500);
+    --destructive-foreground: var(--color-white);
+    --border: var(--color-zinc-200);
+    --input: var(--color-zinc-200);
+    --ring: var(--color-neutral-800);
+}
+
+.dark {
+    --background: var(--color-zinc-800);
+    --foreground: var(--color-white);
+    --card: var(--color-zinc-800);
+    --card-foreground: var(--color-white);
+    --popover: var(--color-zinc-700);
+    --popover-foreground: var(--color-white);
+    --primary: var(--color-white);
+    --primary-foreground: var(--color-neutral-800);
+    --secondary: color-mix(in oklab, var(--color-white) 10%, transparent);
+    --secondary-foreground: var(--color-white);
+    --muted: color-mix(in oklab, var(--color-white) 15%, transparent);
+    --muted-foreground: var(--color-zinc-400);
+    --destructive: var(--color-red-600);
+    --destructive-foreground: var(--color-white);
+    --border: var(--color-zinc-700);
+    --input: color-mix(in oklab, var(--color-white) 10%, transparent);
+    --ring: var(--color-white);
+}
+
+@theme inline {
+    --color-background: var(--background);
+    --color-foreground: var(--foreground);
+    --color-card: var(--card);
+    --color-card-foreground: var(--card-foreground);
+    --color-popover: var(--popover);
+    --color-popover-foreground: var(--popover-foreground);
+    --color-primary: var(--primary);
+    --color-primary-foreground: var(--primary-foreground);
+    --color-secondary: var(--secondary);
+    --color-secondary-foreground: var(--secondary-foreground);
+    --color-muted: var(--muted);
+    --color-muted-foreground: var(--muted-foreground);
+    --color-destructive: var(--destructive);
+    --color-destructive-foreground: var(--destructive-foreground);
+    --color-border: var(--border);
+    --color-input: var(--input);
+    --color-ring: var(--ring);
+}

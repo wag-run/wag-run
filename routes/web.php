@@ -4,6 +4,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EventWebhookController;
 use App\Http\Controllers\OAuthConnectionController;
 use App\Http\Controllers\OidcController;
+use App\Http\Controllers\Prototype;
 use App\Http\Controllers\SignInElsewhereController;
 use App\Http\Controllers\SignInEmailController;
 use App\Http\Controllers\SwitchOrganizationController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\WebhookController;
 use App\Http\Controllers\WorkflowExportController;
 use App\Http\Controllers\WorkflowFileController;
 use App\Http\Controllers\WorkflowInstallController;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\RememberCurrentWorkspace;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
@@ -104,6 +106,25 @@ Route::middleware(['auth', 'verified'])->group(function () {
                 ->middleware('can:manage-settings,workspace')->name('settings');
             Route::livewire('audit', 'pages::workspaces.audit')
                 ->middleware('can:view-audit-log,workspace')->name('audit');
+
+            // Prototype: the workflows list and canvas on Inertia, React and React Flow.
+            Route::prefix('react/workflows')
+                ->name('react.workflows')
+                ->middleware(['can:view-workflows,workspace', HandleInertiaRequests::class])
+                ->group(function () {
+                    Route::get('/', [Prototype\WorkflowController::class, 'index']);
+                    Route::post('/', [Prototype\WorkflowController::class, 'store'])->name('.store');
+                    Route::delete('{workflow}', [Prototype\WorkflowController::class, 'destroy'])->name('.destroy');
+                    Route::get('{workflow}', [Prototype\WorkflowEditorController::class, 'show'])->name('.edit');
+                    Route::post('{workflow}/connect', [Prototype\WorkflowEditorController::class, 'connect'])->name('.connect');
+                    Route::patch('{workflow}/positions', [Prototype\WorkflowEditorController::class, 'move'])->name('.move');
+                    Route::post('{workflow}/nodes', [Prototype\WorkflowEditorController::class, 'add'])->name('.add');
+                    Route::post('{workflow}/remove', [Prototype\WorkflowEditorController::class, 'remove'])->name('.remove');
+                    Route::patch('{workflow}/rename', [Prototype\WorkflowEditorController::class, 'rename'])->name('.rename');
+                    Route::post('{workflow}/undo', [Prototype\WorkflowEditorController::class, 'undo'])->name('.undo');
+                    Route::post('{workflow}/redo', [Prototype\WorkflowEditorController::class, 'redo'])->name('.redo');
+                    Route::post('{workflow}/publish', [Prototype\WorkflowEditorController::class, 'publish'])->name('.publish');
+                });
         });
 
     Route::prefix('admin')
