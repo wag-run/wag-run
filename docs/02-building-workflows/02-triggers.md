@@ -208,7 +208,7 @@ Listing what the server offers never starts a run. Everything comes from the **p
 
 Steps that [act as the caller](../04-administration/02-administration.md#delegated-access) need callers who are people, so a workflow with such steps can't be published with **Anyone with the token** or **Anyone with the address**. Choose **Members who sign in with …** so every caller has a sign-in the provider can issue tokens for.
 
-A client that signs in gets access to workflows' MCP servers only. It can't manage workflows or runs through [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant) or the API. People see it under **Preferences → API tokens**, and can disconnect it there.
+A client that signs in gets access to workflows' MCP servers only. It can't manage workflows or runs through [wag.run's own MCP server](../06-integrating-and-extending/01-api.md#connecting-an-ai-assistant) or the API. People see it under **Preferences → MCP servers**, marked as able to call only workflows' tools, and can disconnect it there.
 
 ### Connecting a client
 

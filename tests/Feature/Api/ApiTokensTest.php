@@ -78,13 +78,31 @@ class ApiTokensTest extends TestCase
         $refreshToken = $token->refreshToken()->forceCreate(['id' => str_repeat('b', 80), 'revoked' => false, 'expires_at' => now()->addMonth()]);
         $theirs = User::factory()->create()->tokens()->forceCreate(['id' => str_repeat('c', 80), 'client_id' => $client->id, 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addDay()]);
 
-        $this->actingAs($user)->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->has('apps', 1));
+        $this->actingAs($user)->get(route('mcp-servers.edit'))->assertInertia(fn (Assert $page) => $page
+            ->has('apps', 1)
+            ->where('apps.0.access', __('settings.mcp_servers.access_full')));
         $this->delete(route('connected-apps.destroy', $client->id));
-        $this->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->has('apps', 0));
+        $this->get(route('mcp-servers.edit'))->assertInertia(fn (Assert $page) => $page->has('apps', 0));
 
         $this->assertTrue($token->refresh()->revoked);
         $this->assertTrue($refreshToken->refresh()->revoked);
         $this->assertFalse($theirs->refresh()->revoked, 'someone else\'s connection to the same app stays');
+    }
+
+    public function test_an_app_signed_in_to_workflows_servers_alone_shows_it_can_only_call_their_tools(): void
+    {
+        $user = User::factory()->create();
+        $client = app(ClientRepository::class)->createAuthorizationCodeGrantClient('Claude', ['https://claude.ai/api/mcp/auth_callback'], confidential: false);
+        $user->tokens()->forceCreate(['id' => str_repeat('d', 80), 'client_id' => $client->id, 'scopes' => ['mcp:servers'], 'revoked' => false, 'expires_at' => now()->addDay()]);
+
+        $this->actingAs($user)->get(route('mcp-servers.edit'))
+            ->assertInertia(fn (Assert $page) => $page->where('apps.0.access', __('settings.mcp_servers.access_workflow_tools')));
+
+        $user->tokens()->forceCreate(['id' => str_repeat('e', 80), 'client_id' => $client->id, 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addDay()]);
+
+        $this->get(route('mcp-servers.edit'))->assertInertia(fn (Assert $page) => $page
+            ->has('apps', 1)
+            ->where('apps.0.access', __('settings.mcp_servers.access_full')));
     }
 
     public function test_the_consent_screen_names_the_app_and_what_it_can_do(): void

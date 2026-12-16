@@ -11,7 +11,7 @@ use Inertia\Response;
 /**
  * The preferences pages' shared frame: their tab title and the links in
  * their side menu, which leaves out Security when the person has no
- * password to manage.
+ * password to manage, and MCP servers when the install turned its own off.
  */
 abstract class SettingsController extends Controller
 {
@@ -48,6 +48,7 @@ abstract class SettingsController extends Controller
             ['appearance.edit', __('common.appearance')],
             ['notifications.edit', __('common.notifications')],
             ['api-tokens.edit', __('settings.layout.api_tokens')],
+            ...(config('services.mcp_server_enabled') ? [['mcp-servers.edit', __('settings.layout.mcp_servers')]] : []),
         ];
 
         return array_map(fn (array $link): array => [

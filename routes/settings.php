@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Settings\ApiTokensController;
 use App\Http\Controllers\Settings\AppearanceController;
+use App\Http\Controllers\Settings\McpServersController;
 use App\Http\Controllers\Settings\NotificationsController;
 use App\Http\Controllers\Settings\ProfileController;
 use App\Http\Controllers\Settings\SecurityController;
@@ -25,7 +26,9 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings/api-tokens', [ApiTokensController::class, 'edit'])->name('api-tokens.edit');
     Route::post('settings/api-tokens', [ApiTokensController::class, 'store'])->name('api-tokens.store');
     Route::delete('settings/api-tokens/{token}', [ApiTokensController::class, 'destroy'])->name('api-tokens.destroy');
-    Route::delete('settings/connected-apps/{client}', [ApiTokensController::class, 'disconnect'])->name('connected-apps.destroy');
+
+    Route::get('settings/mcp-servers', [McpServersController::class, 'edit'])->name('mcp-servers.edit');
+    Route::delete('settings/connected-apps/{client}', [McpServersController::class, 'disconnect'])->name('connected-apps.destroy');
 
     Route::get('settings/security', [SecurityController::class, 'edit'])->name('security.edit');
     Route::put('settings/password', [SecurityController::class, 'updatePassword'])->name('security.password');

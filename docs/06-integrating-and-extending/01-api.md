@@ -11,13 +11,13 @@ Both act as you. They can only do what your role allows in each workspace: a Vie
 
 ## Connecting an AI assistant
 
-The MCP server is on unless the install's administrator turned it off with `MCP_SERVER_ENABLED=false` (see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings)). When it's off, **Preferences → API tokens** doesn't show its URL.
+The MCP server is on unless the install's administrator turned it off with `MCP_SERVER_ENABLED=false` (see [Self-hosting](../05-self-hosting/01-self-hosting.md#settings)). When it's off, **Preferences** has no **MCP servers** page.
 
-1. Open **Preferences → API tokens** and copy the **MCP server URL**. It's your install's address followed by `/mcp`, such as `https://wag.example.com/mcp`.
+1. Open **Preferences → MCP servers** and copy the **MCP server URL**. It's your install's address followed by `/mcp`, such as `https://wag.example.com/mcp`.
 2. In the assistant, add it as a custom connector or remote MCP server.
 3. The assistant opens a wag.run page asking you to sign in and approve it. Choose **Authorize**.
 
-The assistant then shows up under **Connected apps** on the same settings page. Choose **Disconnect** to take its access away. An install accepts up to 10 new assistant registrations a minute.
+The assistant then shows up under **Connected apps** on the same page, with what it can do: full access to your workflows and runs, or, if it only signed in to [workflows' own MCP servers](../02-building-workflows/02-triggers.md#mcp-server), their tools only. Choose **Disconnect** to take its access away. An install accepts up to 10 new assistant registrations a minute.
 
 ![The wag.run page an AI assistant opens when it connects, asking you to approve it, with the Authorize button](../images/mcp-authorize.png)
 
@@ -70,7 +70,7 @@ curl https://wag.example.com/api/v1/workspaces \
   -H "Accept: application/json"
 ```
 
-![Preferences › API tokens, with the MCP server URL and its copy button, the form for a new token with its name and scope checkboxes, the list of tokens with their expiry, and Connected apps](../images/api-tokens.png)
+![Preferences › API tokens, with the API URL, the Create token button, and the list of tokens with their expiry](../images/api-tokens.png)
 
 Creating and revoking tokens is recorded in the audit log.
 

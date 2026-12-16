@@ -335,12 +335,16 @@ class McpServerTest extends TestCase
         $register()->assertTooManyRequests();
     }
 
-    public function test_the_settings_page_leaves_out_the_mcp_url_when_the_server_is_off(): void
+    public function test_the_mcp_servers_preferences_leave_out_the_url_and_their_link_when_the_server_is_off(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user)->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->where('mcpUrl', url('/mcp')));
+        $this->actingAs($user)->get(route('mcp-servers.edit'))->assertInertia(fn (Assert $page) => $page
+            ->where('mcpUrl', url('/mcp'))
+            ->where('settingsLinks', fn ($links) => collect($links)->contains('url', route('mcp-servers.edit'))));
 
         config(['services.mcp_server_enabled' => false]);
-        $this->actingAs($user)->get(route('api-tokens.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page->where('mcpUrl', null));
+        $this->actingAs($user)->get(route('mcp-servers.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->where('mcpUrl', null)
+            ->where('settingsLinks', fn ($links) => ! collect($links)->contains('url', route('mcp-servers.edit'))));
     }
 }

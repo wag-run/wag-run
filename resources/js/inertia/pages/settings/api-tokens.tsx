@@ -12,20 +12,17 @@ import { SettingsLayout } from '@/layouts/settings-layout';
 import { useTrans } from '@/lib/i18n';
 
 type Token = { id: string; name: string; scopes: string; created: string | null; expires: string | null; revokeUrl: string };
-type App = { clientId: string; name: string | null; connected: string | null; disconnectUrl: string };
 
 type Props = {
     managedBy: string | null;
     apiUrl: string;
-    mcpUrl: string | null;
     scopes: Array<{ value: string; description: string }>;
     defaultScopes: string[];
     tokens: Token[];
-    apps: App[];
     storeUrl: string;
 };
 
-export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, defaultScopes, tokens, apps, storeUrl }: Props) {
+export default function ApiTokenSettings({ managedBy, apiUrl, scopes, defaultScopes, tokens, storeUrl }: Props) {
     const __ = useTrans();
     const confirm = useConfirm();
     const form = useForm({ name: '', scopes: defaultScopes });
@@ -65,12 +62,6 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
         }
     };
 
-    const disconnect = async (app: App) => {
-        if (await confirm({ title: __('settings.api_tokens.disconnect_app'), message: __('settings.api_tokens.the_app_loses_access'), confirm: __('settings.api_tokens.disconnect') })) {
-            router.delete(app.disconnectUrl, { preserveScroll: true });
-        }
-    };
-
     return (
         <SettingsLayout heading={__('settings.api_tokens.heading')} subheading={__('settings.api_tokens.subheading')} srHeading={__('settings.api_tokens.title')}>
             <div className="space-y-10">
@@ -80,7 +71,6 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
 
                 <div className="space-y-3">
                     <Input label={__('settings.api_tokens.api_url')} value={apiUrl} readOnly copyable />
-                    {mcpUrl && <Input label={__('settings.api_tokens.mcp_server_url')} value={mcpUrl} readOnly copyable description={__('settings.api_tokens.add_this_url_to_an')} data-test="mcp-server-url" />}
                 </div>
 
                 <div className="space-y-3">
@@ -105,23 +95,6 @@ export default function ApiTokenSettings({ managedBy, apiUrl, mcpUrl, scopes, de
                         ))
                     ) : (
                         <Text>{__('settings.api_tokens.no_tokens_yet')}</Text>
-                    )}
-                </div>
-
-                <div className="space-y-3">
-                    <Heading>{__('settings.api_tokens.connected_apps')}</Heading>
-                    {apps.length ? (
-                        apps.map((app) => (
-                            <div key={app.clientId} className="flex items-center justify-between gap-4" data-test="connected-app">
-                                <div>
-                                    <Text className="font-medium text-zinc-800 dark:text-white">{app.name}</Text>
-                                    <Text className="text-xs">{__('settings.api_tokens.connected_ago', { ago: app.connected ?? '' })}</Text>
-                                </div>
-                                <Button size="sm" variant="ghost" icon="x-mark" aria-label={__('settings.api_tokens.disconnect')} onClick={() => disconnect(app)} />
-                            </div>
-                        ))
-                    ) : (
-                        <Text>{__('settings.api_tokens.no_connected_apps')}</Text>
                     )}
                 </div>
             </div>
