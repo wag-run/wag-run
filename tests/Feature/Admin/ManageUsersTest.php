@@ -111,11 +111,9 @@ class ManageUsersTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        Livewire::actingAs($admin)
-            ->test('pages::settings.delete-user-modal')
-            ->call('deleteUser')
-            ->assertHasErrors(['user'])
-            ->assertSee(__('settings.delete_user_modal.you_are_the_last_organization'));
+        $this->actingAs($admin)
+            ->delete(route('profile.destroy'))
+            ->assertSessionHasErrors(['user' => __('settings.delete_user_modal.you_are_the_last_organization')]);
 
         $this->assertModelExists($admin);
     }

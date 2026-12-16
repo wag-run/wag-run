@@ -7,6 +7,7 @@ use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -79,10 +80,8 @@ class TwoFactorPolicyTest extends TestCase
         $this->policy('disabled');
         $this->actingAs($user);
 
-        Livewire::test('pages::settings.security')->assertSet('canManageTwoFactor', false);
-        Livewire::test('pages::settings.two-factor-setup-modal', ['requiresConfirmation' => true])
-            ->call('startTwoFactorSetup')
-            ->assertForbidden();
+        $this->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page->where('canManageTwoFactor', false));
+        $this->postJson(route('settings.two-factor.enable'))->assertForbidden();
     }
 
     public function test_required_sends_someone_without_it_to_set_it_up(): void
@@ -94,7 +93,10 @@ class TwoFactorPolicyTest extends TestCase
         $this->get(route('dashboard'))->assertRedirect(route('security.edit'));
         $this->get(route('security.edit'))
             ->assertOk()
-            ->assertSee(__('settings.security.name_requires_two_factor_authentication', ['name' => $this->organization->name]));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('twoFactorRequired', true)
+                ->where('twoFactorEnabled', false)
+                ->where('organizationName', $this->organization->name));
         $this->post(route('logout'))->assertRedirect();
 
         $this->assertGuest();
@@ -107,11 +109,9 @@ class TwoFactorPolicyTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk();
 
-        Livewire::actingAs($user)->test('pages::settings.security')
-            ->assertSet('twoFactorRequired', true)
-            ->assertDontSee(__('settings.security.disable_2fa'))
-            ->call('disable')
-            ->assertForbidden();
+        $this->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page->where('twoFactorRequired', true));
+        $this->delete(route('settings.two-factor.disable'))->assertForbidden();
+        $this->assertTrue($user->refresh()->hasEnabledTwoFactorAuthentication());
     }
 
     public function test_required_leaves_provider_sign_ins_and_password_free_organizations_alone(): void

@@ -65,7 +65,7 @@ class SidebarNavigation
         $routeWorkspace = $this->request->route('workspace');
         $workspace = $routeWorkspace instanceof Workspace ? $routeWorkspace : $user->currentWorkspace;
 
-        if ($workspace?->organization_id !== $organization?->id) {
+        if (! $workspace || $workspace->organization_id !== $organization?->id) {
             return null;
         }
 

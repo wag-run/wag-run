@@ -7,9 +7,10 @@ use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Artisan;
+use Inertia\Support\SessionKey;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
 use Laravel\Passport\Token;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 class ApiTokensTest extends TestCase
@@ -30,30 +31,28 @@ class ApiTokensTest extends TestCase
         $user = User::factory()->orgAdmin()->create();
         $workspace = Workspace::factory()->create();
 
-        $page = Livewire::actingAs($user)->test('pages::settings.api-tokens')
-            ->set('name', 'Deploy script')
-            ->set('scopes', ['workflows:read', 'mcp:use'])
-            ->call('create')
-            ->assertHasErrors(['scopes.1' => 'in'])
-            ->set('scopes', ['workflows:read'])
-            ->call('create')
-            ->assertHasNoErrors();
+        $this->actingAs($user)
+            ->post(route('api-tokens.store'), ['name' => 'Deploy script', 'scopes' => ['workflows:read', 'mcp:use']])
+            ->assertSessionHasErrors('scopes.1');
 
-        $plain = $page->get('plainToken');
+        $this->post(route('api-tokens.store'), ['name' => 'Deploy script', 'scopes' => ['workflows:read']])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('plainToken');
+        $plain = session(SessionKey::FLASH_DATA)['plainToken'];
         $token = Token::sole();
         $this->assertSame(['workflows:read'], $token->scopes);
         $this->assertSame('api_token.created', AuditLog::sole()->action);
-        $page->assertSee('Deploy script');
+        $this->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->where('tokens.0.name', 'Deploy script'));
 
         $theirs = User::factory()->create()->createToken('Theirs')->getToken();
-        Livewire::actingAs($user)->test('pages::settings.api-tokens')->call('revoke', $theirs->id)->assertNotFound();
+        $this->delete(route('api-tokens.destroy', $theirs->id))->assertNotFound();
         $this->assertFalse($theirs->refresh()->revoked);
 
         $this->withToken($plain)->getJson('/api/v1/workspaces')->assertOk();
         $this->app['auth']->forgetGuards();
         $this->withToken($plain)->getJson("/api/v1/workspaces/{$workspace->slug}/runs")->assertForbidden();
 
-        $page->call('revoke', $token->id);
+        $this->actingAs($user)->delete(route('api-tokens.destroy', $token->id));
         $this->assertTrue($token->refresh()->revoked);
         $this->app['auth']->forgetGuards();
         $this->withToken($plain)->getJson('/api/v1/workspaces')->assertUnauthorized();
@@ -67,10 +66,9 @@ class ApiTokensTest extends TestCase
         $refreshToken = $token->refreshToken()->forceCreate(['id' => str_repeat('b', 80), 'revoked' => false, 'expires_at' => now()->addMonth()]);
         $theirs = User::factory()->create()->tokens()->forceCreate(['id' => str_repeat('c', 80), 'client_id' => $client->id, 'scopes' => ['mcp:use'], 'revoked' => false, 'expires_at' => now()->addDay()]);
 
-        Livewire::actingAs($user)->test('pages::settings.api-tokens')
-            ->assertSee('data-test="connected-app"', false)
-            ->call('disconnect', $client->id)
-            ->assertDontSee('data-test="connected-app"', false);
+        $this->actingAs($user)->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->has('apps', 1));
+        $this->delete(route('connected-apps.destroy', $client->id));
+        $this->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->has('apps', 0));
 
         $this->assertTrue($token->refresh()->revoked);
         $this->assertTrue($refreshToken->refresh()->revoked);

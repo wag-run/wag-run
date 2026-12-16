@@ -13,6 +13,7 @@ use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Password;
+use Inertia\Testing\AssertableInertia as Assert;
 use Livewire\Livewire;
 use Tests\TestCase;
 
@@ -107,28 +108,25 @@ class ManagedAccountsTest extends TestCase
     public function test_a_managed_account_has_no_security_page_and_cannot_delete_itself(): void
     {
         $this->actingAs($this->managed)->get(route('security.edit'))->assertNotFound();
-        $this->actingAs($this->managed)->get(route('profile.edit'))->assertDontSee(route('security.edit'));
+        $this->actingAs($this->managed)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page
+            ->where('canDeleteAccount', false)
+            ->where('settingsLinks', fn ($links) => ! collect($links)->contains('url', route('security.edit'))));
 
-        Livewire::actingAs($this->managed)->test('pages::settings.delete-user-modal')
-            ->call('deleteUser')
-            ->assertForbidden();
+        $this->delete(route('profile.destroy'))->assertForbidden();
     }
 
     public function test_a_managed_account_s_email_is_unique_only_among_its_organizations_managed_accounts(): void
     {
         User::factory()->managedBy($this->acme)->create(['email' => 'taken@acme.example']);
 
-        Livewire::actingAs($this->managed)->test('pages::settings.profile')
-            ->set('email', 'taken@acme.example')
-            ->call('updateProfileInformation')
-            ->assertHasErrors('email');
+        $this->actingAs($this->managed)
+            ->patch(route('profile.update'), ['name' => $this->managed->name, 'email' => 'taken@acme.example'])
+            ->assertSessionHasErrors('email');
 
         User::factory()->create(['email' => 'shared-only@agency.example']);
 
-        Livewire::actingAs($this->managed)->test('pages::settings.profile')
-            ->set('email', 'shared-only@agency.example')
-            ->call('updateProfileInformation')
-            ->assertHasNoErrors();
+        $this->patch(route('profile.update'), ['name' => $this->managed->name, 'email' => 'shared-only@agency.example'])
+            ->assertSessionHasNoErrors();
     }
 
     public function test_on_the_hosted_version_admins_reset_credentials_only_for_accounts_their_organization_controls(): void
@@ -170,13 +168,13 @@ class ManagedAccountsTest extends TestCase
 
     public function test_the_switcher_offers_to_sign_in_to_the_other_account_s_organizations(): void
     {
-        $this->actingAs($this->shared)->get(route('profile.edit'))
-            ->assertSee('data-test="switcher-other-account-'.$this->acme->id.'"', false)
-            ->assertSee('Sign in to Acme');
+        $this->actingAs($this->shared)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page
+            ->where('sidebar.switcher.otherAccounts.0.id', $this->acme->id)
+            ->where('sidebar.switcher.otherAccounts.0.name', 'Acme'));
 
-        $this->actingAs($this->managed)->get(route('profile.edit'))
-            ->assertSee('data-test="switcher-other-account-'.$this->agency->id.'"', false)
-            ->assertSee('Sign in to Agency');
+        $this->actingAs($this->managed)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page
+            ->where('sidebar.switcher.otherAccounts.0.id', $this->agency->id)
+            ->where('sidebar.switcher.otherAccounts.0.name', 'Agency'));
     }
 
     public function test_the_switcher_leaves_out_other_accounts_until_the_email_is_confirmed(): void
@@ -211,18 +209,13 @@ class ManagedAccountsTest extends TestCase
 
     public function test_the_profile_says_who_manages_a_managed_account(): void
     {
-        $note = 'This account is managed by Acme. The administrators for this organization can manage these details, deactivate, or delete your account.';
-
-        $this->actingAs($this->managed)->get(route('profile.edit'))->assertSee($note);
-        $this->actingAs($this->shared)->get(route('profile.edit'))->assertDontSee('data-test="managed-account-note"', false);
+        $this->actingAs($this->managed)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('managedBy', 'Acme'));
+        $this->actingAs($this->shared)->get(route('profile.edit'))->assertInertia(fn (Assert $page) => $page->where('managedBy', null));
     }
 
     public function test_a_managed_account_s_api_tokens_page_says_its_tokens_only_work_for_its_organization(): void
     {
-        $this->actingAs($this->managed)->get(route('api-tokens.edit'))
-            ->assertSee('This is a managed account, so its tokens only work for Acme.');
-
-        $this->actingAs($this->shared)->get(route('api-tokens.edit'))
-            ->assertDontSee('data-test="managed-tokens-note"', false);
+        $this->actingAs($this->managed)->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->where('managedBy', 'Acme'));
+        $this->actingAs($this->shared)->get(route('api-tokens.edit'))->assertInertia(fn (Assert $page) => $page->where('managedBy', null));
     }
 }
