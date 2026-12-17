@@ -34,6 +34,8 @@ Webhooks, forms, and schedules keep using the published version while you test.
 
 Open a run to see it drawn on the workflow's canvas. While the run is going, the page updates by itself every couple of seconds: each node shows its status, and the connections being followed are animated.
 
+The controls in the canvas's bottom left corner zoom it, fit the whole workflow in view, lock or unlock it so it can't be moved or clicked, and show it full screen.
+
 Alongside the canvas, **Steps** lists every step in the order it ran. Click a step, on the list or on the canvas, to see:
 
 - Its **Input**: the settings it ran with, with placeholders filled in. Where a setting had placeholders, tick **Show placeholders** to read it as it was typed, such as a While loop's condition. The box is greyed out when none of the step's settings had placeholders. A step that ran more than once in place, such as a While loop checking its condition after each pass, shows what its latest check filled in.
@@ -44,7 +46,9 @@ Alongside the canvas, **Steps** lists every step in the order it ran. Click a st
 
 Inputs and outputs are shown as JSON. Use the arrows beside an object or array to fold it away, and click into the JSON and press Cmd/Ctrl+F to search it. The run's **Trigger input** and **Run output** work the same way.
 
-Click **Back to all steps** to return to the list.
+Click **Back** to return to the list.
+
+To give the canvas more room, hide the steps panel with the panel button in the top right corner, or by double-clicking its left edge. Drag the edge to make the panel wider or narrower. wag.run remembers both in your browser.
 
 ![A run page with the run drawn on the canvas, each node showing its status, and an HTTP call step selected beside it, showing its Input with Show placeholders, its Output as folding JSON, and its Attempts](../images/run-page.png)
 
