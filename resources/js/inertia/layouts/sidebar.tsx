@@ -655,7 +655,7 @@ function ResizeHandle() {
                         <div className="absolute start-1/2 top-1/2 h-10 w-2 -translate-1/2 rounded-full border border-zinc-400 bg-white opacity-0 transition-opacity group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100 group-data-[dragging=true]/resize:opacity-100 dark:border-zinc-500 dark:bg-zinc-800" />
                     }
                 />
-                {!dragging && <TooltipContent side="right">{__('navigation.double_click_to_toggle_sidebar')}</TooltipContent>}
+                {!dragging && <TooltipContent side="right">{__('common.double_click_to_toggle')}</TooltipContent>}
             </Tooltip>
         </div>
     );

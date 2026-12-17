@@ -145,7 +145,7 @@ export function PanelResizeHandle({ panel, panelSide, label, onCollapse, test }:
                             <div className="absolute start-1/2 top-1/2 h-10 w-2 -translate-1/2 rounded-full border border-zinc-400 bg-white opacity-0 transition-opacity group-hover/resize:opacity-100 group-focus-visible/resize:opacity-100 group-data-[dragging=true]/resize:opacity-100 dark:border-zinc-500 dark:bg-zinc-800" />
                         }
                     />
-                    {!dragging && <TooltipContent side={panelSide === 'start' ? 'right' : 'left'}>{onCollapse ? __('common.double_click_to_collapse_panel') : __('common.double_click_to_reset_width')}</TooltipContent>}
+                    {!dragging && <TooltipContent side={panelSide === 'start' ? 'right' : 'left'}>{onCollapse ? __('common.double_click_to_toggle') : __('common.double_click_to_reset_width')}</TooltipContent>}
                 </Tooltip>
             </div>
         </div>

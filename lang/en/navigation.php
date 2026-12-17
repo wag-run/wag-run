@@ -3,7 +3,6 @@
 return [
     'choose_a_workspace' => 'Choose a workspace',
     'documentation' => 'Documentation',
-    'double_click_to_toggle_sidebar' => 'Double-click to toggle sidebar',
     'manage_workspaces' => 'Manage workspaces',
     'sign_in_to_name' => 'Sign in to :name',
     'no_workspaces_yet' => 'No workspaces yet',
