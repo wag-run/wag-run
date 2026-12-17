@@ -19,9 +19,9 @@ The MCP server is on unless the install's administrator turned it off with `MCP_
 
 The assistant then shows up under **Connected apps** on the same page, with what it can do: full access to your workflows and runs, or, if it only signed in to [workflows' own MCP servers](../02-building-workflows/02-triggers.md#mcp-server), their tools only. Choose **Disconnect** to take its access away. An install accepts up to 10 new assistant registrations a minute.
 
-![Preferences › MCP servers, with the MCP server URL and its copy button, and Connected apps: Cursor, which can only call the tools of workflows published as MCP servers, and Claude, with full access to your workflows and runs](../images/mcp-servers.png)
-
 ![The wag.run page an AI assistant opens when it connects, asking you to approve it, with the Authorize button](../images/mcp-authorize.png)
+
+![Preferences › MCP servers, with the MCP server URL and its copy button, and Connected apps: Cursor, which can only call the tools of workflows published as MCP servers, and Claude, with full access to your workflows and runs](../images/mcp-servers.png)
 
 The assistant gets these tools:
 
