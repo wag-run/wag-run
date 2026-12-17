@@ -3,6 +3,7 @@ import { useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
 import { FormFields, type FormFieldDefinition, type FormFieldValue } from '@/components/form-fields';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Callout } from '@/components/ui/callout';
 import { FieldError } from '@/components/ui/field';
 import { TextLink } from '@/components/ui/link';
@@ -120,7 +121,7 @@ export default function Respond({ assignment, decision = '', fields = [], urls, 
                 </>
             ) : (
                 <>
-                    {assignment.message && <div className="rounded-lg border border-zinc-200 p-4 text-sm whitespace-pre-line dark:border-zinc-700">{assignment.message}</div>}
+                    {assignment.message && <Card size="sm" className="text-sm whitespace-pre-line">{assignment.message}</Card>}
 
                     {assignment.type === 'task' ? (
                         <form onSubmit={submit} className="flex flex-col gap-6">

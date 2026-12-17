@@ -1,75 +1,14 @@
 import { useNodes, useReactFlow, useViewport, type Edge } from '@xyflow/react';
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { Icon } from '@/components/icon';
 import { useTrans } from '@/lib/i18n';
 
-export type ContextMenu =
-    | { scope: 'node'; x: number; y: number; node: string }
-    | { scope: 'selection'; x: number; y: number }
-    | { scope: 'pane'; x: number; y: number; position: { x: number; y: number } }
-    | { scope: 'edge'; x: number; y: number; edge: string };
-
-/**
- * A right-click menu on the canvas, at the pointer, as WireFlow's
- * x-flow-context-menu drew it. It closes on a click elsewhere or Escape.
- */
-export function CanvasMenu({ menu, onClose, children }: { menu: ContextMenu; onClose: () => void; children: ReactNode }) {
-    const ref = useRef<HTMLDivElement>(null);
-    const [position, setPosition] = useState({ left: menu.x, top: menu.y });
-
-    // Keep the menu inside the canvas: moved up or left just enough when it would run past an edge.
-    useLayoutEffect(() => {
-        const element = ref.current;
-        const canvas = element?.parentElement;
-
-        if (!element || !canvas) {
-            return;
-        }
-
-        const room = { width: canvas.clientWidth, height: canvas.clientHeight };
-        const left = Math.max(4, Math.min(menu.x, room.width - element.offsetWidth - 4));
-        const top = Math.max(4, Math.min(menu.y, room.height - element.offsetHeight - 4));
-
-        setPosition({ left, top });
-    }, [menu.x, menu.y]);
-
-    useEffect(() => {
-        const onPointerDown = (event: PointerEvent) => {
-            if (!ref.current?.contains(event.target as Node)) {
-                onClose();
-            }
-        };
-        const onKeyDown = (event: KeyboardEvent) => event.key === 'Escape' && onClose();
-
-        window.addEventListener('pointerdown', onPointerDown, true);
-        window.addEventListener('keydown', onKeyDown);
-
-        return () => {
-            window.removeEventListener('pointerdown', onPointerDown, true);
-            window.removeEventListener('keydown', onKeyDown);
-        };
-    }, [onClose]);
-
-    return (
-        <div ref={ref} className="wag-menu absolute" style={position} role="menu" onContextMenu={(event) => event.preventDefault()}>
-            {children}
-        </div>
-    );
-}
-
-export function MenuItem({ icon, label, keys, danger = false, disabled = false, onClick, test }: { icon: string; label: string; keys?: string; danger?: boolean; disabled?: boolean; onClick: () => void; test?: string }) {
-    return (
-        <button type="button" className={danger ? 'wag-menu-item is-danger' : 'wag-menu-item'} disabled={disabled} onClick={onClick} data-test={test} role="menuitem">
-            <Icon name={icon} variant="micro" />
-            <span className="flex-1">{label}</span>
-            {keys && <kbd className="wag-kbd">{keys}</kbd>}
-        </button>
-    );
-}
-
-export function MenuSeparator() {
-    return <div className="wag-menu-separator" role="separator" />;
-}
+/** What a right-click on the canvas landed on, which picks the menu's items. */
+export type CanvasMenuTarget =
+    | { scope: 'node'; node: string }
+    | { scope: 'selection' }
+    | { scope: 'pane'; position: { x: number; y: number } }
+    | { scope: 'edge'; edge: string };
 
 /**
  * A delete button on each selected connection, centred on its line, that

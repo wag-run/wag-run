@@ -14,6 +14,7 @@ import { ChevronDownIcon } from '@heroicons/react/16/solid';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { AppLogoMark, AppLogoWordmark } from '@/components/app-logo';
 import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -229,22 +230,24 @@ function CollapseButton() {
 
     return (
         <div className="flex h-8 w-10 shrink-0 items-center justify-center lg:hidden" data-flux-sidebar-collapse="">
-            <button
-                type="button"
+            <Button
+                variant="subtle"
+                size="icon"
                 onClick={() => state.setCollapsedMobile(true)}
                 aria-label={__('navigation.toggle_sidebar')}
-                className="relative inline-flex size-10 items-center justify-center gap-2 rounded-lg bg-transparent text-sm font-medium whitespace-nowrap text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 rtl:rotate-180 dark:text-zinc-400 dark:hover:bg-white/15 dark:hover:text-white"
-            >
-                <svg className="text-zinc-500 dark:text-zinc-400" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-                    <path
-                        d="M7.5 3.75V16.25M3.4375 16.25H16.5625C17.08 16.25 17.5 15.83 17.5 15.3125V4.6875C17.5 4.17 17.08 3.75 16.5625 3.75H3.4375C2.92 3.75 2.5 4.17 2.5 4.6875V15.3125C2.5 15.83 2.92 16.25 3.4375 16.25Z"
-                        stroke="currentColor"
-                        strokeWidth="1.25"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                    />
-                </svg>
-            </button>
+                className="rtl:rotate-180"
+                icon={
+                    <svg className="size-5 text-zinc-500 dark:text-zinc-400" width="20" height="20" viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                        <path
+                            d="M7.5 3.75V16.25M3.4375 16.25H16.5625C17.08 16.25 17.5 15.83 17.5 15.3125V4.6875C17.5 4.17 17.08 3.75 16.5625 3.75H3.4375C2.92 3.75 2.5 4.17 2.5 4.6875V15.3125C2.5 15.83 2.92 16.25 3.4375 16.25Z"
+                            stroke="currentColor"
+                            strokeWidth="1.25"
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                        />
+                    </svg>
+                }
+            />
         </div>
     );
 }
@@ -506,17 +509,16 @@ export function SidebarToggle() {
     const __ = useTrans();
 
     return (
-        <button
-            type="button"
+        <Button
+            variant="subtle"
+            size="icon"
+            icon="bars-2"
+            iconVariant="outline"
             onClick={() => state.setCollapsedMobile(!state.collapsedMobile)}
             aria-label={__('navigation.toggle_sidebar')}
-            className="relative -ms-2.5 inline-flex size-10 shrink-0 items-center justify-center rounded-lg bg-transparent text-zinc-500 hover:bg-zinc-800/5 hover:text-zinc-800 lg:hidden dark:text-zinc-400 dark:hover:bg-white/15 dark:hover:text-white"
+            className="-ms-2.5 shrink-0 lg:hidden"
             data-flux-sidebar-toggle=""
-        >
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" strokeWidth="1.5" stroke="currentColor" className="size-5" aria-hidden="true" data-slot="icon">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M3.75 9h16.5m-16.5 6.75h16.5" />
-            </svg>
-        </button>
+        />
     );
 }
 

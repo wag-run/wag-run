@@ -28,7 +28,7 @@ function DropdownMenuTrigger({ className, ...props }: MenuPrimitive.Trigger.Prop
   return <MenuPrimitive.Trigger data-slot="dropdown-menu-trigger" className={typeof className === "function" ? className : cn("data-popup-open:pointer-events-none", className)} {...props} />
 }
 
-const menuClasses = "[:where(&)]:min-w-48 p-[.3125rem] rounded-lg shadow-xs border border-zinc-200 dark:border-zinc-600 bg-white dark:bg-zinc-700 focus:outline-hidden"
+export const menuClasses = "[:where(&)]:min-w-48 p-[.3125rem] rounded-lg shadow-xs border border-zinc-200 dark:border-zinc-600 bg-white dark:bg-zinc-700 focus:outline-hidden"
 
 /** flux:menu, placed as flux:dropdown does: 5px from its trigger, bottom start by default. */
 function DropdownMenuContent({

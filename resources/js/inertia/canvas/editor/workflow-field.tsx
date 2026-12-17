@@ -3,6 +3,8 @@ import { JsonEditor, TemplateEditor } from '@/components/code';
 import type { PickerGroup } from '@/components/code/types';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { Checkbox, CheckboxGroup } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -109,11 +111,11 @@ export function WorkflowField({ field, value, onChange, node, disabled }: { fiel
         case 'users':
             return (
                 <CheckboxGroup value={Array.isArray(value) ? value.map(String) : []} onValueChange={(chosen) => onChange(chosen)} label={field.label} description={field.description ?? undefined} disabled={disabled}>
-                    <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                    <ScrollArea className="max-h-48 rounded-lg border border-zinc-200 dark:border-zinc-700" contentClassName="space-y-2 p-3">
                         {field.options?.length
                             ? field.options.map(([option, label]) => <Checkbox key={option} value={option} label={label} />)
                             : <Text className="text-xs">{__('workflows.editor.no_people_to_choose')}</Text>}
-                    </div>
+                    </ScrollArea>
                 </CheckboxGroup>
             );
 
@@ -243,7 +245,7 @@ function AiModelField({ field, value, onChange, node, disabled }: { field: Inspe
                             <div className="p-1" onKeyDown={(event) => event.key.length === 1 && event.stopPropagation()}>
                                 <Input size="sm" icon="magnifying-glass" value={query} onChange={(event) => setQuery(event.target.value)} clearable placeholder={__('workflows.editor.ai_models.search_models')} data-test="ai-model-search" autoFocus />
                             </div>
-                            <div className="max-h-72 overflow-y-auto">
+                            <ScrollArea className="max-h-72">
                                 {listed.map(([id, name]) => (
                                     <DropdownMenuItem key={id} onClick={() => onChange(id)} data-test="ai-model-option">
                                         <span className="truncate font-mono">{id}</span>
@@ -251,7 +253,7 @@ function AiModelField({ field, value, onChange, node, disabled }: { field: Inspe
                                     </DropdownMenuItem>
                                 ))}
                                 {needle !== '' && listed.length === 0 && <Text className="px-2 py-1.5 text-xs">{__('workflows.editor.ai_models.no_matching_models')}</Text>}
-                            </div>
+                            </ScrollArea>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}
@@ -413,42 +415,28 @@ function ListField({ field, rows, onChange, node, picker, disabled }: RowsProps)
 
                     const key = `${field.name}.${index}`;
                     const open = !fold || editor.openRows.includes(key);
-                    const toggle = () => editor.toggleRow(key);
-
-                    if (!open) {
-                        return (
-                            <div
-                                key={index}
-                                role="button"
-                                tabIndex={0}
-                                aria-expanded="false"
-                                className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                                onClick={toggle}
-                                onKeyDown={(event) => event.key === 'Enter' && toggle()}
-                                data-test="folded-row"
-                            >
-                                <Icon name="chevron-right" variant="micro" className="size-4 shrink-0 text-zinc-400" />
-                                <div className="min-w-0 flex-1">
-                                    <div className="truncate text-sm font-medium">{info.title}</div>
-                                    {info.summary && <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{info.summary}</div>}
-                                </div>
-                            </div>
-                        );
-                    }
 
                     return (
-                        <div key={index} className="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                        <Collapsible key={index} open={open} onOpenChange={() => editor.toggleRow(key)} className={open ? 'space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700' : 'rounded-lg border border-zinc-200 dark:border-zinc-700'}>
                             {fold && (
-                                <div role="button" tabIndex={0} aria-expanded="true" className="-m-1 flex items-center gap-2 rounded-md p-1 hover:bg-zinc-50 dark:hover:bg-zinc-800" onClick={toggle} onKeyDown={(event) => event.key === 'Enter' && toggle()} data-test="open-row">
-                                    <Icon name="chevron-down" variant="micro" className="size-4 shrink-0 text-zinc-400" />
-                                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{info.title}</span>
-                                </div>
+                                <CollapsibleTrigger
+                                    className={open ? '-m-1 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded-md p-1 text-start hover:bg-zinc-50 dark:hover:bg-zinc-800' : 'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-zinc-50 dark:hover:bg-zinc-800'}
+                                    data-test={open ? 'open-row' : 'folded-row'}
+                                >
+                                    <Icon name={open ? 'chevron-down' : 'chevron-right'} variant="micro" className="size-4 shrink-0 text-zinc-400" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-medium">{info.title}</span>
+                                        {!open && info.summary && <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{info.summary}</span>}
+                                    </span>
+                                </CollapsibleTrigger>
                             )}
-                            {subFields.filter((sub) => info.visible.includes(sub.name)).map((sub) => (
-                                <SubFieldInput key={sub.name} sub={sub} row={row} index={index} field={field} node={node} picker={picker} disabled={disabled} set={set} preview={preview} />
-                            ))}
-                            <Button size="sm" variant="ghost" icon="trash" onClick={() => removeRow(editor, node, field.name, index)} disabled={disabled}>{__('common.remove')}</Button>
-                        </div>
+                            <CollapsibleContent className="space-y-2">
+                                {subFields.filter((sub) => info.visible.includes(sub.name)).map((sub) => (
+                                    <SubFieldInput key={sub.name} sub={sub} row={row} index={index} field={field} node={node} picker={picker} disabled={disabled} set={set} preview={preview} />
+                                ))}
+                                <Button size="sm" variant="ghost" icon="trash" onClick={() => removeRow(editor, node, field.name, index)} disabled={disabled}>{__('common.remove')}</Button>
+                            </CollapsibleContent>
+                        </Collapsible>
                     );
                 })}
                 {!fold && <Button size="sm" variant="outline" icon="plus" onClick={() => addRow(editor, node, field.name)} disabled={disabled}>{field.addLabel ?? __('common.add')}</Button>}

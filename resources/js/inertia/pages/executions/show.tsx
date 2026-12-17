@@ -20,8 +20,10 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout, CalloutText } from '@/components/ui/callout';
 import { Checkbox } from '@/components/ui/checkbox';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Field, Label } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { TextLink } from '@/components/ui/link';
 import { Select, SelectOption } from '@/components/ui/select';
 import { Spacer } from '@/components/ui/spacer';
@@ -266,18 +268,27 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                             <Heading className="mb-3">{__('runs.show.steps')}</Heading>
 
                             {triggerInput && (
-                                <details className="mb-4">
-                                    <summary className="cursor-pointer text-sm text-zinc-500">{__('runs.show.trigger_input')}</summary>
-                                    <div className="mt-2">
-                                        <JsonViewer json={triggerInput.json} label={__('runs.show.trigger_input')} maxHeight={240} />
-                                    </div>
-                                    <RunFiles files={triggerInput.files} />
-                                </details>
+                                <Collapsible className="mb-4">
+                                    <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1 text-sm text-zinc-500 dark:text-zinc-400">
+                                        <Icon name="chevron-right" variant="micro" className="size-4 transition-transform group-data-panel-open:rotate-90" />
+                                        {__('runs.show.trigger_input')}
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent>
+                                        <div className="mt-2">
+                                            <JsonViewer json={triggerInput.json} label={__('runs.show.trigger_input')} maxHeight={240} />
+                                        </div>
+                                        <RunFiles files={triggerInput.files} />
+                                    </CollapsibleContent>
+                                </Collapsible>
                             )}
 
                             {variables.length > 0 && (
-                                <details className="mb-4" open data-test="run-variables">
-                                    <summary className="cursor-pointer text-sm text-zinc-500">{__('runs.show.variables')}</summary>
+                                <Collapsible className="mb-4" defaultOpen data-test="run-variables">
+                                    <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1 text-sm text-zinc-500 dark:text-zinc-400">
+                                        <Icon name="chevron-right" variant="micro" className="size-4 transition-transform group-data-panel-open:rotate-90" />
+                                        {__('runs.show.variables')}
+                                    </CollapsibleTrigger>
+                                    <CollapsibleContent>
                                     <dl className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
                                         {variables.map((variable) => (
                                             <div key={variable.name} className="px-3 py-2">
@@ -289,28 +300,23 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                                             </div>
                                         ))}
                                     </dl>
-                                </details>
+                                </CollapsibleContent>
+                                </Collapsible>
                             )}
 
-                            <div className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+                            <ItemGroup>
                                 {steps.length ? steps.map((step) => (
-                                    <button
-                                        type="button"
-                                        key={step.id}
-                                        onClick={() => select(step.id)}
-                                        data-test="step-row"
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"
-                                    >
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate font-medium">{step.name}</span>
-                                            <span className="block truncate text-xs text-zinc-500">{step.details}</span>
-                                        </span>
+                                    <Item key={step.id} size="sm" onClick={() => select(step.id)} data-test="step-row" className="items-center">
+                                        <ItemContent>
+                                            <ItemTitle>{step.name}</ItemTitle>
+                                            <ItemDescription>{step.details}</ItemDescription>
+                                        </ItemContent>
                                         <Badge size="sm" variant={step.statusColor}>{step.statusLabel}</Badge>
-                                    </button>
+                                    </Item>
                                 )) : (
                                     <div className="p-6 text-center text-sm text-zinc-500">{emptySteps}</div>
                                 )}
-                            </div>
+                            </ItemGroup>
 
                             {notRun && (
                                 <>
