@@ -213,7 +213,7 @@ export function Sidebar() {
 
                 <div className="flex-1" data-flux-spacer="" />
 
-                <div className="hidden lg:flex lg:flex-col">
+                <div className="flex flex-col">
                     <UserMenu />
                 </div>
             </div>
