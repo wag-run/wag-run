@@ -9,12 +9,13 @@ use App\Enums\ExecutionStatus;
 use App\Enums\StepStatus;
 use App\Enums\WorkspaceRole;
 use App\Models\Execution;
+use App\Models\ExecutionStep;
 use App\Models\Secret;
 use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -37,6 +38,35 @@ class ExecutionPagesTest extends TestCase
         ), $workspace);
     }
 
+    /**
+     * The run page's props, as a person sees it, with a step selected.
+     *
+     * @return array<string, mixed>
+     */
+    private function runPage(User $user, Execution $execution, ?ExecutionStep $step = null): array
+    {
+        $response = $this->actingAs($user)->get(route('workspaces.executions.show', [$execution->workspace, $execution, 'step' => $step?->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('executions/show'));
+
+        return $response->viewData('page')['props'];
+    }
+
+    /**
+     * The runs list's props.
+     *
+     * @param  array<string, string>  $query
+     * @return array<string, mixed>
+     */
+    private function runsList(User $user, Workspace $workspace, array $query = []): array
+    {
+        $response = $this->actingAs($user)->get(route('workspaces.executions', [$workspace, ...$query]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('executions/index'));
+
+        return $response->viewData('page')['props'];
+    }
+
     public function test_the_run_list_shows_only_this_workspaces_runs_and_filters_by_workflow(): void
     {
         $workspace = Workspace::factory()->create();
@@ -45,14 +75,16 @@ class ExecutionPagesTest extends TestCase
         $second = $this->runWorkflow($this->branchingWorkflow($workspace));
         $foreign = $this->runWorkflow($this->branchingWorkflow(Workspace::factory()->create()));
 
-        $ref = fn ($execution) => '#'.Execution::reference($execution->id);
+        $references = fn (array $props) => array_column($props['executions']['data'], 'reference');
+        $listed = $references($this->runsList($viewer, $workspace));
 
-        Livewire::actingAs($viewer)->test('pages::executions.index', ['workspace' => $workspace])
-            ->assertSee([$ref($first), $ref($second)])
-            ->assertDontSee($ref($foreign))
-            ->set('workflow', $first->workflow_id)
-            ->assertSee($ref($first))
-            ->assertDontSee($ref($second));
+        $this->assertContains(Execution::reference($first->id), $listed);
+        $this->assertContains(Execution::reference($second->id), $listed);
+        $this->assertNotContains(Execution::reference($foreign->id), $listed);
+
+        $filtered = $this->runsList($viewer, $workspace, ['workflow' => $first->workflow_id]);
+        $this->assertSame([Execution::reference($first->id)], $references($filtered));
+        $this->assertSame($first->workflow_id, $filtered['filters']['workflow']);
     }
 
     public function test_a_run_shows_its_steps_and_the_nodes_it_never_reached(): void
@@ -61,19 +93,22 @@ class ExecutionPagesTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $execution = $this->runWorkflow($this->branchingWorkflow($workspace));
 
-        $component = Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertSee('Complete')
-            ->assertSeeHtml('data-test="not-run"')
-            ->assertDontSeeHtml('data-test="cancel-run-button"');
+        $page = $this->runPage($viewer, $execution);
 
-        $this->assertSame(['no'], $component->get('notRun'));
+        $this->assertSame('Complete', $page['run']['statusLabel']);
+        $this->assertFalse($page['canCancel']);
+        $this->assertSame('no', $page['notRun']['names']);
+        $this->assertNull($page['selected']);
 
-        $statuses = collect($component->get('canvas')['nodes'])->mapWithKeys(fn (array $node) => [$node['id'] => $node['data']['status']])->all();
+        $statuses = array_map(fn (array $status) => $status['status'], $page['statuses']);
         $this->assertSame(['start' => 'complete', 'check' => 'complete', 'yes' => 'complete', 'no' => 'not_run'], $statuses);
 
-        $component->call('selectNode', 'yes')
-            ->assertSet('selectedStep', $this->stepFor($execution, 'yes')->id)
-            ->assertSeeHtml('data-test="step-output"');
+        $yes = $this->stepFor($execution, 'yes');
+        $this->assertSame($yes->id, collect($page['steps'])->where('nodeId', 'yes')->last()['id']);
+
+        $selected = $this->runPage($viewer, $execution, $yes)['selected'];
+        $this->assertSame($yes->id, $selected['id']);
+        $this->assertNotNull($selected['output']);
     }
 
     public function test_a_node_inside_a_loop_can_be_viewed_one_iteration_at_a_time(): void
@@ -86,17 +121,19 @@ class ExecutionPagesTest extends TestCase
         ), $workspace), ['body' => ['names' => ['Ada', 'Grace', 'Linus']]]);
         $greetings = $execution->steps()->where('node_id', 'greet')->orderBy('id')->get();
 
-        $page = Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->call('selectNode', 'greet')
-            ->assertSet('selectedStep', $greetings[2]->id)
-            ->assertSeeHtml('data-test="iteration-switcher"')
-            ->assertSee('Iteration 3 of 3')
-            ->assertSee('Hi Linus');
+        $this->assertSame($greetings[2]->id, collect($this->runPage($viewer, $execution)['steps'])->where('nodeId', 'greet')->last()['id']);
 
-        $page->call('selectStep', $greetings[0]->id)->assertSee('Hi Ada')->assertDontSee('Hi Linus');
-        $page->set('selectedStep', $greetings[1]->id)->assertSee('Hi Grace');
+        $last = $this->runPage($viewer, $execution, $greetings[2])['selected'];
+        $this->assertSame([$greetings[0]->id, $greetings[1]->id, $greetings[2]->id], array_column($last['iterations'], 'stepId'));
+        $this->assertSame('Iteration 3 of 3 · Complete', collect($last['iterations'])->firstWhere('current', true)['label']);
+        $this->assertStringContainsString('Hi Linus', $last['output']['json']);
 
-        $page->call('selectNode', 'start')->assertDontSeeHtml('data-test="iteration-switcher"');
+        $first = $this->runPage($viewer, $execution, $greetings[0])['selected'];
+        $this->assertStringContainsString('Hi Ada', $first['output']['json']);
+        $this->assertStringNotContainsString('Hi Linus', $first['output']['json']);
+        $this->assertStringContainsString('Hi Grace', $this->runPage($viewer, $execution, $greetings[1])['selected']['output']['json']);
+
+        $this->assertSame([], $this->runPage($viewer, $execution, $this->stepFor($execution, 'start'))['selected']['iterations']);
     }
 
     public function test_a_finished_loop_shows_its_results_as_placeholders_read_them(): void
@@ -108,12 +145,11 @@ class ExecutionPagesTest extends TestCase
             ['start->each', 'each:item->greet'],
         ), $workspace), ['body' => ['names' => ['Ada', 'Grace']]]);
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->call('selectNode', 'each')
-            ->assertSeeHtmlInOrder(['x-data="wagCodeViewer(', 'data-test="step-output"'])
-            ->assertSee('"results"')
-            ->assertSee('Hi Grace')
-            ->assertSee('"count": 2');
+        $output = $this->runPage($viewer, $execution, $this->stepFor($execution, 'each'))['selected']['output']['json'];
+
+        $this->assertStringContainsString('"results"', $output);
+        $this->assertStringContainsString('Hi Grace', $output);
+        $this->assertStringContainsString('"count": 2', $output);
     }
 
     public function test_a_while_loops_iterations_are_not_counted_and_its_type_follows_its_settings(): void
@@ -130,16 +166,18 @@ class ExecutionPagesTest extends TestCase
         $this->assertSame('Iteration 2 › 2', RunCanvas::scopeLabel($last->scope_key));
         $this->assertSame('Iteration 2', RunCanvas::iterationLabel($last));
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertSee('Do while loop')
-            ->call('selectStep', $last->id)
-            ->assertSeeHtml('data-test="iteration-switcher"')
-            ->assertSee('Iteration 2 › 2 · Complete')
-            ->assertDontSee('Iteration 2 › 2 of')
-            ->call('selectNode', 'poll')
-            ->assertSee('"count": 2')
-            ->assertSee('"last"')
-            ->assertSee('tick 1');
+        $page = $this->runPage($viewer, $execution);
+        $this->assertStringContainsString('Do while loop', collect($page['steps'])->firstWhere('nodeId', 'poll')['details']);
+
+        $labels = array_column($this->runPage($viewer, $execution, $last)['selected']['iterations'], 'label');
+        $this->assertContains('Iteration 2 › 2 · Complete', $labels);
+        $this->assertEmpty(array_filter($labels, fn (string $label) => str_contains($label, 'Iteration 2 › 2 of')));
+
+        $poll = $execution->steps()->where('node_id', 'poll')->orderBy('id')->get()->last();
+        $output = $this->runPage($viewer, $execution, $poll)['selected']['output']['json'];
+        $this->assertStringContainsString('"count": 2', $output);
+        $this->assertStringContainsString('"last"', $output);
+        $this->assertStringContainsString('tick 1', $output);
     }
 
     public function test_a_steps_input_can_be_read_as_written_where_placeholders_were_filled_in(): void
@@ -153,21 +191,14 @@ class ExecutionPagesTest extends TestCase
 
         $this->assertFalse($this->stepFor($execution, 'poll')->input['condition']);
 
-        $page = Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->call('selectNode', 'poll')
-            ->assertSeeHtml('data-test="step-input-toggle"')
-            ->assertSeeHtml('data-test="step-input"')
-            ->assertSeeHtml('data-test="step-settings"')
-            ->assertSee('"condition": false')
-            ->assertSee('"condition": "{{ loop.index < 1 }}"');
+        $poll = $execution->steps()->where('node_id', 'poll')->orderBy('id')->get()->last();
+        $input = $this->runPage($viewer, $execution, $poll)['selected']['input'];
+        $this->assertStringContainsString('"condition": false', $input['json']);
+        $this->assertStringContainsString('"condition": "{{ loop.index < 1 }}"', $input['settings']);
 
-        $page->call('selectNode', 'poll')
-            ->assertDontSeeHtml('disabled="disabled" data-test="step-input-toggle"');
-
-        $page->call('selectNode', 'tick')
-            ->assertSeeHtml('data-test="step-input"')
-            ->assertSeeHtml('disabled="disabled" data-test="step-input-toggle"')
-            ->assertDontSeeHtml('data-test="step-settings"');
+        $tick = $this->runPage($viewer, $execution, $execution->steps()->where('node_id', 'tick')->orderBy('id')->get()->last())['selected']['input'];
+        $this->assertNotNull($tick['json']);
+        $this->assertNull($tick['settings'], 'with nothing filled in, there is no input as written to switch to');
     }
 
     public function test_a_steps_input_as_written_masks_secrets_typed_into_its_settings(): void
@@ -180,11 +211,11 @@ class ExecutionPagesTest extends TestCase
             ['start->leak'],
         ), $workspace));
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->call('selectNode', 'leak')
-            ->assertSeeHtml('data-test="step-settings"')
-            ->assertSee('key ******** {{ 1 + 1 }}')
-            ->assertSee('key ******** 2')
+        $this->actingAs($viewer)->get(route('workspaces.executions.show', [$workspace, $execution, 'step' => $this->stepFor($execution, 'leak')->id]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('selected.input.settings', fn (string $settings) => str_contains($settings, 'key ******** {{ 1 + 1 }}'))
+                ->where('selected.input.json', fn (string $json) => str_contains($json, 'key ******** 2')))
             ->assertDontSee('sk_live_supersecret');
     }
 
@@ -201,11 +232,9 @@ class ExecutionPagesTest extends TestCase
 
         $this->assertSame(['cursor-2222'], $execution->let_through);
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->call('selectNode', 'next')
-            ->assertSeeHtml('data-test="step-settings"')
-            ->assertSee('{{ 1 + 1 }} https://x.test/?access_token=cursor-2222')
-            ->assertDontSee('access_token='.Redactor::MASK);
+        $settings = $this->runPage($viewer, $execution, $this->stepFor($execution, 'next'))['selected']['input']['settings'];
+        $this->assertStringContainsString('{{ 1 + 1 }} https://x.test/?access_token=cursor-2222', $settings);
+        $this->assertStringNotContainsString('access_token='.Redactor::MASK, $settings);
     }
 
     public function test_each_attempt_of_a_retried_step_can_be_opened(): void
@@ -218,13 +247,15 @@ class ExecutionPagesTest extends TestCase
         ), $workspace));
         [$first, $second] = $execution->steps()->where('node_id', 'call')->orderBy('id')->get();
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->call('selectNode', 'call')
-            ->assertSet('selectedStep', $second->id)
-            ->assertSeeHtml('data-test="attempt-switcher"')
-            ->assertDontSeeHtml('data-test="iteration-switcher"')
-            ->call('selectStep', $first->id)
-            ->assertSee('Failed attempt 1');
+        $this->assertSame($second->id, collect($this->runPage($viewer, $execution)['steps'])->where('nodeId', 'call')->last()['id']);
+
+        $latest = $this->runPage($viewer, $execution, $second)['selected'];
+        $this->assertSame([['id' => $first->id, 'attempt' => 1], ['id' => $second->id, 'attempt' => 2]], $latest['attempts']);
+        $this->assertSame([], $latest['iterations']);
+
+        $earlier = $this->runPage($viewer, $execution, $first)['selected'];
+        $this->assertSame('Failed', $earlier['statusLabel']);
+        $this->assertStringContainsString('Attempt 1', $earlier['details']);
     }
 
     public function test_guests_cannot_open_runs_and_runs_of_other_workspaces_are_treated_as_removed(): void
@@ -248,16 +279,20 @@ class ExecutionPagesTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'start', 'nap' => 'pause'], ['start->nap']), $workspace));
         $this->assertSame(ExecutionStatus::Waiting, $execution->status);
+        $cancel = route('workspaces.executions.cancel', [$workspace, $execution]);
 
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertDontSeeHtml('data-test="cancel-run-button"')
-            ->call('cancel')
-            ->assertForbidden();
+        $this->assertFalse($this->runPage($viewer, $execution)['canCancel']);
+        $this->actingAs($viewer)->post($cancel)->assertForbidden();
+        $this->assertSame(ExecutionStatus::Waiting, $execution->refresh()->status);
 
-        Livewire::actingAs($editor)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertSeeHtml('data-test="cancel-run-button"')
-            ->call('cancel')
-            ->assertSee('Cancelled by '.$editor->name);
+        $this->assertTrue($this->runPage($editor, $execution)['canCancel']);
+        $this->actingAs($editor)->from(route('workspaces.executions.show', [$workspace, $execution]))->post($cancel)
+            ->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]))
+            ->assertInertiaFlash('toast.text', __('runs.show.run_cancelled'));
+
+        $page = $this->runPage($editor, $execution);
+        $this->assertSame('Cancelled by '.$editor->name, $page['run']['cancelledBy']);
+        $this->assertFalse($page['canCancel']);
 
         $execution->refresh();
         $this->assertSame(ExecutionStatus::Cancelled, $execution->status);
@@ -275,16 +310,20 @@ class ExecutionPagesTest extends TestCase
         $finished = $this->runWorkflow($workflow);
         $queued = $this->runWorkflow($workflow);
 
-        Livewire::actingAs($viewer)->test('pages::executions.index', ['workspace' => $workspace])
-            ->assertSee('Queued')
-            ->assertDontSeeHtml('data-test="cancel-run-button"')
-            ->call('cancel', $queued->id)
-            ->assertForbidden();
+        $rows = fn (User $user) => collect($this->runsList($user, $workspace)['executions']['data'])->keyBy('id');
 
-        Livewire::actingAs($editor)->test('pages::executions.index', ['workspace' => $workspace])
-            ->assertSeeHtml("cancel('{$queued->id}')")
-            ->assertDontSeeHtml("cancel('{$finished->id}')")
-            ->call('cancel', $queued->id);
+        $seenByViewer = $rows($viewer);
+        $this->assertSame('Queued', $seenByViewer[$queued->id]['status']['label']);
+        $this->assertNull($seenByViewer[$queued->id]['cancelUrl']);
+        $this->actingAs($viewer)->post(route('workspaces.executions.cancel', [$workspace, $queued]))->assertForbidden();
+
+        $seenByEditor = $rows($editor);
+        $this->assertTrue($seenByEditor[$queued->id]['isUnfinished']);
+        $this->assertSame(route('workspaces.executions.cancel', [$workspace, $queued]), $seenByEditor[$queued->id]['cancelUrl']);
+        $this->assertFalse($seenByEditor[$finished->id]['isUnfinished'], 'a finished run offers no cancel');
+
+        $this->actingAs($editor)->from(route('workspaces.executions', $workspace))->post($seenByEditor[$queued->id]['cancelUrl'])
+            ->assertRedirect(route('workspaces.executions', $workspace));
 
         $queued->refresh();
         $this->assertSame(ExecutionStatus::Cancelled, $queued->status);
@@ -297,9 +336,7 @@ class ExecutionPagesTest extends TestCase
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         $foreign = $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'start', 'nap' => 'pause'], ['start->nap'])));
 
-        Livewire::actingAs($editor)->test('pages::executions.index', ['workspace' => $workspace])
-            ->call('cancel', $foreign->id)
-            ->assertNotFound();
+        $this->actingAs($editor)->post(route('workspaces.executions.cancel', [$workspace, $foreign]))->assertNotFound();
 
         $this->assertSame(ExecutionStatus::Waiting, $foreign->refresh()->status);
     }
@@ -311,17 +348,12 @@ class ExecutionPagesTest extends TestCase
         $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(['start' => 'start', 'nap' => 'pause', 'after' => 'emit'], ['start->nap', 'nap->after']), $workspace));
         $this->assertSame(StepStatus::Waiting, $this->stepFor($execution, 'nap')->status);
 
-        $page = Livewire::actingAs($editor)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution]);
-
-        $edges = collect($page->instance()->canvas['edges'])->keyBy('id');
-        $this->assertSame('dot', $edges['e0']['animated']);
-        $this->assertFalse($edges['e1']['animated']);
+        $this->assertSame(['e0'], $this->runPage($editor, $execution)['activeEdges']);
 
         $this->stepFor($execution, 'nap')->update(['status' => StepStatus::Complete]);
         $execution->update(['status' => ExecutionStatus::Complete]);
 
-        $page->call('refreshRun')
-            ->assertDispatched('flow:update', targets: ['edges' => ['e0' => ['animated' => false]]]);
+        $this->assertSame([], $this->runPage($editor, $execution)['activeEdges']);
     }
 
     public function test_the_run_canvas_can_be_moved_around_but_its_nodes_cannot_be_dragged(): void
@@ -330,12 +362,7 @@ class ExecutionPagesTest extends TestCase
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
         $execution = $this->runWorkflow($this->branchingWorkflow($workspace));
 
-        $page = Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution]);
-
-        $this->assertStringContainsString('flowCanvas(', $page->html());
-        $this->assertDoesNotMatchRegularExpression('/interactive(\\\\u0022|&quot;|"):false/', $page->html());
-
-        foreach ($page->instance()->canvas['nodes'] as $node) {
+        foreach ($this->runPage($viewer, $execution)['canvas']['nodes'] as $node) {
             $this->assertFalse($node['draggable']);
         }
     }
@@ -347,8 +374,8 @@ class ExecutionPagesTest extends TestCase
         $workflow = $this->branchingWorkflow($workspace);
         $execution = $this->runWorkflow($workflow);
 
-        $runEdges = Livewire::actingAs($editor)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])->instance()->canvas['edges'];
-        $editorEdges = Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])->instance()->canvas['edges'];
+        $runEdges = $this->runPage($editor, $execution)['canvas']['edges'];
+        $editorEdges = $this->actingAs($editor)->get(route('workspaces.workflows.edit', [$workspace, $workflow]))->assertOk()->inertiaProps('canvas.edges');
 
         $this->assertSame([CanvasMapper::EDGE_TYPE], array_values(array_unique([...array_column($runEdges, 'type'), ...array_column($editorEdges, 'type')])));
     }
@@ -370,15 +397,17 @@ class ExecutionPagesTest extends TestCase
         ], $workspace);
         $execution = $this->runWorkflow($workflow);
 
-        $page = Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $execution])
-            ->assertSeeHtml('data-test="run-variables"')
-            ->assertSeeInOrder(['Variables', 'attempts', 'Number', '3', 'tags', 'Array', 'new', 'due', 'Date & time', '(empty)']);
+        $variables = $this->runPage($viewer, $execution)['variables'];
+        $this->assertSame(['attempts', 'tags', 'due'], array_column($variables, 'name'));
+        $this->assertSame(['Number', 'Array', 'Date & time'], array_column($variables, 'type'));
+        $this->assertSame('3', $variables[0]['value']);
+        $this->assertStringContainsString('new', $variables[1]['value']);
+        $this->assertSame('', $variables[2]['value'], 'the page shows an empty value as (empty)');
 
         $execution->variables()->where('name', 'attempts')->update(['value' => '7']);
-        $this->assertSame('7', $page->call('refreshRun')->instance()->variables()[0]['value']);
+        $this->assertSame('7', $this->runPage($viewer, $execution)['variables'][0]['value']);
 
         $plain = $this->runWorkflow($this->branchingWorkflow($workspace));
-        Livewire::actingAs($viewer)->test('pages::executions.show', ['workspace' => $workspace, 'execution' => $plain])
-            ->assertDontSeeHtml('data-test="run-variables"');
+        $this->assertSame([], $this->runPage($viewer, $plain)['variables']);
     }
 }

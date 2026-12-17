@@ -12,7 +12,7 @@ use App\Notifications\RunFailedNotification;
 use App\Notifications\WorkflowNotification;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -35,22 +35,22 @@ class NotificationPreferencesTest extends TestCase
     {
         $this->actingAs($user = User::factory()->create());
 
-        $this->get(route('notifications.edit'))->assertOk()->assertSee(NotificationKind::RunFailed->label());
-
-        Livewire::test('pages::settings.notifications')
-            ->assertSet('preferences.run_failed.database', true)
-            ->assertSet('preferences.run_failed.mail', true);
+        $this->get(route('notifications.edit'))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('settings/notifications')
+            ->where('kinds.0.label', NotificationKind::cases()[0]->label())
+            ->where('preferences.run_failed.database', true)
+            ->where('preferences.run_failed.mail', true));
     }
 
     public function test_preferences_can_be_saved(): void
     {
         $this->actingAs($user = User::factory()->create());
 
-        Livewire::test('pages::settings.notifications')
-            ->set('preferences.run_failed.mail', false)
-            ->set('preferences.assignment.database', false)
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->put(route('notifications.update'), ['preferences' => [
+            'run_failed' => ['database' => true, 'mail' => false],
+            'assignment' => ['database' => false, 'mail' => true],
+            'workflow' => ['database' => true, 'mail' => true],
+        ]])->assertSessionHasNoErrors();
 
         $user->refresh();
         $this->assertFalse($user->wantsNotification(NotificationKind::RunFailed, 'mail'));

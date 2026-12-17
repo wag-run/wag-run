@@ -15,6 +15,7 @@ use App\Credentials\Types\SearchApiKey;
 use App\Credentials\Types\Smtp;
 use App\Credentials\Types\WagRunApi;
 use App\Enums\WorkspacePermission;
+use App\Http\Controllers\Auth\AuthorizeAppController;
 use App\Models\User;
 use App\Models\Workspace;
 use App\Services\WorkflowApi;
@@ -34,6 +35,7 @@ use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passport\Passport;
+use Symfony\Component\HttpFoundation\Response as SymfonyResponse;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -74,7 +76,6 @@ class AppServiceProvider extends ServiceProvider
         $this->configureAuthorization();
         $this->configureDevCommands();
         $this->configurePassport();
-        $this->configureUploads();
         $this->configureUserProvider();
         $this->configureNetworkGuard();
     }
@@ -103,19 +104,6 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Livewire refuses uploads over 12 MB unless told otherwise, so let form
-     * and task uploads go up to the size a workflow file may be.
-     */
-    protected function configureUploads(): void
-    {
-        config(['livewire.temporary_file_upload.rules' => [
-            'required',
-            'file',
-            'max:'.intdiv((int) config('workflows.files.max_bytes'), 1024),
-        ]]);
-    }
-
-    /**
      * Personal access tokens for the REST API, with one scope per kind of
      * access, and the consent screen MCP clients such as Claude show when
      * they connect through OAuth.
@@ -123,7 +111,7 @@ class AppServiceProvider extends ServiceProvider
     protected function configurePassport(): void
     {
         Passport::tokensCan(WorkflowApi::scopes());
-        Passport::authorizationView(fn (array $parameters) => response()->view('mcp.authorize', $parameters));
+        Passport::authorizationView(fn (array $parameters): SymfonyResponse => app(AuthorizeAppController::class)->show(...$parameters)->toResponse(request()));
         Passport::personalAccessTokensExpireIn(now()->addYear());
     }
 

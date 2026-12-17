@@ -12,14 +12,14 @@ use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class ConcurrentEditingTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -42,9 +42,14 @@ class ConcurrentEditingTest extends TestCase
         )]);
     }
 
-    private function editor(?User $user = null): Testable
+    private function editor(?User $user = null, ?string $node = null): void
     {
-        return Livewire::actingAs($user ?? $this->user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $this->workflow]);
+        $this->openEditor($user ?? $this->user, $this->workflow, $node)->assertOk();
+    }
+
+    private function moveCheck(): void
+    {
+        $this->patch($this->editorRoute('move', $this->workflow), ['positions' => [['id' => 'check', 'x' => 400, 'y' => 80]]])->assertSessionHasNoErrors();
     }
 
     /**
@@ -62,14 +67,14 @@ class ConcurrentEditingTest extends TestCase
 
     public function test_a_change_from_an_editor_that_is_behind_merges_and_the_toolbar_names_who_changed_the_draft(): void
     {
-        $editor = $this->editor()->assertDontSee('data-test="draft-changed-badge"', false);
+        $this->editor();
+        $this->assertNull($this->editorProps($this->workflow, 'workflow.draftChangedLabel'));
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->call('moveNode', 'check', ['x' => 400, 'y' => 80])
-            ->assertNotDispatched('wag-draft-changed')
-            ->assertSee('data-test="draft-changed-badge"', false)
-            ->assertSee('Changed by Dana Kim · Reload');
+        $this->moveCheck();
+        $this->assertNull($this->flashed('draftChanged'));
+        $this->assertSame('Changed by Dana Kim · Reload', $this->editorProps($this->workflow, 'workflow.draftChangedLabel'));
 
         $draft = $this->workflow->fresh()->draft();
         $this->assertSame('https://dana.example.com', $draft->node('fetch')->config['url']);
@@ -78,11 +83,12 @@ class ConcurrentEditingTest extends TestCase
 
     public function test_undo_is_refused_while_the_editor_is_behind(): void
     {
-        $editor = $this->editor()->call('moveNode', 'check', ['x' => 400, 'y' => 80]);
+        $this->editor();
+        $this->moveCheck();
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->call('undo')->assertDispatched('wag-draft-changed', title: 'Dana Kim changed this draft');
+        $this->post($this->editorRoute('undo', $this->workflow))->assertInertiaFlash('draftChanged.title', 'Dana Kim changed this draft');
 
         $draft = $this->workflow->fresh()->draft();
         $this->assertSame('https://dana.example.com', $draft->node('fetch')->config['url']);
@@ -91,33 +97,33 @@ class ConcurrentEditingTest extends TestCase
 
     public function test_publishing_is_refused_while_the_editor_is_behind(): void
     {
-        $editor = $this->editor();
+        $this->editor();
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->call('publish')->assertDispatched('wag-draft-changed');
+        $this->post($this->editorRoute('publish', $this->workflow))->assertInertiaFlash('draftChanged');
 
         $this->assertNull($this->workflow->fresh()->publishedVersion);
     }
 
     public function test_node_settings_are_not_saved_over_someone_elses_change_to_that_node(): void
     {
-        $editor = $this->editor()->call('selectNode', 'fetch');
+        $this->editor(node: 'fetch');
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->set('form.url', 'https://mine.example.com')->assertDispatched('wag-draft-changed');
+        $this->updateNode($this->workflow, 'fetch', ['form' => ['url' => 'https://mine.example.com']])->assertInertiaFlash('draftChanged');
 
         $this->assertSame('https://dana.example.com', $this->workflow->fresh()->draft()->node('fetch')->config['url']);
     }
 
     public function test_node_settings_still_save_when_someone_else_changed_a_different_node(): void
     {
-        $editor = $this->editor()->call('selectNode', 'check');
+        $this->editor(node: 'check');
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->set('form.condition', '{{ false }}')->assertNotDispatched('wag-draft-changed');
+        $this->updateNode($this->workflow, 'check', ['form' => ['condition' => '{{ false }}']])->assertInertiaFlashMissing('draftChanged');
 
         $draft = $this->workflow->fresh()->draft();
         $this->assertSame('{{ false }}', $draft->node('check')->config['condition']);
@@ -126,39 +132,48 @@ class ConcurrentEditingTest extends TestCase
 
     public function test_reloading_shows_the_other_persons_settings_for_a_node_they_changed(): void
     {
-        $editor = $this->editor()->call('selectNode', 'fetch');
+        $this->editor(node: 'fetch');
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->call('reloadDraft')
-            ->assertSet('form.url', 'https://dana.example.com')
-            ->assertDontSee('data-test="draft-changed-badge"', false)
-            ->set('form.url', 'https://mine.example.com')
-            ->assertNotDispatched('wag-draft-changed');
+        $this->post($this->editorRoute('reload', $this->workflow))->assertRedirect($this->editorUrl($this->workflow, 'fetch'));
+        $this->reloadEditor($this->workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('inspector.form.url', 'https://dana.example.com')
+            ->where('workflow.draftChangedLabel', null));
+
+        $this->updateNode($this->workflow, 'fetch', ['form' => ['url' => 'https://mine.example.com']])->assertInertiaFlashMissing('draftChanged');
 
         $this->assertSame('https://mine.example.com', $this->workflow->fresh()->draft()->node('fetch')->config['url']);
     }
 
     public function test_reloading_clears_undo_so_it_cannot_remove_the_other_persons_changes(): void
     {
-        $editor = $this->editor()->call('moveNode', 'check', ['x' => 400, 'y' => 80])->assertSet('canUndo', true);
+        $this->editor();
+        $this->moveCheck();
+        $this->assertTrue($this->editorProps($this->workflow, 'history.canUndo'));
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->call('reloadDraft')->assertSet('canUndo', false);
+        $this->post($this->editorRoute('reload', $this->workflow));
+        $this->assertFalse($this->editorProps($this->workflow, 'history.canUndo'));
     }
 
     public function test_workflow_settings_are_not_saved_over_someone_elses_change(): void
     {
-        $editor = $this->editor();
+        $this->editor();
+        $settings = fn (string $name) => ['name' => $name, 'description' => '', 'concurrency' => 'allow', 'enabled' => true, 'customRetention' => false, 'customRunLimit' => false];
 
         $this->workflow->fresh()->update(['name' => 'Renamed by Dana']);
 
-        $editor->set('name', 'Renamed by me')->call('saveSettings')->assertDispatched('wag-settings-changed');
+        $this->put($this->editorRoute('settings', $this->workflow), $settings('Renamed by me'))->assertInertiaFlash('settingsChanged');
         $this->assertSame('Renamed by Dana', $this->workflow->fresh()->name);
 
-        $editor->call('reloadSettings')->assertSet('name', 'Renamed by Dana')
-            ->set('name', 'Renamed by me')->call('saveSettings')->assertNotDispatched('wag-settings-changed');
+        $this->post($this->editorRoute('settings.reload', $this->workflow));
+        $this->assertSame('Renamed by Dana', $this->editorProps($this->workflow, 'settings.values.name'));
+
+        $this->put($this->editorRoute('settings', $this->workflow), $settings('Renamed by me'))
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlashMissing('settingsChanged');
         $this->assertSame('Renamed by me', $this->workflow->fresh()->name);
     }
 
@@ -175,25 +190,30 @@ class ConcurrentEditingTest extends TestCase
 
     public function test_the_editor_catches_up_when_it_hears_the_draft_changed(): void
     {
-        $editor = $this->editor()->call('moveNode', 'check', ['x' => 400, 'y' => 80])->call('selectNode', 'check');
+        $this->editor();
+        $this->moveCheck();
+        $this->selectNode($this->workflow, 'check');
 
         $this->danaChangesUrlOf('fetch');
 
-        $editor->call('syncDraft')
-            ->assertSet('seenRevision', $this->workflow->fresh()->draft_revision)
-            ->assertSet('selected', 'check')
-            ->assertSet('canUndo', false)
-            ->assertDontSee('data-test="draft-changed-badge"', false);
+        $this->post($this->editorRoute('sync', $this->workflow))->assertRedirect($this->editorUrl($this->workflow, 'check'));
+
+        $this->reloadEditor($this->workflow)->assertInertia(fn (Assert $page) => $page
+            ->where('workflow.revision', $this->workflow->fresh()->draft_revision)
+            ->where('selected', 'check')
+            ->where('history.canUndo', false)
+            ->where('workflow.draftChangedLabel', null));
     }
 
     public function test_opening_and_closing_a_nodes_settings_tells_the_others_which_node_it_is(): void
     {
         Event::fake([EditorFocusChanged::class]);
 
-        $editor = $this->editor()->call('selectNode', 'fetch');
+        $this->editor();
+        $this->selectNode($this->workflow, 'fetch');
         Event::assertDispatched(fn (EditorFocusChanged $event) => $event->user === $this->user->id && $event->node === 'fetch');
 
-        $editor->call('deselect');
+        $this->selectNode($this->workflow, null);
         Event::assertDispatched(fn (EditorFocusChanged $event) => $event->user === $this->user->id && $event->node === null);
     }
 
@@ -202,7 +222,8 @@ class ConcurrentEditingTest extends TestCase
         Event::fake([EditorFocusChanged::class]);
         $viewer = User::factory()->memberOf($this->workspace, WorkspaceRole::Viewer)->create();
 
-        $this->editor($viewer)->call('selectNode', 'fetch');
+        $this->editor($viewer);
+        $this->selectNode($this->workflow, 'fetch')->assertOk();
 
         Event::assertNotDispatched(EditorFocusChanged::class);
     }

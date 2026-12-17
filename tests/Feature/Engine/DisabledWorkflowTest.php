@@ -12,8 +12,8 @@ use App\Services\ManualRuns;
 use App\Services\Workflows;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\Passport;
-use Livewire\Livewire;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -67,13 +67,11 @@ class DisabledWorkflowTest extends TestCase
         $this->disable($workflow);
 
         $this->get(route('forms.show', $key))->assertOk()
-            ->assertSee(__('forms.show.not_accepting_responses'))
-            ->assertDontSee('data-test="submit-form-button"', false);
+            ->assertInertia(fn (Assert $page) => $page->component('public/form')->where('accepting', false));
 
-        Livewire::test('pages::forms.show', ['key' => $key])
-            ->set('values.email', 'ada@example.com')
-            ->call('submit')
-            ->assertDontSee(__('forms.show.thanks_your_response_was_submitted'));
+        $this->post(route('forms.submit', $key), ['values' => ['email' => 'ada@example.com']])
+            ->assertRedirect()
+            ->assertInertiaFlashMissing('submitted');
 
         $this->assertSame(0, Execution::count());
     }

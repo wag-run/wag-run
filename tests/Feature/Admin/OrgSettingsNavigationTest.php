@@ -4,6 +4,7 @@ namespace Tests\Feature\Admin;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -17,10 +18,10 @@ class OrgSettingsNavigationTest extends TestCase
 
         $this->actingAs($admin)->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('data-test="org-settings-menu-item"', false)
-            ->assertSee('href="'.route('admin.workspaces').'"', false)
-            ->assertDontSee('href="'.route('admin.users').'"', false)
-            ->assertSee('Preferences');
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.isOrgAdmin', true)
+                ->where('appUrls.orgSettings', route('admin.workspaces'))
+                ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain(fn (array $item): bool => $item['url'] === route('admin.users'))));
     }
 
     public function test_members_do_not_see_org_settings_in_the_user_menu(): void
@@ -29,8 +30,7 @@ class OrgSettingsNavigationTest extends TestCase
 
         $this->actingAs($member)->get(route('dashboard'))
             ->assertOk()
-            ->assertDontSee('data-test="org-settings-menu-item"', false)
-            ->assertSee('Preferences');
+            ->assertInertia(fn (Assert $page) => $page->where('auth.user.isOrgAdmin', false));
     }
 
     #[DataProvider('orgSettingsRoutes')]
@@ -38,13 +38,15 @@ class OrgSettingsNavigationTest extends TestCase
     {
         $admin = User::factory()->orgAdmin()->create();
 
-        $response = $this->actingAs($admin)->get(route($routeName))->assertOk();
-
-        $response->assertSee('data-test="org-settings-tabs"', false);
-
-        foreach (['admin.workspaces', 'admin.users', 'admin.sign-in-providers', 'admin.email', 'admin.masking', 'admin.settings', 'admin.audit'] as $tab) {
-            $response->assertSee('href="'.route($tab).'"', false);
-        }
+        $this->actingAs($admin)->get(route($routeName))->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->has('orgSettings.tabs', 7)
+            ->where('orgSettings.tabs.0.url', route('admin.workspaces'))
+            ->where('orgSettings.tabs.1.url', route('admin.users'))
+            ->where('orgSettings.tabs.2.url', route('admin.sign-in-providers'))
+            ->where('orgSettings.tabs.3.url', route('admin.email'))
+            ->where('orgSettings.tabs.5.url', route('admin.masking'))
+            ->where('orgSettings.tabs.6.url', route('admin.settings'))
+            ->where('orgSettings.auditUrl', route('admin.audit')));
     }
 
     /**

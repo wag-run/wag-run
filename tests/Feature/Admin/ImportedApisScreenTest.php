@@ -11,14 +11,15 @@ use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class ImportedApisScreenTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private User $admin;
 
@@ -30,9 +31,17 @@ class ImportedApisScreenTest extends TestCase
         $this->admin = User::factory()->orgAdmin()->create();
     }
 
-    private function page(): Testable
+    /**
+     * Read a file in the import dialog, as the dialog does.
+     *
+     * @param  array<string, mixed>  $extra
+     */
+    private function readFile(string $name, string $content, array $extra = []): TestResponse
     {
-        return Livewire::actingAs($this->admin)->test('pages::admin.custom-nodes');
+        return $this->actingAs($this->admin)->postJson(route('admin.custom-nodes.read'), [
+            'importFile' => UploadedFile::fake()->createWithContent($name, $content),
+            ...$extra,
+        ]);
     }
 
     private function helpdesk(): string
@@ -42,32 +51,38 @@ class ImportedApisScreenTest extends TestCase
 
     public function test_an_org_admin_imports_a_file_and_chooses_which_actions_are_nodes(): void
     {
-        $page = $this->page()
-            ->call('startImport')
-            ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk.yaml', $this->helpdesk()))
-            ->assertHasNoErrors()
-            ->assertSet('apiName', 'Acme Helpdesk')
-            ->assertSet('apiBaseUrl', 'https://eu.helpdesk.example.com/api')
-            ->assertSet('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'])
-            ->assertSeeHtml('data-test="import-warnings"')
-            ->assertSee('An API token credential')
-            ->set('apiName', 'Helpdesk')
-            ->set('apiActions', ['list_tickets', 'get_ticket'])
-            ->call('saveImport')
-            ->assertHasNoErrors();
+        $read = $this->readFile('helpdesk.yaml', $this->helpdesk())
+            ->assertOk()
+            ->assertJsonPath('apiName', 'Acme Helpdesk')
+            ->assertJsonPath('apiBaseUrl', 'https://eu.helpdesk.example.com/api')
+            ->assertJsonPath('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'])
+            ->assertJsonPath('preview.auth', __('admin.custom_nodes.auth_api_token'))
+            ->assertJsonPath('preview.name', 'Acme Helpdesk');
+        $this->assertNotEmpty($read->json('preview.warnings'));
+
+        $this->actingAs($this->admin)->post(route('admin.custom-nodes.store'), [
+            'importKey' => $read->json('importKey'),
+            'apiName' => 'Helpdesk',
+            'apiBaseUrl' => $read->json('apiBaseUrl'),
+            'apiActions' => ['list_tickets', 'get_ticket'],
+            'apiTriggers' => $read->json('apiTriggers'),
+        ])->assertSessionHasNoErrors();
 
         $import = ApiImport::sole();
         $this->assertSame(['Helpdesk', $this->organization()->id], [$import->name, $import->organization_id]);
         $this->assertSame(['list_tickets' => true, 'create_ticket' => false, 'get_ticket' => true], $import->actions()->orderBy('id')->pluck('enabled', 'key')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => 'api_import.imported']);
-        $page->assertSee('Helpdesk')->assertSee('2 of 3 actions');
+
+        $this->actingAs($this->admin)->get(route('admin.custom-nodes'))->assertInertia(fn (Assert $page) => $page
+            ->where('imports.0.name', 'Helpdesk')
+            ->where('imports.0.actions', 2)
+            ->where('imports.0.total', 3));
     }
 
     public function test_a_file_it_cannot_import_says_why_and_imports_nothing(): void
     {
-        $this->page()
-            ->set('importFile', UploadedFile::fake()->createWithContent('old.json', (string) file_get_contents(base_path('tests/Fixtures/OpenApi/swagger-2.json'))))
-            ->assertHasErrors(['importFile']);
+        $this->readFile('old.json', (string) file_get_contents(base_path('tests/Fixtures/OpenApi/swagger-2.json')))
+            ->assertJsonValidationErrors(['importFile']);
 
         $this->assertSame(0, ApiImport::count());
     }
@@ -76,20 +91,21 @@ class ImportedApisScreenTest extends TestCase
     {
         $import = app(ImportedApis::class)->import($this->organization(), $this->helpdesk())['import'];
 
-        $this->page()
-            ->call('editImport', $import->id)
-            ->assertSet('apiActions', ['list_tickets', 'create_ticket', 'get_ticket'])
-            ->set('apiBaseUrl', 'https://us.helpdesk.example.com/api/')
-            ->set('apiActions', ['get_ticket'])
-            ->call('saveEdit')
-            ->assertHasNoErrors();
+        $this->actingAs($this->admin)->get(route('admin.custom-nodes'))->assertInertia(fn (Assert $page) => $page
+            ->where('imports.0.edit.apiActions', ['list_tickets', 'create_ticket', 'get_ticket']));
+
+        $this->actingAs($this->admin)->put(route('admin.custom-nodes.update', $import->id), [
+            'apiName' => $import->name,
+            'apiBaseUrl' => 'https://us.helpdesk.example.com/api/',
+            'apiActions' => ['get_ticket'],
+        ])->assertSessionHasNoErrors();
 
         $import->refresh();
         $this->assertSame('https://us.helpdesk.example.com/api', $import->base_url);
         $this->assertSame(['get_ticket'], $import->actions()->where('enabled', true)->pluck('key')->all());
         $this->assertDatabaseHas('audit_logs', ['action' => 'api_import.updated']);
 
-        $this->page()->call('deleteImport', $import->id);
+        $this->actingAs($this->admin)->delete(route('admin.custom-nodes.destroy', $import->id));
 
         $this->assertSame(0, ApiImport::count());
         $this->assertDatabaseHas('audit_logs', ['action' => 'api_import.deleted']);
@@ -99,13 +115,13 @@ class ImportedApisScreenTest extends TestCase
     {
         $member = User::factory()->orgMember()->create();
         $this->actingAs($member)->get(route('admin.custom-nodes'))->assertForbidden();
-        Livewire::actingAs($member)->test('pages::admin.custom-nodes')->call('startImport')->assertForbidden();
+        $this->actingAs($member)->post(route('admin.custom-nodes.read'), ['importFile' => UploadedFile::fake()->createWithContent('helpdesk.yaml', $this->helpdesk())])->assertForbidden();
 
         $other = ApiImport::factory()->create(['name' => 'Someone else\'s API']);
 
-        $this->page()->assertDontSee('Someone else\'s API');
-        $this->page()->call('editImport', $other->id)->assertNotFound();
-        $this->page()->call('deleteImport', $other->id)->assertNotFound();
+        $this->actingAs($this->admin)->get(route('admin.custom-nodes'))->assertInertia(fn (Assert $page) => $page->has('imports', 0));
+        $this->actingAs($this->admin)->put(route('admin.custom-nodes.update', $other->id), ['apiName' => 'Mine', 'apiBaseUrl' => 'https://example.com'])->assertNotFound();
+        $this->actingAs($this->admin)->delete(route('admin.custom-nodes.destroy', $other->id))->assertNotFound();
         $this->assertSame(1, ApiImport::count());
     }
 
@@ -115,11 +131,11 @@ class ImportedApisScreenTest extends TestCase
         $import = app(ImportedApis::class)->import($workspace->organization, $this->helpdesk(), enabled: ['list_tickets'])['import'];
         $user = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
-        $editor = fn () => Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow]);
+        $this->openEditor($user, $workflow);
 
-        $this->assertSame(["api.{$import->slug}.list_tickets"], array_column($editor()->instance()->palette()['Acme Helpdesk']['items'], 'type'));
-        $editor()->call('addNode', "api.{$import->slug}.create_ticket")->assertNotFound();
-        $editor()->call('addNode', "api.{$import->slug}.list_tickets")->assertHasNoErrors();
+        $this->assertSame(["api.{$import->slug}.list_tickets"], array_column($this->paletteFolder($workflow, 'Acme Helpdesk')['items'], 'type'));
+        $this->post($this->editorRoute('add', $workflow), ['type' => "api.{$import->slug}.create_ticket"])->assertNotFound();
+        $this->post($this->editorRoute('add', $workflow), ['type' => "api.{$import->slug}.list_tickets"])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertContains("api.{$import->slug}.list_tickets", array_column($workflow->refresh()->draft_graph['nodes'], 'type'));
 
         $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(
@@ -131,23 +147,27 @@ class ImportedApisScreenTest extends TestCase
 
     public function test_an_org_admin_offers_list_actions_as_triggers_with_where_their_list_and_item_ids_are(): void
     {
-        $this->page()
-            ->call('startImport')
-            ->set('importFile', UploadedFile::fake()->createWithContent('helpdesk.yaml', $this->helpdesk()))
-            ->assertSet('apiTriggers', [
+        $read = $this->readFile('helpdesk.yaml', $this->helpdesk())
+            ->assertJsonPath('apiTriggers', [
                 'list_tickets' => ['offered' => true, 'list_path' => '', 'id_path' => 'id'],
                 'get_ticket' => ['offered' => false, 'list_path' => '', 'id_path' => ''],
-            ])
-            ->assertSeeHtml('data-tab="triggers"')
-            ->assertDontSeeHtml('data-tabs-opens="triggers"')
-            ->set('apiTriggers.get_ticket.offered', true)
-            ->call('saveImport')
-            ->assertHasErrors(['apiTriggers.get_ticket.id_path' => __('admin.custom_nodes.trigger_needs_item_id')])
-            ->assertSeeHtml('data-tabs-opens="triggers"')
-            ->set('apiTriggers.get_ticket.offered', false)
-            ->set('apiTriggers.list_tickets.id_path', 'subject')
-            ->call('saveImport')
-            ->assertHasNoErrors();
+            ]);
+        $this->assertNotEmpty($read->json('apiTriggers'));
+
+        $import = [
+            'importKey' => $read->json('importKey'),
+            'apiName' => $read->json('apiName'),
+            'apiBaseUrl' => $read->json('apiBaseUrl'),
+            'apiActions' => $read->json('apiActions'),
+        ];
+        $triggers = $read->json('apiTriggers');
+
+        $this->actingAs($this->admin)->post(route('admin.custom-nodes.store'), [...$import, 'apiTriggers' => [...$triggers, 'get_ticket' => [...$triggers['get_ticket'], 'offered' => true]]])
+            ->assertSessionHasErrors(['apiTriggers.get_ticket.id_path' => __('admin.custom_nodes.trigger_needs_item_id')]);
+        $this->assertSame(0, ApiImport::count());
+
+        $triggers['list_tickets']['id_path'] = 'subject';
+        $this->actingAs($this->admin)->post(route('admin.custom-nodes.store'), [...$import, 'apiTriggers' => $triggers])->assertSessionHasNoErrors();
 
         $import = ApiImport::query()->sole();
         $action = $import->actions()->where('key', 'list_tickets')->sole();
@@ -155,12 +175,15 @@ class ImportedApisScreenTest extends TestCase
         $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $action->trigger);
         $this->assertFalse($import->actions()->where('key', 'get_ticket')->sole()->trigger_enabled);
 
-        $this->page()
-            ->call('editImport', $import->id)
-            ->assertSet('apiTriggers.list_tickets', ['offered' => true, 'list_path' => '', 'id_path' => 'subject'])
-            ->set('apiTriggers.list_tickets.offered', false)
-            ->call('saveEdit')
-            ->assertHasNoErrors();
+        $this->actingAs($this->admin)->get(route('admin.custom-nodes'))->assertInertia(fn (Assert $page) => $page
+            ->where('imports.0.edit.apiTriggers.list_tickets', ['offered' => true, 'list_path' => '', 'id_path' => 'subject']));
+
+        $this->actingAs($this->admin)->put(route('admin.custom-nodes.update', $import->id), [
+            'apiName' => $import->name,
+            'apiBaseUrl' => $import->base_url,
+            'apiActions' => ['list_tickets', 'create_ticket', 'get_ticket'],
+            'apiTriggers' => ['list_tickets' => ['offered' => false, 'list_path' => '', 'id_path' => 'subject']],
+        ])->assertSessionHasNoErrors();
 
         $this->assertFalse($action->refresh()->trigger_enabled);
         $this->assertSame(['list_path' => '', 'id_path' => 'subject'], $action->trigger, 'kept for when it is offered again');
@@ -172,9 +195,19 @@ class ImportedApisScreenTest extends TestCase
         $import = app(ImportedApis::class)->import($workspace->organization, $this->helpdesk(), enabled: [])['import'];
         $user = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
         $workflow = Workflow::factory()->for($workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
-        $palette = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])->instance()->palette();
+        $this->openEditor($user, $workflow);
 
-        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($palette['Triggers › Acme Helpdesk']['items'], 'type'));
-        $this->assertArrayNotHasKey('Acme Helpdesk', $palette, 'no action is offered as a node');
+        $this->assertSame(["api.{$import->slug}.list_tickets.new_item"], array_column($this->paletteFolder($workflow, 'Triggers › Acme Helpdesk')['items'], 'type'));
+        $this->assertNull($this->paletteFolder($workflow, 'Acme Helpdesk'), 'no action is offered as a node');
+    }
+
+    /**
+     * The palette folder the editor lists under $key, such as "Acme" or "Triggers › Acme".
+     *
+     * @return array<string, mixed>|null
+     */
+    private function paletteFolder(Workflow $workflow, string $key): ?array
+    {
+        return collect($this->editorProps($workflow, 'palette'))->firstWhere('key', $key);
     }
 }

@@ -9,15 +9,15 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\FakesMcpServers;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class McpToolsInEditorTest extends TestCase
 {
-    use FakesMcpServers, RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, FakesMcpServers, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -53,9 +53,13 @@ class McpToolsInEditorTest extends TestCase
     }
 
     /**
+     * Open the editor on an MCP tool node with these settings, and list the
+     * server's tools, as the "Load tools" button does.
+     *
      * @param  array<string, mixed>  $config
+     * @return array{Workflow, TestResponse}
      */
-    private function editor(array $config): Testable
+    private function loadTools(array $config): array
     {
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(
             ['start' => 'core.manual_trigger', 'call' => ['core.mcp_tool', ['server_url' => 'https://mcp.example.com/mcp', ...$config]]],
@@ -63,8 +67,25 @@ class McpToolsInEditorTest extends TestCase
         )]);
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Editor)->create();
 
-        return Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow])
-            ->call('selectNode', 'call');
+        $this->openEditor($user, $workflow, 'call')->assertOk();
+
+        $response = $this->post($this->editorRoute('nodes.mcp-tools', $workflow, ['node' => 'call']))
+            ->assertRedirect($this->editorUrl($workflow, 'call'))
+            ->assertInertiaFlash('mcpTools.node', 'call');
+
+        return [$workflow, $response];
+    }
+
+    /**
+     * The tools listed, as the page receives them.
+     *
+     * @return array<string, mixed>|null
+     */
+    private function listedTools(): ?array
+    {
+        $tools = $this->flashed('mcpTools.tools');
+
+        return $tools === null ? null : json_decode(json_encode($tools), true);
     }
 
     public function test_lists_the_servers_tools_with_the_nodes_authentication(): void
@@ -72,57 +93,40 @@ class McpToolsInEditorTest extends TestCase
         $this->fakeMcpServer(tools: $this->tools);
         Credential::factory()->for($this->workspace)->create(['id' => $this->settingId('mcp'), 'config' => ['header' => 'Authorization', 'prefix' => 'Bearer', 'token' => 'tok_mcp_123']]);
 
-        $this->editor(['credential' => $this->settingId('mcp')])
-            ->call('loadMcpTools')
-            ->assertSet('mcpTools.tools.search_invoices.title', 'Search invoices')
-            ->assertSet('mcpTools.tools.ping.parameters', [])
-            ->assertSee(['Reload tools', 'Choose a tool']);
+        $this->loadTools(['credential' => $this->settingId('mcp')]);
 
+        $this->assertSame('Search invoices', $this->listedTools()['search_invoices']['title']);
+        $this->assertSame([], $this->listedTools()['ping']['parameters']);
+        $this->assertNull($this->flashed('mcpTools.error'));
         $this->assertSame(['Bearer tok_mcp_123'], $this->mcpCalls('tools/list')[0]['request']->header('Authorization'));
     }
 
-    public function test_picking_a_tool_fills_empty_arguments_with_its_required_parameters(): void
+    public function test_a_listed_tool_describes_its_parameters_and_an_example_of_its_required_ones_and_picking_it_saves_it(): void
     {
         $this->fakeMcpServer(tools: $this->tools);
 
-        $editor = $this->editor([])
-            ->call('loadMcpTools')
-            ->call('pickMcpTool', 'search_invoices')
-            ->assertSet('form.tool', 'search_invoices')
-            ->assertSee(['Finds invoices for a customer.', 'The customer name.', 'string | string[]']);
+        [$workflow] = $this->loadTools([]);
+        $tool = $this->listedTools()['search_invoices'];
 
-        $this->assertSame(['customer' => '', 'status' => 'open'], json_decode($editor->get('form.arguments'), true));
-        $this->assertSame(['customer', 'status', 'limit', 'tags'], array_column($editor->get('mcpTools.tools.search_invoices.parameters'), 'name'));
-    }
+        $this->assertSame('Finds invoices for a customer.', $tool['description']);
+        $this->assertSame(['customer', 'status', 'limit', 'tags'], array_column($tool['parameters'], 'name'));
+        $this->assertSame('The customer name.', $tool['parameters'][0]['description']);
+        $this->assertSame('string | string[]', $tool['parameters'][3]['type']);
+        $this->assertSame(['customer' => '', 'status' => 'open'], json_decode($tool['example'], true));
 
-    public function test_picking_a_tool_keeps_arguments_already_written(): void
-    {
-        $this->fakeMcpServer(tools: $this->tools);
+        $this->updateNode($workflow, 'call', ['form' => ['tool' => 'search_invoices', 'arguments' => $tool['example']]])->assertSessionHasNoErrors();
 
-        $this->editor(['arguments' => '{"customer": "Acme"}'])
-            ->call('loadMcpTools')
-            ->call('pickMcpTool', 'search_invoices')
-            ->assertSet('form.tool', 'search_invoices')
-            ->assertSet('form.arguments', '{"customer": "Acme"}');
-    }
-
-    public function test_a_tool_the_server_did_not_list_cannot_be_picked(): void
-    {
-        $this->fakeMcpServer(tools: $this->tools);
-
-        $this->editor(['tool' => 'ping'])
-            ->call('loadMcpTools')
-            ->call('pickMcpTool', 'drop_tables')
-            ->assertSet('form.tool', 'ping');
+        $config = $workflow->fresh()->draft()->node('call')->config;
+        $this->assertSame('search_invoices', $config['tool']);
+        $this->assertSame(['customer' => '', 'status' => 'open'], json_decode($config['arguments'], true));
     }
 
     public function test_a_url_with_placeholders_is_not_called(): void
     {
         Http::fake();
 
-        $this->editor(['server_url' => 'https://{{ trigger.values.host }}/mcp'])
-            ->call('loadMcpTools')
-            ->assertSet('mcpTools.error', 'Enter the server URL without placeholders to list its tools.');
+        $this->loadTools(['server_url' => 'https://{{ trigger.values.host }}/mcp'])[1]
+            ->assertInertiaFlash('mcpTools.error', 'Enter the server URL without placeholders to list its tools.');
 
         Http::assertNothingSent();
     }
@@ -131,20 +135,19 @@ class McpToolsInEditorTest extends TestCase
     {
         Http::fake(['mcp.example.com/*' => Http::response('', 401)]);
 
-        $this->editor([])
-            ->call('loadMcpTools')
-            ->assertSet('mcpTools.tools', null)
-            ->assertSee('mcp.example.com refused the request.');
+        $this->loadTools([]);
+
+        $this->assertNull($this->listedTools());
+        $this->assertStringContainsString('mcp.example.com refused the request.', $this->flashed('mcpTools.error'));
     }
 
     public function test_internal_servers_need_the_workspace_allowlist(): void
     {
         Http::fake();
 
-        $this->editor(['server_url' => 'http://tools.corp.internal/mcp'])
-            ->call('loadMcpTools')
-            ->assertSee('internal address 10.20.0.9');
+        $this->loadTools(['server_url' => 'http://tools.corp.internal/mcp']);
 
+        $this->assertStringContainsString('internal address 10.20.0.9', $this->flashed('mcpTools.error'));
         Http::assertNothingSent();
     }
 }

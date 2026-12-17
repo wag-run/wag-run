@@ -12,8 +12,7 @@ use App\Services\Assignments;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Testing\TestResponse;
-use Livewire\Drawer\Utils;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
@@ -36,17 +35,37 @@ class EmailAnswerLinksTest extends TestCase
 
     /**
      * Press Approve, Reject, or Submit on the form a link opened, as a browser
-     * would: with the page's own Livewire snapshot, and no session.
+     * would: the form posts back to the link it was opened from.
      *
      * @param  array<string, mixed>  $values  a task's form values
      */
-    private function pressButton(TestResponse $page, string $button, string $comment = '', array $values = []): TestResponse
+    private function pressButton(string $url, string $button, string $comment = '', array $values = []): TestResponse
     {
-        return $this->postJson(app('livewire')->getUpdateUri(), ['components' => [[
-            'snapshot' => json_encode(Utils::extractAttributeDataFromHtml($page->getContent(), 'wire:snapshot')),
-            'updates' => ['comment' => $comment, ...collect($values)->mapWithKeys(fn (mixed $value, string $name) => ["values.{$name}" => $value])],
-            'calls' => [['path' => '', 'method' => $button, 'params' => []]],
-        ]]], ['X-Livewire' => 'true']);
+        return $this->post($url, $button === 'submit' ? ['values' => $values] : ['answer' => $button, 'comment' => $comment]);
+    }
+
+    /**
+     * Open a link's page and check what it shows.
+     */
+    private function open(string $url): TestResponse
+    {
+        return $this->get($url)->assertOk()->assertInertia(fn (Assert $page) => $page->component('public/respond'));
+    }
+
+    /**
+     * Assert that a link's page says the link doesn't work, and shows nothing of the request.
+     */
+    private function assertLinkDoesNotWork(string $url): void
+    {
+        $this->open($url)->assertInertia(fn (Assert $page) => $page->where('assignment', null)->where('title', 'Respond to a request'));
+    }
+
+    /**
+     * Assert that a link's page says how its request was settled.
+     */
+    private function assertSettled(string $url, string $outcome): void
+    {
+        $this->open($url)->assertInertia(fn (Assert $page) => $page->where('assignment.pending', false)->where('assignment.outcome', $outcome));
     }
 
     public function test_the_approval_email_has_approve_and_reject_buttons_that_need_no_sign_in(): void
@@ -68,16 +87,19 @@ class EmailAnswerLinksTest extends TestCase
         $approver = User::factory()->orgMember()->create();
         $assignment = $this->startApproval($approver);
 
-        $page = $this->get(AssignmentNotification::respondUrl($assignment, 'approve'))
-            ->assertOk()
-            ->assertSee('Refund order 42')
-            ->assertSee('For Acme')
-            ->assertSee("You are answering as {$approver->name}.");
+        $url = AssignmentNotification::respondUrl($assignment, 'approve');
+        $this->open($url)->assertInertia(fn (Assert $page) => $page
+            ->where('assignment.title', 'Refund order 42')
+            ->where('assignment.message', 'For Acme')
+            ->where('assignment.answeringAs', fn (string $text) => str_starts_with($text, "You are answering as {$approver->name}."))
+            ->where('decision', 'approve')
+            ->where('urls.answer', $url));
 
         $this->assertGuest();
         $this->assertTrue($assignment->refresh()->isPending());
 
-        $this->pressButton($page, 'approve', 'Fine by me')->assertOk()->assertSee('Approved. The workflow continues.');
+        $this->pressButton($url, 'approve', 'Fine by me')->assertRedirect($url)->assertSessionHasNoErrors()->assertInertiaFlash('responded', 'approve');
+        $this->assertGuest();
 
         $assignment->refresh();
         $this->assertSame(AssignmentStatus::Approved, $assignment->status);
@@ -100,11 +122,10 @@ class EmailAnswerLinksTest extends TestCase
         $approver = User::factory()->orgMember()->create();
         $assignment = $this->startApproval($approver);
 
-        $page = $this->get(AssignmentNotification::respondUrl($assignment, 'approve'))
-            ->assertSee('data-test="approve-button"', false)
-            ->assertSee('data-test="reject-button"', false);
+        $url = AssignmentNotification::respondUrl($assignment, 'approve');
+        $this->open($url)->assertInertia(fn (Assert $page) => $page->where('assignment.pending', true)->where('assignment.type', 'approval'));
 
-        $this->pressButton($page, 'reject')->assertOk()->assertSee('Rejected. The workflow continues down its rejected path.');
+        $this->pressButton($url, 'reject')->assertRedirect($url)->assertInertiaFlash('responded', 'reject');
 
         $this->assertSame(AssignmentStatus::Rejected, $assignment->refresh()->status);
         $this->assertDatabaseHas('audit_logs', ['action' => 'approval.answered_from_email', 'metadata' => json_encode(['decision' => 'rejected'])]);
@@ -118,11 +139,11 @@ class EmailAnswerLinksTest extends TestCase
 
         $this->travel(7)->days();
         $this->travel(-1)->minutes();
-        $page = $this->get($url)->assertSee('data-test="approve-button"', false);
+        $this->open($url)->assertInertia(fn (Assert $page) => $page->where('assignment.pending', true));
 
         $this->travel(2)->minutes();
-        $this->get($url)->assertSee('This link doesn\'t work')->assertDontSee('Refund order 42');
-        $this->pressButton($page, 'approve')->assertForbidden();
+        $this->assertLinkDoesNotWork($url);
+        $this->pressButton($url, 'approve')->assertForbidden();
         $this->assertTrue($assignment->refresh()->isPending());
     }
 
@@ -131,14 +152,19 @@ class EmailAnswerLinksTest extends TestCase
         $approver = User::factory()->orgMember()->create();
         $assignment = $this->startApproval($approver);
         $url = AssignmentNotification::respondUrl($assignment, 'approve');
-        $page = $this->get($url);
 
-        Livewire::actingAs(User::factory()->orgAdmin()->create())
-            ->test('pages::admin.settings')
-            ->assertSet('emailAnswerLinks', true)
-            ->set('emailAnswerLinks', false)
-            ->call('save')
-            ->assertHasNoErrors();
+        $admin = User::factory()->orgAdmin()->create();
+        $this->actingAs($admin)->get(route('admin.settings'))
+            ->assertInertia(fn (Assert $page) => $page->where('settings.emailAnswerLinks', true));
+        $this->actingAs($admin)->put(route('admin.settings.update'), [
+            'name' => $admin->currentOrganization->name,
+            'defaultRetentionDays' => 30,
+            'allowAccountDeletion' => true,
+            'firstWorkspaces' => true,
+            'emailAnswerLinks' => false,
+            'maxChainDepth' => 10,
+            'maxRunsPerMinute' => 60,
+        ])->assertSessionHasNoErrors();
         auth()->logout();
 
         $mail = (new AssignmentNotification($assignment->fresh(), ['mail']))->toMail($approver);
@@ -151,9 +177,11 @@ class EmailAnswerLinksTest extends TestCase
         $taskMail = (new AssignmentNotification($task, ['mail']))->toMail($approver);
 
         $this->assertSame(route('workspaces.inbox.show', [$task->workspace, $task]), $taskMail->actionUrl);
-        $this->get(AssignmentNotification::respondUrl($task))->assertSee('This link doesn\'t work')->assertDontSee('Ship order 42');
-        $this->get($url)->assertSee('This link doesn\'t work')->assertDontSee('Refund order 42');
-        $this->pressButton($page, 'approve')->assertForbidden();
+        $this->assertLinkDoesNotWork(AssignmentNotification::respondUrl($task));
+        $this->assertLinkDoesNotWork($url);
+        $this->pressButton($url, 'approve')->assertForbidden();
+        $this->pressButton(AssignmentNotification::respondUrl($task), 'submit', values: ['tracking' => 'ZX-1'])->assertForbidden();
+        $this->assertTrue($task->refresh()->isPending());
         $this->assertTrue($assignment->refresh()->isPending());
         $this->assertDatabaseMissing('audit_logs', ['action' => 'approval.answered_from_email']);
     }
@@ -163,9 +191,10 @@ class EmailAnswerLinksTest extends TestCase
         $approver = User::factory()->orgMember()->create();
         $assignment = $this->startApproval($approver);
 
-        $this->pressButton($this->get(AssignmentNotification::respondUrl($assignment, 'reject'))->assertOk(), 'reject')
-            ->assertOk()
-            ->assertSee('Rejected. The workflow continues down its rejected path.');
+        $url = AssignmentNotification::respondUrl($assignment, 'reject');
+        $this->open($url)->assertInertia(fn (Assert $page) => $page->where('decision', 'reject'));
+
+        $this->pressButton($url, 'reject')->assertRedirect($url)->assertInertiaFlash('responded', 'reject');
 
         $assignment->refresh();
         $this->assertSame(AssignmentStatus::Rejected, $assignment->status);
@@ -180,9 +209,9 @@ class EmailAnswerLinksTest extends TestCase
         $rejectWithApproveSignature = str_replace('/reject?', '/approve?', AssignmentNotification::respondUrl($assignment, 'reject'));
 
         foreach ([route('approvals.respond', [$assignment, 'approve']), $rejectWithApproveSignature] as $url) {
-            $page = $this->get($url)->assertOk()->assertSee('This link doesn\'t work')->assertDontSee('Refund order 42');
+            $this->assertLinkDoesNotWork($url);
 
-            $this->pressButton($page, 'approve')->assertForbidden();
+            $this->pressButton($url, 'approve')->assertForbidden();
         }
 
         $this->get(url("approvals/{$assignment->id}/other"))->assertNotFound();
@@ -193,14 +222,13 @@ class EmailAnswerLinksTest extends TestCase
     {
         $approver = User::factory()->orgMember()->create();
         $assignment = $this->startApproval($approver);
-        $open = $this->get(AssignmentNotification::respondUrl($assignment, 'reject'));
+        $url = AssignmentNotification::respondUrl($assignment, 'reject');
+        $this->open($url)->assertInertia(fn (Assert $page) => $page->where('assignment.pending', true));
 
         app(Assignments::class)->approve($assignment, $approver);
 
-        $this->pressButton($open, 'reject')->assertOk()->assertSee('Already approved.');
-        $this->get(AssignmentNotification::respondUrl($assignment, 'reject'))
-            ->assertSee('Already approved.')
-            ->assertDontSee('data-test="reject-button"', false);
+        $this->pressButton($url, 'reject')->assertRedirect()->assertSessionHasErrors('assignment');
+        $this->assertSettled($url, 'approved');
         $this->assertSame(AssignmentStatus::Approved, $assignment->refresh()->status);
 
         $this->runWorkflow($this->publishedWorkflow($this->graph(
@@ -210,7 +238,7 @@ class EmailAnswerLinksTest extends TestCase
         $other = Assignment::query()->where('title', 'Refund order 43')->sole();
         $approver->organizations()->updateExistingPivot($this->organization()->id, ['deactivated_at' => now()]);
 
-        $this->get(AssignmentNotification::respondUrl($other, 'approve'))->assertSee('This link doesn\'t work');
+        $this->assertLinkDoesNotWork(AssignmentNotification::respondUrl($other, 'approve'));
     }
 
     public function test_a_link_to_a_settled_request_says_how_it_was_settled(): void
@@ -227,24 +255,26 @@ class EmailAnswerLinksTest extends TestCase
         app(Assignments::class)->approve($theirs, $other);
 
         $this->assertSame(AssignmentStatus::Cancelled, $mine->refresh()->status);
-        $this->get(AssignmentNotification::respondUrl($mine, 'approve'))->assertSee('Already approved.');
+        $this->assertSettled(AssignmentNotification::respondUrl($mine, 'approve'), 'approved');
 
         $rejected = $this->startApproval($approver);
         app(Assignments::class)->reject($rejected, $approver);
-        $this->get(AssignmentNotification::respondUrl($rejected, 'approve'))->assertSee('Already rejected.');
+        $this->assertSettled(AssignmentNotification::respondUrl($rejected, 'approve'), 'rejected');
 
         $task = $this->startTask($approver);
-        $open = $this->get(AssignmentNotification::respondUrl($task));
+        $url = AssignmentNotification::respondUrl($task);
+        $this->open($url);
         app(Assignments::class)->submit($task, $approver, ['tracking' => 'ZX-1']);
-        $this->pressButton($open, 'submit', values: ['tracking' => 'ZX-2'])->assertOk()->assertSee('Task completed.');
+        $this->pressButton($url, 'submit', values: ['tracking' => 'ZX-2'])->assertSessionHasErrors('assignment');
+        $this->assertSettled($url, 'submitted');
         $this->assertSame('ZX-1', $task->refresh()->response['values']['tracking']);
 
         $task->update(['status' => AssignmentStatus::Expired]);
-        $this->get(AssignmentNotification::respondUrl($task))->assertSee('This request expired before it was answered.');
+        $this->assertSettled($url, 'expired');
 
         $withdrawn = $this->startApproval($approver);
         app(Assignments::class)->cancelFor($withdrawn->execution);
-        $this->get(AssignmentNotification::respondUrl($withdrawn, 'approve'))->assertSee('This request was withdrawn and no longer needs an answer.');
+        $this->assertSettled(AssignmentNotification::respondUrl($withdrawn, 'approve'), 'withdrawn');
     }
 
     private function startTask(User $assignee): Assignment
@@ -272,21 +302,23 @@ class EmailAnswerLinksTest extends TestCase
         $this->assertSame(AssignmentNotification::respondUrl($task), $mail->actionUrl);
         $this->assertStringContainsString('href="'.route('workspaces.inbox.show', [$task->workspace, $task]).'"', (string) $mail->render());
 
-        $page = $this->get($mail->actionUrl)
-            ->assertOk()
-            ->assertSee('Ship order 42')
-            ->assertSee('Pack it today')
-            ->assertSee('Tracking number')
-            ->assertSee("You are answering as {$assignee->name}.");
+        $url = $mail->actionUrl;
+        $this->open($url)->assertInertia(fn (Assert $page) => $page
+            ->where('assignment.title', 'Ship order 42')
+            ->where('assignment.type', 'task')
+            ->where('assignment.message', 'Pack it today')
+            ->where('fields.0.label', 'Tracking number')
+            ->where('assignment.answeringAs', fn (string $text) => str_starts_with($text, "You are answering as {$assignee->name}.")));
 
         $this->assertGuest();
-        $this->pressButton($page, 'submit')->assertOk()->assertSee('The tracking field is required.');
+        $this->pressButton($url, 'submit')->assertSessionHasErrors(['values.tracking' => 'The tracking field is required.']);
         $this->assertTrue($task->refresh()->isPending());
         $this->assertDatabaseMissing('audit_logs', ['action' => 'task.answered_from_email']);
 
-        $this->pressButton($page, 'submit', values: ['tracking' => 'ZX-1', 'boxes' => '2'])
-            ->assertOk()
-            ->assertSee('Submitted. The workflow continues.');
+        $this->pressButton($url, 'submit', values: ['tracking' => 'ZX-1', 'boxes' => '2'])
+            ->assertRedirect($url)
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('responded', 'submit');
 
         $task->refresh();
         $this->assertSame(AssignmentStatus::Submitted, $task->status);
@@ -302,17 +334,16 @@ class EmailAnswerLinksTest extends TestCase
         $task = $this->startTask($assignee);
         $expires = now()->addDays(7);
 
-        $page = $this->get(URL::temporarySignedRoute('approvals.respond', $expires, ['assignment' => $task, 'decision' => 'approve']))
-            ->assertSee('This link doesn\'t work')
-            ->assertDontSee('Ship order 42');
-        $this->pressButton($page, 'approve')->assertForbidden();
+        $url = URL::temporarySignedRoute('approvals.respond', $expires, ['assignment' => $task, 'decision' => 'approve']);
+        $this->assertLinkDoesNotWork($url);
+        $this->pressButton($url, 'approve')->assertForbidden();
 
         $task->delete();
         $approval = $this->startApproval($assignee);
 
-        $this->get(URL::temporarySignedRoute('tasks.respond', $expires, ['assignment' => $approval]))
-            ->assertSee('This link doesn\'t work')
-            ->assertDontSee('Refund order 42');
+        $url = URL::temporarySignedRoute('tasks.respond', $expires, ['assignment' => $approval]);
+        $this->assertLinkDoesNotWork($url);
+        $this->pressButton($url, 'submit')->assertForbidden();
         $this->assertTrue($approval->refresh()->isPending());
     }
 }

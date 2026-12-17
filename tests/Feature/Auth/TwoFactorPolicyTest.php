@@ -7,7 +7,8 @@ use App\Models\OidcProvider;
 use App\Models\Organization;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class TwoFactorPolicyTest extends TestCase
@@ -38,12 +39,12 @@ class TwoFactorPolicyTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         User::factory()->orgMember()->withTwoFactor()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->assertSet('twoFactor', 'optional')
-            ->set('twoFactor', 'disabled')
-            ->assertSee('1 person has it set up.')
-            ->call('saveSignInMethods')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)->get(route('admin.sign-in-providers'))->assertInertia(fn (Assert $page) => $page
+            ->where('twoFactor', 'optional')
+            ->where('peopleWithTwoFactor', 1));
+
+        $this->actingAs($admin)->put(route('admin.sign-in-providers.sign-in-methods'), ['passwordSignIn' => true, 'twoFactor' => 'disabled'])
+            ->assertSessionHasNoErrors();
 
         $this->assertSame('disabled', $this->organization->refresh()->two_factor);
         $this->assertDatabaseHas('audit_logs', ['action' => 'organization.settings_updated']);
@@ -79,10 +80,8 @@ class TwoFactorPolicyTest extends TestCase
         $this->policy('disabled');
         $this->actingAs($user);
 
-        Livewire::test('pages::settings.security')->assertSet('canManageTwoFactor', false);
-        Livewire::test('pages::settings.two-factor-setup-modal', ['requiresConfirmation' => true])
-            ->call('startTwoFactorSetup')
-            ->assertForbidden();
+        $this->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page->where('canManageTwoFactor', false));
+        $this->postJson(route('settings.two-factor.enable'))->assertForbidden();
     }
 
     public function test_required_sends_someone_without_it_to_set_it_up(): void
@@ -94,10 +93,28 @@ class TwoFactorPolicyTest extends TestCase
         $this->get(route('dashboard'))->assertRedirect(route('security.edit'));
         $this->get(route('security.edit'))
             ->assertOk()
-            ->assertSee(__('settings.security.name_requires_two_factor_authentication', ['name' => $this->organization->name]));
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('twoFactorRequired', true)
+                ->where('twoFactorEnabled', false)
+                ->where('organizationName', $this->organization->name));
         $this->post(route('logout'))->assertRedirect();
 
         $this->assertGuest();
+    }
+
+    public function test_required_lets_someone_without_it_set_it_up_from_security(): void
+    {
+        $user = User::factory()->orgMember()->create();
+        $this->policy('required');
+        $this->signInWithPassword($user);
+
+        $this->postJson(route('settings.two-factor.enable'))->assertOk()->assertJsonPath('enabled', false)->assertJsonStructure(['qrCodeSvg', 'manualSetupKey']);
+
+        $code = app(Google2FA::class)->getCurrentOtp(decrypt($user->fresh()->two_factor_secret));
+
+        $this->post(route('settings.two-factor.confirm'), ['code' => $code])->assertSessionHasNoErrors();
+        $this->assertTrue($user->fresh()->hasTwoFactorSetUp());
+        $this->assertNotSame(route('security.edit'), $this->get(route('dashboard'))->headers->get('Location'));
     }
 
     public function test_required_lets_people_with_it_through_but_not_turn_it_off(): void
@@ -107,11 +124,9 @@ class TwoFactorPolicyTest extends TestCase
 
         $this->actingAs($user)->get(route('dashboard'))->assertOk();
 
-        Livewire::actingAs($user)->test('pages::settings.security')
-            ->assertSet('twoFactorRequired', true)
-            ->assertDontSee(__('settings.security.disable_2fa'))
-            ->call('disable')
-            ->assertForbidden();
+        $this->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page->where('twoFactorRequired', true));
+        $this->delete(route('settings.two-factor.disable'))->assertForbidden();
+        $this->assertTrue($user->refresh()->hasEnabledTwoFactorAuthentication());
     }
 
     public function test_required_leaves_provider_sign_ins_and_password_free_organizations_alone(): void
@@ -138,9 +153,10 @@ class TwoFactorPolicyTest extends TestCase
         $admin = User::factory()->orgAdmin()->create();
         $member = User::factory()->orgMember()->withTwoFactor()->create();
 
-        Livewire::actingAs($admin)->test('pages::admin.users')
-            ->assertSee(__('admin.users.reset_two_factor'))
-            ->call('resetTwoFactor', $member->id);
+        $this->actingAs($admin)->get(route('admin.users'))->assertInertia(fn (Assert $page) => $page
+            ->where('users', fn ($users) => collect($users)->firstWhere('id', $member->id)['canResetTwoFactor'] === true));
+
+        $this->actingAs($admin)->post(route('admin.users.reset-two-factor', $member->id))->assertSessionHasNoErrors();
 
         $this->assertFalse($member->refresh()->hasTwoFactorSetUp());
         $this->assertDatabaseHas('audit_logs', ['action' => 'user.two_factor_reset', 'subject_id' => $member->id]);

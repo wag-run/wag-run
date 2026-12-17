@@ -12,7 +12,6 @@ use App\Models\Workspace;
 use App\Services\Assignments;
 use App\Support\Audit;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
 use Tests\TestCase;
 
 /**
@@ -98,14 +97,13 @@ class MultipleOrganizationsTest extends TestCase
         $first = OidcProvider::factory()->for($this->first)->create(['name' => 'Okta']);
         $admin = $this->memberOf($this->second, OrgRole::Admin);
 
-        Livewire::actingAs($admin)->test('pages::admin.sign-in-providers')
-            ->call('create')
-            ->set('name', 'Okta')
-            ->set('issuer', 'https://id.example.com')
-            ->set('clientId', 'wag-run')
-            ->set('clientSecret', 'shh-secret')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->actingAs($admin)->post(route('admin.sign-in-providers.store'), [
+            'name' => 'Okta',
+            'issuer' => 'https://id.example.com',
+            'clientId' => 'wag-run',
+            'clientSecret' => 'shh-secret',
+            'scopes' => 'openid email profile',
+        ])->assertSessionHasNoErrors();
 
         $second = $this->second->oidcProviders()->sole();
 

@@ -11,7 +11,8 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\Workflows;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\Fixtures\Packages\Acme\AcmeServiceProvider;
 use Tests\TestCase;
@@ -23,7 +24,7 @@ use Tests\TestCase;
  */
 class CustomNodesTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     private Workspace $workspace;
 
@@ -39,9 +40,11 @@ class CustomNodesTest extends TestCase
     {
         $this->actingAs(User::factory()->orgAdmin()->create())->get(route('admin.custom-nodes'))
             ->assertOk()
-            ->assertSee(__('admin.custom_nodes.title'))
-            ->assertSee('data-test="imported-apis"', false)
-            ->assertDontSee('data-test="package-switch"', false);
+            ->assertInertia(fn (Assert $page) => $page
+                ->component('admin/custom-nodes')
+                ->where('title', __('admin.custom_nodes.title'))
+                ->has('imports', 0)
+                ->missing('packages'));
 
         $this->actingAs(User::factory()->orgMember()->create())->get(route('admin.custom-nodes'))->assertForbidden();
     }
@@ -51,12 +54,16 @@ class CustomNodesTest extends TestCase
         $user = User::factory()->memberOf($this->workspace, WorkspaceRole::Admin)->create();
         $workflow = Workflow::factory()->for($this->workspace)->create(['draft_graph' => $this->graph(['start' => 'core.manual_trigger'])]);
 
-        $editor = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $this->workspace, 'workflow' => $workflow]);
-        $credentialTypes = array_keys(Livewire::actingAs($user)->test('pages::workspaces.credentials', ['workspace' => $this->workspace])->instance()->types());
+        $this->openEditor($user, $workflow);
+        $credentialTypes = [];
+        $this->actingAs($user)->get(route('workspaces.credentials', $this->workspace))
+            ->assertInertia(function (Assert $page) use (&$credentialTypes) {
+                $credentialTypes = $page->toArray()['props']['creatableTypes'];
+            });
 
-        $this->assertSame(['acme.ping'], array_column($editor->instance()->palette()['Acme']['items'], 'type'));
+        $this->assertSame(['acme.ping'], array_column($this->paletteFolder($workflow, 'Acme')['items'], 'type'));
         $this->assertContains('acme_account', $credentialTypes);
-        $editor->call('addNode', 'acme.ping')->assertOk();
+        $this->post($this->editorRoute('add', $workflow), ['type' => 'acme.ping'])->assertSessionHasNoErrors()->assertRedirect($this->editorUrl($workflow, 'ping'));
     }
 
     public function test_a_workflow_with_a_packages_node_publishes_and_runs(): void
@@ -82,5 +89,15 @@ class CustomNodesTest extends TestCase
         $this->artisan('workflows:poll-triggers')->assertSuccessful();
 
         $this->assertSame(1, Execution::query()->count());
+    }
+
+    /**
+     * The palette folder the editor lists under $key, such as "Acme" or "Triggers › Acme".
+     *
+     * @return array<string, mixed>|null
+     */
+    private function paletteFolder(Workflow $workflow, string $key): ?array
+    {
+        return collect($this->editorProps($workflow, 'palette'))->firstWhere('key', $key);
     }
 }

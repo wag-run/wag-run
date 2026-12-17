@@ -3,8 +3,10 @@
 use App\Http\Middleware\EnsureSignInAllowedHere;
 use App\Http\Middleware\EnsureTwoFactorWhereRequired;
 use App\Http\Middleware\EnsureUserIsActive;
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Services\McpServerSignIn;
+use App\Support\ErrorPage;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -25,6 +27,12 @@ return Application::configure(basePath: dirname(__DIR__))
             EnsureUserIsActive::class,
             EnsureSignInAllowedHere::class,
             EnsureTwoFactorWhereRequired::class,
+            HandleInertiaRequests::class,
+        ]);
+
+        // Secret, credential and data store values are kept exactly as typed, spaces included, as the Livewire pages kept them.
+        $middleware->trimStrings(except: [
+            fn (Request $request): bool => $request->is('w/*/secrets', 'w/*/secrets/*', 'w/*/credentials', 'w/*/credentials/*', 'w/*/data-store', 'w/*/data-store/*', 'w/*/workflows/*/nodes/*', 'w/*/workflows/*/variables', 'w/*/workflows/*/variables/*', 'w/*/workflows/*/preview', 'w/*/workflows/*/preview-starting-value', 'w/*/workflows/*/run', 'w/*/workflows/*/test'),
         ]);
 
         $middleware->api(append: [
@@ -46,4 +54,6 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->respond(ErrorPage::forInertia(...));
     })->create();

@@ -5,7 +5,7 @@ namespace App\Providers;
 use App\Actions\Fortify\AskForTwoFactorCode;
 use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
-use App\Http\Controllers\SignInEmailController;
+use App\Http\Controllers\Auth\AuthPageController;
 use App\Http\Responses\PasswordResetLinkRequestedResponse;
 use App\Models\Organization;
 use App\Models\User;
@@ -88,36 +88,17 @@ class FortifyServiceProvider extends ServiceProvider
     }
 
     /**
-     * Configure Fortify views.
+     * Configure Fortify views: React pages, drawn by AuthPageController.
      */
     private function configureViews(): void
     {
-        Fortify::loginView(function (Request $request) {
-            $email = $request->session()->get(SignInEmailController::SESSION_KEY);
-            $options = $email ? app(SignInOptions::class)->forEmail($email, $request->session()->get(SignInEmailController::ORGANIZATION_KEY)) : null;
-
-            // The only way in is one provider: go straight there, unless the page has something to say.
-            if ($options && ! $options['passwordAllowed'] && $options['providers']->count() === 1
-                && ! $request->session()->has('errors') && ! $request->session()->has('status')) {
-                return redirect()->route('oidc.redirect', $options['providers']->first());
-            }
-
-            return view('pages::auth.login', [
-                'email' => $email,
-                'organizations' => $options['organizations'] ?? collect(),
-                'providers' => $options['providers'] ?? collect(),
-                'claimingProvider' => $options['claimingProvider'] ?? null,
-                'passwordAllowed' => $options['passwordAllowed'] ?? true,
-            ]);
-        });
-        Fortify::verifyEmailView(fn () => view('pages::auth.verify-email'));
-        Fortify::twoFactorChallengeView(fn () => view('pages::auth.two-factor-challenge'));
+        Fortify::loginView(fn (Request $request) => app(AuthPageController::class)->login($request, app(SignInOptions::class)));
+        Fortify::verifyEmailView(fn (Request $request) => app(AuthPageController::class)->verifyEmail($request));
+        Fortify::twoFactorChallengeView(fn () => app(AuthPageController::class)->twoFactorChallenge());
         Fortify::confirmPasswordView(fn () => redirect()->route('dashboard'));
-        Fortify::registerView(fn () => config('app.self_hosted') && Organization::query()->exists()
-            ? redirect()->route('login')
-            : view('pages::auth.register'));
-        Fortify::resetPasswordView(fn () => view('pages::auth.reset-password'));
-        Fortify::requestPasswordResetLinkView(fn () => view('pages::auth.forgot-password'));
+        Fortify::registerView(fn (Request $request) => app(AuthPageController::class)->register($request));
+        Fortify::resetPasswordView(fn (Request $request) => app(AuthPageController::class)->resetPassword($request));
+        Fortify::requestPasswordResetLinkView(fn (Request $request) => app(AuthPageController::class)->forgotPassword($request));
     }
 
     /**

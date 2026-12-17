@@ -11,7 +11,7 @@
     "require": {
         "php": "^8.4",
         "devizzent/cebe-php-openapi": "^1.1",
-        "getartisanflow/wireflow": "^0.2.4@alpha",
+        "inertiajs/inertia-laravel": "^3.8",
         "investbrainapp/investbrain-wag-nodes": "0.1.0",
         "laravel/ai": "^1.4",
         "laravel/chisel": "^0.1.0",
@@ -22,9 +22,6 @@
         "laravel/reverb": "^1.14",
         "laravel/tinker": "^3.0",
         "league/flysystem-aws-s3-v3": "^3.0",
-        "livewire/blaze": "^1.0",
-        "livewire/flux": "^2.13.1",
-        "livewire/livewire": "^4.1",
         "symfony/expression-language": "^8.1",
         "wag-run/managed-nodes": "0.3.0"
     },

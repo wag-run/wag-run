@@ -1,12 +1,9 @@
 @import 'tailwindcss';
-@import '../../vendor/livewire/flux/dist/flux.css';
-@import '../../vendor/getartisanflow/wireflow/dist/alpineflow.css';
-@import '../../vendor/getartisanflow/wireflow/dist/alpineflow-theme-flux.css';
+@import './shadcn.css';
 
 @source '../views';
-@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
-@source '../../vendor/livewire/flux-pro/stubs/**/*.blade.php';
-@source '../../vendor/livewire/flux/stubs/**/*.blade.php';
+@source '../js/inertia';
+@source '../../vendor/wag-run/*/resources/js';
 
 @custom-variant dark (&:where(.dark, .dark *));
 
@@ -72,9 +69,7 @@
     ui-checkbox,
     ui-switch,
     ui-radio,
-    label:has(> input[type="checkbox"], > input[type="radio"]),
-    [wire\:click],
-    [x-on\:click] {
+    label:has(> input[type="checkbox"], > input[type="radio"]) {
         cursor: pointer;
     }
 }
@@ -100,6 +95,21 @@ select:focus[data-flux-control] {
 /* Film-grain texture over a surface's background colour, as on the sidebar */
 .wag-noise {
     background-image: url('../images/noise.svg');
+}
+
+/* The sidebar's film grain on small controls: a switch's track, a checkbox's or radio's box, a segmented radio's track and chosen segment. On a pseudo-element, so it sits over the control's own colour */
+.wag-speckle::before,
+.wag-speckle-segment[data-checked]::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none;
+    background-image: url('../images/noise.svg');
+}
+
+.wag-speckle-segment > * {
+    position: relative;
 }
 
 /* Behind the sign-in, sign-up and other auth pages: the logo's navy, as on the marketing site's band. Pair it with wag-noise */
@@ -140,29 +150,8 @@ body:has([data-flux-sidebar-collapsed-desktop]) .wag-sidebar-handle {
     user-select: none;
 }
 
-/* Workflow editor canvas nodes */
-.flow-container .flow-node:has(.wag-node) {
-    --flow-node-padding: 0;
-    padding: 0;
-    min-width: 220px;
-}
-
 .wag-node {
     @apply w-[220px] text-start text-sm;
-}
-
-/* The dot that travels along a connection into a running step */
-.flow-container {
-    --flow-edge-dot-duration: 1.2s;
-}
-
-/* Sticky notes: canvas-only nodes with no handles */
-.flow-container .flow-node:has(.wag-note) {
-    --flow-node-padding: 0;
-    padding: 0;
-    border: 0;
-    background: transparent;
-    box-shadow: none;
 }
 
 /* The outline is a step lighter than the fill, so it reads as a lit edge
@@ -269,13 +258,6 @@ body:has([data-flux-sidebar-collapsed-desktop]) .wag-sidebar-handle {
     @apply bg-zinc-300 text-zinc-900 ring-zinc-100;
 }
 
-/* A selected note gets an accent outline just outside its own, drawn on the
-   canvas wrapper so the note's opacity does not fade it. */
-.flow-container .flow-node.flow-node-selected:has(.wag-note),
-.flow-container .flow-node:has(.wag-note):focus-visible {
-    @apply rounded-md outline-2 outline-offset-4 outline-accent;
-}
-
 .wag-node-header {
     @apply flex items-center gap-2 border-b border-zinc-200 px-3 py-2 dark:border-zinc-700;
 }
@@ -292,17 +274,6 @@ body:has([data-flux-sidebar-collapsed-desktop]) .wag-sidebar-handle {
     @apply bg-red-100 text-red-700 dark:bg-red-500/20 dark:text-red-300;
 }
 
-/* A node no trigger leads to, so runs never reach it: dashed and faded, with its "No input" pill left at full strength */
-.flow-container .flow-node:has(.wag-node.is-no-input) {
-    border-style: dashed;
-}
-
-/* A connection leaving a node with no input: dashed, as nothing travels along it, and faded like the node's own content */
-.flow-container .wag-edge-no-input path {
-    stroke-dasharray: 5 4;
-    opacity: 0.5;
-}
-
 .wag-node.is-no-input .wag-node-header > :not(.wag-run-status),
 .wag-node.is-no-input .wag-port {
     @apply opacity-50;
@@ -314,15 +285,6 @@ body:has([data-flux-sidebar-collapsed-desktop]) .wag-sidebar-handle {
 
 .wag-port-error {
     @apply text-red-500;
-}
-
-.flow-container .wag-handle-error {
-    background: var(--color-red-500);
-}
-
-.flow-container .wag-edge-error path {
-    stroke: var(--color-red-500);
-    stroke-dasharray: 5 4;
 }
 
 /* Edge context menu */
@@ -380,23 +342,6 @@ body:has([data-flux-sidebar-collapsed-desktop]) .wag-sidebar-handle {
     @apply opacity-50;
 }
 
-.flow-container .flow-node:has(.wag-node.run-complete) {
-    border-color: var(--color-green-500);
-}
-
-.flow-container .flow-node:has(.wag-node.run-failed) {
-    border-color: var(--color-red-500);
-}
-
-.flow-container .flow-node:has(.wag-node.run-waiting) {
-    border-color: var(--color-amber-500);
-}
-
-.flow-container .flow-node:has(.wag-node.run-running),
-.flow-container .flow-node:has(.wag-node.run-pending) {
-    border-color: var(--color-sky-500);
-}
-
 /* Minimap show/hide button: an X in the minimap's top-right corner, or a map icon in the canvas corner when hidden */
 .wag-minimap-toggle {
     @apply absolute right-[18px] bottom-[138px] z-20 flex size-5 cursor-pointer items-center justify-center text-zinc-400 hover:text-zinc-800 dark:text-zinc-500 dark:hover:text-zinc-100;
@@ -404,10 +349,6 @@ body:has([data-flux-sidebar-collapsed-desktop]) .wag-sidebar-handle {
 
 .wag-minimap-hidden .wag-minimap-toggle {
     @apply right-3 bottom-3 size-7 rounded-md border border-zinc-200 bg-white text-zinc-500 shadow-sm dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-400;
-}
-
-.wag-minimap-hidden .flow-minimap {
-    display: none;
 }
 
 /*

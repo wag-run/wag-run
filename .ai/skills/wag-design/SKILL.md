@@ -14,7 +14,7 @@ This brief is for coding agents and for people contributing to the project. It d
 1. **Greyscale by default.** The interface is black, white and neutral greys. Colour is reserved for meaning, so when something is red, amber or green, it matters.
 2. **Content first.** Workflow names, run data, expressions and people's tasks are the content. Chrome (borders, backgrounds, headings) stays quiet around them.
 3. **Plain words.** Say what a thing is and what will happen. No jargon the person didn't bring, no jokes, no exclamation marks.
-4. **No new components unless there's no other way.** Build from what the app already has: Flux's components, then the app's own (`x-page-heading`, the confirm dialog, the data picker, the `wag-` classes). A new component, or a new variant of an existing one, is a last resort, for a job nothing existing can do. Two different-looking dialogs for the same job is a bug.
+4. **No new components unless there's no other way.** Build from what the app already has: the kit in `resources/js/inertia/components/ui`, then the app's own components (`PageHeading`, the confirm dialog, the data picker, the `wag-` classes). A new component, or a new variant of an existing one, is a last resort, for a job nothing existing can do. Two different-looking dialogs for the same job is a bug.
 5. **Light and dark are equals.** Every screen works in both. Nothing is designed in one mode and patched in the other.
 6. **Quiet character.** The dog in the logo is the one playful touch. The rest of the product doesn't need to wink.
 
@@ -29,8 +29,10 @@ A dog standing on a flow line that ends in an arrow. The dog's body and legs for
 | `public/logo.svg` | The mark on a light grey (`#e6e6e6`) rounded tile, filled with the brand gradient | The README, docs, social previews, anywhere the mark stands alone at size |
 | `public/apple-touch-icon.png` | The tile as a 180×180 PNG | Home-screen icons. Regenerate from `logo.svg` when the mark changes |
 | `public/favicon.svg` | The mark alone, flat: `#262626` on light tabs, white on dark tabs, switched by a `prefers-color-scheme` rule inside the SVG | The browser tab |
-| `x-app-logo-wordmark` (`resources/views/components/app-logo-wordmark.blade.php`) | The dog with **wag** in lowercase, on the flow line, in `currentColor`. "wag" is the short form on purpose: the flow line's arrow stands for "run" | App chrome, through `x-app-logo` (sidebar and header brand) |
-| `x-app-logo-mark` (`resources/views/components/app-logo-mark.blade.php`) | The mark alone, from `favicon.svg`, in `currentColor` | The collapsed sidebar, through `x-app-logo`, where the wordmark doesn't fit |
+| `AppLogoWordmark` (`resources/js/inertia/components/app-logo.tsx`; `x-app-logo-wordmark` in Blade) | The dog with **wag** in lowercase, on the flow line, in `currentColor`. "wag" is the short form on purpose: the flow line's arrow stands for "run" | App chrome (sidebar and header brand), the auth and error pages |
+| `AppLogoMark` (the same file; `x-app-logo-mark` in Blade) | The mark alone, from `favicon.svg`, in `currentColor` | The collapsed sidebar, where the wordmark doesn't fit, and the error pages |
+
+The Blade copies serve the plain error page, which renders without React. Keep the two in step.
 
 Rules:
 
@@ -55,13 +57,13 @@ The product is **wag.run**: lowercase, with the dot, even at the start of a sent
 | Tan | `#ab977d` | End of the logo gradient |
 | Tile grey | `#e6e6e6` | Behind the mark on the tile |
 
-These stay in the logo and outward-facing material (README, social images). They are **not** used in the app's interface, with one exception: the auth layout (sign-in, sign-up, password resets, invitations, forms and other pages people reach from outside the app) puts its card on the navy with the sidebar's film grain, `wag-brand-backdrop wag-noise`, as the marketing site's band does. In dark mode the backdrop is the marketing site's page colour, `#0b1b24`, and the card (`wag-brand-card`) is the marketing site's product window, a navy gradient with a `#305468` border; in light mode the card is white. The controls on the card are the usual Flux ones.
+These stay in the logo and outward-facing material (README, social images). They are **not** used in the app's interface, with one exception: the auth layout (sign-in, sign-up, password resets, invitations, forms and other pages people reach from outside the app) puts its card on the navy with the sidebar's film grain, `wag-brand-backdrop wag-noise`, as the marketing site's band does. In dark mode the backdrop is the marketing site's page colour, `#0b1b24`, and the card (`wag-brand-card`) is the marketing site's product window, a navy gradient with a `#305468` border; in light mode the card is white. The controls on the card are the usual kit ones.
 
 ### Interface colours
 
 - **Greys.** Tailwind's `zinc` scale is remapped to neutral greys in `resources/css/app.css`, so `zinc-*` has no blue tint. Use `zinc-*` for every grey: text, borders, backgrounds.
-- **Accent.** `--color-accent` is near-black (`neutral-800`) in light mode and white in dark mode. Flux's primary buttons, focus and selection use it. Don't add a coloured accent.
-- **Surfaces.** The page is white (`zinc-900` dark). The sidebar is `zinc-50` (`zinc-900` dark) with the `.wag-noise` film-grain texture, the one decorative surface in the app.
+- **Accent.** `--color-accent` is near-black (`neutral-800`) in light mode and white in dark mode. The kit's primary buttons, focus rings and selection use it. Don't add a coloured accent.
+- **Surfaces.** The page is white (`zinc-900` dark). The sidebar is `zinc-50` (`zinc-900` dark) with the `.wag-noise` film-grain texture, the one decorative surface in the app. Switch tracks, checkboxes, radios and segmented radios carry the same film grain (`.wag-speckle`, over the control's own colour); it belongs to the Switch, Checkbox and Radio components, not to other controls.
 
 ### Colours that carry meaning
 
@@ -83,22 +85,25 @@ If a new state doesn't fit a row above, use grey and ask before adding a colour.
 
 - **Instrument Sans** for everything, loaded through `@fonts`.
 - **Mono** (`font-mono`) for anything a person might copy or type exactly: IDs, keys, expressions, templated fields, cron expressions, JSON, type labels in the data picker.
-- Headings come from `flux:heading` (page titles are `size="xl" level="1"` through `x-page-heading`), body text from `flux:text`. Don't set font sizes by hand where a Flux component already does.
+- Headings come from the kit's `Heading` (page titles are `size="xl" level={1}` through `PageHeading`), body text from `Text`. Don't set font sizes by hand where a kit component already does.
 - Small supporting text is `text-xs` in `zinc-500` (`zinc-400` dark).
 
 ## Building the UI
 
 ### Components
 
-- **Flux first.** Buttons, inputs, selects, menus, modals, tables, badges and callouts come from Flux. Read the `fluxui-development` skill before reaching for raw HTML.
-- **Before adding a component**, look for one that already does the job: a Flux component, an `x-` component in `resources/views/components`, a partial in `resources/views/partials` or a `wag-` class in `resources/css/app.css`. Compose or extend it instead. Add a new one only when nothing existing can do the job without contortion, and say why in the change. When one is truly needed, build it from Flux parts and the existing colours, type and spacing, so it looks like it was always there.
-- **Page headings** use `x-page-heading`, with actions in its `actions` slot.
-- **Tabs** that switch between panels on one page are `x-tabs`, with an `x-tabs.panel` per tab: a grey track with a white marker that slides to the selected tab. A tab whose panel has a validation error goes in `invalid`, which marks it red and opens it. Sections that are pages of their own, with their own URLs, are a `flux:navbar` instead, as on **Org settings**.
-- **Lists of records** are `flux:table`. An empty table shows one centred row in `zinc-500`, such as "No workflows yet."
-- **Confirmation** goes through the app's one dialog, `$confirm({ title, message, confirm, danger })` from Alpine. Never the browser's `confirm()`.
-- **Modals** are `flux:modal` at `md:w-md`, `md:w-lg` or `md:w-xl`, with a `flux:heading size="lg"` title and actions bottom-right: ghost Cancel, then the primary (or danger) action.
+The pages are React, rendered through Inertia (`resources/js/inertia/pages`). The kit in `resources/js/inertia/components/ui` is shadcn/ui on Base UI, restyled class for class to match the Flux components the app was first built with, so its spacing, sizes and variants are Flux's.
+
+- **Kit first.** Buttons, inputs, selects, menus, dialogs, tables, badges, tabs, navbars and callouts come from `components/ui`. A form built from a list of fields uses `FormFields` (`components/form-fields.tsx`).
+- **Before adding a component**, look for one that already does the job: a kit component, an app component in `resources/js/inertia/components` (`PageHeading`, `Icon`, `RevealableValue`, the code editors in `components/code`) or a `wag-` class in `resources/css/app.css`. Compose or extend it instead. Add a new one only when nothing existing can do the job without contortion, and say why in the change. When one is truly needed, build it from kit parts and the existing colours, type and spacing, so it looks like it was always there.
+- **Page headings** use `PageHeading`, with actions in its `actions` prop.
+- **Tabs** that switch between panels on one page are the kit's `Tabs`: a grey track with a white marker that slides to the selected tab. A tab whose panel has a validation error is marked red and opened. Sections that are pages of their own, with their own URLs, are a `Navbar` instead, as on **Org settings**.
+- **Lists of records** are the kit's `Table`. An empty table shows one centred row in `zinc-500`, such as "No workflows yet."
+- **Confirmation** goes through the app's one dialog, `useConfirm()` from `components/confirm.tsx`, called as `confirm({ title, message, confirm, danger })`. Never the browser's `confirm()`.
+- **Modals** are the kit's `Dialog` (`components/ui/dialog.tsx`) at `md:w-md`, `md:w-lg` or `md:w-xl`, with a `Heading size="lg"` title and actions bottom-right: ghost Cancel, then the primary (or danger) action.
+- **Toasts** are flashed from the server with `Inertia::flash('toast', ...)` and shown by `FlashToasts`.
 - **Badges** show status, in the colour its meaning calls for (`zinc` when it has none).
-- **Icons** are Heroicons through Flux's `icon` attributes and `flux:icon.*`. Use them to help recognition next to a label, not instead of one. An icon-only button needs an `aria-label`.
+- **Icons** are Heroicons, through `Icon` (`<Icon name="pencil-square" variant="micro" />`) or a button's `icon` prop. Use them to help recognition next to a label, not instead of one. An icon-only button needs an `aria-label`.
 
 ### Buttons
 
@@ -114,18 +119,18 @@ Sizes: `sm` is the everyday size in panels, tables and forms. `xs` is for helper
 
 ### Layout and spacing
 
-- Pages are a sidebar plus a main area with an `x-page-heading` on top. The workflow editor is the exception: a full-height palette, canvas and settings panel.
+- Pages are a sidebar plus a main area with a `PageHeading` on top. The workflow editor is the exception: a full-height palette, canvas and settings panel.
 - Space with Tailwind's scale and `gap-*`/`space-y-*`, not one-off margins. Forms and modal bodies use `space-y-6`; tight groups use `gap-2`.
 - Corners: `rounded-lg` for panels and cards, `rounded-md` for small elements inside them, `rounded-full` only for pills and avatars.
 - Borders are `zinc-200` (`zinc-700` dark). Shadows are for things that float (menus, popovers, dragged nodes), not for flat panels.
 
 ### The canvas
 
-Canvas nodes (`.wag-node`) are 220px wide cards with an icon tile, the node name and its type and ID in `text-xs`. A run's state shows as a pill on the node in the meaning colours above, and nodes that didn't run fade to half opacity. Keep new canvas styling in `resources/css/app.css` next to the existing `wag-` classes.
+Canvas nodes (`.wag-node`) are 220px wide cards with an icon tile, the node name and its type and ID in `text-xs`. A run's state shows as a pill on the node in the meaning colours above, and nodes that didn't run fade to half opacity. The canvas is React Flow (`resources/js/inertia/canvas`): keep the cards' styling in `resources/css/app.css` next to the existing `wag-` classes, and React Flow's own (handles, edges, the minimap, run-state borders) in `resources/css/react-flow.css`.
 
 ### Custom CSS
 
-Prefer Tailwind utilities in the view. When a style needs CSS (the canvas, the expression highlight, anything Flux or WireFlow renders), add a `wag-` prefixed class in `resources/css/app.css` with a one-line comment saying what it styles.
+Prefer Tailwind utilities in the component. When a style needs CSS (the canvas, the expression highlight, anything React Flow or CodeMirror renders), add a `wag-` prefixed class in `resources/css/app.css` with a one-line comment saying what it styles.
 
 ### Dark mode
 
@@ -151,7 +156,7 @@ Motion explains a change, such as a dot travelling along a connection into a run
 
 ## Accessibility
 
-- Anything clickable shows the pointer; `app.css` handles this for buttons, links, menu items and `wire:click`/`x-on:click` elements.
+- Anything clickable shows the pointer; `app.css` handles this for buttons, links and menu items.
 - Icon-only controls have an `aria-label`. Decorative layers have `aria-hidden="true"`.
 - Meaning is never carried by colour alone: a status pill has a word in it, an invalid field has a message.
 - Keep text people need to read at WCAG AA contrast in both modes: `zinc-500` or darker on white, `zinc-400` or lighter on dark surfaces. Lighter greys on white are for incidental labels only, such as a type hint beside a value.

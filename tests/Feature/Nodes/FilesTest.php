@@ -25,9 +25,9 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\Storage;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Ai\AnonymousAgent;
 use Laravel\Ai\Prompts\AgentPrompt;
-use Livewire\Livewire;
 use Mockery;
 use RuntimeException;
 use Tests\Concerns\RunsWorkflows;
@@ -231,11 +231,13 @@ class FilesTest extends TestCase
         ]]])]);
         app(Workflows::class)->publish($workflow);
 
-        Livewire::test('pages::forms.show', ['key' => $workflow->triggers()->sole()->key])
-            ->assertSeeHtml('data-test="file-field"')
-            ->set('values.logo', UploadedFile::fake()->image('logo.png', 4, 4))
-            ->call('submit')
-            ->assertHasNoErrors();
+        $key = $workflow->triggers()->sole()->key;
+        $this->get(route('forms.show', $key))
+            ->assertInertia(fn (Assert $page) => $page->component('public/form')->where('fields.0.type', 'file'));
+
+        $this->post(route('forms.submit', $key), ['values' => ['logo' => UploadedFile::fake()->image('logo.png', 4, 4)]])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('submitted', true);
 
         $execution = Execution::sole();
         $reference = $execution->input['values']['logo'];
@@ -250,13 +252,13 @@ class FilesTest extends TestCase
             'fields' => [['name' => 'scan', 'label' => 'Scan', 'type' => 'file', 'required' => true]],
         ]]])]);
         app(Workflows::class)->publish($workflow);
-        $form = Livewire::test('pages::forms.show', ['key' => $workflow->triggers()->sole()->key]);
+        $url = route('forms.submit', $workflow->triggers()->sole()->key);
 
-        $form->upload('values.scan', [UploadedFile::fake()->create('scan.pdf', 40 * 1024, 'application/pdf')])
-            ->assertHasNoErrors('values.scan');
+        $this->post($url, ['values' => ['scan' => UploadedFile::fake()->create('scan.pdf', 40 * 1024, 'application/pdf')]])
+            ->assertSessionHasNoErrors();
 
-        $form->upload('values.scan', [UploadedFile::fake()->create('huge.pdf', 51 * 1024, 'application/pdf')])
-            ->assertHasErrors('values.scan');
+        $this->post($url, ['values' => ['scan' => UploadedFile::fake()->create('huge.pdf', 51 * 1024, 'application/pdf')]])
+            ->assertSessionHasErrors('values.scan');
     }
 
     public function test_a_webhook_upload_becomes_a_file_of_the_run_it_starts(): void

@@ -51,16 +51,21 @@ class ApiTokens
     }
 
     /**
-     * The apps the person connected through OAuth, such as an MCP client,
-     * one token per app: the newest.
+     * The apps the person connected through OAuth, such as an MCP client:
+     * each app's newest token, and the scopes of all its tokens, since an
+     * assistant can sign in to wag.run's own MCP server and to workflows'.
      *
-     * @return Collection<int, Token>
+     * @return Collection<int, array{token: Token, scopes: list<string>}>
      */
     public function connectedApps(User $user): Collection
     {
         return $this->activeTokens($user)
             ->reject(fn (Token $token) => $this->isPersonal($token))
-            ->unique('client_id')
+            ->groupBy('client_id')
+            ->map(fn (Collection $tokens): array => [
+                'token' => $tokens->firstOrFail(),
+                'scopes' => array_values(array_unique(array_filter($tokens->flatMap(fn (Token $token): array => $token->scopes)->all(), is_string(...)))),
+            ])
             ->values();
     }
 

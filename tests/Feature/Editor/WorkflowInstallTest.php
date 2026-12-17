@@ -9,13 +9,14 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\WorkflowInstalls;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class WorkflowInstallTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     public function test_a_posted_workflow_installs_as_a_draft_after_sign_in(): void
     {
@@ -40,7 +41,7 @@ class WorkflowInstallTest extends TestCase
 
         $this->actingAs($editor)->get($installUrl)
             ->assertOk()
-            ->assertSee(__('workflows.install.install_link_unavailable'));
+            ->assertInertia(fn (Assert $page) => $page->component('public/workflow-install')->where('workflowName', null));
         $this->assertSame(1, Workflow::count(), 'an install link installs once');
     }
 
@@ -59,22 +60,20 @@ class WorkflowInstallTest extends TestCase
 
         $this->actingAs($editor)->get($installUrl)
             ->assertOk()
-            ->assertSee(__('workflows.install.install_name', ['name' => 'Welcome email']))
-            ->assertSeeInOrder(['Beta', 'Alpha'])
-            ->assertDontSee('Gamma');
+            ->assertInertia(fn (Assert $page) => $page->component('public/workflow-install')
+                ->where('workflowName', 'Welcome email')
+                ->where('workspaces', [['id' => $beta->id, 'name' => 'Beta'], ['id' => $alpha->id, 'name' => 'Alpha']]));
         $this->assertSame(0, Workflow::count(), 'nothing installs until a workspace is chosen');
 
         $token = basename($installUrl);
 
-        Livewire::actingAs($editor)->test('pages::workflows.install', ['token' => $token])
-            ->assertSet('workspaceId', (string) $beta->id)
-            ->set('workspaceId', (string) $viewOnly->id)
-            ->call('install')
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', $token), ['workspaceId' => (string) $viewOnly->id])
             ->assertForbidden();
 
-        Livewire::actingAs($editor)->test('pages::workflows.install', ['token' => $token])
-            ->set('workspaceId', (string) $alpha->id)
-            ->call('install')
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', $token), ['workspaceId' => ''])
+            ->assertSessionHasErrors('workspaceId');
+
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', $token), ['workspaceId' => (string) $alpha->id])
             ->assertRedirect(route('workspaces.workflows.edit', [$alpha, $workflow = Workflow::sole()]));
 
         $this->assertTrue($workflow->workspace->is($alpha));
@@ -137,15 +136,13 @@ class WorkflowInstallTest extends TestCase
     {
         [$editor, $workspace, $workflow] = $this->install();
 
-        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->assertSet('pendingInstall', true)
-            ->assertSee(__('workflows.install.keep_this_workflow'))
-            ->call('keepInstall')
-            ->assertSet('pendingInstall', false);
+        $this->openEditor($editor, $workflow)->assertInertia(fn (Assert $page) => $page->component('workflows/edit')->where('pendingInstall', true));
 
-        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->assertSet('pendingInstall', false)
-            ->assertDontSee(__('workflows.install.keep_this_workflow'));
+        $this->post($this->editorRoute('install.keep', $workflow))
+            ->assertRedirect($this->editorUrl($workflow))
+            ->assertInertiaFlash('toast.variant', 'success');
+
+        $this->openEditor($editor, $workflow)->assertInertia(fn (Assert $page) => $page->where('pendingInstall', false));
 
         $this->assertModelExists($workflow);
     }
@@ -154,9 +151,9 @@ class WorkflowInstallTest extends TestCase
     {
         [$editor, $workspace, $workflow] = $this->install();
 
-        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->call('cancelInstall')
-            ->assertRedirect(route('workspaces.workflows', $workspace));
+        $this->openEditor($editor, $workflow);
+
+        $this->post($this->editorRoute('install.cancel', $workflow))->assertRedirect(route('workspaces.workflows', $workspace));
 
         $this->assertModelMissing($workflow);
     }
@@ -167,10 +164,9 @@ class WorkflowInstallTest extends TestCase
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         $workflow = Workflow::factory()->for($workspace)->create();
 
-        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->assertSet('pendingInstall', false)
-            ->call('cancelInstall')
-            ->assertNoRedirect();
+        $this->openEditor($editor, $workflow)->assertInertia(fn (Assert $page) => $page->where('pendingInstall', false));
+
+        $this->post($this->editorRoute('install.cancel', $workflow))->assertRedirect($this->editorUrl($workflow));
 
         $this->assertModelExists($workflow);
     }

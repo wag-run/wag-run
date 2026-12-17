@@ -5,8 +5,9 @@ namespace Tests\Feature\Settings;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
-use Livewire\Livewire;
+use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
 class SecurityTest extends TestCase
@@ -55,8 +56,7 @@ class SecurityTest extends TestCase
         $this->actingAs($user)
             ->get(route('security.edit'))
             ->assertOk()
-            ->assertSee('Update password')
-            ->assertDontSee('Two-factor authentication');
+            ->assertInertia(fn (Assert $page) => $page->component('settings/security')->where('canManageTwoFactor', false));
     }
 
     public function test_two_factor_authentication_disabled_when_confirmation_abandoned_between_requests(): void
@@ -71,9 +71,7 @@ class SecurityTest extends TestCase
 
         $this->actingAs($user);
 
-        $component = Livewire::test('pages::settings.security');
-
-        $component->assertSet('twoFactorEnabled', false);
+        $this->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page->where('twoFactorEnabled', false));
 
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
@@ -94,11 +92,9 @@ class SecurityTest extends TestCase
 
         $this->actingAs($user);
 
-        Livewire::test('pages::settings.two-factor-setup-modal', ['requiresConfirmation' => true])
-            ->call('startTwoFactorSetup')
-            ->assertDispatched('two-factor-enabled')
-            ->assertSet('manualSetupKey', '')
-            ->assertSet('qrCodeSvg', '');
+        $this->postJson(route('settings.two-factor.enable'))
+            ->assertOk()
+            ->assertExactJson(['enabled' => true]);
 
         $this->assertSame('test-secret', decrypt($user->refresh()->two_factor_secret));
     }
@@ -115,10 +111,9 @@ class SecurityTest extends TestCase
 
         $this->actingAs($user);
 
-        Livewire::test('pages::settings.two-factor.recovery-codes')
-            ->assertSet('recoveryCodes', [])
-            ->call('viewRecoveryCodes')
-            ->assertSet('recoveryCodes', ['code1', 'code2']);
+        $this->get(route('security.edit'))->assertInertia(fn (Assert $page) => $page->missing('recoveryCodes'));
+
+        $this->getJson(route('settings.two-factor.recovery-codes'))->assertOk()->assertExactJson(['codes' => ['code1', 'code2']]);
     }
 
     public function test_password_can_be_updated(): void
@@ -129,13 +124,11 @@ class SecurityTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = Livewire::test('pages::settings.security')
-            ->set('current_password', 'password')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
-
-        $response->assertHasNoErrors();
+        $this->put(route('security.password'), [
+            'current_password' => 'password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertSessionHasNoErrors();
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
     }
@@ -148,12 +141,28 @@ class SecurityTest extends TestCase
 
         $this->actingAs($user);
 
-        $response = Livewire::test('pages::settings.security')
-            ->set('current_password', 'wrong-password')
-            ->set('password', 'new-password')
-            ->set('password_confirmation', 'new-password')
-            ->call('updatePassword');
+        $this->put(route('security.password'), [
+            'current_password' => 'wrong-password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertSessionHasErrors('current_password');
+    }
 
-        $response->assertHasErrors(['current_password']);
+    public function test_two_factor_is_set_up_by_scanning_the_code_and_confirming_it(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user);
+
+        $setup = $this->postJson(route('settings.two-factor.enable'))->assertOk()->assertJsonPath('enabled', false)->json();
+        $this->assertStringContainsString('<svg', $setup['qrCodeSvg']);
+
+        $this->post(route('settings.two-factor.confirm'), ['code' => '000000'])->assertSessionHasErrors('code');
+        $this->assertNull($user->refresh()->two_factor_confirmed_at);
+
+        $code = app(Google2FA::class)->getCurrentOtp($setup['manualSetupKey']);
+        $this->post(route('settings.two-factor.confirm'), ['code' => $code])->assertSessionHasNoErrors();
+
+        $this->assertTrue($user->refresh()->hasEnabledTwoFactorAuthentication());
     }
 }

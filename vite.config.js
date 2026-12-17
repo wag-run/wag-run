@@ -1,4 +1,6 @@
+import { fileURLToPath } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
+import react from '@vitejs/plugin-react';
 import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
@@ -8,7 +10,7 @@ export default defineConfig({
         laravel({
             input: [
                 'resources/css/app.css',
-                'resources/js/app.js',
+                'resources/js/inertia/app.tsx',
             ],
             refresh: true,
             fonts: [
@@ -18,7 +20,11 @@ export default defineConfig({
             ],
         }),
         tailwindcss(),
+        react(),
     ]),
+    resolve: {
+        alias: { '@': fileURLToPath(new URL('./resources/js/inertia', import.meta.url)) },
+    },
     server: {
         cors: true,
         watch: {

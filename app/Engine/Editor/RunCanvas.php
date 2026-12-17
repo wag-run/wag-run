@@ -7,7 +7,6 @@ use App\Enums\StepStatus;
 use App\Models\Execution;
 use App\Models\ExecutionStep;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\Blade;
 
 /**
  * The canvas for one run: the graph of the version the run was pinned to,
@@ -46,7 +45,6 @@ class RunCanvas
             }
 
             $canvas['nodes'][$index]['data'] = [...$node['data'], ...$this->statusData($statuses[$node['id']] ?? self::NOT_RUN)];
-            $canvas['nodes'][$index]['data']['iconHtml'] = Blade::render('<flux:icon :icon="$icon" variant="mini" class="size-4" />', ['icon' => $node['data']['icon']]);
             $canvas['nodes'][$index]['connectable'] = false;
         }
 

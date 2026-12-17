@@ -11,8 +11,8 @@ use App\Models\User;
 use App\Models\Workspace;
 use App\Services\DataStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Features\SupportTesting\Testable;
-use Livewire\Livewire;
+use Illuminate\Testing\TestResponse;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class DataStoreTest extends TestCase
@@ -33,9 +33,40 @@ class DataStoreTest extends TestCase
         return User::factory()->memberOf($this->workspace, $role)->create();
     }
 
-    private function page(WorkspaceRole $role = WorkspaceRole::Editor): Testable
+    private function as(WorkspaceRole $role = WorkspaceRole::Editor): static
     {
-        return Livewire::actingAs($this->user($role))->test('pages::workspaces.data-store', ['workspace' => $this->workspace]);
+        return $this->actingAs($this->user($role));
+    }
+
+    /**
+     * @param  array<string, mixed>  $query
+     * @return array<string, mixed> the page's props
+     */
+    private function props(array $query = [], WorkspaceRole $role = WorkspaceRole::Editor, array $only = []): array
+    {
+        $props = [];
+        $this->as($role)->get(route('workspaces.data-store', [$this->workspace, ...$query]))
+            ->assertOk()
+            ->assertInertia(function (Assert $page) use (&$props, $only) {
+                $page->component('workspaces/data-store');
+                $props = $page->toArray()['props'];
+
+                if ($only !== []) {
+                    $page->reloadOnly($only, function (Assert $reloaded) use (&$props) {
+                        $props = [...$props, ...$reloaded->toArray()['props']];
+                    });
+                }
+            });
+
+        return $props;
+    }
+
+    /**
+     * @param  array<string, mixed>  $data
+     */
+    private function store(array $data): TestResponse
+    {
+        return $this->post(route('workspaces.data-store.store', $this->workspace), ['type' => 'string', 'holds' => 'single', 'value' => '', 'readOnly' => false, 'description' => '', ...$data]);
     }
 
     private function read(string $key, ?string $itemKey = null): mixed
@@ -59,40 +90,38 @@ class DataStoreTest extends TestCase
         StoreEntry::factory()->for($this->workspace)->type(ValueType::Boolean)->collection()->readOnly()->holding(['T-1' => true])->create(['key' => 'seen_tickets']);
         $other = StoreEntry::factory()->collection()->holding(['T-9' => 'elsewhere'])->create(['key' => 'other_workspace']);
 
-        $this->actingAs($this->user(WorkspaceRole::Viewer))->get(route('workspaces.data-store', $this->workspace))
-            ->assertOk()
-            ->assertSeeInOrder(['seen_tickets', 'Boolean', 'Collection', '1 item', 'Read-only', 'threshold', 'Alert above this', 'Number', '42'])
-            ->assertDontSee('other_workspace')
-            ->assertDontSee('data-test="add-entry"', false)
-            ->assertDontSee('data-test="edit-entry"', false)
-            ->assertDontSee('data-test="read-only-toggle"', false);
+        $props = $this->props(role: WorkspaceRole::Viewer);
+        $this->assertFalse($props['canManage']);
+        $this->assertSame(
+            [['seen_tickets', 'Boolean', true, '1 item', true, null, null], ['threshold', 'Number', false, null, false, 'Alert above this', '42']],
+            array_map(fn (array $entry) => [$entry['key'], $entry['typeLabel'], $entry['isCollection'], $entry['itemCount'], $entry['readOnly'], $entry['description'], $entry['value']], $props['entries']),
+        );
 
         $threshold = $this->workspace->storeEntries()->where('key', 'threshold')->sole();
         $seen = $this->workspace->storeEntries()->where('key', 'seen_tickets')->sole();
 
-        $this->page(WorkspaceRole::Viewer)->call('create')->assertForbidden();
-        $this->page(WorkspaceRole::Viewer)->set('key', 'sneaky')->call('save')->assertForbidden();
-        $this->page(WorkspaceRole::Viewer)->call('toggleReadOnly', $threshold->id)->assertForbidden();
-        $this->page(WorkspaceRole::Viewer)->call('delete', $threshold->id)->assertForbidden();
-        $this->page(WorkspaceRole::Viewer)->call('browse', $seen->id)->assertSee('T-1')->assertDontSee('data-test="item-form"', false)
-            ->set('itemKey', 'T-2')->call('saveItem')->assertForbidden();
-        $this->page(WorkspaceRole::Viewer)->call('browse', $seen->id)->call('deleteItem', $seen->values()->sole()->id)->assertForbidden();
-        $this->page(WorkspaceRole::Viewer)->call('browse', $other->id)->assertNotFound();
+        $this->assertSame(['T-1'], array_column($this->props(['browse' => $seen->id], WorkspaceRole::Viewer)['items'], 'key'));
+        $this->as(WorkspaceRole::Viewer)->get(route('workspaces.data-store', [$this->workspace, 'browse' => $other->id]))->assertNotFound();
+
+        $this->as(WorkspaceRole::Viewer);
+        $this->store(['key' => 'sneaky'])->assertForbidden();
+        $this->put(route('workspaces.data-store.update', [$this->workspace, $threshold->id]), ['value' => '1'])->assertForbidden();
+        $this->patch(route('workspaces.data-store.read-only', [$this->workspace, $threshold->id]))->assertForbidden();
+        $this->delete(route('workspaces.data-store.destroy', [$this->workspace, $threshold->id]))->assertForbidden();
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $seen->id]), ['itemKey' => 'T-2', 'itemValue' => 'true'])->assertForbidden();
+        $this->put(route('workspaces.data-store.items.update', [$this->workspace, $seen->id, $seen->values()->sole()->id]), ['itemValue' => 'false'])->assertForbidden();
+        $this->delete(route('workspaces.data-store.items.destroy', [$this->workspace, $seen->id, $seen->values()->sole()->id]))->assertForbidden();
 
         $this->assertSame(2, $this->workspace->storeEntries()->count());
+        $this->assertSame(1, $seen->values()->count());
         $this->assertSame(0, AuditLog::count());
     }
 
     public function test_an_editor_adds_a_typed_entry_with_its_current_value(): void
     {
-        $this->page()
-            ->call('create')
-            ->set('key', 'threshold')
-            ->set('type', 'number')
-            ->set('value', '42')
-            ->set('description', 'Alert above this')
-            ->call('save')
-            ->assertHasNoErrors();
+        $this->as()->store(['key' => 'threshold', 'type' => 'number', 'value' => '42', 'description' => 'Alert above this'])
+            ->assertSessionHasNoErrors()
+            ->assertInertiaFlash('toast.variant', 'success');
 
         $entry = $this->workspace->storeEntries()->sole();
         $this->assertSame(['threshold', ValueType::Number, false, false, 'Alert above this'], [$entry->key, $entry->type, $entry->is_collection, $entry->read_only, $entry->description]);
@@ -103,8 +132,10 @@ class DataStoreTest extends TestCase
 
     public function test_an_entry_left_without_a_value_starts_as_its_types_empty_value(): void
     {
+        $this->as();
+
         foreach (['string' => '', 'number' => 0, 'boolean' => false, 'object' => [], 'array' => [], 'datetime' => null] as $type => $empty) {
-            $this->page()->set('key', "empty_{$type}")->set('type', $type)->call('save')->assertHasNoErrors();
+            $this->store(['key' => "empty_{$type}", 'type' => $type])->assertSessionHasNoErrors();
 
             $this->assertSame($empty, $this->read("empty_{$type}"));
         }
@@ -114,7 +145,7 @@ class DataStoreTest extends TestCase
 
     public function test_a_collection_starts_with_no_items(): void
     {
-        $this->page()->set('key', 'failures')->set('type', 'number')->set('holds', 'collection')->set('value', '5')->call('save')->assertHasNoErrors();
+        $this->as()->store(['key' => 'failures', 'type' => 'number', 'holds' => 'collection', 'value' => '5'])->assertSessionHasNoErrors();
 
         $this->assertTrue($this->workspace->storeEntries()->sole()->is_collection);
         $this->assertSame([], $this->read('failures'));
@@ -125,50 +156,31 @@ class DataStoreTest extends TestCase
         StoreEntry::factory()->for($this->workspace)->create(['key' => 'taken']);
         StoreEntry::factory()->create(['key' => 'used_elsewhere']);
 
-        $this->page()->set('key', 'has-dash')->call('save')->assertHasErrors(['key' => 'regex']);
-        $this->page()->set('key', '9lives')->call('save')->assertHasErrors(['key' => 'regex']);
-        $this->page()->set('key', 'taken')->call('save')->assertHasErrors(['key' => 'unique']);
-        $this->page()->set('key', 'used_elsewhere')->call('save')->assertHasNoErrors();
+        $this->as();
+        $this->store(['key' => 'has-dash'])->assertSessionHasErrors(['key' => __('common.use_letters_numbers_and_underscores')]);
+        $this->store(['key' => '9lives'])->assertSessionHasErrors(['key' => __('common.use_letters_numbers_and_underscores')]);
+        $this->store(['key' => 'taken'])->assertSessionHasErrors(['key' => 'The key has already been taken.']);
+        $this->store(['key' => 'used_elsewhere'])->assertSessionHasNoErrors();
     }
 
     public function test_a_value_that_does_not_fit_the_type_is_refused_and_nothing_is_saved(): void
     {
-        $this->page()->set('key', 'threshold')->set('type', 'number')->set('value', 'lots')->call('save')
-            ->assertHasErrors('value')
-            ->assertSee('Expected Number, but got the text "lots".');
+        $this->as()->store(['key' => 'threshold', 'type' => 'number', 'value' => 'lots'])
+            ->assertSessionHasErrors(['value' => 'Expected Number, but got the text "lots".']);
 
         $this->assertSame(0, StoreEntry::count());
-    }
-
-    public function test_an_object_or_array_is_written_in_the_json_editor_and_other_types_are_not(): void
-    {
-        $page = $this->page()->call('create');
-
-        foreach (['object', 'array'] as $type) {
-            $page->set('type', $type)
-                ->assertSeeHtmlInOrder(['data-test="json-editor"', 'wire:model="value"', 'data-test="json-format"'])
-                ->assertDontSeeHtml('data-test="data-picker"');
-        }
-
-        $page->set('type', 'string')->assertDontSeeHtml('data-test="json-editor"');
     }
 
     public function test_editing_changes_the_value_description_and_read_only_but_not_the_name_type_or_kind(): void
     {
         $entry = StoreEntry::factory()->for($this->workspace)->type(ValueType::Object)->holding(['a' => 1])->create(['key' => 'settings']);
 
-        $this->page()
-            ->call('edit', $entry->id)
-            ->assertSet('key', 'settings')
-            ->assertSet('type', 'object')
-            ->assertSet('value', "{\n    \"a\": 1\n}")
-            ->set('key', 'renamed')
-            ->set('type', 'string')
-            ->set('holds', 'collection')
-            ->set('value', '{"a": 2}')
-            ->set('readOnly', true)
-            ->call('save')
-            ->assertHasNoErrors();
+        $props = $this->props(['edit' => $entry->id], only: ['editing']);
+        $this->assertSame(['id' => $entry->id, 'value' => "{\n    \"a\": 1\n}"], $props['editing']);
+        $this->assertSame(['settings', 'object', false], [$props['entries'][0]['key'], $props['entries'][0]['type'], $props['entries'][0]['isCollection']]);
+
+        $this->put(route('workspaces.data-store.update', [$this->workspace, $entry->id]), ['key' => 'renamed', 'type' => 'string', 'holds' => 'collection', 'value' => '{"a": 2}', 'readOnly' => true, 'description' => ''])
+            ->assertSessionHasNoErrors();
 
         $entry->refresh();
         $this->assertSame(['settings', ValueType::Object, false, true], [$entry->key, $entry->type, $entry->is_collection, $entry->read_only]);
@@ -176,11 +188,22 @@ class DataStoreTest extends TestCase
         $this->assertSame([['data_store.entry_updated', ['changed' => ['value', 'read_only']]]], $this->audited());
     }
 
+    public function test_the_whole_value_loads_only_when_the_form_asks_for_it(): void
+    {
+        StoreEntry::factory()->for($this->workspace)->holding(str_repeat('x', 500))->create(['key' => 'long']);
+
+        $props = $this->props(['edit' => 1]);
+
+        $this->assertArrayNotHasKey('editing', $props);
+        $this->assertSame(120, mb_strlen($props['entries'][0]['value']) - 3);
+    }
+
     public function test_people_can_still_edit_a_read_only_entry(): void
     {
         $entry = StoreEntry::factory()->for($this->workspace)->readOnly()->holding('https://old.example.com')->create(['key' => 'api_base_url']);
 
-        $this->page()->call('edit', $entry->id)->set('value', 'https://new.example.com')->call('save')->assertHasNoErrors();
+        $this->as()->put(route('workspaces.data-store.update', [$this->workspace, $entry->id]), ['value' => 'https://new.example.com', 'readOnly' => true, 'description' => ''])
+            ->assertSessionHasNoErrors();
 
         $this->assertSame('https://new.example.com', $this->read('api_base_url'));
     }
@@ -189,10 +212,10 @@ class DataStoreTest extends TestCase
     {
         $entry = StoreEntry::factory()->for($this->workspace)->create(['key' => 'api_base_url']);
 
-        $this->page()->call('toggleReadOnly', $entry->id);
+        $this->as()->patch(route('workspaces.data-store.read-only', [$this->workspace, $entry->id]));
         $this->assertTrue($entry->refresh()->read_only);
 
-        $this->page()->call('toggleReadOnly', $entry->id);
+        $this->patch(route('workspaces.data-store.read-only', [$this->workspace, $entry->id]));
         $this->assertFalse($entry->refresh()->read_only);
 
         $this->assertSame([
@@ -205,7 +228,7 @@ class DataStoreTest extends TestCase
     {
         $entry = StoreEntry::factory()->for($this->workspace)->type(ValueType::Number)->collection()->holding(['a' => 1, 'b' => 2])->create(['key' => 'counts']);
 
-        $this->page()->call('delete', $entry->id);
+        $this->as()->delete(route('workspaces.data-store.destroy', [$this->workspace, $entry->id]));
 
         $this->assertSame(0, StoreEntry::count());
         $this->assertSame(0, StoreValue::count());
@@ -216,20 +239,20 @@ class DataStoreTest extends TestCase
     public function test_an_editor_adds_edits_and_deletes_a_collections_items(): void
     {
         $entry = StoreEntry::factory()->for($this->workspace)->type(ValueType::Number)->collection()->holding(['acme' => 1])->create(['key' => 'failures']);
-        $page = $this->page()->call('browse', $entry->id)->assertSee('acme');
+        $this->assertSame(['acme'], array_column($this->props(['browse' => $entry->id])['items'], 'key'));
 
-        $page->set('itemKey', 'globex')->set('itemValue', '3')->call('saveItem')->assertHasNoErrors()->assertSet('itemKey', '');
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $entry->id]), ['itemKey' => 'globex', 'itemValue' => '3'])->assertSessionHasNoErrors();
         $this->assertSame(['acme' => 1, 'globex' => 3], $this->read('failures'));
 
-        $page->call('editItem', $entry->values()->where('item_key', 'acme')->sole()->id)
-            ->assertSet('itemKey', 'acme')->assertSet('itemValue', '1')
-            ->set('itemKey', 'changed')->set('itemValue', '10')->call('saveItem')->assertHasNoErrors();
+        $acme = $entry->values()->where('item_key', 'acme')->sole();
+        $this->assertSame(['id' => $acme->id, 'value' => '1'], $this->props(['browse' => $entry->id, 'edit_item' => $acme->id], only: ['editingItem'])['editingItem']);
+        $this->put(route('workspaces.data-store.items.update', [$this->workspace, $entry->id, $acme->id]), ['itemKey' => 'changed', 'itemValue' => '10'])->assertSessionHasNoErrors();
         $this->assertSame(['acme' => 10, 'globex' => 3], $this->read('failures'));
 
-        $page->set('itemKey', 'bad')->set('itemValue', 'many')->call('saveItem')->assertHasErrors('itemValue');
-        $page->set('itemKey', ' ')->set('itemValue', '1')->call('saveItem')->assertHasErrors('itemKey');
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $entry->id]), ['itemKey' => 'bad', 'itemValue' => 'many'])->assertSessionHasErrors('itemValue');
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $entry->id]), ['itemKey' => ' ', 'itemValue' => '1'])->assertSessionHasErrors('itemKey');
 
-        $page->call('deleteItem', $entry->values()->where('item_key', 'globex')->sole()->id);
+        $this->delete(route('workspaces.data-store.items.destroy', [$this->workspace, $entry->id, $entry->values()->where('item_key', 'globex')->sole()->id]));
         $this->assertSame(['acme' => 10], $this->read('failures'));
 
         $this->assertSame([
@@ -239,19 +262,27 @@ class DataStoreTest extends TestCase
         ], $this->audited());
     }
 
+    public function test_items_belong_to_a_collection_in_this_workspace(): void
+    {
+        $single = StoreEntry::factory()->for($this->workspace)->create(['key' => 'single']);
+        $other = StoreEntry::factory()->collection()->holding(['T-9' => 'elsewhere'])->create(['key' => 'other_workspace']);
+
+        $this->as();
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $single->id]), ['itemKey' => 'a', 'itemValue' => 'x'])->assertNotFound();
+        $this->post(route('workspaces.data-store.items.store', [$this->workspace, $other->id]), ['itemKey' => 'a', 'itemValue' => 'x'])->assertNotFound();
+        $this->delete(route('workspaces.data-store.items.destroy', [$this->workspace, $other->id, $other->values()->sole()->id]))->assertNotFound();
+
+        $this->assertSame(1, $other->values()->count());
+    }
+
     public function test_searching_narrows_entries_and_items_by_key_and_treats_wildcards_as_text(): void
     {
         StoreEntry::factory()->for($this->workspace)->create(['key' => 'order_total']);
         StoreEntry::factory()->for($this->workspace)->create(['key' => 'orderXcount']);
         $items = StoreEntry::factory()->for($this->workspace)->collection()->holding(['a_1' => 'x', 'ab1' => 'y'])->create(['key' => 'invoices']);
 
-        $this->page()
-            ->set('search', 'order_')
-            ->assertSee('order_total')->assertDontSee('orderXcount')->assertDontSee('invoices')
-            ->set('search', '')
-            ->call('browse', $items->id)
-            ->set('itemSearch', 'a_')
-            ->assertSee('a_1')->assertDontSee('ab1');
+        $this->assertSame(['order_total'], array_column($this->props(['q' => 'order_'])['entries'], 'key'));
+        $this->assertSame(['a_1'], array_column($this->props(['browse' => $items->id, 'items_q' => 'a_'])['items'], 'key'));
     }
 
     public function test_a_value_added_here_counts_toward_the_workspaces_limit(): void
@@ -259,7 +290,7 @@ class DataStoreTest extends TestCase
         config(['workflows.store.max_values' => 1]);
         StoreEntry::factory()->for($this->workspace)->create(['key' => 'first']);
 
-        $this->page()->set('key', 'second')->call('save')->assertHasErrors('value');
+        $this->as()->store(['key' => 'second'])->assertSessionHasErrors('value');
 
         $this->assertSame(['first'], $this->workspace->storeEntries()->pluck('key')->all());
     }
@@ -269,8 +300,7 @@ class DataStoreTest extends TestCase
         StoreEntry::factory()->for($this->workspace)->count(2)->create();
 
         $this->actingAs($this->user(WorkspaceRole::Viewer))->get(route('workspaces.show', $this->workspace))
-            ->assertSee(route('workspaces.data-store', $this->workspace), false)
-            ->assertSee('Data store');
+            ->assertInertia(fn (Assert $page) => $page->where('cards.0', ['key' => 'data_store', 'label' => 'Data store', 'count' => 2, 'url' => route('workspaces.data-store', $this->workspace), 'icon' => 'circle-stack']));
         $this->actingAs($this->user(WorkspaceRole::Guest))->get(route('workspaces.show', $this->workspace))
             ->assertDontSee(route('workspaces.data-store', $this->workspace), false);
     }

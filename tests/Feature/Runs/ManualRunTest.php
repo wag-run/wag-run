@@ -9,13 +9,14 @@ use App\Models\User;
 use App\Models\Workflow;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
+use Tests\Concerns\EditsWorkflows;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
 
 class ManualRunTest extends TestCase
 {
-    use RefreshDatabase, RunsWorkflows;
+    use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
     /**
      * @return array{Workspace, Workflow, User}
@@ -37,30 +38,42 @@ class ManualRunTest extends TestCase
     {
         [$workspace, $workflow, $user] = $this->setUpWorkflow();
 
-        $component = Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->call('startRun')
-            ->assertSet('runValues', ['amount' => null]);
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page
+            ->component('workflows/edit')
+            ->where('can.run', true)
+            ->where('run.fields.0.name', 'amount')
+            ->where('run.fields.0.required', true));
 
         $this->assertSame(0, Execution::count());
 
-        $component->set('runValues.amount', '120')->call('run');
+        $response = $this->post($this->editorRoute('run', $workflow), ['runValues' => ['amount' => '120']]);
 
         $execution = Execution::sole();
-        $component->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]));
+        $response->assertRedirect(route('workspaces.executions.show', [$workspace, $execution]));
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
         $this->assertSame($user->id, $execution->triggered_by);
         $this->assertSame(['values' => ['amount' => 120]], $execution->input);
         $this->assertSame(['value' => 'Refund 120'], $this->stepFor($execution, 'say')->output);
     }
 
-    public function test_missing_required_inputs_are_reported_on_the_form(): void
+    public function test_an_inertia_visit_that_starts_a_run_goes_on_to_the_run_page(): void
     {
         [$workspace, $workflow, $user] = $this->setUpWorkflow();
+        $this->openEditor($user, $workflow);
 
-        Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->call('startRun')
-            ->call('run')
-            ->assertHasErrors('runValues.amount');
+        $response = $this->withHeader('X-Inertia', 'true')->post($this->editorRoute('run', $workflow), ['runValues' => ['amount' => '5']]);
+
+        $response->assertRedirect(route('workspaces.executions.show', [$workspace, Execution::sole()]));
+    }
+
+    public function test_missing_required_inputs_are_reported_on_the_form(): void
+    {
+        [, $workflow, $user] = $this->setUpWorkflow();
+
+        $this->openEditor($user, $workflow);
+        $this->post($this->editorRoute('run', $workflow), ['runValues' => ['amount' => null]])
+            ->assertRedirect($this->editorUrl($workflow))
+            ->assertSessionHasErrors('runValues.amount');
 
         $this->assertSame(0, Execution::count());
     }
@@ -74,9 +87,9 @@ class ManualRunTest extends TestCase
             ['hook->say'],
         ), $workspace);
 
-        Livewire::actingAs($user)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->call('startRun')
-            ->assertRedirect();
+        $this->openEditor($user, $workflow)->assertInertia(fn (Assert $page) => $page->where('can.run', true)->where('run.fields', []));
+
+        $this->post($this->editorRoute('run', $workflow))->assertRedirect();
 
         $execution = Execution::sole();
         $this->assertSame('hook', $execution->trigger_node_id);
@@ -88,22 +101,14 @@ class ManualRunTest extends TestCase
         [$workspace, $workflow] = $this->setUpWorkflow();
         $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
 
-        Livewire::actingAs($viewer)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->assertDontSeeHtml('data-test="run-button"')
-            ->call('startRun')
-            ->assertForbidden();
-
-        Livewire::actingAs($viewer)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $workflow])
-            ->call('run')
-            ->assertForbidden();
+        $this->openEditor($viewer, $workflow)->assertInertia(fn (Assert $page) => $page->where('can.run', false));
+        $this->post($this->editorRoute('run', $workflow), ['runValues' => ['amount' => '120']])->assertForbidden();
 
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
         $draft = Workflow::factory()->for($workspace)->create();
 
-        Livewire::actingAs($editor)->test('pages::workflows.edit', ['workspace' => $workspace, 'workflow' => $draft])
-            ->assertDontSeeHtml('data-test="run-button"')
-            ->call('run')
-            ->assertHasErrors('run');
+        $this->openEditor($editor, $draft)->assertInertia(fn (Assert $page) => $page->where('can.run', false));
+        $this->post($this->editorRoute('run', $draft))->assertSessionHasErrors('run');
 
         $this->assertSame(0, Execution::count());
     }

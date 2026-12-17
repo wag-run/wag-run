@@ -10,7 +10,7 @@ use App\Notifications\DomainVerificationNotification;
 use App\Support\DnsTxtLookup;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
-use Livewire\Livewire;
+use Inertia\Testing\AssertableInertia as Assert;
 use Mockery\MockInterface;
 use Tests\TestCase;
 
@@ -120,8 +120,10 @@ class DomainRecheckTest extends TestCase
         $this->travelTo(now()->setDate(2026, 11, 29));
         $this->domain->update(['record_missing_since' => now()]);
 
-        Livewire::actingAs($this->admin)->test('pages::admin.sign-in-provider', ['provider' => $this->domain->provider])
-            ->assertSee('Record missing since Nov 29, 2026')
-            ->assertSee('Verification is removed on Dec 6, 2026');
+        $this->actingAs($this->admin)->get(route('admin.sign-in-provider', $this->domain->provider))->assertInertia(fn (Assert $page) => $page
+            ->where('domains.0.domain', 'acme.com')
+            ->where('domains.0.verified', true)
+            ->where('domains.0.recordMissingSince', 'Nov 29, 2026')
+            ->where('domains.0.verificationRemovedOn', 'Dec 6, 2026'));
     }
 }

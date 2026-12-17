@@ -1,0 +1,147 @@
+/*
+ * The workflow canvas (the editor and the run page) on React Flow, themed
+ * through React Flow's --xy-* variables. The wag-node and wag-note classes
+ * in app.css draw the cards themselves.
+ */
+@import '@xyflow/react/dist/base.css';
+@reference './app.css';
+
+/* The canvas, light: white with zinc-200 dots. color-scheme follows the
+   app's .dark class, not the system, for React Flow's own light-dark() colours */
+.react-flow {
+    color-scheme: light;
+    --xy-background-color: var(--color-white);
+    --xy-background-pattern-color: var(--color-zinc-200);
+    --xy-node-background-color: var(--color-white);
+    --xy-node-color: var(--color-zinc-700);
+    --xy-node-border: 1px solid var(--color-zinc-200);
+    --xy-node-boxshadow-hover: var(--shadow-sm);
+    --xy-node-boxshadow-selected: 0 0 0 1.5px var(--color-accent);
+    --xy-node-border-radius: var(--radius-lg);
+    --xy-handle-background-color: var(--color-zinc-400);
+    --xy-handle-border-color: var(--color-white);
+    --xy-edge-stroke: var(--color-zinc-300);
+    --xy-edge-stroke-selected: var(--color-accent);
+    --xy-edge-stroke-width: 1.5;
+    --xy-edge-label-background-color: var(--color-white);
+    --xy-edge-label-color: var(--color-zinc-500);
+    --xy-connectionline-stroke: var(--color-zinc-400);
+    --xy-controls-button-background-color: var(--color-white);
+    --xy-controls-button-background-color-hover: var(--color-zinc-100);
+    --xy-controls-button-color: var(--color-zinc-700);
+    --xy-controls-button-border-color: var(--color-zinc-200);
+    --xy-minimap-background-color: var(--color-zinc-100);
+    --xy-minimap-node-background-color: var(--color-zinc-400);
+    --xy-minimap-mask-background-color: rgb(0 0 0 / 0.12);
+    --xy-selection-background-color: color-mix(in oklab, var(--color-accent) 6%, transparent);
+    --xy-selection-border: 1px dashed color-mix(in oklab, var(--color-accent) 50%, transparent);
+}
+
+/* The canvas, dark */
+.dark .react-flow {
+    color-scheme: dark;
+    --xy-background-color: var(--color-zinc-900);
+    --xy-background-pattern-color: var(--color-zinc-700);
+    --xy-node-background-color: var(--color-zinc-800);
+    --xy-node-color: var(--color-zinc-300);
+    --xy-node-border: 1px solid var(--color-zinc-700);
+    --xy-handle-background-color: var(--color-zinc-500);
+    --xy-handle-border-color: var(--color-zinc-800);
+    --xy-edge-stroke: var(--color-zinc-600);
+    --xy-edge-label-background-color: var(--color-zinc-800);
+    --xy-edge-label-color: var(--color-zinc-400);
+    --xy-controls-button-background-color: var(--color-zinc-800);
+    --xy-controls-button-background-color-hover: var(--color-zinc-700);
+    --xy-controls-button-color: var(--color-zinc-300);
+    --xy-controls-button-border-color: var(--color-zinc-700);
+    --xy-minimap-background-color: var(--color-zinc-800);
+    --xy-minimap-node-background-color: var(--color-zinc-600);
+    --xy-minimap-mask-background-color: rgb(0 0 0 / 0.35);
+}
+
+/* Node cards: the frame WireFlow drew around .wag-node */
+.react-flow__node-wag {
+    background: var(--xy-node-background-color);
+    color: var(--xy-node-color);
+    border: var(--xy-node-border);
+    border-radius: var(--xy-node-border-radius);
+    box-shadow: var(--shadow-xs);
+}
+
+.react-flow__node-wag.selected {
+    box-shadow: var(--xy-node-boxshadow-selected);
+}
+
+/* A node no trigger leads to: dashed, as in the Livewire editor */
+.react-flow__node-wag:has(.wag-node.is-no-input) {
+    border-style: dashed;
+}
+
+/* On a run: the card's border shows how its step went, and a step the run never reached fades whole, frame included */
+.react-flow__node-wag:has(.wag-node.run-complete) {
+    border-color: var(--color-green-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-failed) {
+    border-color: var(--color-red-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-waiting) {
+    border-color: var(--color-amber-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-running),
+.react-flow__node-wag:has(.wag-node.run-pending) {
+    border-color: var(--color-sky-500);
+}
+
+.react-flow__node-wag:has(.wag-node.run-not_run) {
+    @apply opacity-50;
+}
+
+.react-flow__node-wag .wag-node.run-not_run {
+    @apply opacity-100;
+}
+
+.react-flow__node-note.selected .wag-note {
+    @apply outline-2 outline-offset-4 outline-accent;
+}
+
+/* Handles: 10px dots on the card's edge */
+.react-flow .react-flow__handle {
+    width: 10px;
+    height: 10px;
+}
+
+.react-flow .react-flow__handle.wag-handle-error {
+    background: var(--color-red-500);
+}
+
+/* The output handles sit on the port rows, centred on the card's edge (the row ends inside its 1px border) */
+.wag-port .react-flow__handle {
+    right: -1px;
+}
+
+.react-flow__edge.wag-edge-error path {
+    stroke: var(--color-red-500);
+    stroke-dasharray: 5 4;
+}
+
+.react-flow__edge.wag-edge-no-input path {
+    stroke-dasharray: 5 4;
+    opacity: 0.5;
+}
+
+.react-flow__edge-textbg {
+    fill: var(--xy-edge-label-background-color);
+}
+
+.react-flow__edge-text {
+    @apply text-[11px];
+    fill: var(--xy-edge-label-color);
+}
+
+.react-flow__controls,
+.react-flow__minimap {
+    @apply overflow-hidden rounded-lg border border-zinc-200 shadow-xs dark:border-zinc-700;
+}
