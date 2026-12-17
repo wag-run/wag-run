@@ -10,6 +10,7 @@ import {
     ShareIcon,
     UsersIcon,
 } from '@heroicons/react/24/outline';
+import { ChevronDownIcon } from '@heroicons/react/16/solid';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type SVGProps } from 'react';
 import { AppLogoMark, AppLogoWordmark } from '@/components/app-logo';
 import { Badge } from '@/components/ui/badge';
@@ -431,7 +432,7 @@ function ProfileAvatar({ initials, size = 'sm', badge = false }: { initials: str
 }
 
 /** The account menu: in the sidebar on desktop, in the header on small screens (mobile). */
-export function UserMenu() {
+export function UserMenu({ mobile = false }: { mobile?: boolean }) {
     const { auth, inboxUnread, appUrls: urls } = usePage<SharedProps>().props;
     const __ = useTrans();
     const user = auth.user!;
@@ -440,23 +441,34 @@ export function UserMenu() {
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger
-                aria-label={label}
-                data-test="sidebar-menu-button"
-                className="group flex w-full items-center rounded-lg p-1 not-in-data-flux-sidebar-collapsed-desktop:ps-3 hover:bg-zinc-800/5 data-popup-open:bg-zinc-800/5 dark:hover:bg-white/10 dark:data-popup-open:bg-white/10"
-                data-flux-sidebar-profile=""
-            >
-                <div className="shrink-0">
-                    <ProfileAvatar initials={user.initials} badge={unread > 0} />
-                </div>
-                <span className="mx-2 truncate text-sm font-medium text-zinc-500 group-hover:text-zinc-800 group-data-popup-open:text-zinc-800 in-data-flux-sidebar-collapsed-desktop:hidden dark:text-white/80 dark:group-hover:text-white dark:group-data-popup-open:text-white">
-                    {user.name}
-                </span>
-                <div className="ms-auto flex size-8 shrink-0 items-center justify-center in-data-flux-sidebar-collapsed-desktop:hidden">
-                    <ChevronUpDownMicro className="size-4 text-zinc-400 group-hover:text-zinc-800 group-data-popup-open:text-zinc-800 dark:text-white/80 dark:group-hover:text-white dark:group-data-popup-open:text-white" />
-                </div>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" side="bottom">
+            {mobile ? (
+                <DropdownMenuTrigger aria-label={label} data-test="mobile-user-menu-button" className="group flex items-center rounded-lg p-1 hover:bg-zinc-800/5 dark:hover:bg-white/15" data-flux-profile="">
+                    <div className="shrink-0">
+                        <ProfileAvatar initials={user.initials} badge={unread > 0} />
+                    </div>
+                    <div className="ms-auto flex size-8 shrink-0 items-center justify-center">
+                        <ChevronDownIcon className="size-4 text-zinc-400 group-hover:text-zinc-800 dark:text-white/80 dark:group-hover:text-white" aria-hidden="true" />
+                    </div>
+                </DropdownMenuTrigger>
+            ) : (
+                <DropdownMenuTrigger
+                    aria-label={label}
+                    data-test="sidebar-menu-button"
+                    className="group flex w-full items-center rounded-lg p-1 not-in-data-flux-sidebar-collapsed-desktop:ps-3 hover:bg-zinc-800/5 data-popup-open:bg-zinc-800/5 dark:hover:bg-white/10 dark:data-popup-open:bg-white/10"
+                    data-flux-sidebar-profile=""
+                >
+                    <div className="shrink-0">
+                        <ProfileAvatar initials={user.initials} badge={unread > 0} />
+                    </div>
+                    <span className="mx-2 truncate text-sm font-medium text-zinc-500 group-hover:text-zinc-800 group-data-popup-open:text-zinc-800 in-data-flux-sidebar-collapsed-desktop:hidden dark:text-white/80 dark:group-hover:text-white dark:group-data-popup-open:text-white">
+                        {user.name}
+                    </span>
+                    <div className="ms-auto flex size-8 shrink-0 items-center justify-center in-data-flux-sidebar-collapsed-desktop:hidden">
+                        <ChevronUpDownMicro className="size-4 text-zinc-400 group-hover:text-zinc-800 group-data-popup-open:text-zinc-800 dark:text-white/80 dark:group-hover:text-white dark:group-data-popup-open:text-white" />
+                    </div>
+                </DropdownMenuTrigger>
+            )}
+            <DropdownMenuContent align={mobile ? 'end' : 'start'} side={mobile ? 'top' : 'bottom'}>
                 <div className="flex items-center gap-2 px-1 py-1.5 text-start text-sm">
                     <ProfileAvatar initials={user.initials} size="md" />
                     <div className="grid flex-1 text-start text-sm leading-tight">
