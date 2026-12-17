@@ -4,6 +4,7 @@ import { SignInProviderFields, type ProviderForm } from '@/components/admin/sign
 import { useConfirm } from '@/components/confirm';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Callout, CalloutText } from '@/components/ui/callout';
 import { Checkbox, CheckboxGroup } from '@/components/ui/checkbox';
 import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui/dialog';
@@ -187,7 +188,7 @@ export default function AdminSignInProvider({ selfHosted, provider, form: saved,
             }
         >
             <div className="space-y-4">
-                <section className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="provider-settings">
+                <Card size="sm" className="p-5" data-test="provider-settings">
                     <div className="flex flex-wrap items-center justify-between gap-4">
                         <Heading>{__('common.settings')}</Heading>
                         <Button size="sm" variant="outline" icon="pencil-square" className="-my-1.5" onClick={openEdit} data-test="edit-provider">
@@ -216,9 +217,9 @@ export default function AdminSignInProvider({ selfHosted, provider, form: saved,
                             <dd className="mt-1 font-mono text-xs break-all">{provider.callbackUrl}</dd>
                         </div>
                     </dl>
-                </section>
+                </Card>
 
-                <section id="email-domains" className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="provider-domains">
+                <Card size="sm" id="email-domains" className="p-5" data-test="provider-domains">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-4">
                         <Heading>{__('admin.sign_in_providers.email_domains')}</Heading>
                         {! addingDomain && (
@@ -331,13 +332,13 @@ export default function AdminSignInProvider({ selfHosted, provider, form: saved,
                             </div>
                         )}
                     </div>
-                </section>
+                </Card>
 
-                <section id="delegated-access" className="rounded-lg border border-zinc-200 p-5 dark:border-zinc-700" data-test="provider-delegated-access">
+                <Card size="sm" id="delegated-access" className="p-5" data-test="provider-delegated-access">
                     <DelegatedAccessSection providerName={provider.name} {...delegatedAccess} />
-                </section>
+                </Card>
 
-                <section className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-zinc-200 p-5 dark:border-zinc-700">
+                <Card size="sm" className="flex flex-wrap items-center justify-between gap-4 p-5">
                     <div>
                         <Heading>{__('admin.sign_in_providers.delete_provider')}</Heading>
                         <Text className="mt-2">{__('admin.sign_in_providers.delete_name_people_who_signed', { name: provider.name })}</Text>
@@ -345,7 +346,7 @@ export default function AdminSignInProvider({ selfHosted, provider, form: saved,
                     <Button size="sm" variant="danger" onClick={remove} data-test="delete-provider">
                         {__('common.delete')}
                     </Button>
-                </section>
+                </Card>
             </div>
 
             <Dialog open={editOpen} onOpenChange={setEditOpen}>

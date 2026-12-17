@@ -3,10 +3,13 @@ import { useState, type FormEvent } from 'react';
 import { Icon, LoadingIcon } from '@/components/icon';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { Card } from '@/components/ui/card';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Heading, Subheading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Otp } from '@/components/ui/otp';
+import { Separator } from '@/components/ui/separator';
+import { Skeleton } from '@/components/ui/skeleton';
 import { Text } from '@/components/ui/text';
 import { SettingsLayout } from '@/layouts/settings-layout';
 import { useTrans } from '@/lib/i18n';
@@ -133,7 +136,6 @@ function TwoFactorSetup({ urls, requiresConfirmation }: { urls: Urls; requiresCo
     const [setup, setSetup] = useState<SetupData | null>(null);
     const [failed, setFailed] = useState<string | null>(null);
     const [verifying, setVerifying] = useState(false);
-    const [copied, setCopied] = useState(false);
     const http = useHttp<Record<string, never>, SetupData>({});
     const confirm = useForm({ code: '' });
 
@@ -178,16 +180,6 @@ function TwoFactorSetup({ urls, requiresConfirmation }: { urls: Urls; requiresCo
     };
 
     const submitCode = () => confirm.post(urls.confirmTwoFactor, { preserveScroll: true, onSuccess: close });
-
-    const copy = async () => {
-        try {
-            await navigator.clipboard.writeText(setup?.manualSetupKey ?? '');
-            setCopied(true);
-            setTimeout(() => setCopied(false), 1500);
-        } catch {
-            console.warn('Could not copy to clipboard');
-        }
-    };
 
     const title = verifying ? __('settings.two_factor_setup_modal.verify_authentication_code') : __('settings.two_factor_setup_modal.enable_two_factor_authentication');
     const description = verifying ? __('settings.two_factor_setup_modal.enter_the_6_digit_code') : __('settings.two_factor_setup_modal.to_finish_enabling_two_factor');
@@ -260,9 +252,9 @@ function TwoFactorSetup({ urls, requiresConfirmation }: { urls: Urls; requiresCo
                                                 <div className="rounded bg-white p-3 dark:invert dark:brightness-150" dangerouslySetInnerHTML={{ __html: setup.qrCodeSvg }} />
                                             </div>
                                         ) : (
-                                            <div className="absolute inset-0 flex animate-pulse items-center justify-center bg-white dark:bg-stone-700">
+                                            <Skeleton animate="pulse" className="absolute inset-0 flex h-auto items-center justify-center rounded-none">
                                                 <LoadingIcon />
-                                            </div>
+                                            </Skeleton>
                                         )}
                                     </div>
                                 </div>
@@ -274,29 +266,15 @@ function TwoFactorSetup({ urls, requiresConfirmation }: { urls: Urls; requiresCo
                                 </div>
 
                                 <div className="space-y-4">
-                                    <div className="relative flex w-full items-center justify-center">
-                                        <div className="absolute inset-0 top-1/2 h-px w-full bg-stone-200 dark:bg-stone-600" />
-                                        <span className="relative bg-white px-2 text-sm text-stone-600 dark:bg-stone-800 dark:text-stone-400">
-                                            {__('settings.two_factor_setup_modal.or_enter_the_code_manually')}
-                                        </span>
-                                    </div>
+                                    <Separator text={__('settings.two_factor_setup_modal.or_enter_the_code_manually')} />
 
-                                    <div className="flex items-center space-x-2">
-                                        <div className="flex w-full items-stretch rounded-xl border dark:border-stone-700">
-                                            {setup?.manualSetupKey ? (
-                                                <>
-                                                    <input type="text" readOnly value={setup.manualSetupKey} className="w-full bg-transparent p-3 text-stone-900 outline-none dark:text-stone-100" />
-                                                    <button type="button" onClick={copy} className="cursor-pointer border-l border-stone-200 px-3 transition-colors dark:border-stone-600">
-                                                        {copied ? <Icon name="check" variant="solid" className="text-green-500" /> : <Icon name="document-duplicate" variant="outline" />}
-                                                    </button>
-                                                </>
-                                            ) : (
-                                                <div className="flex w-full items-center justify-center bg-stone-100 p-3 dark:bg-stone-700">
-                                                    <LoadingIcon variant="mini" />
-                                                </div>
-                                            )}
+                                    {setup?.manualSetupKey ? (
+                                        <Input type="text" readOnly copyable value={setup.manualSetupKey} />
+                                    ) : (
+                                        <div className="flex w-full items-center justify-center rounded-lg bg-zinc-100 p-3 dark:bg-white/10">
+                                            <LoadingIcon variant="mini" />
                                         </div>
-                                    </div>
+                                    )}
                                 </div>
                             </>
                         )}
@@ -331,7 +309,7 @@ function RecoveryCodes({ urls }: { urls: Urls }) {
     };
 
     return (
-        <div className="space-y-6 rounded-xl border border-zinc-200 py-6 shadow-sm dark:border-white/10">
+        <Card className="space-y-6 px-0">
             <div className="space-y-2 px-6">
                 <div className="flex items-center gap-2">
                     <Icon name="lock-closed" variant="outline" className="size-4" />
@@ -382,6 +360,6 @@ function RecoveryCodes({ urls }: { urls: Urls }) {
                     </div>
                 </div>
             </div>
-        </div>
+        </Card>
     );
 }

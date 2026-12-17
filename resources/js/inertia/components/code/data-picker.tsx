@@ -1,7 +1,7 @@
 import { useRef, type ReactNode, type RefObject } from 'react';
 import { VariableIcon } from '@heroicons/react/16/solid';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuGroup, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useTrans } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { insertFunction, insertReference, type InsertTarget } from './insert';
@@ -147,18 +147,10 @@ function MenuGroup({ heading, children, ...props }: { heading: string; children:
             className="-mx-[.3125rem] px-[.3125rem] [&+&>[data-flux-menu-separator-top]]:hidden [&:first-child>[data-flux-menu-separator-top]]:hidden [&:last-child>[data-flux-menu-separator-bottom]]:hidden"
             {...props}
         >
-            <MenuSeparator data-flux-menu-separator-top="" />
+            <DropdownMenuSeparator data-flux-menu-separator-top="" />
             <DropdownMenuLabel className="flex w-full items-center p-2 pb-1 text-start text-xs font-medium text-zinc-500 dark:text-zinc-300">{heading}</DropdownMenuLabel>
             {children}
-            <MenuSeparator data-flux-menu-separator-bottom="" />
+            <DropdownMenuSeparator data-flux-menu-separator-bottom="" />
         </DropdownMenuGroup>
-    );
-}
-
-function MenuSeparator(props: Record<string, string>) {
-    return (
-        <div className="-mx-[.3125rem] my-[.3125rem] h-px" role="none" {...props}>
-            <div className="h-px w-full shrink-0 border-0 bg-zinc-800/15 dark:bg-zinc-600!" />
-        </div>
     );
 }

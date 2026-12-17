@@ -4,6 +4,7 @@ import { FormFields, type FormFieldDefinition, type FormFieldValue } from '@/com
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { FieldError } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { TextLink } from '@/components/ui/link';
@@ -97,7 +98,7 @@ export default function InboxShow({ assignment, runLink, fields, approval, answe
                 </Badge>
             </div>
 
-            {assignment.message && <div className="mb-6 rounded-xl border border-zinc-200 p-4 text-sm whitespace-pre-line dark:border-zinc-700">{assignment.message}</div>}
+            {assignment.message && <Card className="mb-6 p-4 text-sm whitespace-pre-line">{assignment.message}</Card>}
 
             {approval && (
                 <div className="mb-6" data-test="approvers">
@@ -172,7 +173,7 @@ export default function InboxShow({ assignment, runLink, fields, approval, answe
                 </>
             ) : (
                 answer && (
-                    <div className="rounded-xl border border-zinc-200 p-4 text-sm dark:border-zinc-700">
+                    <Card className="p-4 text-sm">
                         <Text className="mb-2" data-test="answered">
                             {answer.by}
                         </Text>
@@ -182,7 +183,7 @@ export default function InboxShow({ assignment, runLink, fields, approval, answe
                                 <span className="text-zinc-500">{value.label}:</span> <span>{value.value}</span>
                             </div>
                         ))}
-                    </div>
+                    </Card>
                 )
             )}
         </section>

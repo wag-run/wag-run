@@ -1,7 +1,8 @@
 import { useId } from 'react';
+import { Input } from '@/components/ui/input';
+import { Select } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
 import { useTrans } from '@/lib/i18n';
-import { cn } from '@/lib/utils';
-import { FluxDescription, FluxError, FluxField, FluxLabel, fluxInputClasses, fluxSelectClasses, fluxTextareaClasses } from './flux-field';
 import { JsonEditor } from './json-editor';
 
 /**
@@ -30,8 +31,6 @@ export interface StoreValueInputProps {
 export function StoreValueInput({ type, value, onChange, label, error = null }: StoreValueInputProps) {
     const __ = useTrans();
     const id = useId();
-    const invalid = !! error;
-    const invalidAttributes = invalid ? { 'aria-invalid': true, 'data-invalid': '' } : {};
 
     if (type === 'object' || type === 'array') {
         return (
@@ -47,33 +46,31 @@ export function StoreValueInput({ type, value, onChange, label, error = null }: 
         );
     }
 
+    if (type === 'boolean') {
+        return (
+            <Select id={id} label={label} error={error} value={value} onChange={(event) => onChange(event.target.value)}>
+                <option value="false">false</option>
+                <option value="true">true</option>
+            </Select>
+        );
+    }
+
+    if (type === 'string') {
+        return <Textarea id={id} rows={3} label={label} error={error} value={value} onChange={(event) => onChange(event.target.value)} />;
+    }
+
     return (
-        <FluxField>
-            <FluxLabel htmlFor={id}>{label}</FluxLabel>
-            {type === 'datetime' ? <FluxDescription>{__('workspaces.data_store.datetime_help')}</FluxDescription> : null}
-            {type === 'boolean' ? (
-                <select id={id} className={fluxSelectClasses(invalid)} value={value} onChange={(event) => onChange(event.target.value)} data-flux-control="" data-flux-select-native="" {...invalidAttributes}>
-                    <option value="false">false</option>
-                    <option value="true">true</option>
-                </select>
-            ) : type === 'string' ? (
-                <textarea id={id} rows={3} className={fluxTextareaClasses} value={value} onChange={(event) => onChange(event.target.value)} data-flux-control="" {...invalidAttributes} />
-            ) : (
-                <div data-flux-input className="group/input relative block w-full">
-                    <input
-                        id={id}
-                        type="text"
-                        className={cn(fluxInputClasses(), 'font-mono')}
-                        inputMode={type === 'number' ? 'decimal' : undefined}
-                        placeholder={type === 'number' ? '0' : '2026-01-31T09:00:00Z'}
-                        value={value}
-                        onChange={(event) => onChange(event.target.value)}
-                        data-flux-control=""
-                        {...invalidAttributes}
-                    />
-                </div>
-            )}
-            <FluxError message={error} />
-        </FluxField>
+        <Input
+            id={id}
+            type="text"
+            label={label}
+            description={type === 'datetime' ? __('workspaces.data_store.datetime_help') : undefined}
+            error={error}
+            inputClassName="font-mono"
+            inputMode={type === 'number' ? 'decimal' : undefined}
+            placeholder={type === 'number' ? '0' : '2026-01-31T09:00:00Z'}
+            value={value}
+            onChange={(event) => onChange(event.target.value)}
+        />
     );
 }
