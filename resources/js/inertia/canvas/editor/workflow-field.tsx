@@ -3,6 +3,7 @@ import { JsonEditor, TemplateEditor } from '@/components/code';
 import type { PickerGroup } from '@/components/code/types';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { Checkbox, CheckboxGroup } from '@/components/ui/checkbox';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -413,42 +414,28 @@ function ListField({ field, rows, onChange, node, picker, disabled }: RowsProps)
 
                     const key = `${field.name}.${index}`;
                     const open = !fold || editor.openRows.includes(key);
-                    const toggle = () => editor.toggleRow(key);
-
-                    if (!open) {
-                        return (
-                            <div
-                                key={index}
-                                role="button"
-                                tabIndex={0}
-                                aria-expanded="false"
-                                className="flex items-center gap-2 rounded-lg border border-zinc-200 px-3 py-2 hover:bg-zinc-50 dark:border-zinc-700 dark:hover:bg-zinc-800"
-                                onClick={toggle}
-                                onKeyDown={(event) => event.key === 'Enter' && toggle()}
-                                data-test="folded-row"
-                            >
-                                <Icon name="chevron-right" variant="micro" className="size-4 shrink-0 text-zinc-400" />
-                                <div className="min-w-0 flex-1">
-                                    <div className="truncate text-sm font-medium">{info.title}</div>
-                                    {info.summary && <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">{info.summary}</div>}
-                                </div>
-                            </div>
-                        );
-                    }
 
                     return (
-                        <div key={index} className="space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                        <Collapsible key={index} open={open} onOpenChange={() => editor.toggleRow(key)} className={open ? 'space-y-2 rounded-lg border border-zinc-200 p-3 dark:border-zinc-700' : 'rounded-lg border border-zinc-200 dark:border-zinc-700'}>
                             {fold && (
-                                <div role="button" tabIndex={0} aria-expanded="true" className="-m-1 flex items-center gap-2 rounded-md p-1 hover:bg-zinc-50 dark:hover:bg-zinc-800" onClick={toggle} onKeyDown={(event) => event.key === 'Enter' && toggle()} data-test="open-row">
-                                    <Icon name="chevron-down" variant="micro" className="size-4 shrink-0 text-zinc-400" />
-                                    <span className="min-w-0 flex-1 truncate text-sm font-medium">{info.title}</span>
-                                </div>
+                                <CollapsibleTrigger
+                                    className={open ? '-m-1 flex w-[calc(100%+0.5rem)] cursor-pointer items-center gap-2 rounded-md p-1 text-start hover:bg-zinc-50 dark:hover:bg-zinc-800' : 'flex w-full cursor-pointer items-center gap-2 rounded-lg px-3 py-2 text-start hover:bg-zinc-50 dark:hover:bg-zinc-800'}
+                                    data-test={open ? 'open-row' : 'folded-row'}
+                                >
+                                    <Icon name={open ? 'chevron-down' : 'chevron-right'} variant="micro" className="size-4 shrink-0 text-zinc-400" />
+                                    <span className="min-w-0 flex-1">
+                                        <span className="block truncate text-sm font-medium">{info.title}</span>
+                                        {!open && info.summary && <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{info.summary}</span>}
+                                    </span>
+                                </CollapsibleTrigger>
                             )}
-                            {subFields.filter((sub) => info.visible.includes(sub.name)).map((sub) => (
-                                <SubFieldInput key={sub.name} sub={sub} row={row} index={index} field={field} node={node} picker={picker} disabled={disabled} set={set} preview={preview} />
-                            ))}
-                            <Button size="sm" variant="ghost" icon="trash" onClick={() => removeRow(editor, node, field.name, index)} disabled={disabled}>{__('common.remove')}</Button>
-                        </div>
+                            <CollapsibleContent className="space-y-2">
+                                {subFields.filter((sub) => info.visible.includes(sub.name)).map((sub) => (
+                                    <SubFieldInput key={sub.name} sub={sub} row={row} index={index} field={field} node={node} picker={picker} disabled={disabled} set={set} preview={preview} />
+                                ))}
+                                <Button size="sm" variant="ghost" icon="trash" onClick={() => removeRow(editor, node, field.name, index)} disabled={disabled}>{__('common.remove')}</Button>
+                            </CollapsibleContent>
+                        </Collapsible>
                     );
                 })}
                 {!fold && <Button size="sm" variant="outline" icon="plus" onClick={() => addRow(editor, node, field.name)} disabled={disabled}>{field.addLabel ?? __('common.add')}</Button>}

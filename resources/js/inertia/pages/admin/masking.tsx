@@ -3,6 +3,7 @@ import type { FormEvent } from 'react';
 import { Icon } from '@/components/icon';
 import { Badge, BadgeClose } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { FieldError } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
@@ -28,17 +29,17 @@ export default function AdminMasking({ builtIn, sensitiveKeys, storeUrl }: Props
     return (
         <AdminLayout heading={__('admin.masking.title')} subheading={__('admin.masking.subheading')}>
             <div className="max-w-2xl space-y-8" data-test="masked-values">
-                <details className="group rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="built-in-rules">
-                    <summary className="flex cursor-pointer list-none items-center gap-2 px-4 py-3 [&::-webkit-details-marker]:hidden">
+                <Collapsible className="rounded-lg border border-zinc-200 dark:border-zinc-700" data-test="built-in-rules">
+                    <CollapsibleTrigger className="group flex w-full cursor-pointer items-center gap-2 px-4 py-3 text-start">
                         <Icon name="lock-closed" variant="micro" className="shrink-0 text-zinc-500 dark:text-zinc-400" />
                         <span className="min-w-0 flex-1">
                             <Heading className="inline">{__('admin.masking.built_in')}</Heading>
-                            <Text className="text-xs">{__('admin.masking.built_in_summary')}</Text>
+                            <Text inline className="block text-xs">{__('admin.masking.built_in_summary')}</Text>
                         </span>
-                        <Icon name="chevron-down" variant="micro" className="shrink-0 text-zinc-500 transition-transform group-open:rotate-180 dark:text-zinc-400" />
-                    </summary>
+                        <Icon name="chevron-down" variant="micro" className="shrink-0 text-zinc-500 transition-transform group-data-panel-open:rotate-180 dark:text-zinc-400" />
+                    </CollapsibleTrigger>
 
-                    <div className="space-y-3 border-t border-zinc-200 p-4 dark:border-zinc-700">
+                    <CollapsibleContent className="space-y-3 border-t border-zinc-200 p-4 dark:border-zinc-700">
                         {(['names', 'value_patterns'] as const).map((group) => (
                             <div key={group} className="flex flex-col gap-3 rounded-md bg-zinc-50 p-3 dark:bg-zinc-900" data-test={`built-in-${group}`}>
                                 <div>
@@ -54,8 +55,8 @@ export default function AdminMasking({ builtIn, sensitiveKeys, storeUrl }: Props
                                 </div>
                             </div>
                         ))}
-                    </div>
-                </details>
+                    </CollapsibleContent>
+                </Collapsible>
 
                 <div className="space-y-3">
                     <div>
