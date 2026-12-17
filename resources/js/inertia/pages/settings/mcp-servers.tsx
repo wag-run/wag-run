@@ -49,7 +49,7 @@ export default function McpServerSettings({ mcpUrl, apps }: Props) {
                                     )}
                                     <Text className="text-xs">{__('settings.mcp_servers.connected_ago', { ago: app.connected ?? '' })}</Text>
                                 </div>
-                                <Button size="sm" variant="ghost" icon="x-mark" aria-label={__('settings.mcp_servers.disconnect')} onClick={() => disconnect(app)} />
+                                <Button size="sm" variant="ghost" icon="trash" aria-label={__('settings.mcp_servers.disconnect')} onClick={() => disconnect(app)} />
                             </div>
                         ))
                     ) : (
