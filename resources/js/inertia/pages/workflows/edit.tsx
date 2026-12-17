@@ -14,7 +14,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CanvasControls, Dots, FIT_VIEW } from '@/canvas/controls';
 import { EditorContext, postJson, useEditor, type EditorContextValue, type SendMethod, type SendOptions } from '@/canvas/editor/context';
 import { RunDialog, TestDialog, VersionsDialog } from '@/canvas/editor/dialogs';
-import { CanvasMenu, EdgeTrash, MenuItem, MenuSeparator, type ContextMenu } from '@/canvas/editor/menus';
+import { EdgeTrash, type CanvasMenuTarget } from '@/canvas/editor/menus';
 import { NodeInspector } from '@/canvas/editor/node-inspector';
 import { Palette, PALETTE_DRAG_TYPE } from '@/canvas/editor/palette';
 import { PresenceAvatars, usePresence } from '@/canvas/editor/presence';
@@ -29,6 +29,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { ButtonGroup } from '@/components/ui/button-group';
 import { Callout, CalloutText } from '@/components/ui/callout';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { FieldError } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -70,7 +71,7 @@ function Editor(props: EditorProps) {
     const [nodes, setNodes, onNodesChange] = useNodesState<Node>([]);
     const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
     const [saving, setSaving] = useState(0);
-    const [menu, setMenu] = useState<ContextMenu | null>(null);
+    const [menu, setMenu] = useState<CanvasMenuTarget | null>(null);
     const [settingsShown, setSettingsShown] = useState(() => localStorage.getItem('wag.settingsPanel') !== 'hidden');
     const settingsForNode = useRef(false);
     const [minimap, setMinimap] = useState(() => localStorage.getItem('wag.minimap') === 'shown');
@@ -490,13 +491,6 @@ function Editor(props: EditorProps) {
         }
     };
 
-    const menuAt = (event: React.MouseEvent | MouseEvent) => {
-        event.preventDefault();
-        const bounds = canvasRef.current!.getBoundingClientRect();
-
-        return { x: event.clientX - bounds.left, y: event.clientY - bounds.top };
-    };
-
     const menuNodes = (nodeId: string) => (selection.includes(nodeId) ? selection : [nodeId]);
 
     const deleteFromMenu = async (ids: string[], edgeIds: string[] = []) => {
@@ -617,7 +611,8 @@ function Editor(props: EditorProps) {
                     )}
 
                     {/* Canvas */}
-                    <div ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1 overflow-hidden' : 'wag-minimap-hidden relative min-w-0 flex-1 overflow-hidden'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
+                    <ContextMenu open={menu !== null} onOpenChange={(open) => !open && setMenu(null)} disabled={!can.edit}>
+                    <ContextMenuTrigger ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1 overflow-hidden' : 'wag-minimap-hidden relative min-w-0 flex-1 overflow-hidden'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
                         <button
                             type="button"
                             className="wag-minimap-toggle"
@@ -654,10 +649,10 @@ function Editor(props: EditorProps) {
                                         select(null);
                                     }
                                 }}
-                                onNodeContextMenu={can.edit ? (event, node) => setMenu({ scope: 'node', ...menuAt(event), node: node.id }) : undefined}
-                                onSelectionContextMenu={can.edit ? (event) => setMenu({ scope: 'selection', ...menuAt(event) }) : undefined}
-                                onPaneContextMenu={can.edit ? (event) => setMenu({ scope: 'pane', ...menuAt(event), position: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) }) : undefined}
-                                onEdgeContextMenu={can.edit ? (event, edge) => setMenu({ scope: 'edge', ...menuAt(event), edge: edge.id }) : undefined}
+                                onNodeContextMenu={can.edit ? (event, node) => setMenu({ scope: 'node', node: node.id }) : undefined}
+                                onSelectionContextMenu={can.edit ? () => setMenu({ scope: 'selection' }) : undefined}
+                                onPaneContextMenu={can.edit ? (event) => setMenu({ scope: 'pane', position: flow.screenToFlowPosition({ x: event.clientX, y: event.clientY }) }) : undefined}
+                                onEdgeContextMenu={can.edit ? (_event, edge) => setMenu({ scope: 'edge', edge: edge.id }) : undefined}
                                 nodesDraggable={can.edit && interactive}
                                 nodesConnectable={can.edit}
                                 edgesReconnectable={false}
@@ -680,38 +675,39 @@ function Editor(props: EditorProps) {
 
                         {can.edit && <EdgeTrash edges={edges} onRemove={(id) => removeNodes([], [id])} />}
 
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
                         {menu?.scope === 'node' && (
-                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
-                                <MenuItem icon="document-duplicate" label={__('workflows.edit.copy')} keys={__('workflows.edit.copy_keys')} onClick={() => { send('post', 'copy', { nodes: menuNodes(menu.node) }); setMenu(null); }} test="node-menu-copy" />
-                                <MenuItem icon="scissors" label={__('workflows.edit.cut')} keys={__('workflows.edit.cut_keys')} onClick={() => { send('post', 'cut', { nodes: menuNodes(menu.node) }); setMenu(null); }} test="node-menu-cut" />
-                                <MenuItem icon="trash" label={__('common.delete')} keys={__('workflows.edit.delete_keys')} danger onClick={() => deleteFromMenu(menuNodes(menu.node))} test="node-menu-delete" />
-                                <MenuSeparator />
-                                <MenuItem icon="adjustments-horizontal" label={__('workflows.edit.node_settings')} onClick={() => { openNode(menu.node); setMenu(null); }} test="node-menu-settings" />
-                            </CanvasMenu>
+                            <>
+                                <ContextMenuItem icon="document-duplicate" kbd={__('workflows.edit.copy_keys')} onClick={() => send('post', 'copy', { nodes: menuNodes(menu.node) })} data-test="node-menu-copy">{__('workflows.edit.copy')}</ContextMenuItem>
+                                <ContextMenuItem icon="scissors" kbd={__('workflows.edit.cut_keys')} onClick={() => send('post', 'cut', { nodes: menuNodes(menu.node) })} data-test="node-menu-cut">{__('workflows.edit.cut')}</ContextMenuItem>
+                                <ContextMenuItem icon="trash" kbd={__('workflows.edit.delete_keys')} variant="danger" onClick={() => deleteFromMenu(menuNodes(menu.node))} data-test="node-menu-delete">{__('common.delete')}</ContextMenuItem>
+                                <ContextMenuSeparator />
+                                <ContextMenuItem icon="adjustments-horizontal" onClick={() => openNode(menu.node)} data-test="node-menu-settings">{__('workflows.edit.node_settings')}</ContextMenuItem>
+                            </>
                         )}
                         {menu?.scope === 'selection' && (
-                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
-                                <MenuItem icon="document-duplicate" label={__('workflows.edit.copy')} keys={__('workflows.edit.copy_keys')} onClick={() => { send('post', 'copy', { nodes: selection }); setMenu(null); }} />
-                                <MenuItem icon="scissors" label={__('workflows.edit.cut')} keys={__('workflows.edit.cut_keys')} onClick={() => { send('post', 'cut', { nodes: selection }); setMenu(null); }} />
-                                <MenuItem icon="trash" label={__('common.delete')} keys={__('workflows.edit.delete_keys')} danger onClick={() => deleteFromMenu(selection, edges.filter((edge) => edge.selected).map((edge) => edge.id))} />
-                            </CanvasMenu>
+                            <>
+                                <ContextMenuItem icon="document-duplicate" kbd={__('workflows.edit.copy_keys')} onClick={() => send('post', 'copy', { nodes: selection })}>{__('workflows.edit.copy')}</ContextMenuItem>
+                                <ContextMenuItem icon="scissors" kbd={__('workflows.edit.cut_keys')} onClick={() => send('post', 'cut', { nodes: selection })}>{__('workflows.edit.cut')}</ContextMenuItem>
+                                <ContextMenuItem icon="trash" kbd={__('workflows.edit.delete_keys')} variant="danger" onClick={() => deleteFromMenu(selection, edges.filter((edge) => edge.selected).map((edge) => edge.id))}>{__('common.delete')}</ContextMenuItem>
+                            </>
                         )}
                         {menu?.scope === 'pane' && (
-                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
-                                <MenuItem icon="clipboard-document" label={__('workflows.edit.paste_here')} keys={__('workflows.edit.paste_keys')} disabled={!history.hasClipboard} onClick={() => { send('post', 'paste', { at: menu.position }); setMenu(null); }} test="pane-menu-paste" />
-                                <MenuItem icon="arrow-uturn-left" label={__('workflows.edit.undo')} keys={__('workflows.edit.undo_keys')} disabled={!history.canUndo} onClick={() => { send('post', 'undo'); setMenu(null); }} />
-                                <MenuItem icon="arrow-uturn-right" label={__('workflows.edit.redo')} keys={__('workflows.edit.redo_keys')} disabled={!history.canRedo} onClick={() => { send('post', 'redo'); setMenu(null); }} />
-                                <MenuSeparator />
-                                <MenuItem icon="pencil-square" label={__('workflows.edit.add_sticky_note')} onClick={() => { send('post', 'nodes', { type: 'core.note', position: menu.position }); setMenu(null); }} test="pane-menu-add-note" />
-                                <MenuItem icon="adjustments-horizontal" label={__('workflows.edit.workflow_settings')} onClick={() => { setMenu(null); select(null); showSettingsForNode(); }} test="pane-menu-workflow-settings" />
-                            </CanvasMenu>
+                            <>
+                                <ContextMenuItem icon="clipboard-document" kbd={__('workflows.edit.paste_keys')} disabled={!history.hasClipboard} onClick={() => send('post', 'paste', { at: menu.position })} data-test="pane-menu-paste">{__('workflows.edit.paste_here')}</ContextMenuItem>
+                                <ContextMenuItem icon="arrow-uturn-left" kbd={__('workflows.edit.undo_keys')} disabled={!history.canUndo} onClick={() => send('post', 'undo')}>{__('workflows.edit.undo')}</ContextMenuItem>
+                                <ContextMenuItem icon="arrow-uturn-right" kbd={__('workflows.edit.redo_keys')} disabled={!history.canRedo} onClick={() => send('post', 'redo')}>{__('workflows.edit.redo')}</ContextMenuItem>
+                                <ContextMenuSeparator />
+                                <ContextMenuItem icon="pencil-square" onClick={() => send('post', 'nodes', { type: 'core.note', position: menu.position })} data-test="pane-menu-add-note">{__('workflows.edit.add_sticky_note')}</ContextMenuItem>
+                                <ContextMenuItem icon="adjustments-horizontal" onClick={() => { select(null); showSettingsForNode(); }} data-test="pane-menu-workflow-settings">{__('workflows.edit.workflow_settings')}</ContextMenuItem>
+                            </>
                         )}
                         {menu?.scope === 'edge' && (
-                            <CanvasMenu menu={menu} onClose={() => setMenu(null)}>
-                                <MenuItem icon="trash" label={__('workflows.edit.delete_connection')} danger onClick={() => { removeNodes([], [menu.edge]); setMenu(null); }} test="edge-menu-delete" />
-                            </CanvasMenu>
+                            <ContextMenuItem icon="trash" variant="danger" onClick={() => removeNodes([], [menu.edge])} data-test="edge-menu-delete">{__('workflows.edit.delete_connection')}</ContextMenuItem>
                         )}
-                    </div>
+                    </ContextMenuContent>
+                    </ContextMenu>
 
                     {/* Inspector */}
                     {settingsShown && <PanelResizeHandle panel={inspectorWidth} panelSide="end" label={__('workflows.edit.resize_settings_panel')} onCollapse={toggleSettings} test="inspector-resize-handle" />}
