@@ -3,6 +3,7 @@ import { JsonEditor, TemplateEditor } from '@/components/code';
 import type { PickerGroup } from '@/components/code/types';
 import { Icon } from '@/components/icon';
 import { Badge } from '@/components/ui/badge';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Button } from '@/components/ui/button';
 import { Checkbox, CheckboxGroup } from '@/components/ui/checkbox';
@@ -110,11 +111,11 @@ export function WorkflowField({ field, value, onChange, node, disabled }: { fiel
         case 'users':
             return (
                 <CheckboxGroup value={Array.isArray(value) ? value.map(String) : []} onValueChange={(chosen) => onChange(chosen)} label={field.label} description={field.description ?? undefined} disabled={disabled}>
-                    <div className="max-h-48 space-y-2 overflow-y-auto rounded-lg border border-zinc-200 p-3 dark:border-zinc-700">
+                    <ScrollArea className="max-h-48 rounded-lg border border-zinc-200 dark:border-zinc-700" contentClassName="space-y-2 p-3">
                         {field.options?.length
                             ? field.options.map(([option, label]) => <Checkbox key={option} value={option} label={label} />)
                             : <Text className="text-xs">{__('workflows.editor.no_people_to_choose')}</Text>}
-                    </div>
+                    </ScrollArea>
                 </CheckboxGroup>
             );
 
@@ -244,7 +245,7 @@ function AiModelField({ field, value, onChange, node, disabled }: { field: Inspe
                             <div className="p-1" onKeyDown={(event) => event.key.length === 1 && event.stopPropagation()}>
                                 <Input size="sm" icon="magnifying-glass" value={query} onChange={(event) => setQuery(event.target.value)} clearable placeholder={__('workflows.editor.ai_models.search_models')} data-test="ai-model-search" autoFocus />
                             </div>
-                            <div className="max-h-72 overflow-y-auto">
+                            <ScrollArea className="max-h-72">
                                 {listed.map(([id, name]) => (
                                     <DropdownMenuItem key={id} onClick={() => onChange(id)} data-test="ai-model-option">
                                         <span className="truncate font-mono">{id}</span>
@@ -252,7 +253,7 @@ function AiModelField({ field, value, onChange, node, disabled }: { field: Inspe
                                     </DropdownMenuItem>
                                 ))}
                                 {needle !== '' && listed.length === 0 && <Text className="px-2 py-1.5 text-xs">{__('workflows.editor.ai_models.no_matching_models')}</Text>}
-                            </div>
+                            </ScrollArea>
                         </DropdownMenuContent>
                     </DropdownMenu>
                 )}

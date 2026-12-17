@@ -9,6 +9,7 @@ import { Dialog, DialogClose, DialogContent, DialogTitle } from '@/components/ui
 import { FieldError } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
+import { ScrollArea } from '@/components/ui/scroll-area';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Tabs, TabsPanel } from '@/components/ui/tabs';
 import { Text } from '@/components/ui/text';
@@ -349,7 +350,7 @@ export default function AdminCustomNodes({ imports, urls }: Props) {
                                             </Button>
                                         </div>
                                     </div>
-                                    <div className="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-actions">
+                                    <ScrollArea className="max-h-72 rounded-lg border border-zinc-200 dark:border-zinc-700" contentClassName="space-y-1 p-2" data-test="import-actions">
                                         {preview.actions.map((action) => (
                                             <label key={`action-${action.key}`} className="flex cursor-pointer items-start gap-3 rounded-md px-2 py-1.5 hover:bg-zinc-50 dark:hover:bg-zinc-800">
                                                 <Checkbox
@@ -385,14 +386,14 @@ export default function AdminCustomNodes({ imports, urls }: Props) {
                                                 </span>
                                             </label>
                                         ))}
-                                    </div>
+                                    </ScrollArea>
                                     <FieldError message={errors.apiActions ?? Object.entries(errors).find(([key]) => key.startsWith('apiActions.'))?.[1]} />
                                 </TabsPanel>
 
                                 {triggerKeys.length > 0 && (
                                     <TabsPanel name="triggers" className="space-y-2" data-test="import-panel-triggers">
                                         <Text className="text-xs">{__('admin.custom_nodes.triggers_help')}</Text>
-                                        <div className="max-h-72 space-y-1 overflow-y-auto rounded-lg border border-zinc-200 p-2 dark:border-zinc-700" data-test="import-triggers">
+                                        <ScrollArea className="max-h-72 rounded-lg border border-zinc-200 dark:border-zinc-700" contentClassName="space-y-1 p-2" data-test="import-triggers">
                                             {preview.actions
                                                 .filter((action) => triggerKeys.includes(action.key))
                                                 .map((action) => {
@@ -434,7 +435,7 @@ export default function AdminCustomNodes({ imports, urls }: Props) {
                                                         </div>
                                                     );
                                                 })}
-                                        </div>
+                                        </ScrollArea>
                                         <FieldError message={errors.apiTriggers} />
                                     </TabsPanel>
                                 )}

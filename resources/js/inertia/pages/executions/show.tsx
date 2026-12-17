@@ -23,6 +23,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Field, Label } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
+import { Item, ItemContent, ItemDescription, ItemGroup, ItemTitle } from '@/components/ui/item';
 import { TextLink } from '@/components/ui/link';
 import { Select, SelectOption } from '@/components/ui/select';
 import { Spacer } from '@/components/ui/spacer';
@@ -303,25 +304,19 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                                 </Collapsible>
                             )}
 
-                            <div className="divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+                            <ItemGroup>
                                 {steps.length ? steps.map((step) => (
-                                    <button
-                                        type="button"
-                                        key={step.id}
-                                        onClick={() => select(step.id)}
-                                        data-test="step-row"
-                                        className="flex w-full items-center gap-2 px-3 py-2 text-start text-sm hover:bg-zinc-50 dark:hover:bg-zinc-800"
-                                    >
-                                        <span className="min-w-0 flex-1">
-                                            <span className="block truncate font-medium">{step.name}</span>
-                                            <span className="block truncate text-xs text-zinc-500">{step.details}</span>
-                                        </span>
+                                    <Item key={step.id} size="sm" onClick={() => select(step.id)} data-test="step-row" className="items-center">
+                                        <ItemContent>
+                                            <ItemTitle>{step.name}</ItemTitle>
+                                            <ItemDescription>{step.details}</ItemDescription>
+                                        </ItemContent>
                                         <Badge size="sm" variant={step.statusColor}>{step.statusLabel}</Badge>
-                                    </button>
+                                    </Item>
                                 )) : (
                                     <div className="p-6 text-center text-sm text-zinc-500">{emptySteps}</div>
                                 )}
-                            </div>
+                            </ItemGroup>
 
                             {notRun && (
                                 <>

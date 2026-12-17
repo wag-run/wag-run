@@ -2,6 +2,7 @@ import { router, usePage } from '@inertiajs/react';
 import { Icon } from '@/components/icon';
 import { PageHeading } from '@/components/page-heading';
 import { Badge } from '@/components/ui/badge';
+import { Item, ItemActions, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemTitle } from '@/components/ui/item';
 import { Button } from '@/components/ui/button';
 import { Pagination } from '@/components/ui/pagination';
 import { useTrans } from '@/lib/i18n';
@@ -62,35 +63,33 @@ export default function Inbox({ items, markAllReadUrl }: Props) {
                 }
             />
 
-            <div className="divide-y divide-zinc-200 rounded-xl border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">
+            <ItemGroup className="rounded-xl">
                 {items.data.length ? (
                     items.data.map((item) => (
-                        <button
-                            key={item.id}
-                            type="button"
-                            onClick={() => open(item)}
-                            data-test="inbox-item"
-                            className={cn('flex w-full items-start gap-3 px-4 py-3 text-start hover:bg-zinc-50 dark:hover:bg-zinc-700/40', item.read && 'opacity-60')}
-                        >
-                            <Icon name={item.icon} variant="mini" className={cn('mt-0.5', item.read ? 'text-zinc-400' : 'text-accent')} />
-                            <span className="min-w-0 flex-1">
-                                <span className={cn('block truncate', item.read ? 'text-zinc-500' : 'font-semibold')}>{item.title}</span>
-                                <span className="block truncate text-sm text-zinc-500">{item.body}</span>
-                            </span>
-                            {item.badge && (
-                                <Badge size="sm" variant={item.badge.color} data-test={item.badge.test}>
-                                    {item.badge.label}
-                                </Badge>
-                            )}
-                            <span className="shrink-0 text-xs text-zinc-500">{item.created}</span>
-                        </button>
+                        <Item key={item.id} onClick={() => open(item)} data-test="inbox-item" className={cn('items-start', item.read && 'opacity-60')}>
+                            <ItemMedia>
+                                <Icon name={item.icon} variant="mini" className={cn('mt-0.5', item.read ? 'text-zinc-400' : 'text-accent')} />
+                            </ItemMedia>
+                            <ItemContent>
+                                <ItemTitle className={item.read ? 'font-normal text-zinc-500' : 'font-semibold'}>{item.title}</ItemTitle>
+                                <ItemDescription className="text-sm">{item.body}</ItemDescription>
+                            </ItemContent>
+                            <ItemActions>
+                                {item.badge && (
+                                    <Badge size="sm" variant={item.badge.color} data-test={item.badge.test}>
+                                        {item.badge.label}
+                                    </Badge>
+                                )}
+                                <span className="text-xs text-zinc-500">{item.created}</span>
+                            </ItemActions>
+                        </Item>
                     ))
                 ) : (
                     <div className="p-8 text-center text-sm text-zinc-500" data-test="inbox-empty">
                         {__('inbox.index.nothing_here_yet')}
                     </div>
                 )}
-            </div>
+            </ItemGroup>
 
             {items.last_page > 1 && (
                 <div className="mt-4">

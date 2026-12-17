@@ -37,6 +37,7 @@ import { Separator } from '@/components/ui/separator';
 import { showToast } from '@/components/ui/sonner';
 import { Spacer } from '@/components/ui/spacer';
 import { Text } from '@/components/ui/text';
+import { Toggle } from '@/components/ui/toggle';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { useTrans } from '@/lib/i18n';
 import type { SharedProps } from '@/types';
@@ -613,21 +614,19 @@ function Editor(props: EditorProps) {
                     {/* Canvas */}
                     <ContextMenu open={menu !== null} onOpenChange={(open) => !open && setMenu(null)} disabled={!can.edit}>
                     <ContextMenuTrigger ref={canvasRef} className={minimap ? 'relative min-w-0 flex-1 overflow-hidden' : 'wag-minimap-hidden relative min-w-0 flex-1 overflow-hidden'} onDragOver={(event) => event.preventDefault()} onDrop={onDrop}>
-                        <button
-                            type="button"
+                        <Toggle
                             className="wag-minimap-toggle"
-                            onClick={() => setMinimap((shown) => {
-                                localStorage.setItem('wag.minimap', shown ? 'hidden' : 'shown');
-
-                                return !shown;
-                            })}
+                            pressed={minimap}
+                            onPressedChange={(shown) => {
+                                localStorage.setItem('wag.minimap', shown ? 'shown' : 'hidden');
+                                setMinimap(shown);
+                            }}
                             title={minimap ? __('workflows.edit.hide_minimap') : __('workflows.edit.show_minimap')}
                             aria-label={minimap ? __('workflows.edit.hide_minimap') : __('workflows.edit.show_minimap')}
-                            aria-pressed={minimap}
                             data-test="minimap-toggle"
                         >
                             {minimap ? <Icon name="x-mark" variant="micro" className="size-3.5" /> : <Icon name="map" variant="mini" className="size-4" />}
-                        </button>
+                        </Toggle>
                         <CanvasNodes.Provider value={canvasNodes}>
                             <ReactFlow
                                 nodes={nodes}
