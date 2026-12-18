@@ -68,7 +68,7 @@ class HandleInertiaRequests extends Middleware
                 ...($user ? [
                     'inbox' => route('inbox'),
                     'preferences' => route('profile.edit'),
-                    'orgSettings' => route('admin.workspaces'),
+                    'orgSettings' => route('admin.settings'),
                     'logout' => route('logout'),
                 ] : []),
             ],

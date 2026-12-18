@@ -2,7 +2,7 @@
 
 Organization admins look after the whole wag.run install: who has an account, which workspaces exist, how people sign in, and how email is sent. They also act as **Admin** in every workspace.
 
-The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **Workspaces**, **Users**, **Sign-in options**, **Email**, **Custom nodes**, **Masking**, and **General**. The **Audit log** link beside the tabs opens the organization's audit log.
+The first account registered on a new install becomes an organization admin. Admins can make others admins too. Their pages are under **Org settings** in the account menu at the bottom of the sidebar, which only admins see. Each page is a tab: **General**, **Workspaces**, **Users**, **Sign-in options**, **Email**, **Custom nodes**, and **Masking**. Org settings opens on **General**. The **Audit log** link beside the tabs opens the organization's audit log.
 
 ## Workspaces
 

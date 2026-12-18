@@ -72,13 +72,13 @@ abstract class AdminController extends Controller
         $addedTabs = array_filter(self::$addedTabs, fn (string $routeName): bool => Route::has($routeName), ARRAY_FILTER_USE_KEY);
 
         $tabs = [
+            ['admin.settings', __('admin.settings.title')],
             ['admin.workspaces', __('common.workspaces')],
             ['admin.users', __('common.users')],
             ['admin.sign-in-providers', __('admin.sign_in_providers.title')],
             ['admin.email', __('admin.email.title')],
             ['admin.custom-nodes', __('admin.custom_nodes.title')],
             ['admin.masking', __('admin.masking.title')],
-            ['admin.settings', __('admin.settings.title')],
             ...array_map(fn (string $routeName, string $labelKey): array => [$routeName, __($labelKey)], array_keys($addedTabs), $addedTabs),
         ];
 
