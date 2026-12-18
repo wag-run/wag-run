@@ -6,7 +6,6 @@ use App\Models\AuditLog;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Artisan;
 use Inertia\Support\SessionKey;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Passport\ClientRepository;
@@ -16,15 +15,6 @@ use Tests\TestCase;
 class ApiTokensTest extends TestCase
 {
     use RefreshDatabase;
-
-    protected function setUp(): void
-    {
-        parent::setUp();
-
-        if (! is_file(storage_path('oauth-private.key'))) {
-            Artisan::call('passport:keys');
-        }
-    }
 
     public function test_a_person_creates_a_token_that_works_with_its_scopes_and_revokes_it(): void
     {
