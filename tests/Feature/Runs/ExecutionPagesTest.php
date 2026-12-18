@@ -87,6 +87,33 @@ class ExecutionPagesTest extends TestCase
         $this->assertSame($first->workflow_id, $filtered['filters']['workflow']);
     }
 
+    public function test_the_run_list_searches_references_and_run_data_and_filters_by_day(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+        $order = $this->runWorkflow($this->branchingWorkflow($workspace));
+        $order->forceFill(['input' => ['customer' => 'Zoë Ackerman'], 'created_at' => now()->subDays(3)])->save();
+        $failed = $this->runWorkflow($this->branchingWorkflow($workspace));
+        $failed->forceFill(['error' => ['message' => 'Timed out after 30s (100% of budget)']])->save();
+        $plain = $this->runWorkflow($this->branchingWorkflow($workspace));
+
+        $found = fn (array $query) => array_column($this->runsList($viewer, $workspace, $query)['executions']['data'], 'reference');
+        $reference = fn (Execution $run) => Execution::reference($run->id);
+
+        $this->assertSame([$reference($order)], $found(['q' => 'zoë ACKERMAN']));
+        $this->assertSame([$reference($order)], $found(['q' => 'ZOË']));
+        $this->assertSame([$reference($failed)], $found(['q' => 'timed out']));
+        $this->assertSame([$reference($failed)], $found(['q' => '100%']));
+        $this->assertSame([], $found(['q' => '_%']));
+        $this->assertSame([$reference($plain)], $found(['q' => '#'.$reference($plain)]));
+        $this->assertSame([$reference($plain)], $found(['q' => $plain->id]));
+
+        $this->assertSame([$reference($order)], $found(['to' => now()->subDays(2)->toDateString()]));
+        $this->assertEqualsCanonicalizing([$reference($failed), $reference($plain)], $found(['from' => now()->toDateString()]));
+        $this->assertCount(3, $found(['from' => 'not-a-date']));
+        $this->assertSame('', $this->runsList($viewer, $workspace, ['from' => 'not-a-date'])['filters']['from']);
+    }
+
     public function test_a_run_shows_its_steps_and_the_nodes_it_never_reached(): void
     {
         $workspace = Workspace::factory()->create();

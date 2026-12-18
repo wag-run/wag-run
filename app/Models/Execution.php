@@ -7,6 +7,7 @@ use App\Enums\StepStatus;
 use App\Events\ExecutionsChanged;
 use Carbon\CarbonInterval;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -74,6 +75,62 @@ class Execution extends Model
             'finished_at' => 'datetime',
             'real_values_until' => 'datetime',
         ];
+    }
+
+    /**
+     * Runs whose reference or ID starts or ends with the search (a leading #
+     * is ignored), or whose input, output, or error contains it, ignoring
+     * case. Those columns only ever hold masked values, so a search can't
+     * find a run by a secret it used.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeSearch(Builder $query, string $search): void
+    {
+        $search = trim($search);
+
+        if ($search === '') {
+            return;
+        }
+
+        $reference = ltrim($search, '#');
+        $asText = match ($query->getConnection()->getDriverName()) {
+            'mysql', 'mariadb' => fn (string $column): string => "lower(cast(executions.{$column} as char))",
+            default => fn (string $column): string => "lower(cast(executions.{$column} as text))",
+        };
+
+        // JSON writes non-ASCII characters as \u codes, whose case lower() can't fold, and escapes
+        // slashes, so look for the search as JSON writes it too, in lower and in upper case.
+        $asJson = fn (string $text): string => substr((string) json_encode($text), 1, -1);
+        $patterns = collect([$search, $asJson(mb_strtolower($search)), $asJson(mb_strtoupper($search))])
+            ->map(fn (string $text): string => '%'.preg_replace('/[!%_]/', '!$0', mb_strtolower($text)).'%')
+            ->unique();
+
+        $query->where(function (Builder $query) use ($reference, $asText, $patterns): void {
+            if (preg_match('/^[0-9a-f-]{4,36}$/i', $reference)) {
+                $query->orWhereRaw("lower(cast(executions.id as char(36))) like ? escape '!'", ['%'.strtolower($reference)]);
+                $query->orWhereRaw("lower(cast(executions.id as char(36))) like ? escape '!'", [strtolower($reference).'%']);
+            }
+
+            foreach (['input', 'output', 'error'] as $column) {
+                foreach ($patterns as $pattern) {
+                    $query->orWhereRaw($asText($column)." like ? escape '!'", [$pattern]);
+                }
+            }
+        });
+    }
+
+    /**
+     * Runs created on or after the first day and on or before the last, each
+     * a Y-m-d date in the app's timezone. Either can be left out.
+     *
+     * @param  Builder<self>  $query
+     */
+    public function scopeCreatedBetween(Builder $query, ?string $from, ?string $until): void
+    {
+        $query
+            ->when($from, fn (Builder $query, string $from) => $query->where('executions.created_at', '>=', Carbon::parse($from)->startOfDay()))
+            ->when($until, fn (Builder $query, string $until) => $query->where('executions.created_at', '<=', Carbon::parse($until)->endOfDay()));
     }
 
     /**
