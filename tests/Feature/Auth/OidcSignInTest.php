@@ -4,6 +4,7 @@ namespace Tests\Feature\Auth;
 
 use App\Enums\OrgRole;
 use App\Enums\WorkspaceRole;
+use App\Listeners\RememberSignInMethod;
 use App\Models\AuditLog;
 use App\Models\DelegatedAccess;
 use App\Models\Invitation;
@@ -19,6 +20,7 @@ use App\Support\HostResolver;
 use App\Support\OidcClient;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Notification;
@@ -190,6 +192,54 @@ class OidcSignInTest extends TestCase
             && $request['code'] === 'code-xyz'
             && $request['code_verifier'] !== null
             && $request->hasHeader('Authorization'));
+    }
+
+    public function test_a_sign_in_through_a_provider_outlasts_the_session_even_where_password_sign_in_is_off(): void
+    {
+        $this->provider->organization->update(['password_sign_in' => false]);
+        $user = User::factory()->orgMember()->create();
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+        $signedIn = $this->signInWith();
+        $recaller = Auth::guard('web')->getRecallerName();
+
+        $this->endSession()
+            ->withCookie($recaller, (string) $signedIn->getCookie($recaller)?->getValue())
+            ->withCookie(RememberSignInMethod::COOKIE, (string) $signedIn->getCookie(RememberSignInMethod::COOKIE)?->getValue())
+            ->get(route('dashboard'))
+            ->assertSessionHas(RememberSignInMethod::SESSION_KEY, ['method' => 'oidc', 'provider_id' => $this->provider->id])
+            ->assertRedirectContains('/w/');
+
+        $this->assertAuthenticatedAs($user);
+    }
+
+    public function test_a_provider_cookie_from_before_the_remember_me_token_changed_counts_for_nothing(): void
+    {
+        $this->provider->organization->update(['password_sign_in' => false]);
+        $user = User::factory()->orgMember()->create();
+        OidcIdentity::create(['oidc_provider_id' => $this->provider->id, 'user_id' => $user->id, 'subject' => 'user-1']);
+        $signedIn = $this->signInWith();
+        $user->refresh()->setRememberToken('a-later-token');
+        $user->save();
+
+        $this->endSession()
+            ->withCookie(Auth::guard('web')->getRecallerName(), $user->id.'|a-later-token|'.$user->getAuthPassword())
+            ->withCookie(RememberSignInMethod::COOKIE, (string) $signedIn->getCookie(RememberSignInMethod::COOKIE)?->getValue())
+            ->get(route('dashboard'))
+            ->assertRedirect(route('login'));
+
+        $this->assertGuest();
+    }
+
+    /**
+     * Forget the session and who it signed in, as when the session expires,
+     * leaving only what the browser keeps in its cookies.
+     */
+    private function endSession(): static
+    {
+        $this->flushSession();
+        Auth::forgetGuards();
+
+        return $this;
     }
 
     public function test_a_verified_email_links_the_sign_in_to_the_existing_account(): void
