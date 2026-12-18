@@ -74,8 +74,7 @@ router.on('navigate', (event) => {
 });
 
 /*
- * Back and Forward show what's in the database now, as Livewire pages did,
- * not the page as it was when the person left it: Inertia restores the page
+ * Back and Forward show what's in the database now, not the page as it was when the person left it: Inertia restores the page
  * from history, then this reloads its props in place.
  */
 let restoringFromHistory = false;

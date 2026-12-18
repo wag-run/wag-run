@@ -25,8 +25,7 @@ use Inertia\Inertia;
 
 /**
  * What the workflow editor's controllers share. The editor keeps, in the
- * session and per workflow, what the Livewire editor kept on its component:
- * the draft revision the canvas shows, the undo and redo history, and the
+ * session and per workflow: the draft revision the canvas shows, the undo and redo history, and the
  * selected node's settings panel as it was loaded (its "panel"), so a save
  * over someone else's change to that node is refused, and the rows typed
  * into a list stay even while they are still empty and not saved.

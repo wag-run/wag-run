@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 /*
  * wag.run: flux:button, ported class for class from Flux's Blade component,
- * so React and Livewire buttons look the same side by side.
+ * so buttons keep the look they had before the move to React.
  *
  * Variants (Flux's name in brackets where it differs): default (primary) for
  * the main action, outline, filled (also "secondary"), ghost, subtle,

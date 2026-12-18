@@ -34,10 +34,9 @@ use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Auth;
 
 /**
- * The selected node's settings panel, shaped for the editor page: what the
- * Livewire editor's inspector and partials/workflow-field worked out in
- * Blade, such as which fields show, their options and help, and what was
- * masked in the last run, worked out here from what is in the panel.
+ * The selected node's settings panel, shaped for the editor page: which
+ * fields show, their options and help, and what was masked in the last run,
+ * worked out from what is in the panel.
  */
 class InspectorProps
 {

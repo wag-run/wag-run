@@ -2,10 +2,10 @@ import { Background, BackgroundVariant, useReactFlow, useViewport } from '@xyflo
 import { useEffect, useState } from 'react';
 import { useTrans } from '@/lib/i18n';
 
-/** How far the canvas zooms out to fit its nodes, as WireFlow fitted them. */
+/** How far the canvas zooms out to fit its nodes: a twelfth of the view on each side. */
 export const FIT_VIEW = { padding: '8.33%' as const };
 
-/** The canvas's dots: 2px across at any zoom, as WireFlow drew them (React Flow scales them with the zoom). */
+/** The canvas's dots: 2px across at any zoom (React Flow would scale them with the zoom). */
 export function Dots() {
     const { zoom } = useViewport();
 
@@ -13,7 +13,7 @@ export function Dots() {
 }
 
 /**
- * The canvas controls as WireFlow drew them in the corner: zoom in and out,
+ * The canvas controls in the corner: zoom in and out,
  * fit the view, lock panning and zooming, and full screen.
  */
 export function CanvasControls({ interactive, onToggleInteractive, target }: { interactive: boolean; onToggleInteractive: () => void; target: React.RefObject<HTMLDivElement | null> }) {

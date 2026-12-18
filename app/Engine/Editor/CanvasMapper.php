@@ -11,7 +11,7 @@ use App\Enums\NodeKind;
 
 /**
  * Translates between the app's graph format and the node and edge arrays the
- * WireFlow canvas draws. The canvas only ever sees display data; config,
+ * React Flow canvas draws. The canvas only ever sees display data; config,
  * retries and everything else stay in the saved graph, so the canvas library
  * can be swapped without touching stored workflows.
  */
