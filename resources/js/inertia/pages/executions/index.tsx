@@ -1,14 +1,16 @@
 import { Link, router, usePoll } from '@inertiajs/react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { PageHeading } from '@/components/page-heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout } from '@/components/ui/callout';
+import { Input } from '@/components/ui/input';
 import { TextLink } from '@/components/ui/link';
 import type { Paginator } from '@/components/ui/pagination';
 import { Select, SelectOption } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { useTrans } from '@/lib/i18n';
+import { useDebounced } from '@/lib/use-debounced';
 
 type BadgeColor = React.ComponentProps<typeof Badge>['variant'];
 
@@ -31,7 +33,7 @@ type Run = {
 
 type Props = {
     runRemoved: boolean;
-    filters: { workflow: string; status: string };
+    filters: { workflow: string; status: string; q: string; from: string; to: string };
     workflows: Array<{ id: string; name: string }>;
     statuses: Array<{ value: string; label: string }>;
     canCancel: boolean;
@@ -69,6 +71,10 @@ export default function RunsIndex({ runRemoved, filters, workflows, statuses, ca
         router.get(urls.self, { ...Object.fromEntries(Object.entries(filters).filter(([, value]) => value !== '')), page }, { preserveState: true });
     };
 
+    const [searchText, setSearchText] = useState(filters.q);
+    useDebounced(searchText, (q) => filter({ q }));
+    const isFiltered = Object.values(filters).some((value) => value !== '');
+
     const cancel = (run: Run) => {
         router.post(run.cancelUrl!, {}, { preserveScroll: true });
     };
@@ -89,6 +95,17 @@ export default function RunsIndex({ runRemoved, filters, workflows, statuses, ca
             )}
 
             <div className="mb-4 flex flex-wrap gap-3">
+                <Input
+                    value={searchText}
+                    onChange={(event) => setSearchText(event.target.value)}
+                    icon="magnifying-glass"
+                    placeholder={__('runs.index.search')}
+                    aria-label={__('runs.index.search')}
+                    title={__('runs.index.search_description')}
+                    clearable
+                    className="max-w-64"
+                    data-test="search-runs"
+                />
                 <Select value={filters.workflow} onChange={(event) => filter({ workflow: event.target.value })} className="max-w-64" data-test="workflow-filter">
                     <SelectOption value="">{__('common.all_workflows')}</SelectOption>
                     {workflows.map((workflow) => (
@@ -101,6 +118,16 @@ export default function RunsIndex({ runRemoved, filters, workflows, statuses, ca
                         <SelectOption key={status.value} value={status.value}>{status.label}</SelectOption>
                     ))}
                 </Select>
+                <div className="flex items-center gap-2 text-sm text-zinc-500 dark:text-zinc-400">
+                    <label className="flex items-center gap-2">
+                        {__('runs.index.from')}
+                        <Input type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => filter({ from: event.target.value })} className="w-40" data-test="from-filter" />
+                    </label>
+                    <label className="flex items-center gap-2">
+                        {__('runs.index.to')}
+                        <Input type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => filter({ to: event.target.value })} className="w-40" data-test="to-filter" />
+                    </label>
+                </div>
             </div>
 
             <Table paginator={executions} onPageChange={goToPage}>
@@ -154,7 +181,7 @@ export default function RunsIndex({ runRemoved, filters, workflows, statuses, ca
                         </TableRow>
                     )) : (
                         <TableRow>
-                            <TableCell colSpan={canCancel ? 7 : 6} className="text-center text-zinc-500">{__('runs.index.no_runs_yet')}</TableCell>
+                            <TableCell colSpan={canCancel ? 7 : 6} className="text-center text-zinc-500">{isFiltered ? __('runs.index.no_matching_runs') : __('runs.index.no_runs_yet')}</TableCell>
                         </TableRow>
                     )}
                 </TableBody>
