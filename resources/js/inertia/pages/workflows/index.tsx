@@ -102,15 +102,17 @@ export default function WorkflowsIndex({ workflows, canEdit, canViewRuns, urls }
                                 {workflow.description && <div className="max-w-md truncate text-xs text-zinc-500">{workflow.description}</div>}
                             </TableCell>
                             <TableCell>
-                                {workflow.publishedVersion !== null ? (
-                                    <>
-                                        <Badge size="sm" variant="green">{__('common.published_vn', { n: workflow.publishedVersion })}</Badge>
-                                        {workflow.hasUnpublishedChanges && <> <Badge size="sm" variant="amber">{__('workflows.index.draft_changes')}</Badge></>}
-                                    </>
-                                ) : (
-                                    <Badge size="sm">{__('common.draft')}</Badge>
-                                )}
-                                {!workflow.isEnabled && <> <Badge size="sm" icon="pause-circle" data-test="workflow-disabled">{__('common.disabled')}</Badge></>}
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {workflow.publishedVersion !== null ? (
+                                        <>
+                                            <Badge size="sm" variant="green">{__('common.published_vn', { n: workflow.publishedVersion })}</Badge>
+                                            {workflow.hasUnpublishedChanges && <Badge size="sm" variant="amber">{__('workflows.index.draft_changes')}</Badge>}
+                                        </>
+                                    ) : (
+                                        <Badge size="sm">{__('common.draft')}</Badge>
+                                    )}
+                                    {!workflow.isEnabled && <Badge size="sm" icon="pause-circle" data-test="workflow-disabled">{__('common.disabled')}</Badge>}
+                                </div>
                             </TableCell>
                             <TableCell className="text-sm text-zinc-500">{workflow.triggers || '—'}</TableCell>
                             <TableCell>
