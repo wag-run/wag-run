@@ -15,6 +15,7 @@ import { Switch } from '@/components/ui/switch';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Text } from '@/components/ui/text';
 import { useTrans } from '@/lib/i18n';
+import { useDebounced } from '@/lib/use-debounced';
 
 type Entry = {
     id: number;
@@ -54,25 +55,6 @@ type Props = {
 };
 
 type Query = { q?: string; page?: number; browse?: number | null; items_q?: string; items?: number };
-
-/** A search box's text, passed on once typing pauses (wire:model.live.debounce.300ms). */
-function useDebounced(value: string, onSettle: (value: string) => void, delay = 300) {
-    const first = useRef(true);
-    const settle = useRef(onSettle);
-    settle.current = onSettle;
-
-    useEffect(() => {
-        if (first.current) {
-            first.current = false;
-
-            return;
-        }
-
-        const timer = setTimeout(() => settle.current(value), delay);
-
-        return () => clearTimeout(timer);
-    }, [value, delay]);
-}
 
 export default function DataStore(props: Props) {
     const { canManage, search, valueCount, types, entries, paginator, browsing, itemSearch, items, itemsPaginator, storeUrl, url } = props;

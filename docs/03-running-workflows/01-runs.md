@@ -26,7 +26,7 @@ Webhooks, forms, and schedules keep using the published version while you test.
 
 ## The run list
 
-**Runs** in the sidebar lists every run in the workspace, newest first, with its workflow, status, trigger, start time, and duration. The list updates by itself as runs start, are queued, and finish. A queued run shows **Queued** with the time it was queued in place of a start time. Filter it by workflow or by status. The **Runs** button in the editor opens the list filtered to that workflow.
+**Runs** in the sidebar lists every run in the workspace, newest first, with its workflow, status, trigger, start time, and duration. The list updates by itself as runs start, are queued, and finish. A queued run shows **Queued** with the time it was queued in place of a start time. Filter it by workflow, by status, or by the days runs started on, from one day to another (in UTC). The search box finds a run by its reference, such as `#3f9c2a1b`, or by any text in its input, output, or error, such as an order number or a customer's email. Values that were [masked](../07-reference/01-glossary.md#masking) are searched as their masks, so a search can't find a run by a secret it used. The **Runs** button in the editor opens the list filtered to that workflow.
 
 ![The Runs list with runs of several workflows in different statuses, one marked Test, the workflow and status filters at the top, and the stop button beside a running run](../images/runs-list.png)
 

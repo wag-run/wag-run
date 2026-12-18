@@ -23,7 +23,7 @@ The sidebar shows the current workspace at the top. Use it to switch workspaces.
 |---|---|
 | **Overview** | The workspace's workflows and the approvals and tasks waiting on you |
 | **Workflows** | Create, import, and open workflows |
-| **Runs** | Every run in the workspace, newest first, filterable by status |
+| **Runs** | Every run in the workspace, newest first, searchable and filterable by workflow, status, and date |
 | **Data store**, **Secrets**, **Credentials** | Shared values and sign-in details your workflows use |
 | **Settings** | A **General** tab for the workspace's own settings (Admins), and a **Members** tab for who's in the workspace and their roles. Admins add, change, and remove people |
 | **Audit log** | Changes to the workspace's workflows, secrets, credentials, and membership (Admins) |

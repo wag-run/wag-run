@@ -342,6 +342,9 @@ class WorkflowApi
         $filters = Validator::make($filters, [
             'workflow' => ['nullable', 'uuid'],
             'status' => ['nullable', Rule::enum(ExecutionStatus::class)],
+            'q' => ['nullable', 'string', 'max:200'],
+            'from' => ['nullable', 'date_format:Y-m-d'],
+            'to' => ['nullable', 'date_format:Y-m-d', 'after_or_equal:from'],
             'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
             'page' => ['nullable', 'integer', 'min:1'],
         ])->validate();
@@ -350,6 +353,8 @@ class WorkflowApi
             ->with('workflow')
             ->when($filters['workflow'] ?? null, fn ($query, string $workflow) => $query->where('workflow_id', $workflow))
             ->when($filters['status'] ?? null, fn ($query, string $status) => $query->where('status', $status))
+            ->search((string) ($filters['q'] ?? ''))
+            ->createdBetween($filters['from'] ?? null, $filters['to'] ?? null)
             ->latest('id')
             ->paginate((int) ($filters['per_page'] ?? 25), page: (int) ($filters['page'] ?? 1));
 

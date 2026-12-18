@@ -158,6 +158,10 @@ class RestApiTest extends TestCase
         $this->getJson($this->url("runs?workflow={$this->workflow->id}"))->assertOk()->assertJsonCount(1, 'data');
         $this->getJson($this->url('runs?status=complete'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.workflow.id', $other->id);
         $this->getJson($this->url('runs?status=nope'))->assertUnprocessable();
+        $waiting->forceFill(['input' => ['order' => 4417]])->save();
+        $this->getJson($this->url('runs?q=4417'))->assertOk()->assertJsonCount(1, 'data')->assertJsonPath('data.0.id', $waiting->id);
+        $this->getJson($this->url('runs?from='.now()->addDay()->toDateString()))->assertOk()->assertJsonCount(0, 'data');
+        $this->getJson($this->url('runs?from=2026-12-10&to=2026-12-01'))->assertUnprocessable();
 
         $this->postJson($this->url("runs/{$waiting->id}/cancel"))->assertOk()->assertJsonPath('data.status', 'cancelled');
         $this->assertSame(ExecutionStatus::Cancelled, $waiting->refresh()->status);

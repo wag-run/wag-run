@@ -4,6 +4,11 @@ return [
     '1s' => '<1s',
     'index' => [
         'any_status' => 'Any status',
+        'from' => 'From',
+        'no_matching_runs' => 'No runs match these filters.',
+        'search' => 'Search runs',
+        'search_description' => 'Search by run reference, or by text in a run\'s input, output, or error.',
+        'to' => 'to',
         'duration' => 'Duration',
         'every_run_of_this_workspace' => 'Every run of this workspace\'s workflows, newest first. Logs are removed once they pass the retention period.',
         'no_runs_yet' => 'No runs yet.',

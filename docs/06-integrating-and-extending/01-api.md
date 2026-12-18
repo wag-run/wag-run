@@ -36,7 +36,7 @@ The assistant gets these tools:
 | `update-draft` | Replace a workflow's draft |
 | `test-draft` | Start a test run of a workflow's draft |
 | `start-run` | Start a run of a workflow's published version |
-| `list-runs` | A workspace's runs, newest first, optionally for one workflow or one status |
+| `list-runs` | A workspace's runs, newest first, optionally for one workflow, one status, a search, or a range of days |
 | `get-run` | One run with its input, output, error, the current values of its workflow variables, and every step |
 | `cancel-run` | Cancel a run that's queued or still going |
 
@@ -134,6 +134,9 @@ A run that ends with a loop still has the loop's `results` in the run's own `out
 |---|---|
 | `workflow` | Only runs of this workflow id |
 | `status` | Only runs with this status: `queued`, `running`, `waiting`, `complete`, `failed`, `cancelled`, or `skipped` |
+| `q` | Only runs whose reference or id matches this, or whose input, output, or error contains it, ignoring case. Up to 200 characters. |
+| `from` | Only runs started on or after this day, as `YYYY-MM-DD` in UTC |
+| `to` | Only runs started on or before this day, as `YYYY-MM-DD` in UTC |
 | `per_page` | Runs per page, 1 to 100. 25 by default. |
 | `page` | The page, from 1 |
 
