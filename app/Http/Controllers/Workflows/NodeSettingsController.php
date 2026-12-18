@@ -34,8 +34,7 @@ use Symfony\Component\HttpFoundation\Response;
  * masking, and the helpers beside some fields (Check now, loading an MCP
  * server's tools or an AI provider's models, connecting an account).
  *
- * The panel is kept in the session as the Livewire editor kept it on its
- * component: a change is merged into it, saved to the draft, and refused
+ * The panel is kept in the session: a change is merged into it, saved to the draft, and refused
  * when someone else has changed the node since the panel loaded it.
  */
 class NodeSettingsController extends EditorController

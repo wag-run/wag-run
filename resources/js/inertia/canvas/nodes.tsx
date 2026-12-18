@@ -14,7 +14,7 @@ export type CanvasNodeContext = {
     onOpen?: (nodeId: string) => void;
 };
 
-/** A handle as WireFlow drew it: a small round dot (React Flow's base styles leave it square). */
+/** A handle: a small round dot (React Flow's base styles leave it square). */
 const HANDLE = 'size-2! rounded-full';
 
 export const CanvasNodes = createContext<CanvasNodeContext>({});
@@ -45,8 +45,7 @@ export type NoteNodeData = {
 };
 
 /**
- * A step on the canvas, as partials/workflow-canvas-node draws it for
- * WireFlow: an icon tile, the name, its type and ID, an input on the left
+ * A step on the canvas: an icon tile, the name, its type and ID, an input on the left
  * (not on triggers) and one output per port on the right.
  */
 export function WagNode({ id, data }: NodeProps<Node<WagNodeData>>) {

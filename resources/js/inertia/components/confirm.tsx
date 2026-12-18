@@ -16,8 +16,7 @@ type ConfirmOptions = { title?: string; message?: string; confirm?: string; dang
 const ConfirmContext = createContext<(options: ConfirmOptions) => Promise<boolean>>(async () => false);
 
 /**
- * The app's one confirmation dialog, as partials/confirm-dialog is for
- * Livewire, on shadcn's AlertDialog: confirm({ title, message, confirm,
+ * The app's one confirmation dialog, on shadcn's AlertDialog: confirm({ title, message, confirm,
  * danger }) resolves to true when the person confirms. Danger is the
  * default. Never the browser's confirm().
  */
