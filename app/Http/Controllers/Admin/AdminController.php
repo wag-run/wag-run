@@ -4,17 +4,48 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
 use Inertia\Response;
 
 /**
  * The Org settings pages' shared frame: their tab title and the row of tabs
  * across the top, with the audit log link at its end. Every action checks
- * org-admin itself, as the Livewire components did, on top of the route's
- * can:org-admin.
+ * org-admin itself, on top of the route's can:org-admin.
  */
 abstract class AdminController extends Controller
 {
+    /**
+     * Tabs a package adds after the app's own: translation keys by route name,
+     * so adding one again on the next boot doesn't repeat it.
+     *
+     * @var array<string, string>
+     */
+    private static array $addedTabs = [];
+
+    /**
+     * Adds a tab to the end of the row, for a package's own Org settings page.
+     * The page renders with {@see frame()} as its orgSettings prop.
+     */
+    public static function addTab(string $routeName, string $labelKey): void
+    {
+        self::$addedTabs[$routeName] = $labelKey;
+    }
+
+    /**
+     * The orgSettings prop every Org settings page gets: the tabs, with the
+     * current page's marked, and the audit log link.
+     *
+     * @return array{tabs: list<array{label: string, url: string, current: bool}>, auditUrl: string}
+     */
+    public static function frame(): array
+    {
+        return [
+            'tabs' => self::tabs(),
+            'auditUrl' => route('admin.audit'),
+        ];
+    }
+
     /**
      * @param  array<string, mixed>  $props
      */
@@ -22,10 +53,7 @@ abstract class AdminController extends Controller
     {
         return Inertia::render($component, [
             'title' => $title,
-            'orgSettings' => [
-                'tabs' => $this->tabs(),
-                'auditUrl' => route('admin.audit'),
-            ],
+            'orgSettings' => self::frame(),
             ...$props,
         ]);
     }
@@ -38,8 +66,11 @@ abstract class AdminController extends Controller
     /**
      * @return list<array{label: string, url: string, current: bool}>
      */
-    private function tabs(): array
+    private static function tabs(): array
     {
+        // A package adds its tab when it boots, alongside its route; leave out one whose route isn't there.
+        $addedTabs = array_filter(self::$addedTabs, fn (string $routeName): bool => Route::has($routeName), ARRAY_FILTER_USE_KEY);
+
         $tabs = [
             ['admin.workspaces', __('common.workspaces')],
             ['admin.users', __('common.users')],
@@ -48,6 +79,7 @@ abstract class AdminController extends Controller
             ['admin.custom-nodes', __('admin.custom_nodes.title')],
             ['admin.masking', __('admin.masking.title')],
             ['admin.settings', __('admin.settings.title')],
+            ...array_map(fn (string $routeName, string $labelKey): array => [$routeName, __($labelKey)], array_keys($addedTabs), $addedTabs),
         ];
 
         $pageUrl = request()->url();
