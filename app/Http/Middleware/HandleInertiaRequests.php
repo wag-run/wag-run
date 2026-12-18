@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use App\Events\InboxChanged;
+use App\Models\User;
 use App\Support\SidebarNavigation;
 use Closure;
 use Illuminate\Http\Request;
@@ -20,6 +21,25 @@ use Symfony\Component\HttpFoundation\Response;
  */
 class HandleInertiaRequests extends Middleware
 {
+    /**
+     * Items a package adds to the account menu, by key, so adding one again
+     * on the next boot doesn't repeat it.
+     *
+     * @var array<string, Closure(User): (array{label: string, url: string, icon: string}|null)>
+     */
+    private static array $userMenuItems = [];
+
+    /**
+     * Adds an item to the account menu, after Org settings. The closure gets
+     * the signed-in person and returns the item, or null to leave it out for them.
+     *
+     * @param  Closure(User): (array{label: string, url: string, icon: string}|null)  $item
+     */
+    public static function addUserMenuItem(string $key, Closure $item): void
+    {
+        self::$userMenuItems[$key] = $item;
+    }
+
     /**
      * @var string
      */
@@ -72,6 +92,7 @@ class HandleInertiaRequests extends Middleware
                     'logout' => route('logout'),
                 ] : []),
             ],
+            'userMenuItems' => fn (): array => $user ? $this->userMenuItems($user) : [],
             'sidebar' => fn (): ?array => $user ? (new SidebarNavigation($request))->toArray($user) : null,
             'inboxUnread' => $user
                 ? Inertia::live(fn (): int => $user->unreadNotifications()->count(), on: new InboxChanged($user->id))
@@ -105,5 +126,21 @@ class HandleInertiaRequests extends Middleware
             ->filter(fn ($file): bool => $file->getExtension() === 'php')
             ->mapWithKeys(fn ($file): array => [$file->getFilenameWithoutExtension() => trans($file->getFilenameWithoutExtension())])
             ->all();
+    }
+
+    /**
+     * @return list<array{key: string, label: string, url: string, icon: string}>
+     */
+    protected function userMenuItems(User $user): array
+    {
+        $items = [];
+
+        foreach (self::$userMenuItems as $key => $item) {
+            if ($found = $item($user)) {
+                $items[] = ['key' => $key, ...$found];
+            }
+        }
+
+        return $items;
     }
 }

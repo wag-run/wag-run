@@ -11,6 +11,8 @@ export type SharedProps = {
     /** The app-wide links. Pages get the rest of their URLs as props from their controller. */
     /** The app's own links (sidebar, user menu, logos). Not "urls", which pages use for their own. */
     appUrls: { home: string; dashboard: string; inbox?: string; preferences?: string; orgSettings?: string; logout?: string };
+    /** Account menu items a package adds, after Org settings. */
+    userMenuItems: { key: string; label: string; url: string; icon: string }[];
     inboxUnread: number;
     translations: Record<string, unknown>;
     errors: Record<string, string>;
