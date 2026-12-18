@@ -1,7 +1,6 @@
 import { router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useConfirm } from '@/components/confirm';
-import { PageHeading } from '@/components/page-heading';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Callout, CalloutText } from '@/components/ui/callout';
@@ -9,6 +8,7 @@ import { Heading } from '@/components/ui/heading';
 import { Input } from '@/components/ui/input';
 import { Select, SelectOption } from '@/components/ui/select';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { WorkspaceSettingsLayout, type WorkspaceSettingsFrame } from '@/layouts/workspace-settings-layout';
 import { useTrans } from '@/lib/i18n';
 
 type Role = { value: string; label: string };
@@ -18,6 +18,7 @@ type Member = { id: string; name: string; email: string; role: string; roleLabel
 type Invitation = { id: number; email: string; roleLabel: string | null; expires: string; revokeUrl: string };
 
 type Props = {
+    settingsFrame: WorkspaceSettingsFrame;
     canManage: boolean;
     roles: Role[];
     members: Member[];
@@ -25,7 +26,7 @@ type Props = {
     storeUrl: string;
 };
 
-export default function WorkspaceMembers({ canManage, roles, members, invitations, storeUrl }: Props) {
+export default function WorkspaceMembers({ settingsFrame, canManage, roles, members, invitations, storeUrl }: Props) {
     const __ = useTrans();
     const confirm = useConfirm();
     const form = useForm({ email: '', role: 'editor' });
@@ -62,8 +63,7 @@ export default function WorkspaceMembers({ canManage, roles, members, invitation
     };
 
     return (
-        <section className="w-full">
-            <PageHeading heading={__('common.members')} subheading={__('workspaces.members.who_can_use_this_workspace')} />
+        <WorkspaceSettingsLayout frame={settingsFrame} heading={__('common.members')} subheading={__('workspaces.members.who_can_use_this_workspace')}>
 
             {canManage && (
                 <>
@@ -162,6 +162,6 @@ export default function WorkspaceMembers({ canManage, roles, members, invitation
                     </Table>
                 </>
             )}
-        </section>
+        </WorkspaceSettingsLayout>
     );
 }

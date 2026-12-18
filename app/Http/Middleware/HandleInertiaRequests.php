@@ -5,6 +5,7 @@ namespace App\Http\Middleware;
 use App\Events\InboxChanged;
 use App\Models\User;
 use App\Support\SidebarNavigation;
+use App\Support\WorkspaceSettingsTabs;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\File;
@@ -93,7 +94,7 @@ class HandleInertiaRequests extends Middleware
                 ] : []),
             ],
             'userMenuItems' => fn (): array => $user ? $this->userMenuItems($user) : [],
-            'sidebar' => fn (): ?array => $user ? (new SidebarNavigation($request))->toArray($user) : null,
+            'sidebar' => fn (): ?array => $user ? (new SidebarNavigation($request, new WorkspaceSettingsTabs($request)))->toArray($user) : null,
             'inboxUnread' => $user
                 ? Inertia::live(fn (): int => $user->unreadNotifications()->count(), on: new InboxChanged($user->id))
                 : 0,

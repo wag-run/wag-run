@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Workspace;
 use App\Services\WorkspaceManager;
 use App\Support\AddressAllowlist;
+use App\Support\WorkspaceSettingsTabs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -14,18 +15,18 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * A workspace's settings: how long its run logs are kept and which
- * internal addresses its HTTP call nodes may reach.
+ * The General tab of a workspace's Settings: how long its run logs are kept
+ * and which internal addresses its HTTP call nodes may reach.
  */
 class SettingsController extends Controller
 {
-    public function edit(Workspace $workspace): Response
+    public function edit(Request $request, Workspace $workspace, WorkspaceSettingsTabs $tabs): Response
     {
         $defaultDays = $workspace->organization->default_retention_days;
 
         return Inertia::render('workspaces/settings', [
             'title' => __('common.settings').' · '.$workspace->name,
-            'workspaceName' => $workspace->name,
+            'settingsFrame' => $tabs->frame($request->user(), $workspace),
             'customRetention' => $workspace->retention_days !== null,
             'retentionDays' => $workspace->retention_days ?? $defaultDays,
             'organizationDefaultDays' => $defaultDays,

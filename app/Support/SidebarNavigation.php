@@ -15,6 +15,10 @@ use Illuminate\Http\Request;
  * in, the workspaces they can switch to (grouped by organization when
  * they're in several, or have accounts elsewhere at this email) and the
  * workspace's pages they may open. Shared with every React page.
+ *
+ * Settings is one item for its tabs ({@see WorkspaceSettingsTabs}): it shows
+ * when the person may see any of them, opens the first, and is current on
+ * each.
  */
 class SidebarNavigation
 {
@@ -31,12 +35,11 @@ class SidebarNavigation
         ['workspaces.data-store', 'workspaces.data-store', 'circle-stack', 'common.data_store', WorkspacePermission::ViewDataStore],
         ['workspaces.secrets', 'workspaces.secrets', 'lock-closed', 'common.secrets', WorkspacePermission::ViewSecrets],
         ['workspaces.credentials', 'workspaces.credentials', 'key', 'common.credentials', WorkspacePermission::ViewCredentials],
-        ['workspaces.members', 'workspaces.members', 'users', 'common.members', WorkspacePermission::ViewMembers],
-        ['workspaces.settings', 'workspaces.settings', 'cog-6-tooth', 'common.settings', WorkspacePermission::ManageSettings],
+        ['workspaces.settings', 'workspaces.settings', 'cog-6-tooth', 'common.settings', null],
         ['workspaces.audit', 'workspaces.audit', 'clipboard-document-list', 'common.audit_log', WorkspacePermission::ViewAuditLog],
     ];
 
-    public function __construct(protected Request $request) {}
+    public function __construct(protected Request $request, protected WorkspaceSettingsTabs $settingsTabs) {}
 
     /**
      * @return array{
@@ -86,12 +89,26 @@ class SidebarNavigation
                 continue;
             }
 
+            $url = route($route, $workspace);
+            $current = $this->request->routeIs($currentWhen);
+
+            if ($route === 'workspaces.settings') {
+                $tabs = $this->settingsTabs->for($user, $workspace);
+
+                if ($tabs === []) {
+                    continue;
+                }
+
+                $url = $tabs[0]['url'];
+                $current = in_array(true, array_column($tabs, 'current'), true);
+            }
+
             $pages[] = [
                 'name' => $route,
                 'label' => __($label),
                 'icon' => $icon,
-                'url' => route($route, $workspace),
-                'current' => $this->request->routeIs($currentWhen),
+                'url' => $url,
+                'current' => $current,
             ];
         }
 
