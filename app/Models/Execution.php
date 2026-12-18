@@ -94,10 +94,16 @@ class Execution extends Model
         }
 
         $reference = ltrim($search, '#');
-        $asText = match ($query->getConnection()->getDriverName()) {
-            'mysql', 'mariadb' => fn (string $column): string => "lower(cast(executions.{$column} as char))",
-            default => fn (string $column): string => "lower(cast(executions.{$column} as text))",
-        };
+        $mysql = in_array($this->getConnection()->getDriverName(), ['mysql', 'mariadb'], true);
+        $contains = $mysql ? [
+            "lower(cast(executions.input as char)) like ? escape '!'",
+            "lower(cast(executions.output as char)) like ? escape '!'",
+            "lower(cast(executions.error as char)) like ? escape '!'",
+        ] : [
+            "lower(cast(executions.input as text)) like ? escape '!'",
+            "lower(cast(executions.output as text)) like ? escape '!'",
+            "lower(cast(executions.error as text)) like ? escape '!'",
+        ];
 
         // JSON writes non-ASCII characters as \u codes, whose case lower() can't fold, and escapes
         // slashes, so look for the search as JSON writes it too, in lower and in upper case.
@@ -106,15 +112,15 @@ class Execution extends Model
             ->map(fn (string $text): string => '%'.preg_replace('/[!%_]/', '!$0', mb_strtolower($text)).'%')
             ->unique();
 
-        $query->where(function (Builder $query) use ($reference, $asText, $patterns): void {
+        $query->where(function (Builder $query) use ($reference, $contains, $patterns): void {
             if (preg_match('/^[0-9a-f-]{4,36}$/i', $reference)) {
                 $query->orWhereRaw("lower(cast(executions.id as char(36))) like ? escape '!'", ['%'.strtolower($reference)]);
                 $query->orWhereRaw("lower(cast(executions.id as char(36))) like ? escape '!'", [strtolower($reference).'%']);
             }
 
-            foreach (['input', 'output', 'error'] as $column) {
+            foreach ($contains as $sql) {
                 foreach ($patterns as $pattern) {
-                    $query->orWhereRaw($asText($column)." like ? escape '!'", [$pattern]);
+                    $query->orWhereRaw($sql, [$pattern]);
                 }
             }
         });
