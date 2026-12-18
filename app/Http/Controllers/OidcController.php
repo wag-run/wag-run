@@ -63,7 +63,7 @@ class OidcController extends Controller
         }
 
         $user->forceFill(['current_organization_id' => $provider->organization_id])->saveQuietly();
-        Auth::login($user);
+        Auth::login($user, remember: true);
         $request->session()->regenerate();
 
         // Signing in just accepted the invitation that was opened here, so
