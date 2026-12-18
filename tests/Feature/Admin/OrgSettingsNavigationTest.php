@@ -20,7 +20,7 @@ class OrgSettingsNavigationTest extends TestCase
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.isOrgAdmin', true)
-                ->where('appUrls.orgSettings', route('admin.workspaces'))
+                ->where('appUrls.orgSettings', route('admin.settings'))
                 ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain(fn (array $item): bool => $item['url'] === route('admin.users'))));
     }
 
@@ -40,12 +40,12 @@ class OrgSettingsNavigationTest extends TestCase
 
         $this->actingAs($admin)->get(route($routeName))->assertOk()->assertInertia(fn (Assert $page) => $page
             ->has('orgSettings.tabs', 7)
-            ->where('orgSettings.tabs.0.url', route('admin.workspaces'))
-            ->where('orgSettings.tabs.1.url', route('admin.users'))
-            ->where('orgSettings.tabs.2.url', route('admin.sign-in-providers'))
-            ->where('orgSettings.tabs.3.url', route('admin.email'))
-            ->where('orgSettings.tabs.5.url', route('admin.masking'))
-            ->where('orgSettings.tabs.6.url', route('admin.settings'))
+            ->where('orgSettings.tabs.0.url', route('admin.settings'))
+            ->where('orgSettings.tabs.1.url', route('admin.workspaces'))
+            ->where('orgSettings.tabs.2.url', route('admin.users'))
+            ->where('orgSettings.tabs.3.url', route('admin.sign-in-providers'))
+            ->where('orgSettings.tabs.4.url', route('admin.email'))
+            ->where('orgSettings.tabs.6.url', route('admin.masking'))
             ->where('orgSettings.auditUrl', route('admin.audit')));
     }
 

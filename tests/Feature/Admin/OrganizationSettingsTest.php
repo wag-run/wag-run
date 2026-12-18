@@ -54,8 +54,8 @@ class OrganizationSettingsTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('admin/settings')
                 ->where('title', 'General')
-                ->where('orgSettings.tabs.6.label', 'General')
-                ->where('orgSettings.tabs.6.current', true)
+                ->where('orgSettings.tabs.0.label', 'General')
+                ->where('orgSettings.tabs.0.current', true)
                 ->missing('settings.allowRegistration'));
     }
 
