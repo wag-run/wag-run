@@ -2,6 +2,7 @@
 
 namespace Tests\Feature\Admin;
 
+use App\Http\Middleware\HandleInertiaRequests;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Inertia\Testing\AssertableInertia as Assert;
@@ -22,6 +23,21 @@ class OrgSettingsNavigationTest extends TestCase
                 ->where('auth.user.isOrgAdmin', true)
                 ->where('appUrls.orgSettings', route('admin.settings'))
                 ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain(fn (array $item): bool => $item['url'] === route('admin.users'))));
+    }
+
+    public function test_a_package_can_add_an_item_to_the_user_menu_for_some_people(): void
+    {
+        HandleInertiaRequests::addUserMenuItem('test-item', fn (User $user): ?array => $user->isOrgAdmin()
+            ? ['label' => 'Test item', 'url' => route('home'), 'icon' => 'star']
+            : null);
+
+        $admin = User::factory()->orgAdmin()->create();
+        $member = User::factory()->orgMember()->create();
+
+        $this->actingAs($admin)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('userMenuItems', fn ($items) => collect($items)->firstWhere('key', 'test-item') === ['key' => 'test-item', 'label' => 'Test item', 'url' => route('home'), 'icon' => 'star']));
+        $this->actingAs($member)->get(route('dashboard'))->assertInertia(fn (Assert $page) => $page
+            ->where('userMenuItems', fn ($items) => collect($items)->doesntContain('key', 'test-item')));
     }
 
     public function test_members_do_not_see_org_settings_in_the_user_menu(): void

@@ -433,7 +433,7 @@ function ProfileAvatar({ initials, size = 'sm', badge = false }: { initials: str
 
 /** The account menu: in the sidebar on desktop, in the header on small screens (mobile). */
 export function UserMenu({ mobile = false }: { mobile?: boolean }) {
-    const { auth, inboxUnread, appUrls: urls } = usePage<SharedProps>().props;
+    const { auth, inboxUnread, appUrls: urls, userMenuItems } = usePage<SharedProps>().props;
     const __ = useTrans();
     const user = auth.user!;
     const unread = inboxUnread;
@@ -494,6 +494,11 @@ export function UserMenu({ mobile = false }: { mobile?: boolean }) {
                             {__('navigation.org_settings')}
                         </DropdownMenuItem>
                     )}
+                    {(userMenuItems ?? []).map((item) => (
+                        <DropdownMenuItem key={item.key} render={<Link href={item.url} />} data-test={`user-menu-${item.key}`} icon={item.icon}>
+                            {item.label}
+                        </DropdownMenuItem>
+                    ))}
                     <DropdownMenuItem onClick={() => router.post(urls.logout!)} data-test="logout-button" icon="arrow-right-start-on-rectangle">
                         {__('common.log_out')}
                     </DropdownMenuItem>
