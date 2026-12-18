@@ -1,6 +1,5 @@
 import { useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
-import { PageHeading } from '@/components/page-heading';
 import { Button } from '@/components/ui/button';
 import { FieldError } from '@/components/ui/field';
 import { Heading } from '@/components/ui/heading';
@@ -8,10 +7,11 @@ import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Text } from '@/components/ui/text';
 import { Textarea } from '@/components/ui/textarea';
+import { WorkspaceSettingsLayout, type WorkspaceSettingsFrame } from '@/layouts/workspace-settings-layout';
 import { useTrans } from '@/lib/i18n';
 
 type Props = {
-    workspaceName: string;
+    settingsFrame: WorkspaceSettingsFrame;
     customRetention: boolean;
     retentionDays: number | null;
     organizationDefaultDays: number | null;
@@ -19,7 +19,7 @@ type Props = {
     updateUrl: string;
 };
 
-export default function WorkspaceSettings({ workspaceName, customRetention, retentionDays, organizationDefaultDays, allowlist, updateUrl }: Props) {
+export default function WorkspaceSettings({ settingsFrame, customRetention, retentionDays, organizationDefaultDays, allowlist, updateUrl }: Props) {
     const __ = useTrans();
     const form = useForm({ customRetention, retentionDays: retentionDays === null ? '' : String(retentionDays), allowlist });
 
@@ -33,8 +33,7 @@ export default function WorkspaceSettings({ workspaceName, customRetention, rete
     };
 
     return (
-        <section className="w-full">
-            <PageHeading heading={__('workspaces.settings.workspace_settings')} subheading={workspaceName} />
+        <WorkspaceSettingsLayout frame={settingsFrame}>
 
             <form onSubmit={save} className="max-w-2xl space-y-10">
                 <div className="space-y-4">
@@ -83,6 +82,6 @@ export default function WorkspaceSettings({ workspaceName, customRetention, rete
 
                 <Button type="submit" variant="primary" loading={form.processing}>{__('common.save_settings')}</Button>
             </form>
-        </section>
+        </WorkspaceSettingsLayout>
     );
 }

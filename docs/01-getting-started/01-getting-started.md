@@ -25,8 +25,8 @@ The sidebar shows the current workspace at the top. Use it to switch workspaces.
 | **Workflows** | Create, import, and open workflows |
 | **Runs** | Every run in the workspace, newest first, filterable by status |
 | **Data store**, **Secrets**, **Credentials** | Shared values and sign-in details your workflows use |
-| **Members** | Who's in the workspace and their roles. Admins add, change, and remove people |
-| **Settings**, **Audit log** | Workspace administration (Admins) |
+| **Settings** | A **General** tab for the workspace's own settings (Admins), and a **Members** tab for who's in the workspace and their roles. Admins add, change, and remove people |
+| **Audit log** | Changes to the workspace's workflows, secrets, credentials, and membership (Admins) |
 
 On a wide screen, drag the sidebar's right edge to make it wider or narrower. Drag it all the way in to shrink it to icons, and drag it back out, or double-click the edge, to open it again. wag.run remembers the width in your browser.
 
@@ -34,7 +34,7 @@ Organization admins also see **Org settings** in the account menu, for workspace
 
 Your **Inbox** is in the account menu at the bottom of the sidebar. It collects approvals and tasks assigned to you, failed runs of workflows you own, and messages from workflows, across all your workspaces. A red dot on your avatar means something in it is unread.
 
-![The sidebar with the workspace menu at the top, the Overview, Workflows, Runs, Data store, Secrets, Credentials, Members, Settings, and Audit log items, and the account menu open at the bottom showing Inbox with an unread count, Preferences, and Org settings](../images/sidebar.png)
+![The sidebar with the workspace menu at the top, the Overview, Workflows, Runs, Data store, Secrets, Credentials, Settings, and Audit log items, and the account menu open at the bottom showing Inbox with an unread count, Preferences, and Org settings](../images/sidebar.png)
 
 > **Tip:** If your workspace has the demo workflows (**Refund approval**, **Order status updates**, **New hire onboarding**, **Daily post digest**, and **Expense report**), open one to see a finished workflow before building your own.
 

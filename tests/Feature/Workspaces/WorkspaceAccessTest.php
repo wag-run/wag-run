@@ -7,6 +7,7 @@ use App\Models\Organization;
 use App\Models\User;
 use App\Models\Workspace;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
@@ -111,5 +112,50 @@ class WorkspaceAccessTest extends TestCase
             ->assertOk()
             ->assertSee('Mine')
             ->assertDontSee('Hidden Workspace');
+    }
+
+    public function test_members_sits_under_settings_which_opens_on_general_for_admins(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
+
+        $this->actingAs($admin)->get(route('workspaces.members', $workspace))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain('name', 'workspaces.members')
+                    && collect($pages)->contains(fn (array $item): bool => $item['name'] === 'workspaces.settings'
+                        && $item['url'] === route('workspaces.settings', $workspace)
+                        && $item['current']))
+                ->where('settingsFrame.tabs', [
+                    ['label' => 'General', 'url' => route('workspaces.settings', $workspace), 'current' => false],
+                    ['label' => 'Members', 'url' => route('workspaces.members', $workspace), 'current' => true],
+                ]));
+    }
+
+    public function test_settings_opens_on_members_for_roles_that_cannot_change_settings(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $viewer = User::factory()->memberOf($workspace, WorkspaceRole::Viewer)->create();
+
+        $this->actingAs($viewer)->get(route('workspaces.show', $workspace))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sidebar.pages', fn ($pages) => collect($pages)->contains(fn (array $item): bool => $item['name'] === 'workspaces.settings'
+                    && $item['url'] === route('workspaces.members', $workspace)
+                    && ! $item['current'])));
+
+        $this->actingAs($viewer)->get(route('workspaces.members', $workspace))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('settingsFrame.tabs', [['label' => 'Members', 'url' => route('workspaces.members', $workspace), 'current' => true]]));
+    }
+
+    public function test_guests_get_no_settings_item(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $guest = User::factory()->memberOf($workspace, WorkspaceRole::Guest)->create();
+
+        $this->actingAs($guest)->get(route('workspaces.show', $workspace))
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('sidebar.pages', fn ($pages) => collect($pages)->doesntContain('name', 'workspaces.settings')));
     }
 }

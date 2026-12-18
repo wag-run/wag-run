@@ -183,5 +183,5 @@ An organization admin sets the default under **Org settings → General → Maxi
 Run logs are deleted once they're older than the retention period, checked every hour. Completed, failed, cancelled, and skipped runs are all removed the same way. Runs that are queued or still going are never removed. The period is set at three levels, and the most specific one wins:
 
 1. **The organization's default**, under **Org settings → General**. 30 days unless changed, or keep forever.
-2. **The workspace**, under **Settings**, which can use its own period.
+2. **The workspace**, under **Settings → General**, which can use its own period.
 3. **The workflow**, under its workflow settings, with **Override log retention**.

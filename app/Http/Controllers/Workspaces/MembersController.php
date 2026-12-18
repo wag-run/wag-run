@@ -10,6 +10,7 @@ use App\Models\Workspace;
 use App\Models\WorkspaceMembership;
 use App\Services\Invitations;
 use App\Services\WorkspaceManager;
+use App\Support\WorkspaceSettingsTabs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -19,18 +20,19 @@ use Inertia\Inertia;
 use Inertia\Response;
 
 /**
- * Who can use a workspace: its members and their roles, and the
- * invitations still waiting to be accepted.
+ * The Members tab of a workspace's Settings: who can use the workspace,
+ * their roles, and the invitations still waiting to be accepted.
  */
 class MembersController extends Controller
 {
-    public function index(Request $request, Workspace $workspace): Response
+    public function index(Request $request, Workspace $workspace, WorkspaceSettingsTabs $tabs): Response
     {
         $canManage = $request->user()->can('manage-members', $workspace);
         $memberships = WorkspaceMembership::query()->where('workspace_id', $workspace->id)->get()->keyBy('user_id');
 
         return Inertia::render('workspaces/members', [
             'title' => __('common.members').' · '.$workspace->name,
+            'settingsFrame' => $tabs->frame($request->user(), $workspace),
             'canManage' => $canManage,
             'roles' => collect(WorkspaceRole::cases())
                 ->map(fn (WorkspaceRole $role): array => ['value' => $role->value, 'label' => $role->label()])
