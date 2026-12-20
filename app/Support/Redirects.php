@@ -29,7 +29,7 @@ class Redirects
     /**
      * Send the request, following up to {@see MAX} redirects.
      *
-     * @param  Closure(string $host, bool $trusted, bool $firstHop): PendingRequest  $request  builds the request for one hop
+     * @param  Closure(string $host, bool $trusted, bool $firstHop, string $url): PendingRequest  $request  builds the request for one hop, given the URL it goes to
      * @param  array<string, mixed>  $options  the body and its headers, dropped when a redirect turns the request into a GET
      * @return array{0: Response, 1: string} the last response and the URL it came from
      *
