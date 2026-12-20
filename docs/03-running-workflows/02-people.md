@@ -6,7 +6,7 @@ Some workflows need a person to make a decision or provide information before th
 
 Approvers and assignees are chosen from the people who have an active account.
 
-To open and answer a request, a person also needs a role in the workflow's workspace. **Guest** is enough, and is the right role for people who only answer requests: Guests see the approvals and tasks assigned to them, and none of the workspace's workflows, runs, or settings. See [Members and roles](../04-administration/01-workspaces.md#members-and-roles).
+To open and answer a request, a person also needs a role in the workflow's workspace. If you name someone who isn't in the workspace yet, the run adds them as a **Guest**, which is the right role for people who only answer requests: Guests see the approvals and tasks assigned to them, and none of the workspace's workflows, runs, or settings. People who already have a role keep it. See [Members and roles](../04-administration/01-workspaces.md#members-and-roles).
 
 ## Approval
 
