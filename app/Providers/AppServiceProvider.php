@@ -32,6 +32,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\Http;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Validation\Rules\Password;
 use Laravel\Passport\Passport;
@@ -87,6 +88,8 @@ class AppServiceProvider extends ServiceProvider
      */
     protected function configureNetworkGuard(): void
     {
+        Http::globalMiddleware(NetworkGuard::scopedMiddleware());
+
         PendingRequest::macro('guarded', function (?Workspace $workspace = null): PendingRequest {
             /** @var PendingRequest $this */
             return $this->withMiddleware(app(NetworkGuard::class)->middleware($workspace?->addressAllowlist() ?? new AddressAllowlist([])));

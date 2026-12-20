@@ -39,7 +39,46 @@ class NetworkGuard
      */
     public const METADATA_RANGES = ['169.254.169.254/32', '169.254.170.2/32', '169.254.170.23/32', '100.100.100.200/32', 'fd00:ec2::254/128'];
 
+    /**
+     * The allowlist of the code running inside {@see guarding()}, if any.
+     */
+    protected static ?AddressAllowlist $scoped = null;
+
     public function __construct(protected HostResolver $resolver) {}
+
+    /**
+     * Run code that makes HTTP requests through a client it builds itself,
+     * such as an SDK's, with every one of them checked and pinned.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $callback
+     * @return T
+     */
+    public static function guarding(AddressAllowlist $allowlist, callable $callback): mixed
+    {
+        $previous = static::$scoped;
+        static::$scoped = $allowlist;
+
+        try {
+            return $callback();
+        } finally {
+            static::$scoped = $previous;
+        }
+    }
+
+    /**
+     * Guzzle middleware for every HTTP client request, which guards only
+     * requests sent inside {@see guarding()}.
+     *
+     * @return Closure(callable): Closure
+     */
+    public static function scopedMiddleware(): Closure
+    {
+        return fn (callable $handler) => fn (RequestInterface $request, array $options) => static::$scoped === null
+            ? $handler($request, $options)
+            : (app(static::class)->middleware(static::$scoped))($handler)($request, $options);
+    }
 
     /**
      * Every range {@see isInternal()} treats as internal. A check that uses
