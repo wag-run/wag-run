@@ -80,10 +80,16 @@ class Workspace extends Model
     }
 
     /**
-     * The internal addresses this workspace's workflows may call.
+     * The internal addresses this workspace's workflows may call. None on the
+     * hosted version, where anyone who signs up administers a workspace and
+     * an allowlist would open the provider's own network to them.
      */
     public function addressAllowlist(): AddressAllowlist
     {
+        if (! config('app.self_hosted')) {
+            return new AddressAllowlist([]);
+        }
+
         return new AddressAllowlist($this->internal_allowlist ?? []);
     }
 

@@ -334,6 +334,7 @@ return [
         'install_link_unavailable' => 'Install link unavailable',
         'install_name' => 'Install :name',
         'install_workflow' => 'Install workflow',
+        'it_is_installed_in_workspace' => 'It is installed in :workspace as an unpublished draft.',
         'keep_this_workflow' => 'Keep this workflow?',
         'keep_workflow' => 'Keep workflow',
         'no_workflow_was_sent' => 'No workflow was sent to install.',

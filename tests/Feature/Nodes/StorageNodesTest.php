@@ -14,10 +14,12 @@ use Aws\MockHandler;
 use Aws\Result;
 use Aws\S3\Exception\S3Exception;
 use DateTimeImmutable;
+use GuzzleHttp\Promise\Create;
 use GuzzleHttp\Psr7\Response;
 use GuzzleHttp\Psr7\Utils;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Storage;
+use PHPUnit\Framework\Attributes\TestWith;
 use Psr\Http\Message\RequestInterface;
 use Tests\Concerns\RunsWorkflows;
 use Tests\TestCase;
@@ -240,6 +242,52 @@ class StorageNodesTest extends TestCase
         Credential::factory()->for($workspace)->s3()->create(['id' => $this->settingId('backups'), 'description' => 'backups']);
 
         return $workspace;
+    }
+
+    /**
+     * The storage service decides the host itself: a bucket that can't be a
+     * subdomain, such as one with dots or shaped like an IP address, goes in
+     * the path of the endpoint instead.
+     */
+    #[TestWith(['http://storage.example.net:8080', '1.2.3.4'])]
+    #[TestWith(['https://storage.example.net', 'logs.archive'])]
+    public function test_every_request_is_checked_at_the_host_it_actually_goes_to(string $endpoint, string $bucket): void
+    {
+        Storage::fake('workflow_files');
+        $this->app->instance(HostResolver::class, new class extends HostResolver
+        {
+            public function resolve(string $host): array
+            {
+                return match (true) {
+                    $host === 'storage.example.net' => ['10.0.0.5'],
+                    str_ends_with($host, '.storage.example.net') => ['93.184.215.99'],
+                    default => [],
+                };
+            }
+        });
+        $sent = [];
+        $storage = $this->app->make(ObjectStorage::class);
+        $storage->transport = function (RequestInterface $request, array $options) use (&$sent) {
+            $sent[] = ['url' => (string) $request->getUri(), 'pin' => $options['curl'][CURLOPT_RESOLVE] ?? null];
+
+            return Create::promiseFor(new Response(200, ['Content-Type' => 'text/plain', 'Content-Length' => '2'], 'ok'));
+        };
+        $this->app->instance(ObjectStorage::class, $storage);
+        $workspace = Workspace::factory()->create();
+        Credential::factory()->for($workspace)->s3(['endpoint' => $endpoint])->create(['id' => $this->settingId('backups'), 'description' => 'backups']);
+
+        $refused = $this->runNode($workspace, 'core.s3_download', ['bucket' => $bucket, 'key' => 'admin/export']);
+
+        $this->assertSame(ExecutionStatus::Failed, $refused->status);
+        $this->assertStringContainsString('10.0.0.5', $refused->error['message']);
+        $this->assertSame([], $sent);
+
+        $downloaded = $this->runNode($workspace, 'core.s3_download', ['bucket' => 'backups', 'key' => 'config.xml']);
+
+        $this->assertSame(ExecutionStatus::Complete, $downloaded->status, json_encode($downloaded->error));
+        $host = parse_url($endpoint, PHP_URL_HOST);
+        $this->assertStringStartsWith("backups.{$host}", (string) parse_url($sent[0]['url'], PHP_URL_HOST));
+        $this->assertSame(["backups.{$host}:".(parse_url($endpoint, PHP_URL_PORT) ?? 443).':93.184.215.99'], $sent[0]['pin']);
     }
 
     public function test_downloads_an_object_as_a_workflow_file(): void

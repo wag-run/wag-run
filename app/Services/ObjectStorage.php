@@ -7,8 +7,11 @@ use App\Models\WorkflowFile;
 use App\Support\AddressAllowlist;
 use App\Support\NetworkGuard;
 use Aws\Exception\AwsException;
+use Aws\Handler\Guzzle\GuzzleHandler;
 use Aws\S3\S3Client;
 use DateTimeInterface;
+use GuzzleHttp\Client;
+use GuzzleHttp\HandlerStack;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Filesystem\AwsS3V3Adapter;
 use Illuminate\Support\Facades\Storage;
@@ -28,6 +31,14 @@ class ObjectStorage
      * @var callable|null
      */
     public $handler = null;
+
+    /**
+     * A Guzzle handler to send the SDK's HTTP requests through instead of
+     * curl, for tests. The network guard still checks every request.
+     *
+     * @var callable|null
+     */
+    public $transport = null;
 
     public function __construct(protected NetworkGuard $guard, protected WorkflowFiles $files) {}
 
@@ -239,7 +250,19 @@ class ObjectStorage
                 'curl' => [CURLOPT_RESOLVE => ["{$target['host']}:{$target['port']}:{$ip}"]],
             ],
             'handler' => $this->handler,
+            // The SDK decides the host itself: a bucket that can't be a
+            // subdomain, such as one with dots, goes in the path instead.
+            // So check and pin each request it actually sends.
+            'http_handler' => $this->handler === null ? $this->guardedHttpHandler($allowlist) : null,
         ], fn (mixed $value) => $value !== null);
+    }
+
+    protected function guardedHttpHandler(AddressAllowlist $allowlist): GuzzleHandler
+    {
+        $stack = HandlerStack::create($this->transport);
+        $stack->push($this->guard->middleware($allowlist), 'network_guard');
+
+        return new GuzzleHandler(new Client(['handler' => $stack]));
     }
 
     /**

@@ -361,7 +361,7 @@ docker compose up -d
 
 The browser container is on the same network as the app, but not on the one the database and Valkey are on. Every page it opens, and everything the page loads, goes through a proxy in the app that applies the same rule as the HTTP call: no private, loopback, or link-local addresses unless they're on the workspace's [internal-address allowlist](../04-administration/01-workspaces.md#workspace-settings). The browser reaches that proxy at the app's name on the network, `app`, which `BROWSER_PROXY_HOST` changes. Until a browser is set up, a Browse node fails with "No browser is set up for the Browse node".
 
-To use a browser you already run, such as one on another server, set `BROWSER_ENDPOINT` to its DevTools address (`http://host:9222`, or a `ws://` address) and `BROWSER_PROXY_HOST` to the name or address that browser can reach the app at.
+To use a browser you already run, such as one on another server, set `BROWSER_ENDPOINT` to its DevTools address (`http://host:9222`, or a `ws://` address) and `BROWSER_PROXY_HOST` to the name or address that browser can reach the app at. Start that browser with `--force-webrtc-ip-handling-policy=disable_non_proxied_udp`, as the Compose browser container is, so WebRTC can't send traffic around the proxy.
 
 Without a browser endpoint, the app starts Chrome itself, which is how [running without Docker](#running-without-docker) works:
 

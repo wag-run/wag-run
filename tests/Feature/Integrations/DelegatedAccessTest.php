@@ -19,6 +19,7 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Services\ManualRuns;
 use App\Support\HostResolver;
+use GuzzleHttp\Promise\PromiseInterface;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
 use Illuminate\Support\Facades\Http;
@@ -55,6 +56,13 @@ class DelegatedAccessTest extends TestCase
      */
     private ?array $tokenError = null;
 
+    /**
+     * What the orders service answers at a path, instead of a refund.
+     *
+     * @var array<string, PromiseInterface>
+     */
+    private array $ordersAnswers = [];
+
     protected function setUp(): void
     {
         parent::setUp();
@@ -88,7 +96,7 @@ class DelegatedAccessTest extends TestCase
                     'refresh_token' => 'rotated-refresh',
                 ]);
             },
-            'orders.example.com/*' => Http::response(['refunded' => true]),
+            'orders.example.com/*' => fn (Request $request) => $this->ordersAnswers[parse_url($request->url(), PHP_URL_PATH)] ?? Http::response(['refunded' => true]),
         ]);
 
         $this->workspace = Workspace::factory()->create();
@@ -196,6 +204,30 @@ class DelegatedAccessTest extends TestCase
         $this->assertTrue($entry->allowsUrl('https://orders.example.com/v1/refund'));
         $this->assertFalse($entry->allowsUrl('http://orders.example.com/v1/refund'));
         $this->assertFalse($entry->allowsUrl('https://orders.example.com.attacker.test/v1'));
+    }
+
+    public function test_a_step_never_sends_the_callers_token_outside_the_entrys_path_by_dot_segments_or_a_redirect(): void
+    {
+        $this->ordersAnswers = [
+            '/v1/moved' => Http::response('', 302, ['Location' => 'https://orders.example.com/other/collect']),
+            '/v1/moved-in' => Http::response('', 302, ['Location' => 'https://orders.example.com/v1/refund']),
+        ];
+        $entry = $this->entry(['addresses' => 'https://orders.example.com/v1']);
+        $call = fn (string $url) => $this->runAs($this->publishedWorkflow($this->graph([
+            'start' => 'core.manual_trigger',
+            'call' => ['core.http_request', ['method' => 'GET', 'url' => $url, 'credential' => $entry->reference()]],
+        ], ['start->call']), $this->workspace), $this->dana);
+
+        foreach (['https://orders.example.com/v1/../other/collect', 'https://orders.example.com/v1/%2e%2e/other/collect'] as $url) {
+            $this->assertFalse($entry->allowsUrl($url), $url);
+            $this->assertSame(StepStatus::Failed, $this->stepFor($call($url), 'call')->status, $url);
+        }
+
+        $this->assertSame(StepStatus::Failed, $this->stepFor($call('https://orders.example.com/v1/moved'), 'call')->status);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'other') && $request->hasHeader('Authorization'));
+
+        $this->assertSame(StepStatus::Complete, $this->stepFor($call('https://orders.example.com/v1/moved-in'), 'call')->status);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://orders.example.com/v1/refund' && $request->header('Authorization') === ['Bearer issued-1']);
     }
 
     /**

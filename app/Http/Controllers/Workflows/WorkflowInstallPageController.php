@@ -29,10 +29,6 @@ class WorkflowInstallPageController extends Controller
 
         abort_if($workspaces->isEmpty(), 403, __('workflows.install.you_cannot_edit_workflows'));
 
-        if ($workspaces->count() === 1) {
-            return $this->install($installs, $token, $workspaces->first(), $request);
-        }
-
         return Inertia::render('public/workflow-install', [
             'title' => __('workflows.install.install_workflow'),
             'workflowName' => $workflowName,
@@ -58,13 +54,6 @@ class WorkflowInstallPageController extends Controller
         }
 
         return redirect()->route('workspaces.workflows.edit', [$workspace, $workflow]);
-    }
-
-    private function install(WorkflowInstalls $installs, string $token, Workspace $workspace, Request $request): Response|RedirectResponse
-    {
-        $workflow = $installs->install($token, $workspace, $request->user());
-
-        return $workflow ? redirect()->route('workspaces.workflows.edit', [$workspace, $workflow]) : $this->unavailable();
     }
 
     private function unavailable(): Response

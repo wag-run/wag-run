@@ -75,7 +75,11 @@ class McpToolResponses extends WebhookResponses
         $execution = Execution::query()->findOrFail($execution->id);
 
         if ($execution->status !== ExecutionStatus::Complete) {
-            return self::answer($execution->error['message'] ?? __('mcp_servers.run_ended_as', ['status' => $execution->status->label()]), isError: true);
+            // A step's error can name internal hosts and addresses: only a
+            // caller who is a member, and so signed in, gets to read it.
+            $reason = $execution->triggered_by !== null ? ($execution->error['message'] ?? null) : null;
+
+            return self::answer($reason ?? __('mcp_servers.run_ended_as', ['status' => $execution->status->label()]), isError: true);
         }
 
         $outputs = array_map(fn (mixed $leaf) => is_array($leaf) ? ($leaf['output'] ?? null) : null, $execution->output ?? []);

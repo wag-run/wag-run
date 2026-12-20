@@ -178,13 +178,15 @@ class LlmCall extends Node
         );
 
         try {
-            $response = $agent->prompt(
+            // The SDK builds its own HTTP client, so guard every request it
+            // sends, redirect hops included, not just the base URL up front.
+            $response = NetworkGuard::guarding($context->workspace()->addressAllowlist(), fn () => $agent->prompt(
                 (string) $context->input('prompt'),
                 attachments: $attachments,
                 provider: $provider->name(),
                 model: (string) $context->input('model'),
                 timeout: max(5, min(600, (int) $context->input('timeout', 120))),
-            );
+            ));
         } catch (Throwable $e) {
             return NodeResult::fail(__('nodes.llm_call.ai_provider_returned_an_error', ['message' => $e->getMessage()]));
         }

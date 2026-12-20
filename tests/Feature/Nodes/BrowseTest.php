@@ -247,6 +247,32 @@ class BrowseTest extends TestCase
         ], json_decode($process->getOutput(), true));
     }
 
+    public function test_the_browser_proxy_refuses_cloud_metadata_whatever_the_allowlist_says(): void
+    {
+        $script = <<<'JS'
+            import { makeGuard } from './resources/browser/guard.mjs';
+            const [ranges, allowlist, metadata, hosts] = JSON.parse(process.argv[1]);
+            const guard = makeGuard(ranges, allowlist, async () => [], metadata);
+            const results = {};
+            for (const host of hosts) {
+                results[host] = await guard(host).then(() => 'allowed', () => 'refused');
+            }
+            process.stdout.write(JSON.stringify(results));
+            JS;
+
+        if ((new ExecutableFinder)->find((string) config('workflows.browser.node')) === null) {
+            $this->markTestSkipped('Node is not installed.');
+        }
+
+        $hosts = ['169.254.169.254', '::ffff:a9fe:a9fe', '100.100.100.200', '169.254.1.1'];
+        $process = new Process([(string) config('workflows.browser.node'), '--input-type=module', '-e', $script, (string) json_encode([NetworkGuard::internalRanges(), ['169.254.0.0/16', '100.64.0.0/10'], NetworkGuard::METADATA_RANGES, $hosts])], base_path());
+        $process->mustRun();
+
+        $this->assertSame([
+            '169.254.169.254' => 'refused', '::ffff:a9fe:a9fe' => 'refused', '100.100.100.200' => 'refused', '169.254.1.1' => 'allowed',
+        ], json_decode($process->getOutput(), true));
+    }
+
     /**
      * Drives a real Chrome through the Node driver against a page served
      * here, where one is installed.
@@ -262,6 +288,7 @@ class BrowseTest extends TestCase
             'index.html' => '<title>Shop</title><form action="/results.php"><input id="q" name="q"><select id="sort" name="sort"><option value="name">Name</option><option value="price">Price</option></select><button id="go">Search</button></form>'
                 .'<div id="list"></div><script>setTimeout(() => document.getElementById("list").innerHTML = \'<a class="item" href="/p/1">Lamp</a>\', 300)</script>',
             'results.php' => '<title>Results</title><p class="query"><?= htmlspecialchars($_GET["q"]." by ".$_GET["sort"]) ?></p>',
+            'webrtc.html' => '<title>WebRTC</title><p id="webrtc"></p><script>document.getElementById("webrtc").textContent = typeof RTCPeerConnection</script>',
         ]);
 
         try {
@@ -279,6 +306,10 @@ class BrowseTest extends TestCase
             $this->assertSame(ExecutionStatus::Complete, $execution->status, json_encode($execution->error));
             $this->assertSame(['query' => 'brass by price'], $output['data']);
             $this->assertSame("{$site['url']}/results.php?q=brass&sort=price", $output['url']);
+
+            // WebRTC sends UDP straight to an address, around the proxy, so pages don't get it.
+            $webrtc = $this->runWorkflow($this->browsing(['url' => "{$site['url']}/webrtc.html", 'fields' => [['name' => 'webrtc', 'selector' => '#webrtc']]], $workspace));
+            $this->assertSame(['webrtc' => 'undefined'], $this->stepFor($webrtc, 'browse')->output['data']);
 
             // A page on an allowed address that sends the browser to one that isn't.
             $redirecting = $this->browsing(['url' => "{$site['url']}/index.html", 'steps' => [['action' => 'go_to', 'url' => 'http://localhost:'.$site['port'].'/']]], $workspace);

@@ -31,6 +31,7 @@ class SettingsController extends Controller
             'retentionDays' => $workspace->retention_days ?? $defaultDays,
             'organizationDefaultDays' => $defaultDays,
             'allowlist' => implode("\n", $workspace->internal_allowlist ?? []),
+            'canAllowInternalAddresses' => (bool) config('app.self_hosted'),
             'updateUrl' => route('workspaces.settings.update', $workspace),
         ]);
     }
@@ -47,7 +48,9 @@ class SettingsController extends Controller
             'allowlist' => ['nullable', 'string', 'max:10000'],
         ]);
 
-        $entries = AddressAllowlist::parse((string) ($validated['allowlist'] ?? ''));
+        // Only a self-hosted install has an allowlist: on the hosted version it
+        // would open the provider's own network to whoever signs up.
+        $entries = config('app.self_hosted') ? AddressAllowlist::parse((string) ($validated['allowlist'] ?? '')) : [];
         $invalid = array_values(array_filter($entries, fn (string $entry) => ! AddressAllowlist::isValidEntry($entry)));
 
         if ($invalid !== []) {

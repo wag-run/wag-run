@@ -199,6 +199,33 @@ class HttpRequestTest extends TestCase
         $this->assertSame(ExecutionStatus::Complete, $execution->status);
     }
 
+    public function test_the_hosted_version_ignores_a_workspace_allowlist(): void
+    {
+        config(['app.self_hosted' => false]);
+        Http::fake();
+        $workspace = Workspace::factory()->create(['internal_allowlist' => ['*.corp.internal']]);
+
+        $execution = $this->runWorkflow($this->httpWorkflow(['url' => 'http://gitlab.corp.internal/api'], $workspace));
+
+        Http::assertNothingSent();
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringContainsString('internal address 10.20.0.5', $execution->error['message']);
+    }
+
+    #[TestWith(['http://169.254.169.254/latest/meta-data/'])]
+    #[TestWith(['http://[::ffff:169.254.169.254]/latest/meta-data/'])]
+    #[TestWith(['http://100.100.100.200/latest/meta-data/'])]
+    public function test_no_allowlist_opens_a_cloud_metadata_service(string $url): void
+    {
+        Http::fake();
+        $workspace = Workspace::factory()->create(['internal_allowlist' => ['169.254.0.0/16', '100.64.0.0/10', '::ffff:0:0/96']]);
+
+        $execution = $this->runWorkflow($this->httpWorkflow(['url' => $url], $workspace));
+
+        Http::assertNothingSent();
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+    }
+
     public function test_connects_to_the_address_it_checked(): void
     {
         $pins = [];

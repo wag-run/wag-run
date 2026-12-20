@@ -215,6 +215,12 @@ class DelegatedAccess extends Model
             return null;
         }
 
+        // "/v1/../other" would pass a prefix check on "/v1" and then be sent
+        // to "/other", so a path with a dot segment, even encoded, matches nothing.
+        if (preg_match('#(^|/)\.{1,2}(/|$)#', rawurldecode((string) ($parts['path'] ?? ''))) === 1) {
+            return null;
+        }
+
         return [
             'scheme' => $scheme,
             'host' => $host,

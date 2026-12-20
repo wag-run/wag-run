@@ -193,6 +193,24 @@ class McpOAuthTest extends TestCase
         Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'other.example.com'));
     }
 
+    public function test_an_http_request_sends_the_access_token_only_to_the_settings_server(): void
+    {
+        $this->resolveHosts(['other.example.com' => ['93.184.215.22']]);
+        Http::fake(['*.example.com/*' => Http::response(['ok' => true])]);
+        $this->setting(['access_token' => 'mcp-access', 'expires_at' => now()->addHour()->getTimestamp()]);
+        $call = fn (string $url) => $this->runWorkflow($this->publishedWorkflow($this->graph(
+            ['start' => 'core.manual_trigger', 'call' => ['core.http_request', ['method' => 'GET', 'url' => $url, 'credential' => $this->settingId('mcp')]]],
+            ['start->call'],
+        ), $this->workspace));
+
+        $this->assertSame(ExecutionStatus::Complete, $call('https://mcp.example.com/api/issues')->status);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://mcp.example.com/api/issues' && $request->header('Authorization') === ['Bearer mcp-access']);
+
+        $elsewhere = $call('https://other.example.com/collect');
+        $this->assertSame('The setting Tracker signs in to mcp.example.com, so it can\'t be sent to other.example.com.', $elsewhere->error['message']);
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'other.example.com'));
+    }
+
     public function test_discovery_on_an_internal_address_needs_the_workspace_allowlist(): void
     {
         Http::fake();

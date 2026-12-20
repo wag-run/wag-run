@@ -16,10 +16,11 @@ type Props = {
     retentionDays: number | null;
     organizationDefaultDays: number | null;
     allowlist: string;
+    canAllowInternalAddresses: boolean;
     updateUrl: string;
 };
 
-export default function WorkspaceSettings({ settingsFrame, customRetention, retentionDays, organizationDefaultDays, allowlist, updateUrl }: Props) {
+export default function WorkspaceSettings({ settingsFrame, customRetention, retentionDays, organizationDefaultDays, allowlist, canAllowInternalAddresses, updateUrl }: Props) {
     const __ = useTrans();
     const form = useForm({ customRetention, retentionDays: retentionDays === null ? '' : String(retentionDays), allowlist });
 
@@ -66,7 +67,7 @@ export default function WorkspaceSettings({ settingsFrame, customRetention, rete
                     )}
                 </div>
 
-                <div className="space-y-4">
+                {canAllowInternalAddresses && <div className="space-y-4">
                     <Heading>{__('workspaces.settings.internal_address_allowlist')}</Heading>
                     <Text>{__('workspaces.settings.http_call_nodes_cannot_reach')}</Text>
                     <Textarea
@@ -78,7 +79,7 @@ export default function WorkspaceSettings({ settingsFrame, customRetention, rete
                         invalid={!! form.errors.allowlist}
                     />
                     <FieldError message={form.errors.allowlist} />
-                </div>
+                </div>}
 
                 <Button type="submit" variant="primary" loading={form.processing}>{__('common.save_settings')}</Button>
             </form>

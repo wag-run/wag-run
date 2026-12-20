@@ -9,8 +9,10 @@ use App\Models\Workflow;
 use App\Models\Workspace;
 use App\Support\HostResolver;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
 use Illuminate\JsonSchema\JsonSchemaTypeFactory;
 use Illuminate\JsonSchema\Types\Type;
+use Illuminate\Support\Facades\Http;
 use Laravel\Ai\AnonymousAgent;
 use Laravel\Ai\Prompts\AgentPrompt;
 use Laravel\Ai\StructuredAnonymousAgent;
@@ -98,6 +100,31 @@ class LlmCallTest extends TestCase
         $this->assertSame(ExecutionStatus::Failed, $execution->status);
         $this->assertStringContainsString('internal address 10.0.0.5', $execution->error['message']);
         AnonymousAgent::assertNeverPrompted();
+    }
+
+    public function test_a_base_url_that_redirects_to_an_internal_address_is_refused_there(): void
+    {
+        $this->app->instance(HostResolver::class, new class extends HostResolver
+        {
+            public function resolve(string $host): array
+            {
+                return $host === 'llm.example.com' ? ['93.184.215.14'] : parent::resolve($host);
+            }
+        });
+        Http::preventStrayRequests();
+        Http::fake([
+            'llm.example.com/*' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data/']),
+            '169.254.169.254/*' => Http::response(['choices' => [['message' => ['content' => 'metadata']]]]),
+        ]);
+        $workflow = $this->llmWorkflow(['prompt' => 'hi']);
+        Credential::sole()->update(['config' => ['provider' => 'openai-compatible', 'api_key' => 'sk-test', 'base_url' => 'https://llm.example.com/v1']]);
+
+        $execution = $this->runWorkflow($workflow);
+
+        $this->assertSame(ExecutionStatus::Failed, $execution->status);
+        $this->assertStringContainsString('internal address 169.254.169.254', $execution->error['message']);
+        Http::assertSent(fn (Request $request) => str_starts_with($request->url(), 'https://llm.example.com/'));
+        Http::assertNotSent(fn (Request $request) => str_contains($request->url(), '169.254.169.254'));
     }
 
     public function test_calls_a_local_ollama_server_on_the_workspace_allowlist(): void

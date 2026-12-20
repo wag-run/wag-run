@@ -34,6 +34,13 @@ try {
     proxy = await startProxy(job);
     ({ browser, context } = await openBrowser(job, proxy));
     page = await context.newPage();
+    // WebRTC sends UDP straight to the address a page names, around the proxy.
+    // A remote browser may not run with the flag that stops it, so take it away.
+    await page.evaluateOnNewDocument(() => {
+        for (const name of ['RTCPeerConnection', 'webkitRTCPeerConnection', 'RTCDataChannel']) {
+            delete window[name];
+        }
+    });
 
     if (proxy.username) {
         await page.authenticate({ username: proxy.username, password: proxy.password });
@@ -182,7 +189,7 @@ async function closeBrowser() {
  * --------------------------------------------------------------------- */
 
 async function startProxy(job) {
-    const guard = makeGuard(job.internalRanges, job.allowlist);
+    const guard = makeGuard(job.internalRanges, job.allowlist, undefined, job.metadataRanges ?? []);
     // A browser in another container reaches the proxy over the network, so
     // it listens there and asks for a password made for this run.
     const remote = Boolean(job.endpoint);

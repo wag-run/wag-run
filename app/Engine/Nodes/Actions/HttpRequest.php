@@ -4,6 +4,7 @@ namespace App\Engine\Nodes\Actions;
 
 use App\Credentials\HttpAuthenticator;
 use App\Credentials\OAuthCredentialType;
+use App\Credentials\Types\McpOAuth;
 use App\Engine\Definitions\Field;
 use App\Engine\Definitions\Output;
 use App\Engine\Node;
@@ -160,8 +161,8 @@ class HttpRequest extends Node
 
         try {
             [$response, $url] = $context->input('follow_redirects', true)
-                ? Redirects::follow(fn (string $host, bool $trusted, bool $firstHop) => $this->request($context, $host, $trusted, $firstHop), $method, $url, $options)
-                : [$this->request($context, strtolower((string) parse_url($url, PHP_URL_HOST)))->send($method, $url, $options), $url];
+                ? Redirects::follow(fn (string $host, bool $trusted, bool $firstHop, string $hopUrl) => $this->request($context, $host, $trusted, $firstHop, $hopUrl), $method, $url, $options)
+                : [$this->request($context, strtolower((string) parse_url($url, PHP_URL_HOST)), url: $url)->send($method, $url, $options), $url];
         } catch (ConnectionException $e) {
             return NodeResult::fail(__('nodes.http_request.connection_failed_message', ['message' => $e->getMessage()]));
         } catch (RequestException $e) {
@@ -191,7 +192,7 @@ class HttpRequest extends Node
      * @param  bool  $trusted  whether this hop may get the authentication and the node's headers
      * @param  bool  $firstHop  whether this is the request to the URL itself, not a redirect
      */
-    protected function request(NodeContext $context, string $host, bool $trusted = true, bool $firstHop = true): PendingRequest
+    protected function request(NodeContext $context, string $host, bool $trusted = true, bool $firstHop = true, ?string $url = null): PendingRequest
     {
         $request = Http::guarded($context->workspace())
             ->timeout(max(1, min(300, (int) $context->input('timeout', 30))))
@@ -220,8 +221,15 @@ class HttpRequest extends Node
                 throw new RuntimeException(__('nodes.http_request.credential_cannot_be_used_for_http', ['name' => $credential->description]));
             }
 
-            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE && ! DelegatedAccess::hostAllowed(array_values(array_filter((array) ($credential->config['addresses'] ?? []), 'is_string')), $host)) {
-                throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $host]));
+            // Every hop, redirects included, must be under one of the entry's
+            // addresses: scheme, host, port, and path.
+            if ($credential->type === DelegatedAccess::CREDENTIAL_TYPE && ! DelegatedAccess::urlMatches(array_values(array_filter((array) ($credential->config['addresses'] ?? []), 'is_string')), $url ?? "https://{$host}")) {
+                throw new RuntimeException(__('delegated_access.errors.address_not_allowed', ['url' => $url ?? $host]));
+            }
+
+            // An MCP server's sign-in is for that server only, as McpServers enforces.
+            if ($type instanceof McpOAuth && strtolower((string) parse_url(McpOAuth::serverUrl($credential->config), PHP_URL_HOST)) !== $host) {
+                throw new RuntimeException(__('credentials.mcp_oauth.wrong_server', ['name' => $credential->description, 'expected' => parse_url(McpOAuth::serverUrl($credential->config), PHP_URL_HOST), 'host' => $host]));
             }
 
             $config = $type instanceof OAuthCredentialType

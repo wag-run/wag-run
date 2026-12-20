@@ -32,8 +32,26 @@ class WorkspaceSettingsTest extends TestCase
         $this->get(route('workspaces.settings', $workspace))
             ->assertInertia(fn (Assert $page) => $page->component('workspaces/settings')
                 ->where('allowlist', "10.0.0.0/8\n*.corp.internal")
+                ->where('canAllowInternalAddresses', true)
                 ->where('customRetention', true)
                 ->where('retentionDays', 7));
+    }
+
+    public function test_the_hosted_version_offers_no_allowlist_and_saves_none(): void
+    {
+        config(['app.self_hosted' => false]);
+        $workspace = Workspace::factory()->create();
+        $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
+
+        $this->actingAs($admin)->get(route('workspaces.settings', $workspace))
+            ->assertInertia(fn (Assert $page) => $page->where('canAllowInternalAddresses', false));
+
+        $this->actingAs($admin)
+            ->put(route('workspaces.settings.update', $workspace), ['allowlist' => "169.254.169.254\n10.0.0.0/8", 'customRetention' => true, 'retentionDays' => 7])
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame([], $workspace->fresh()->internal_allowlist);
+        $this->assertSame(7, $workspace->fresh()->effectiveRetentionDays());
     }
 
     public function test_rejects_invalid_allowlist_entries_by_name(): void

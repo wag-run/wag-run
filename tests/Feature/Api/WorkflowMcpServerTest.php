@@ -233,6 +233,16 @@ class WorkflowMcpServerTest extends TestCase
         $this->assertSame('Orders API refused the request (403)', $result['content'][0]['text']);
     }
 
+    public function test_a_caller_who_is_not_signed_in_is_told_the_run_failed_but_not_why(): void
+    {
+        $url = $this->server(['access' => 'anyone'], ['found' => ['flaky', ['permanent' => true, 'message' => 'billing-db.corp.internal resolves to the internal address 10.40.2.17']]]);
+
+        $result = $this->callTool($url, 'get_order', ['order_id' => 'A-17'])->json('result');
+
+        $this->assertTrue($result['isError']);
+        $this->assertSame('The run ended as Failed.', $result['content'][0]['text']);
+    }
+
     public function test_a_run_still_waiting_tells_the_caller_it_carries_on_instead_of_timing_out(): void
     {
         $url = $this->server(nodes: ['found' => 'ask']);
