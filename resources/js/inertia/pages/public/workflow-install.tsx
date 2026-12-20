@@ -16,6 +16,7 @@ type Props = {
 export default function WorkflowInstall({ workflowName, workspaces, urls }: Props) {
     const __ = useTrans();
     const form = useForm({ workspaceId: workspaces[0]?.id ?? '' });
+    const onlyWorkspace = workspaces.length === 1 ? workspaces[0] : null;
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
@@ -38,10 +39,15 @@ export default function WorkflowInstall({ workflowName, workspaces, urls }: Prop
 
     return (
         <div className="flex flex-col gap-6">
-            <AuthHeader title={__('workflows.install.install_name', { name: workflowName })} description={__('workflows.install.choose_a_workspace_for_it')} />
+            <AuthHeader
+                title={__('workflows.install.install_name', { name: workflowName })}
+                description={onlyWorkspace
+                    ? __('workflows.install.it_is_installed_in_workspace', { workspace: onlyWorkspace.name })
+                    : __('workflows.install.choose_a_workspace_for_it')}
+            />
 
             <form onSubmit={submit} className="flex flex-col gap-6">
-                <Select
+                {!onlyWorkspace && <Select
                     value={form.data.workspaceId}
                     onChange={(event) => form.setData('workspaceId', event.target.value)}
                     error={form.errors.workspaceId}
@@ -53,7 +59,7 @@ export default function WorkflowInstall({ workflowName, workspaces, urls }: Prop
                             {workspace.name}
                         </SelectOption>
                     ))}
-                </Select>
+                </Select>}
 
                 <div className="flex flex-col gap-2">
                     <Button type="submit" variant="primary" loading={form.processing} data-test="install-button">

@@ -18,9 +18,9 @@ class WorkflowInstallTest extends TestCase
 {
     use EditsWorkflows, RefreshDatabase, RunsWorkflows;
 
-    public function test_a_posted_workflow_installs_as_a_draft_after_sign_in(): void
+    public function test_a_posted_workflow_installs_as_a_draft_once_the_user_confirms_after_sign_in(): void
     {
-        $workspace = Workspace::factory()->create();
+        $workspace = Workspace::factory()->create(['name' => 'Alpha']);
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
         $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])
@@ -31,6 +31,13 @@ class WorkflowInstallTest extends TestCase
         $this->assertSame(0, Workflow::count());
 
         $this->actingAs($editor)->get($installUrl)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page->component('public/workflow-install')
+                ->where('workflowName', 'Welcome email')
+                ->where('workspaces', [['id' => $workspace->id, 'name' => 'Alpha']]));
+        $this->assertSame(0, Workflow::count(), 'opening the link, which any site can send the browser to, installs nothing');
+
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', basename($installUrl)), ['workspaceId' => (string) $workspace->id])
             ->assertRedirect(route('workspaces.workflows.edit', [$workspace, $workflow = Workflow::sole()]));
 
         $this->assertTrue($workflow->workspace->is($workspace));
@@ -85,7 +92,7 @@ class WorkflowInstallTest extends TestCase
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
         $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => $this->definition()])->headers->get('Location');
-        $this->actingAs($editor)->get($installUrl);
+        $this->confirmInstall($editor, $workspace, $installUrl);
 
         $this->assertSame('Welcome email', Workflow::sole()->name);
     }
@@ -101,7 +108,7 @@ class WorkflowInstallTest extends TestCase
             $installUrl = $this->call('POST', route('workflow-installs.store'), server: ['CONTENT_TYPE' => $contentType], content: $json)
                 ->assertStatus(303)
                 ->headers->get('Location');
-            $this->actingAs($editor)->get($installUrl);
+            $this->confirmInstall($editor, $workspace, $installUrl);
         }
 
         $this->assertSame(['Welcome email', 'Welcome email'], Workflow::pluck('name')->all());
@@ -180,9 +187,17 @@ class WorkflowInstallTest extends TestCase
         $editor = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
 
         $installUrl = $this->post(route('workflow-installs.store'), ['workflow' => json_encode($this->definition())])->headers->get('Location');
-        $this->actingAs($editor)->get($installUrl);
+        $this->confirmInstall($editor, $workspace, $installUrl);
 
         return [$editor, $workspace, Workflow::sole()];
+    }
+
+    /**
+     * Press Install on the install link's page, for a workspace.
+     */
+    protected function confirmInstall(User $editor, Workspace $workspace, string $installUrl): void
+    {
+        $this->actingAs($editor)->post(route('workflow-installs.show.install', basename($installUrl)), ['workspaceId' => (string) $workspace->id]);
     }
 
     /**
