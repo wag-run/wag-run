@@ -33,6 +33,12 @@ class NetworkGuard
         '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16', 'fc00::/7', '::ffff:0:0/96',
     ];
 
+    /**
+     * Cloud metadata services, which no allowlist may open: they hand out the
+     * server's own cloud credentials.
+     */
+    public const METADATA_RANGES = ['169.254.169.254/32', '169.254.170.2/32', '169.254.170.23/32', '100.100.100.200/32', 'fd00:ec2::254/128'];
+
     public function __construct(protected HostResolver $resolver) {}
 
     /**
@@ -74,6 +80,10 @@ class NetworkGuard
         }
 
         foreach ($addresses as $ip) {
+            if (static::isMetadata($ip)) {
+                throw new RuntimeException(__('network.host_resolves_to_the_internal', ['host' => $host, 'ip' => $ip]));
+            }
+
             if (static::isInternal($ip) && ! $allowlist->allows($host, $ip)) {
                 throw new RuntimeException(__('network.host_resolves_to_the_internal', ['host' => $host, 'ip' => $ip]));
             }
@@ -98,6 +108,13 @@ class NetworkGuard
 
             return $handler($request, $options);
         };
+    }
+
+    public static function isMetadata(string $ip): bool
+    {
+        $ip = static::embeddedIpv4($ip) ?? $ip;
+
+        return array_any(self::METADATA_RANGES, fn (string $range) => AddressAllowlist::ipMatches($ip, $range));
     }
 
     public static function isInternal(string $ip): bool

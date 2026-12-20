@@ -247,6 +247,32 @@ class BrowseTest extends TestCase
         ], json_decode($process->getOutput(), true));
     }
 
+    public function test_the_browser_proxy_refuses_cloud_metadata_whatever_the_allowlist_says(): void
+    {
+        $script = <<<'JS'
+            import { makeGuard } from './resources/browser/guard.mjs';
+            const [ranges, allowlist, metadata, hosts] = JSON.parse(process.argv[1]);
+            const guard = makeGuard(ranges, allowlist, async () => [], metadata);
+            const results = {};
+            for (const host of hosts) {
+                results[host] = await guard(host).then(() => 'allowed', () => 'refused');
+            }
+            process.stdout.write(JSON.stringify(results));
+            JS;
+
+        if ((new ExecutableFinder)->find((string) config('workflows.browser.node')) === null) {
+            $this->markTestSkipped('Node is not installed.');
+        }
+
+        $hosts = ['169.254.169.254', '::ffff:a9fe:a9fe', '100.100.100.200', '169.254.1.1'];
+        $process = new Process([(string) config('workflows.browser.node'), '--input-type=module', '-e', $script, (string) json_encode([NetworkGuard::internalRanges(), ['169.254.0.0/16', '100.64.0.0/10'], NetworkGuard::METADATA_RANGES, $hosts])], base_path());
+        $process->mustRun();
+
+        $this->assertSame([
+            '169.254.169.254' => 'refused', '::ffff:a9fe:a9fe' => 'refused', '100.100.100.200' => 'refused', '169.254.1.1' => 'allowed',
+        ], json_decode($process->getOutput(), true));
+    }
+
     /**
      * Drives a real Chrome through the Node driver against a page served
      * here, where one is installed.

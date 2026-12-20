@@ -98,6 +98,7 @@ class Browser
             'sandbox' => (bool) config('workflows.browser.sandbox'),
             'proxyHost' => config('workflows.browser.proxy_host'),
             'internalRanges' => NetworkGuard::internalRanges(),
+            'metadataRanges' => NetworkGuard::METADATA_RANGES,
             'allowlist' => $workspace->addressAllowlist()->entries,
         ];
 

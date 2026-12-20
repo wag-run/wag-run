@@ -6,8 +6,9 @@
 import dns from 'node:dns/promises';
 import net from 'node:net';
 
-export function makeGuard(internalRanges, allowlist, lookup = (host) => dns.lookup(host, { all: true, verbatim: true })) {
+export function makeGuard(internalRanges, allowlist, lookup = (host) => dns.lookup(host, { all: true, verbatim: true }), neverAllowed = []) {
     const internal = blockListOf(internalRanges);
+    const metadata = blockListOf(neverAllowed);
     const allowedAddresses = blockListOf(allowlist.filter((entry) => net.isIP(entry.split('/')[0])));
     const allowedHosts = allowlist.filter((entry) => !net.isIP(entry.split('/')[0]));
 
@@ -30,6 +31,10 @@ export function makeGuard(internalRanges, allowlist, lookup = (host) => dns.look
         for (const raw of addresses) {
             const ip = unmapped(raw);
             const family = net.isIP(ip) === 6 ? 'ipv6' : 'ipv4';
+
+            if (metadata.check(ip, family)) {
+                throw new Error(`The host ${host} resolves to the internal address ${ip}, which no allowlist can open.`);
+            }
 
             if (internal.check(ip, family) && !hostAllowed(host) && !allowedAddresses.check(ip, family)) {
                 throw new Error(`The host ${host} resolves to the internal address ${ip}, which isn't on the workspace's allowlist.`);

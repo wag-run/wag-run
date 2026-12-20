@@ -182,7 +182,7 @@ async function closeBrowser() {
  * --------------------------------------------------------------------- */
 
 async function startProxy(job) {
-    const guard = makeGuard(job.internalRanges, job.allowlist);
+    const guard = makeGuard(job.internalRanges, job.allowlist, undefined, job.metadataRanges ?? []);
     // A browser in another container reaches the proxy over the network, so
     // it listens there and asks for a password made for this run.
     const remote = Boolean(job.endpoint);
