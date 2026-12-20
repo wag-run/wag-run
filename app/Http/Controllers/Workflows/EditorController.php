@@ -11,6 +11,7 @@ use App\Engine\Graph\GraphNode;
 use App\Engine\Graph\WorkflowGraph;
 use App\Engine\Node;
 use App\Engine\NodeRegistry;
+use App\Engine\RetryPolicy;
 use App\Events\EditorFocusChanged;
 use App\Exceptions\DraftChanged;
 use App\Http\Controllers\Controller;
@@ -196,7 +197,7 @@ abstract class EditorController extends Controller
             'fingerprint' => $this->fingerprintNode($node),
             'nodeName' => $node->name,
             'form' => $definition ? ConfigForm::toForm($definition, $node->config) : [],
-            'retry' => ['max_retries' => $node->retry['max_retries'] ?? 0, 'backoff_seconds' => $node->retry['backoff_seconds'] ?? 30],
+            'retry' => ['max_retries' => $node->retry['max_retries'] ?? 0, 'backoff_seconds' => $node->retry['backoff_seconds'] ?? RetryPolicy::DEFAULT_BACKOFF_SECONDS],
             'retryEnabled' => (int) ($node->retry['max_retries'] ?? 0) > 0,
             'errorPath' => $node->errorPath,
             'waitForAll' => $node->waitForAll,

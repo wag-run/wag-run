@@ -7,9 +7,22 @@ namespace App\Engine;
  */
 final readonly class RetryPolicy
 {
+    /**
+     * Seconds to wait before the first retry when a node sets none. It is
+     * both the engine's default and the value the editor shows and saves, so
+     * a node with retries turned on waits as long as the editor says it does.
+     */
+    public const DEFAULT_BACKOFF_SECONDS = 30;
+
+    /**
+     * The most retries a step may have. The editor refuses more, and merge()
+     * clamps any override above it, so the two limits cannot drift apart.
+     */
+    public const MAX_RETRIES = 25;
+
     public function __construct(
         public int $maxRetries = 0,
-        public int $backoffSeconds = 30,
+        public int $backoffSeconds = self::DEFAULT_BACKOFF_SECONDS,
         public float $multiplier = 2.0,
     ) {}
 
@@ -26,7 +39,7 @@ final readonly class RetryPolicy
         }
 
         return new self(
-            maxRetries: max(0, min(25, (int) ($override['max_retries'] ?? $this->maxRetries))),
+            maxRetries: max(0, min(self::MAX_RETRIES, (int) ($override['max_retries'] ?? $this->maxRetries))),
             backoffSeconds: max(0, (int) ($override['backoff_seconds'] ?? $this->backoffSeconds)),
             multiplier: max(1.0, (float) ($override['multiplier'] ?? $this->multiplier)),
         );

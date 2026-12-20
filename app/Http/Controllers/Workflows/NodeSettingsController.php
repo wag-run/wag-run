@@ -9,6 +9,7 @@ use App\Engine\Editor\NodeRenamer;
 use App\Engine\Graph\GraphNode;
 use App\Engine\Masking\MaskPath;
 use App\Engine\PreviewableTrigger;
+use App\Engine\RetryPolicy;
 use App\Enums\NodeKind;
 use App\Models\DelegatedAccess;
 use App\Models\Workflow;
@@ -394,7 +395,7 @@ class NodeSettingsController extends EditorController
 
         Validator::make($panel, [
             'nodeName' => ['required', 'string', 'max:100'],
-            'retry.max_retries' => ['nullable', 'integer', 'min:0', 'max:25'],
+            'retry.max_retries' => ['nullable', 'integer', 'min:0', 'max:'.RetryPolicy::MAX_RETRIES],
             'retry.backoff_seconds' => ['nullable', 'integer', 'min:0', 'max:86400'],
         ])->validate();
 
@@ -407,7 +408,7 @@ class NodeSettingsController extends EditorController
         }
 
         $retry = (int) $panel['retry']['max_retries'] > 0
-            ? ['max_retries' => (int) $panel['retry']['max_retries'], 'backoff_seconds' => (int) ($panel['retry']['backoff_seconds'] ?? 30)]
+            ? ['max_retries' => (int) $panel['retry']['max_retries'], 'backoff_seconds' => (int) ($panel['retry']['backoff_seconds'] ?? RetryPolicy::DEFAULT_BACKOFF_SECONDS)]
             : null;
 
         // A node still called by its type's label keeps following that
