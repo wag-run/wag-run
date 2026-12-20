@@ -107,6 +107,7 @@ services:
   # refuses internal addresses that aren't on the workspace's allowlist.
   browser:
     image: chromedp/headless-shell:${BROWSER_VERSION:-latest}
+    command: ["--force-webrtc-ip-handling-policy=disable_non_proxied_udp", "--disable-quic"]
     profiles:
       - browser
     restart: unless-stopped

@@ -288,6 +288,7 @@ class BrowseTest extends TestCase
             'index.html' => '<title>Shop</title><form action="/results.php"><input id="q" name="q"><select id="sort" name="sort"><option value="name">Name</option><option value="price">Price</option></select><button id="go">Search</button></form>'
                 .'<div id="list"></div><script>setTimeout(() => document.getElementById("list").innerHTML = \'<a class="item" href="/p/1">Lamp</a>\', 300)</script>',
             'results.php' => '<title>Results</title><p class="query"><?= htmlspecialchars($_GET["q"]." by ".$_GET["sort"]) ?></p>',
+            'webrtc.html' => '<title>WebRTC</title><p id="webrtc"></p><script>document.getElementById("webrtc").textContent = typeof RTCPeerConnection</script>',
         ]);
 
         try {
@@ -305,6 +306,10 @@ class BrowseTest extends TestCase
             $this->assertSame(ExecutionStatus::Complete, $execution->status, json_encode($execution->error));
             $this->assertSame(['query' => 'brass by price'], $output['data']);
             $this->assertSame("{$site['url']}/results.php?q=brass&sort=price", $output['url']);
+
+            // WebRTC sends UDP straight to an address, around the proxy, so pages don't get it.
+            $webrtc = $this->runWorkflow($this->browsing(['url' => "{$site['url']}/webrtc.html", 'fields' => [['name' => 'webrtc', 'selector' => '#webrtc']]], $workspace));
+            $this->assertSame(['webrtc' => 'undefined'], $this->stepFor($webrtc, 'browse')->output['data']);
 
             // A page on an allowed address that sends the browser to one that isn't.
             $redirecting = $this->browsing(['url' => "{$site['url']}/index.html", 'steps' => [['action' => 'go_to', 'url' => 'http://localhost:'.$site['port'].'/']]], $workspace);
