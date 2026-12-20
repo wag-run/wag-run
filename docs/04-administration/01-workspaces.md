@@ -169,7 +169,7 @@ An **MCP server (OAuth)** setting signs in to a remote MCP server for [MCP tool 
 
 Leave **Scopes** empty to ask for the ones the server suggests. Fill in a **Client ID** and **Client secret** only for a server that doesn't register apps automatically: the error after saving says so. Register its app with the **Callback URL** shown in the form.
 
-The access token is only sent to the setting's own server. An MCP tool call node whose **Server URL** is on another host fails instead of sending it. Like an HTTP call, a server on an internal address needs the [internal-address allowlist](#workspace-settings).
+The access token is only sent to the setting's own server. An MCP tool call node whose **Server URL** is on another host, or an HTTP call to another host, fails instead of sending it. Like an HTTP call, a server on an internal address needs the [internal-address allowlist](#workspace-settings).
 
 Servers that take an API key instead, sent as a header, use an **API token** setting.
 

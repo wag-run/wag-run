@@ -44,7 +44,7 @@ class Redirects
         for ($hop = 0; ; $hop++) {
             $host = strtolower((string) parse_url($url, PHP_URL_HOST));
             $trusted = $host === $originHost && (! $originIsSecure || strtolower((string) parse_url($url, PHP_URL_SCHEME)) === 'https');
-            $response = $request($host, $trusted, $hop === 0)->withoutRedirecting()->send($method, $url, $options);
+            $response = $request($host, $trusted, $hop === 0, $url)->withoutRedirecting()->send($method, $url, $options);
 
             if (! $response->redirect() || ! $response->header('Location')) {
                 return [$response, $url];
