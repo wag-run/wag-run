@@ -3,10 +3,12 @@
 namespace Tests\Feature\Settings;
 
 use App\Models\User;
+use App\Services\ApiTokens;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
+use Laravel\Passport\ClientRepository;
 use PragmaRX\Google2FA\Google2FA;
 use Tests\TestCase;
 
@@ -131,6 +133,37 @@ class SecurityTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $this->assertTrue(Hash::check('new-password', $user->refresh()->password));
+    }
+
+    public function test_changing_the_password_keeps_this_browser_and_revokes_tokens_and_apps(): void
+    {
+        $user = User::factory()->create();
+        app(ClientRepository::class)->createPersonalAccessGrantClient(ApiTokens::PERSONAL_ACCESS_CLIENT, 'users');
+        $token = $user->createToken('Deploy script')->getToken();
+
+        $this->actingAs($user)->get(route('security.edit'))->assertOk();
+
+        $this->put(route('security.password'), [
+            'current_password' => 'password',
+            'password' => 'new-password',
+            'password_confirmation' => 'new-password',
+        ])->assertSessionHasNoErrors();
+
+        $this->get(route('security.edit'))->assertOk();
+        $this->assertAuthenticatedAs($user);
+        $this->assertTrue($token->refresh()->revoked);
+    }
+
+    public function test_a_browser_signed_in_before_the_password_changed_elsewhere_is_signed_out(): void
+    {
+        $user = User::factory()->create();
+
+        $this->actingAs($user)->get(route('security.edit'))->assertOk();
+
+        $user->forceFill(['password' => 'changed-elsewhere'])->save();
+
+        $this->get(route('security.edit'))->assertRedirect(route('login'));
+        $this->assertGuest();
     }
 
     public function test_correct_password_must_be_provided_to_update_password(): void

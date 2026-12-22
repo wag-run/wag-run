@@ -96,7 +96,7 @@ return [
         'name_requires_two_factor_authentication' => ':name requires two-factor authentication. Set it up below to go on.',
         'manage_your_two_factor_authentication' => 'Manage your two-factor authentication settings',
         'new_password' => 'New password',
-        'password_updated' => 'Password updated.',
+        'password_updated_and_other' => 'Password updated. Your other browsers, API tokens, and connected apps are signed out.',
         'security_settings' => 'Security settings',
         'update_password' => 'Update password',
         'when_you_enable_two_factor' => 'When you enable two-factor authentication, you will be prompted for a secure pin during login. This pin can be retrieved from a TOTP-supported application on your phone.',

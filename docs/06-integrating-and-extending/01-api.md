@@ -55,7 +55,7 @@ An assistant that can't connect through OAuth can use an [API token](#api-tokens
 
 ## API tokens
 
-Under **Preferences → API tokens**, give the token a name, choose what it may do, and choose **Create token**. Copy the token right away: it's shown only once. Tokens expire after a year, and you can revoke one at any time.
+Under **Preferences → API tokens**, give the token a name, choose what it may do, and choose **Create token**. Copy the token right away: it's shown only once. Tokens expire after a year, and you can revoke one at any time. Changing or resetting your password revokes all of your tokens and signs out the apps you connected, such as Claude, so you'll need to create new tokens and connect those apps again.
 
 | Scope | What it allows |
 |---|---|

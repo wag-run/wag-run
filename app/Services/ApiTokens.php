@@ -96,6 +96,29 @@ class ApiTokens
     }
 
     /**
+     * Revoke every token the person holds, personal and OAuth, and the
+     * refresh tokens that would get apps new ones: after their password
+     * changes, whoever made or approved one may not be them.
+     */
+    public function revokeAll(User $user): void
+    {
+        $tokens = $user->tokens()->with('refreshToken')->where('revoked', false)->get();
+
+        foreach ($tokens as $token) {
+            $token->revoke();
+            $token->refreshToken?->revoke();
+        }
+
+        // A password reset runs signed out, so the entry goes to the
+        // organization they last worked in.
+        $organization = $user->currentOrganization ?? $user->organizations()->first();
+
+        if ($tokens->isNotEmpty() && $organization) {
+            Audit::record('api_token.all_revoked', $user, metadata: ['count' => $tokens->count()], organization: $organization);
+        }
+    }
+
+    /**
      * @return Collection<int, Token>
      */
     protected function activeTokens(User $user): Collection
