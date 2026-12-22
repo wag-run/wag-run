@@ -100,7 +100,7 @@ class RespondController extends Controller
             return null;
         }
 
-        if (! $assignee || ! $assignee->isActiveIn($assignment->workspace->organization_id) || ! $assignee->roleIn($assignment->workspace)) {
+        if (! $assignee->isActiveIn($assignment->workspace->organization_id) || ! $assignee->roleIn($assignment->workspace)) {
             return null;
         }
 

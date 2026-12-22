@@ -213,7 +213,7 @@ class OAuthConnections
         $workflow = $workspace->workflows()->whereKey($pending['workflow_id'])->first();
         $graph = $workflow?->draft();
 
-        if (! $workflow || ! $graph || ! $graph->has($pending['node_id'])) {
+        if (! $graph?->has($pending['node_id'])) {
             return;
         }
 
