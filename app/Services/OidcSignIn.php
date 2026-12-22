@@ -33,7 +33,9 @@ use RuntimeException;
  *
  * Linking and creating need the provider to mark the email verified, or be
  * trusted for emails, so nobody can take over an account by registering its
- * address at the provider. A verified email then accepts every pending
+ * address at the provider. Linking also needs the account to have verified
+ * its email, so nobody can catch someone's first sign-in by putting their
+ * address on an account of their own. A verified email then accepts every pending
  * invitation to the provider's organization, so nobody has to open the link
  * before signing in.
  *
@@ -204,6 +206,12 @@ class OidcSignIn
     {
         if (! $emailTrusted) {
             throw new RuntimeException(__('oidc.name_has_not_verified_this', ['name' => $provider->name]));
+        }
+
+        // Nobody has proven they own an unverified account's email: it could
+        // have been typed in by someone else, at sign-up or on the profile page.
+        if (! $user->hasVerifiedEmail()) {
+            throw new RuntimeException(__('oidc.an_account_already_uses_this'));
         }
 
         Audit::record('auth.oidc_linked', $user, metadata: ['provider' => $provider->name], label: $user->email, actor: $user, organization: $provider->organization);
