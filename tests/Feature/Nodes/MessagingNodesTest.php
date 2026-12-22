@@ -232,6 +232,20 @@ class MessagingNodesTest extends TestCase
         $this->assertSame('None of the recipients has an active account in this organization.', $execution->error['message']);
     }
 
+    public function test_send_notification_refuses_a_link_that_is_not_a_web_address(): void
+    {
+        Notification::fake();
+        $ada = User::factory()->orgMember()->create();
+
+        $execution = $this->runWorkflow($this->publishedWorkflow($this->graph(
+            ['start' => 'core.manual_trigger', 'notify' => ['core.send_notification', ['recipients' => [$ada->id], 'title' => 'Hello', 'link' => 'javascript://x%0Aalert(1)']]],
+            ['start->notify'],
+        )));
+
+        Notification::assertNothingSent();
+        $this->assertSame('The link "javascript://x%0Aalert(1)" is not a valid web address. Use one that starts with http:// or https://.', $execution->error['message']);
+    }
+
     /**
      * @return array<string, array{string, array<string, mixed>}>
      */

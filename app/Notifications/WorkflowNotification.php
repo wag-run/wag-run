@@ -25,6 +25,17 @@ class WorkflowNotification extends Notification
     ) {}
 
     /**
+     * Whether a link is a web address a notification may send people to: an
+     * http or https URL. Anything else, a javascript: or data: URL say, would
+     * run in the app when the recipient opens it.
+     */
+    public static function isWebAddress(string $url): bool
+    {
+        return filter_var($url, FILTER_VALIDATE_URL) !== false
+            && in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true);
+    }
+
+    /**
      * @return list<string>
      */
     public function via(object $notifiable): array
