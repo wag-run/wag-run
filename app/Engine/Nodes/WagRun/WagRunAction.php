@@ -106,15 +106,20 @@ abstract class WagRunAction extends Node
             throw new RuntimeException(__('nodes.wag_run.token_not_found'));
         }
 
+        // The API never redirects, and following one would leave the address checked here.
         $request = Http::withToken(trim((string) ($credential->config['token'] ?? '')))
             ->acceptJson()
+            ->withoutRedirecting()
             ->timeout(30);
 
         $url = rtrim(trim((string) ($credential->config['url'] ?? '')), '/');
 
-        if ($url === '') {
+        // This install is called unguarded, as it may sit on an internal address,
+        // so only at its own configured address: a path or query on the setting
+        // could otherwise point the request at another of its routes.
+        if ($url === '' || RunChain::isOwnHost((string) parse_url($url, PHP_URL_HOST))) {
             $url = rtrim((string) config('app.url'), '/');
-        } elseif (! RunChain::isOwnHost((string) parse_url($url, PHP_URL_HOST))) {
+        } else {
             $request->guarded($context->workspace());
         }
 
