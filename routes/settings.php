@@ -15,6 +15,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('settings/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('settings/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('settings/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::get('settings/profile/email/{id}/{hash}', [ProfileController::class, 'confirmEmail'])->middleware(['signed', 'throttle:6,1'])->name('profile.email.confirm');
+    Route::delete('settings/profile/email', [ProfileController::class, 'cancelEmailChange'])->name('profile.email.cancel');
 });
 
 Route::middleware(['auth', 'verified'])->group(function () {

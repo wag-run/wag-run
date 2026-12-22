@@ -79,6 +79,12 @@ return [
         'title' => 'Notification settings',
     ],
     'profile' => [
+        'another_account_now_uses_this' => 'Another account now uses that email address, so your email wasn\'t changed.',
+        'cancel_change' => 'Cancel change',
+        'email_change_cancelled' => 'Email change cancelled.',
+        'email_changed' => 'Email address changed.',
+        'profile_updated_check_email' => 'Profile updated. Open the link we sent to :email to change your email.',
+        'your_email_changes_to_once' => 'Your email changes to :email once you open the link we sent there.',
         'click_here_to_re_send' => 'Click here to re-send the verification email.',
         'new_verification_link_has_been' => 'A new verification link has been sent to your email address.',
         'profile_settings' => 'Profile settings',

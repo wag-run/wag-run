@@ -76,8 +76,11 @@ class MembersController extends Controller
         ]);
 
         $role = WorkspaceRole::from($validated['role']);
+        // Only an account that has verified the address is its owner; anyone
+        // else gets an invitation sent there, like someone outside the org.
         $user = User::query()
             ->withEmail($validated['email'])
+            ->whereNotNull('email_verified_at')
             ->whereHas('organizations', fn ($query) => $query->whereKey($workspace->organization_id))
             ->first();
 

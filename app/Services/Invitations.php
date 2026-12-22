@@ -101,6 +101,11 @@ class Invitations
             throw ValidationException::withMessages(['invitation' => __('invitations.this_invitation_was_sent_to')]);
         }
 
+        // Whoever typed an address into an account hasn't shown it's theirs.
+        if (! $user->hasVerifiedEmail()) {
+            throw ValidationException::withMessages(['invitation' => __('invitations.verify_your_email_address_to')]);
+        }
+
         if ($user->isManaged() && $user->managed_by_organization_id !== $invitation->organization_id) {
             throw ValidationException::withMessages(['invitation' => __('invitations.this_account_belongs_to', ['name' => $user->managingOrganization->name])]);
         }
