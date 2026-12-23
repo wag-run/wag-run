@@ -37,9 +37,12 @@ COPY . .
 RUN composer install --no-dev --classmap-authoritative --no-interaction --no-progress
 
 # ---------------------------------------------------------------------------
-# assets: the Vite build. Node never reaches the final image.
+# assets: the Vite build. Node never reaches the final image. The built files
+# are the same on every platform, so they're built once, natively, on the
+# machine running the build: under emulation for arm64, vite-plus's native
+# binary crashed with an illegal instruction.
 # ---------------------------------------------------------------------------
-FROM node:26-bookworm-slim AS assets
+FROM --platform=$BUILDPLATFORM node:26-bookworm-slim AS assets
 
 ARG VITE_APP_NAME=wag.run
 ENV VITE_APP_NAME=$VITE_APP_NAME
