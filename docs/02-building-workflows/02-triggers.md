@@ -228,7 +228,7 @@ The caller waits for the run, for up to 30 seconds:
 
 - **A [Respond to MCP call](03-actions.md#respond-to-mcp-call) node answers**, if the run reaches one. The run carries on after it.
 - **Otherwise, when the run completes**, the caller gets the output of the last step on the path. If the path forked, it gets each last step's output by node ID. This is the output as the run page shows it, with [masked](../04-administration/02-administration.md#masking) values still masked.
-- **When the run fails**, the caller gets the error, as an error. That includes a step that another system refused, so the assistant can say why.
+- **When the run fails**, the caller gets an error. For a signed-in member, it says why, even when a step was refused by another system, so the assistant can explain. A caller using **Anyone with the token** or **Anyone with the address** is told only that the run ended as Failed, because a step's error can name internal hosts and addresses.
 - **When the workflow has already started as many [runs that minute](../03-running-workflows/01-runs.md#runs-per-minute) as it may**, the run is queued. The caller is told so at once, with the run's ID, and nothing more is sent to it when the run later starts.
 - **When the run is still going**, for example waiting on an approval, the caller is told so, with the run's ID, and the run carries on. Signed-in members get a link to the run too.
 

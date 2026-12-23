@@ -264,7 +264,7 @@ When a step uses an entry, the run gets a token for the person who started it an
 - the provider no longer accepts their sign-in, because it expired or was revoked, or their account was turned off. They need to sign in to wag.run again;
 - the provider is turned off, or the entry was deleted or isn't offered to this workspace;
 - the person hasn't signed in with the provider since you added the first entry; or
-- the step's URL isn't under one of the entry's **Sends tokens only to** addresses.
+- the step's URL isn't under one of the entry's **Sends tokens only to** addresses. A redirect on the same host is checked against them too, and a path with `.` or `..` in it matches no address.
 
 A sub-workflow acts as the same person as the run that started it. A test run from the editor acts as you. Each run's first use of a person's access is in the [audit log](#audit-log), and the run page shows whom each step acted as.
 

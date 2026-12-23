@@ -178,7 +178,7 @@ Servers that take an API key instead, sent as a header, use an **API token** set
 Admins can change these under **Settings → General**:
 
 - **Run log retention**: how long this workspace's run logs are kept. Turn on **Use a workspace-specific retention period** to set your own number of days. Otherwise, the organization default applies. A workflow can override this too. See [How long runs are kept](../03-running-workflows/01-runs.md#how-long-runs-are-kept).
-- **Internal-address allowlist**: by default, HTTP call nodes can't reach private, loopback, or link-local addresses, so a workflow can't be used to probe your internal network. List the internal hosts this workspace's workflows may call, one per line: a hostname, a wildcard such as `*.corp.internal`, an IP address, or a CIDR range such as `10.0.0.0/8`. Cloud metadata addresses, such as `169.254.169.254`, stay blocked even if an entry covers them.
+- **Internal-address allowlist**: by default, HTTP call nodes can't reach private, loopback, or link-local addresses, so a workflow can't be used to probe your internal network. List the internal hosts this workspace's workflows may call, one per line: a hostname, a wildcard such as `*.corp.internal`, an IP address, or a CIDR range such as `10.0.0.0/8`. Cloud metadata addresses, such as `169.254.169.254`, stay blocked even if an entry covers them. The hosted version of wag.run has no allowlist: workflows there never reach internal addresses, and this setting isn't shown.
 
 ## Audit log
 
