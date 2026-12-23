@@ -122,6 +122,21 @@ class WagRunNodesTest extends TestCase
             && $request->header('Authorization') === ['Bearer token-remote']);
     }
 
+    public function test_a_setting_on_this_installs_host_reaches_only_its_api_and_follows_no_redirect(): void
+    {
+        $this->token('own', 'https://wag.test/hooks/my-key?x=');
+        Http::fake([
+            'wag.test/api/v1/workspaces' => Http::response('', 302, ['Location' => 'http://169.254.169.254/latest/meta-data']),
+            '169.254.169.254/*' => Http::response(['data' => ['secret']]),
+        ]);
+
+        $step = $this->runAction('wag_run.list_workspaces', ['credential' => $this->settingId('own')]);
+
+        $this->assertSame(StepStatus::Failed, $step->status);
+        Http::assertSentCount(1);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://wag.test/api/v1/workspaces');
+    }
+
     public function test_another_install_on_an_internal_address_needs_the_workspaces_allowlist(): void
     {
         $this->token('internal', 'https://wag.corp.internal');

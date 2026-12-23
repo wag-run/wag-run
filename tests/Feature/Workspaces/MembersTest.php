@@ -38,6 +38,18 @@ class MembersTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'member.added', 'subject_id' => $colleague->id, 'workspace_id' => $workspace->id]);
     }
 
+    public function test_a_member_whose_email_is_unverified_is_not_given_the_role(): void
+    {
+        Notification::fake();
+        $workspace = Workspace::factory()->create();
+        $admin = User::factory()->memberOf($workspace, WorkspaceRole::Admin)->create();
+        $squatter = User::factory()->orgMember()->unverified()->create(['email' => 'colleague@example.com']);
+
+        $this->actingAs($admin)->post(route('workspaces.members.store', $workspace), ['email' => 'colleague@example.com', 'role' => 'admin']);
+
+        $this->assertNull($squatter->roleIn($workspace));
+    }
+
     public function test_admin_invites_someone_without_an_account(): void
     {
         Notification::fake();

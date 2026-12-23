@@ -3,6 +3,7 @@
 namespace Tests;
 
 use App\Models\Organization;
+use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Laravel\Fortify\Features;
 
@@ -37,6 +38,25 @@ abstract class TestCase extends BaseTestCase
         }
 
         config(['passport.private_key' => self::$passportKeys['private'], 'passport.public_key' => self::$passportKeys['public']]);
+    }
+
+    /**
+     * Acts as the user the way signing in does for the session check in the
+     * web middleware (AuthenticateSession): signing in stores the user's
+     * password in the session, so a session that began as someone else, or
+     * under another guard, doesn't sign the new user out.
+     *
+     * @param  string|null  $guard
+     */
+    public function actingAs(Authenticatable $user, $guard = null): static
+    {
+        if ($this->app->bound('session.store')) {
+            $this->app['session.store']->forget(['password_hash_web', 'password_hash_api']);
+        }
+
+        $this->app['auth']->shouldUse($guard ?? 'web');
+
+        return parent::actingAs($user, $guard);
     }
 
     protected function skipUnlessFortifyHas(string $feature, ?string $message = null): void

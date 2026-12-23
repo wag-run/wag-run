@@ -7,6 +7,7 @@ use App\Events\InboxChanged;
 use App\Http\Controllers\Controller;
 use App\Models\Assignment;
 use App\Models\User;
+use App\Notifications\WorkflowNotification;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Notifications\DatabaseNotification;
@@ -38,7 +39,8 @@ class InboxController extends Controller
     /**
      * Mark an item read and go where it points. A link to another host (one
      * the app was served from before, say) loads in full, as a visit can't
-     * follow it.
+     * follow it. A link that isn't a web address, a javascript: URL a
+     * workflow stored before links were checked say, opens the dashboard.
      */
     public function open(Request $request, string $notification): SymfonyResponse
     {
@@ -47,7 +49,8 @@ class InboxController extends Controller
         $item->markAsRead();
         InboxChanged::for($user);
 
-        $url = $item->data['url'] ?? route('dashboard');
+        $url = $item->data['url'] ?? null;
+        $url = is_string($url) && WorkflowNotification::isWebAddress($url) ? $url : route('dashboard');
 
         if ($request->header('X-Inertia') && ! str_starts_with($url, $request->getSchemeAndHttpHost().'/')) {
             return Inertia::location($url);

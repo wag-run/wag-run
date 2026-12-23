@@ -14,6 +14,7 @@ return [
     'name_doesn_t_accept_this_email' => ':name doesn\'t accept this email address. Ask an admin how you should sign in.',
     'name_refused_the_token_request' => ':name refused the token request: :message',
     'name_has_not_verified_your' => ':name has not verified your email address, so it cannot sign you in. Ask an admin to check the provider.',
+    'an_account_already_uses_this' => 'An account already uses this email address but has not verified it, so it cannot be linked. If the address is yours, reset that account\'s password from the sign-in page and verify the address, then sign in here again.',
     'name_has_not_verified_this' => ':name has not verified this email address, so it cannot be linked to the existing account. Sign in with your password instead.',
     'sign_in_expired_or_did' => 'The sign-in expired or did not match. Try again.',
     'there_is_no_account_for' => 'There is no account for this sign-in. Ask an admin to invite you.',

@@ -87,7 +87,7 @@ class SendNotification extends Node
 
         $link = trim((string) $context->input('link'));
 
-        if ($link !== '' && filter_var($link, FILTER_VALIDATE_URL) === false) {
+        if ($link !== '' && ! WorkflowNotification::isWebAddress($link)) {
             return NodeResult::fail(__('nodes.send_notification.link_is_not_a_valid', ['link' => $link]), retryable: false);
         }
 

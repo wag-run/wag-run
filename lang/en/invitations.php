@@ -5,6 +5,7 @@ return [
     'that_person_already_has_an' => 'That person already has an account in this organization.',
     'this_account_belongs_to' => 'This account belongs to :name, so it can\'t join another organization. Sign out and open this link again to accept with your own account.',
     'this_invitation_has_expired_or' => 'This invitation has expired or was already used.',
+    'verify_your_email_address_to' => 'Verify your email address to accept this invitation. Use the link in the email we sent you, or send a new one from your profile settings.',
     'this_invitation_was_sent_to' => 'This invitation was sent to a different email address.',
     'show' => [
         'create_account_and_join' => 'Create account and join',

@@ -654,7 +654,7 @@ return [
         'count' => 'Count',
         'ids_of_the_people_notified' => 'User ids of the people notified.',
         'link' => 'Link',
-        'link_is_not_a_valid' => 'The link ":link" is not a valid URL.',
+        'link_is_not_a_valid' => 'The link ":link" is not a valid web address. Use one that starts with http:// or https://.',
         'message' => 'Message',
         'none_of_the_recipients_has' => 'None of the recipients has an active account in this organization.',
         'notifies_people_in_the_app' => 'Notifies people in the app, by email, or both, as they have chosen.',

@@ -14,20 +14,22 @@ import { useTrans } from '@/lib/i18n';
 type Props = {
     name: string;
     email: string;
+    pendingEmail: string | null;
     managedBy: string | null;
     hasUnverifiedEmail: boolean;
     verificationLinkSent: boolean;
     canDeleteAccount: boolean;
-    urls: { update: string; destroy: string; sendVerification: string };
+    urls: { update: string; destroy: string; cancelEmailChange: string; sendVerification: string };
 };
 
-export default function ProfileSettings({ name, email, managedBy, hasUnverifiedEmail, verificationLinkSent, canDeleteAccount, urls }: Props) {
+export default function ProfileSettings({ name, email, pendingEmail, managedBy, hasUnverifiedEmail, verificationLinkSent, canDeleteAccount, urls }: Props) {
     const __ = useTrans();
     const form = useForm({ name, email });
 
     const save = (event: FormEvent) => {
         event.preventDefault();
-        form.patch(urls.update, { preserveScroll: true });
+        // The account keeps its email until the new one is confirmed, so the field shows it again.
+        form.patch(urls.update, { preserveScroll: true, onSuccess: (page) => form.setData('email', String(page.props.email)) });
     };
 
     return (
@@ -58,6 +60,22 @@ export default function ProfileSettings({ name, email, managedBy, hasUnverifiedE
                         required
                         autoComplete="email"
                     />
+
+                    {pendingEmail && (
+                        <Text className="mt-4" data-test="pending-email">
+                            {__('settings.profile.your_email_changes_to_once', { email: pendingEmail })}{' '}
+                            <TextLink
+                                className="cursor-pointer text-sm"
+                                href={urls.cancelEmailChange}
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    router.delete(urls.cancelEmailChange, { preserveScroll: true });
+                                }}
+                            >
+                                {__('settings.profile.cancel_change')}
+                            </TextLink>
+                        </Text>
+                    )}
 
                     {hasUnverifiedEmail && (
                         <div>

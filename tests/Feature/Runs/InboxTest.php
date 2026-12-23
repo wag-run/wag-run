@@ -190,6 +190,17 @@ class InboxTest extends TestCase
         $this->assertSame(0, $user->unreadNotifications()->count());
     }
 
+    public function test_an_item_whose_link_is_not_a_web_address_opens_the_dashboard(): void
+    {
+        $workspace = Workspace::factory()->create();
+        $user = User::factory()->memberOf($workspace, WorkspaceRole::Editor)->create();
+        $user->notify(new WorkflowNotification('Deploy finished', null, 'javascript://x%0Aalert(1)', $workspace->id, ['database']));
+        $version = app(HandleInertiaRequests::class)->version(request());
+
+        $this->actingAs($user)->post(route('inbox.open', $user->notifications()->sole()->id), [], ['X-Inertia' => 'true', 'X-Inertia-Version' => $version])
+            ->assertRedirect(route('dashboard'));
+    }
+
     public function test_opening_a_request_marks_its_inbox_item_read(): void
     {
         $workspace = Workspace::factory()->create();

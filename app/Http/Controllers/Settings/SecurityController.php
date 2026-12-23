@@ -5,8 +5,10 @@ namespace App\Http\Controllers\Settings;
 use App\Concerns\PasswordValidationRules;
 use App\Enums\TwoFactorPolicy;
 use App\Models\Organization;
+use App\Services\ApiTokens;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -50,7 +52,11 @@ class SecurityController extends SettingsController
         ]);
     }
 
-    public function updatePassword(Request $request): RedirectResponse
+    /**
+     * Change the password and sign out everywhere else: other browsers, API
+     * tokens, and connected apps. This browser stays signed in.
+     */
+    public function updatePassword(Request $request, ApiTokens $tokens): RedirectResponse
     {
         abort_unless($this->canManagePassword(), 404);
 
@@ -61,7 +67,11 @@ class SecurityController extends SettingsController
 
         $request->user()->update(['password' => $validated['password']]);
 
-        Inertia::flash('toast', ['text' => __('settings.security.password_updated'), 'variant' => 'success']);
+        // Keeps this browser's remember-me cookie in step with the new password.
+        Auth::guard('web')->logoutOtherDevices($validated['password']);
+        $tokens->revokeAll($request->user());
+
+        Inertia::flash('toast', ['text' => __('settings.security.password_updated_and_other'), 'variant' => 'success']);
 
         return back();
     }

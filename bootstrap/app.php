@@ -11,6 +11,7 @@ use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\AuthenticateSession;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -22,7 +23,10 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+        // A password change or reset signs out every other browser: each
+        // session, and each remember-me cookie, carries the password it began with.
         $middleware->web(append: [
+            AuthenticateSession::class,
             ResolveCurrentOrganization::class,
             EnsureUserIsActive::class,
             EnsureSignInAllowedHere::class,

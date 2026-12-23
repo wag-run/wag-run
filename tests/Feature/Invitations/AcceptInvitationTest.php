@@ -101,6 +101,18 @@ class AcceptInvitationTest extends TestCase
         $this->assertNull($invitation->fresh()->accepted_at);
     }
 
+    public function test_an_account_that_has_not_verified_the_invited_email_cannot_accept(): void
+    {
+        [$invitation, $token] = $this->invite('intended@example.com');
+        $squatter = User::factory()->unverified()->create(['email' => 'intended@example.com']);
+
+        $this->actingAs($squatter)
+            ->post(route('invitations.show.accept', $token))
+            ->assertSessionHasErrors('invitation');
+
+        $this->assertNull($invitation->fresh()->accepted_at);
+    }
+
     public function test_unknown_token_shows_the_unavailable_page(): void
     {
         $this->get(route('invitations.show', 'not-a-real-token'))->assertOk()

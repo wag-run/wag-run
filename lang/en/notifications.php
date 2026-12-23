@@ -20,6 +20,12 @@ return [
         'put_the_record_back_by' => 'The TXT record at :record that verifies :domain wasn\'t found. Put it back by :date, or the domain stops being verified.',
         'the_record_stayed_missing_so' => 'The TXT record at :record stayed missing, so :domain is no longer verified. Add the record and verify the domain again.',
     ],
+    'confirm_email_change' => [
+        'confirm_email_address' => 'Confirm email address',
+        'confirm_your_new_email_address' => 'Confirm your new email address',
+        'this_link_expires_in_minutes' => 'This link expires in :minutes minutes. If you didn\'t ask for this change, ignore this email and your account\'s email stays the same.',
+        'you_asked_to_change_the' => 'You asked to change your :app account\'s email to this address. Confirm it to make the change.',
+    ],
     'invitation' => [
         'inviter_invited_you_to_join' => ':inviter invited you to join :target.',
         'this_invitation_expires_in_days' => 'This invitation expires in :days days.',
