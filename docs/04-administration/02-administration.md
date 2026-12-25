@@ -16,7 +16,7 @@ The first account registered on a new install becomes an organization admin. Adm
 
 **Org settings → Users** lists everyone with an account. Members get their access from their workspace roles. Organization admins have access to everything.
 
-- **Invite by email**: send someone an invitation to join, creating an account if they don't have one, and choose their **Organization role**. Invitations expire after 7 days and are listed under **Pending invitations** until then, where you can **Revoke** them. To invite someone straight into a workspace, invite them from that workspace's **Settings → Members** tab instead. People who sign in with a [sign-in provider](#sign-in-providers) don't need the link: signing in with it accepts their invitations, as long as the provider has verified their email. With [password sign-in](#password-sign-in) off, you can only invite email addresses a provider accepts.
+- **Invite by email**: send someone an invitation to join, creating an account if they don't have one, and choose their **Organization role**. Invitations expire after 7 days and are listed under **Pending invitations** until then, where you can **Revoke** them. Accepting one needs an account whose email address is confirmed. To invite someone straight into a workspace, invite them from that workspace's **Settings → Members** tab instead. People who sign in with a [sign-in provider](#sign-in-providers) don't need the link: signing in with it accepts their invitations, as long as the provider has verified their email. With [password sign-in](#password-sign-in) off, you can only invite email addresses a provider accepts.
 - **Promote to organization admin** or **Demote to member**: change someone's organization role. The last organization admin can't be demoted.
 - **Deactivate**: sign someone out and stop them signing in, without deleting their account or history. **Reactivate** lets them back in. You can't deactivate yourself or the last organization admin.
 - **Reset two-factor**: clear someone's two-factor setup, for when they've lost their authenticator and their recovery codes. They set it up again from **Preferences → Security**, and if it's required, they're sent there at their next sign-in.
@@ -84,8 +84,8 @@ To add one:
    | **Client ID** and **Client secret** | From the provider. When editing, leave the secret empty to keep the current one. |
    | **Scopes** | Defaults to `openid email profile` |
    | **Show on the sign-in page** | Whether the provider is on. Off, nobody can sign in with it and steps that use its delegated access fail. After adding it, turn it on or off with the switch beside its name on its page. |
-   | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone on one of the provider's [email domains](#email-domains) who isn't in the organization yet joins it when they sign in with the provider, as an organization Member with no workspace access. They get an account if they don't have one. It needs at least one email domain, and removing the provider's last domain turns it off. When off, only people already in the organization, or with a pending invitation, can sign in this way. |
-   | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. |
+   | **Create accounts for new people** | Also called just-in-time (JIT) provisioning. When on, someone on one of the provider's [email domains](#email-domains) who isn't in the organization yet joins it when they sign in with the provider, as an organization Member with no workspace access. They get an account if they don't have one. It needs at least one email domain (on the hosted version, a [verified](#verifying-a-domain-hosted-version) one), and removing the provider's last domain turns it off. When off, only people already in the organization, or with a pending invitation, can sign in this way. |
+   | **Trust email addresses from this provider** | Link sign-ins to existing accounts by email even when the provider doesn't mark the email as verified. Turn this on only for a provider your organization controls. The wag.run account must have confirmed its email address too, whatever this is set to. |
 
 4. Click **Add provider**. Its page opens, where the check-discovery button (the signal icon) confirms wag.run can reach the provider.
 
@@ -194,7 +194,7 @@ Any provider that supports OpenID Connect discovery and the authorization code f
 - accepts PKCE with `S256`, which wag.run always sends; and
 - shares the person's `email`, which wag.run reads from the ID token or the userinfo endpoint.
 
-The issuer must use `https`. Plain `http` works only for `localhost`.
+The issuer must use `https`. Plain `http` works only for `localhost`, on a self-hosted install.
 
 #### Troubleshooting
 
@@ -206,6 +206,7 @@ The issuer must use `https`. Plain `http` works only for `localhost`.
 | **… did not accept the sign-in** | The client secret is wrong, or the provider expects a different client authentication method. |
 | **… did not share an email address** | The provider's response had no `email`. Check that the provider's **Scopes** include `email` and that the provider's app is allowed to share it. |
 | **… has not verified this email address** | The provider doesn't mark the email as verified. Verify it in the provider, or turn on **Trust email addresses from this provider** if you control who can set email addresses there. |
+| **An account already uses this email address but has not verified it** | The existing wag.run account with that email never confirmed it, so the provider's sign-in can't be linked to it. The person resets that account's password from the sign-in page, which confirms the address, then signs in with the provider again. |
 | **There is no account for this sign-in** | The person isn't in the organization, and **Create accounts for new people** is off or their email isn't on one of the provider's domains. Invite them first, or turn it on. |
 | **… doesn't accept this email address** | The provider has [email domains](#email-domains), and the person's email isn't on one of them. Add the domain, or have them sign in another way. |
 
@@ -224,6 +225,19 @@ Domains also shape the sign-in page. People enter their email first, and the pag
 - **Anyone else** sees only the password field, which fails for an email with no account the same way as a wrong password.
 
 Providers whose domains don't include the email are never offered. The email goes to the provider as a hint, so its sign-in page can fill it in. For an email on a provider's domain, the page is the same whether or not it has an account, so it can't be used to find out who has one.
+
+#### Verifying a domain (hosted version)
+
+On a self-hosted install, an email domain counts as soon as you add it. On the hosted version, other organizations share the install, so you also prove you control a domain with a DNS record before it counts:
+
+1. Add the domain. It shows **Pending verification**. A pending domain already turns away other email addresses, but the provider doesn't yet send people to it from the sign-in page, and can't create or link accounts for it.
+2. Click **Verify** beside the domain. Add the **Name** and **Value** it shows as a TXT record at your DNS provider, such as `_wag-run.acme.com` with a value starting `wag-run-verify=`, then click **Check now**. DNS changes can take a few minutes to show up.
+
+Only one organization can verify a domain: adding one that another organization has verified is refused. Each day wag.run looks for the record again. If a verified domain's record is gone, the organization's admins are emailed and the domain shows **Record missing since** and the date its verification will be removed, 7 days after the record was first missing. Put the record back before then to keep it. A removed verification, or a domain you remove yourself, needs verifying again.
+
+#### Accounts managed by the organization (hosted version)
+
+On the hosted version, a provider only signs in people on its verified domains with the account they already use. For anyone else it lets in, such as a contractor invited at a personal address, the organization gets an account of its own for them, marked **Managed**, so a provider's sign-in never reaches an account the person uses in other organizations. Managed accounts sign in only through a provider. **Generate password-reset link** and **Reset two-factor** aren't offered for them, or for anyone whose email isn't on a verified domain of one of the organization's enabled providers. A deactivated managed account has **Delete account** in its menu on the **Users** page, which can't be undone.
 
 ### Delegated access
 
@@ -270,7 +284,7 @@ A sub-workflow acts as the same person as the run that started it. A test run fr
 
 ## Email
 
-**Org settings → Email** sets the SMTP server wag.run sends through: for invitations, password reset links, email confirmations, approval and task emails, notification emails, and **Send email** nodes. Workspaces can add their own SMTP server for **Send email** nodes under [Credentials](01-workspaces.md#credentials).
+**Org settings → Email** sets the SMTP server wag.run sends through: for invitations, password reset links, email confirmations, approval and task emails, notification emails, and **Send email** nodes. Workspaces can add their own SMTP server for **Send email** nodes under [Credentials](01-workspaces.md#credentials). On the hosted version, invitations, password reset links, and email confirmations always come from wag.run's own mail server instead, so an admin can't read the links that sign people in.
 
 1. Turn on **Send through my SMTP server**.
 2. Enter the **Host**, **Port**, **Encryption** (**STARTTLS**, usually port 587, the default; **SSL/TLS**, usually port 465; or **None**), **Username**, **Password**, **From address**, and **From name**.
@@ -285,7 +299,7 @@ When **Send through my SMTP server** is off, email uses the server's own mail co
 - **Built-in rules**, collapsed until you open them, are on for every workspace and can't be removed. They come in two kinds:
     - **By name**, such as **Authorization**, `token`, and `*_secret`. The value of any key with one of these names is masked wherever it appears: in headers, bodies, queries, or forms. A name can be a false alarm, such as `next_page_token`.
     - **By value**, such as a JWT, `Bearer …`, or a `ghp_` key. A value with that shape is masked whatever its key is called. A shape can be a false alarm too, such as an example token in documentation.
-- **Your organization's names** are names to mask on top of the built-in ones, such as `X-Tenant-Key`, and work the same way. Type one and click **Add name**, or click × on one to remove it. Each change saves right away. A name uses letters, numbers, dashes, underscores, and dots. Matching ignores case, dashes, and underscores, and a `*` at the start or end stands for any prefix or suffix, as in `*_key`. Names only: patterns aren't supported.
+- **Your organization's names** are names to mask on top of the built-in ones, such as `X-Tenant-Key`, and work the same way. Type one and click **Add name**, or click × on one to remove it. Each change saves right away. A name uses letters, numbers, dashes, underscores, and dots. Matching ignores case, dashes, and underscores, and a `*` at the start or end stands for any prefix or suffix, as in `*_key`. You can add up to 100 names. Names only: patterns aren't supported.
 
 Nothing here can be turned off for a whole workflow. To let one value through, add that value's path to **Never mask** on the node's [**Masking**](../02-building-workflows/01-editor.md#masking) tab. That works for built-in names, your organization's names, and value shapes alike, and the value then stays unmasked for the rest of that run. Workspace secrets, credentials, and values a run masked somewhere else are still masked.
 

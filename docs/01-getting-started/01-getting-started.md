@@ -15,6 +15,8 @@ Open your wag.run address, enter your email, and choose **Continue**. Then sign 
 
 Once you're in, open **Preferences** from the account menu at the bottom of the sidebar to turn on two-factor authentication. If your organization requires it, you're asked to set it up the first time you sign in with a password.
 
+Changing your email under **Preferences → Profile** doesn't take effect until you open the link sent to the new address. Until then your account keeps its old email, and **Cancel change** drops the request. Changing or resetting your password signs out your other browsers, API tokens, and connected apps.
+
 ## 2. Find your way around
 
 The sidebar shows the current workspace at the top. Use it to switch workspaces. If you're in more than one organization, it lists each organization's workspaces under its name, and **Switch to** opens an organization where you have none. Below it:
