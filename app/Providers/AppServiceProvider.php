@@ -23,14 +23,17 @@ use App\Services\WorkflowFiles;
 use App\Support\AddressAllowlist;
 use App\Support\CurrentOrganization;
 use App\Support\NetworkGuard;
+use App\Support\OrganizationMemberships;
 use App\Support\SharedAccountUserProvider;
 use Carbon\CarbonImmutable;
 use Illuminate\Contracts\Foundation\Application;
+use Illuminate\Database\Events\TransactionRolledBack;
 use Illuminate\Foundation\DevCommands;
 use Illuminate\Http\Client\PendingRequest;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\ServiceProvider;
@@ -47,6 +50,7 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->scoped(WorkflowFiles::class);
         $this->app->scoped(CurrentOrganization::class);
+        $this->app->scoped(OrganizationMemberships::class);
 
         $this->app->singleton(CredentialTypeRegistry::class, function () {
             $registry = new CredentialTypeRegistry;
@@ -79,6 +83,16 @@ class AppServiceProvider extends ServiceProvider
         $this->configurePassport();
         $this->configureUserProvider();
         $this->configureNetworkGuard();
+        $this->configureOrganizationMemberships();
+    }
+
+    /**
+     * A rolled back transaction may have undone a membership change that was
+     * already looked up, so the memberships kept for this request are dropped.
+     */
+    protected function configureOrganizationMemberships(): void
+    {
+        Event::listen(TransactionRolledBack::class, fn () => app(OrganizationMemberships::class)->forget());
     }
 
     /**

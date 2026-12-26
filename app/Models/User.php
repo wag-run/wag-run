@@ -11,6 +11,7 @@ use App\Http\Middleware\ResolveCurrentOrganization;
 use App\Notifications\ResetPasswordNotification;
 use App\Notifications\VerifyEmailNotification;
 use App\Services\OidcSignIn;
+use App\Support\OrganizationMemberships;
 use Database\Factories\UserFactory;
 use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
@@ -257,10 +258,7 @@ class User extends Authenticatable implements MustVerifyEmail, OAuthenticatable
             return null;
         }
 
-        return OrganizationMembership::query()
-            ->where('organization_id', $organizationId)
-            ->where('user_id', $this->id)
-            ->first();
+        return app(OrganizationMemberships::class)->find($organizationId, $this->id);
     }
 
     /**
