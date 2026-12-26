@@ -60,8 +60,8 @@ class SendNotification extends Node
         return [
             new Field('recipients', __('nodes.send_notification.recipients'), Field::USERS, required: true),
             new Field('title', __('common.title'), Field::TEXT, required: true, templated: true),
-            new Field('message', __('nodes.send_notification.message'), Field::TEXTAREA, templated: true),
-            new Field('link', __('nodes.send_notification.link'), Field::TEXT, templated: true, description: __('nodes.send_notification.where_opening_the_notification_goes')),
+            new Field('message', __('common.message'), Field::TEXTAREA, templated: true),
+            new Field('link', __('common.link'), Field::TEXT, templated: true, description: __('nodes.send_notification.where_opening_the_notification_goes')),
         ];
     }
 
@@ -69,7 +69,7 @@ class SendNotification extends Node
     {
         return [
             new Output('recipients', __('nodes.send_notification.recipients'), 'array', __('nodes.send_notification.ids_of_the_people_notified')),
-            new Output('count', __('nodes.send_notification.count'), 'number'),
+            new Output('count', __('common.count'), 'number'),
         ];
     }
 

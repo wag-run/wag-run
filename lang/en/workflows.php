@@ -136,7 +136,6 @@ return [
         'variable_name_fixed' => 'A variable\'s name can\'t change. To rename it, delete it and add it again.',
         'variable_name_help' => 'Nodes read it as {{ vars.name }}. Use letters, numbers, and underscores.',
         'variable_name_taken' => 'This workflow already has a variable with that name.',
-        'variables' => 'Variables',
         'variables_help' => 'Typed values that last for one run, read as {{ vars.name }} and changed with Update variable. Publish your changes to use them in new runs.',
         'event_trigger_error' => 'Not working: :message',
         'form_url' => 'Form URL',

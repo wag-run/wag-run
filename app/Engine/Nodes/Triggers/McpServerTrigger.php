@@ -145,7 +145,7 @@ class McpServerTrigger extends Node
                 self::TOKEN => __('nodes.mcp_server.anyone_with_the_token'),
                 self::ANYONE => __('nodes.mcp_server.anyone_with_the_address'),
             ], description: __('nodes.mcp_server.who_can_connect_help')),
-            new Field('secret', __('nodes.mcp_server.token'), Field::SECRET, required: true, description: __('nodes.mcp_server.token_help'), visibleWhen: ['access' => self::TOKEN]),
+            new Field('secret', __('common.token'), Field::SECRET, required: true, description: __('nodes.mcp_server.token_help'), visibleWhen: ['access' => self::TOKEN]),
             new Field('tools', __('nodes.mcp_server.tools'), Field::LIST, description: __('nodes.mcp_server.tools_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_tool'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXTAREA, description: __('nodes.mcp_server.tool_description_help')),
@@ -154,7 +154,7 @@ class McpServerTrigger extends Node
                     'write' => __('nodes.mcp_server.changes_data'),
                     'destructive' => __('nodes.mcp_server.deletes_or_overwrites_data'),
                 ]),
-                new Field('arguments', __('nodes.mcp_server.arguments'), Field::LIST, addLabel: __('nodes.mcp_server.add_argument'), fields: [
+                new Field('arguments', __('common.arguments'), Field::LIST, addLabel: __('nodes.mcp_server.add_argument'), fields: [
                     new Field('name', __('common.name'), Field::TEXT, required: true),
                     new Field('type', __('common.type'), Field::SELECT, default: 'string', options: self::argumentTypes()),
                     new Field('description', __('common.description'), Field::TEXT),
@@ -165,7 +165,7 @@ class McpServerTrigger extends Node
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('uri', __('nodes.mcp_server.uri'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXT),
-                new Field('mime_type', __('nodes.mcp_server.content_type'), Field::TEXT, default: 'text/plain'),
+                new Field('mime_type', __('common.content_type'), Field::TEXT, default: 'text/plain'),
                 new Field('source', __('nodes.mcp_server.answered_by'), Field::SELECT, default: 'workflow', options: [
                     'workflow' => __('nodes.mcp_server.the_workflow'),
                     'text' => __('nodes.mcp_server.fixed_text'),
@@ -175,12 +175,12 @@ class McpServerTrigger extends Node
             new Field('prompts', __('nodes.mcp_server.prompts'), Field::LIST, description: __('nodes.mcp_server.prompts_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_prompt'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('description', __('common.description'), Field::TEXT),
-                new Field('arguments', __('nodes.mcp_server.arguments'), Field::LIST, addLabel: __('nodes.mcp_server.add_argument'), fields: [
+                new Field('arguments', __('common.arguments'), Field::LIST, addLabel: __('nodes.mcp_server.add_argument'), fields: [
                     new Field('name', __('common.name'), Field::TEXT, required: true),
                     new Field('description', __('common.description'), Field::TEXT),
                     new Field('required', __('common.required'), Field::BOOLEAN, default: false),
                 ]),
-                new Field('message', __('nodes.mcp_server.message'), Field::TEXTAREA, required: true, description: __('nodes.mcp_server.message_help')),
+                new Field('message', __('common.message'), Field::TEXTAREA, required: true, description: __('nodes.mcp_server.message_help')),
             ]),
             new Field('skills', __('nodes.mcp_server.skills'), Field::LIST, description: __('nodes.mcp_server.skills_help'), foldRows: true, addLabel: __('nodes.mcp_server.add_skill'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
@@ -215,7 +215,7 @@ class McpServerTrigger extends Node
         return [
             new Output('kind', __('nodes.mcp_server.kind'), 'string', __('nodes.mcp_server.kind_help')),
             new Output('name', __('common.name'), 'string', __('nodes.mcp_server.name_help')),
-            new Output('arguments', __('nodes.mcp_server.arguments'), 'object', __('nodes.mcp_server.arguments_help'), children: array_values($arguments)),
+            new Output('arguments', __('common.arguments'), 'object', __('nodes.mcp_server.arguments_help'), children: array_values($arguments)),
             new Output('uri', __('nodes.mcp_server.uri'), 'string', __('nodes.mcp_server.uri_help')),
             new Output('caller', __('nodes.mcp_server.caller'), 'object', __('nodes.mcp_server.caller_help'), children: [
                 new Output('user_id', __('nodes.mcp_server.caller_user_id'), 'string'),

@@ -32,7 +32,7 @@ export default function AdminSettings({ settings, answerLinkDays, updateUrl }: P
     return (
         <AdminLayout heading={__('admin.settings.title')} subheading={__('admin.settings.organization_wide_settings_workspaces_and')}>
             <form onSubmit={save} className="max-w-2xl space-y-10">
-                <Input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} label={__('admin.settings.organization_name')} error={form.errors.name} required />
+                <Input value={form.data.name} onChange={(event) => form.setData('name', event.target.value)} label={__('common.organization_name')} error={form.errors.name} required />
 
                 <div className="space-y-3">
                     <Heading>{__('admin.settings.accounts')}</Heading>

@@ -48,9 +48,9 @@ class DownloadFromS3 extends S3Node
         return [
             new Output('file', __('nodes.s3_download.file'), 'file', __('nodes.s3_download.file_help')),
             new Output('bucket', __('nodes.s3_upload.bucket'), 'string'),
-            new Output('key', __('nodes.s3_upload.key'), 'string'),
-            new Output('size', __('nodes.s3_upload.size_in_bytes'), 'number'),
-            new Output('content_type', __('nodes.s3_upload.content_type'), 'string'),
+            new Output('key', __('common.key'), 'string'),
+            new Output('size', __('common.size_in_bytes'), 'number'),
+            new Output('content_type', __('common.content_type'), 'string'),
         ];
     }
 

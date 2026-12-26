@@ -103,7 +103,7 @@ export default function InboxShow({ assignment, runLink, fields, approval, answe
             {approval && (
                 <div className="mb-6" data-test="approvers">
                     <div className="mb-2 flex items-baseline justify-between gap-4">
-                        <Heading>{__('inbox.show.approvers')}</Heading>
+                        <Heading>{__('common.approvers')}</Heading>
                         <Text className="text-sm" data-test="approval-summary">
                             {approval.summary}
                         </Text>

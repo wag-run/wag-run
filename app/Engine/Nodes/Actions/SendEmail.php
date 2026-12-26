@@ -65,10 +65,10 @@ class SendEmail extends Node
             new Field('cc', __('nodes.send_email.cc'), Field::TEXT, templated: true),
             new Field('bcc', __('nodes.send_email.bcc'), Field::TEXT, templated: true),
             new Field('reply_to', __('nodes.send_email.reply_to'), Field::TEXT, templated: true),
-            new Field('subject', __('nodes.send_email.subject'), Field::TEXT, required: true, templated: true),
+            new Field('subject', __('common.subject'), Field::TEXT, required: true, templated: true),
             new Field('format', __('nodes.send_email.format'), Field::SELECT, default: 'text', options: [
                 'text' => __('nodes.send_email.plain_text'),
-                'html' => __('nodes.send_email.html'),
+                'html' => __('common.html'),
             ]),
             new Field('body', __('common.body'), Field::TEXTAREA, required: true, templated: true),
             new Field('attachments', __('nodes.send_email.attachments'), Field::TEXT, templated: true, description: __('nodes.send_email.attachments_help')),
@@ -80,7 +80,7 @@ class SendEmail extends Node
     {
         return [
             new Output('to', __('nodes.send_email.to'), 'array', __('nodes.send_email.the_addresses_it_was_sent_to')),
-            new Output('subject', __('nodes.send_email.subject'), 'string'),
+            new Output('subject', __('common.subject'), 'string'),
             new Output('message_id', __('nodes.send_email.message_id'), 'string'),
         ];
     }

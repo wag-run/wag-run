@@ -46,7 +46,7 @@ class FormTrigger extends Node
         return [
             new Field('title', __('nodes.form_trigger.form_title'), Field::TEXT, required: true),
             new Field('description', __('common.description'), Field::TEXTAREA),
-            new Field('fields', __('nodes.form_trigger.fields'), Field::LIST, required: true, fields: Task::formFieldDefinition()),
+            new Field('fields', __('common.fields'), Field::LIST, required: true, fields: Task::formFieldDefinition()),
             new Field('access', __('nodes.form_trigger.who_can_submit'), Field::SELECT, required: true, default: 'public', options: [
                 'public' => __('nodes.form_trigger.anyone_with_the_link'),
                 'members' => __('nodes.form_trigger.signed_in_members_of_this'),

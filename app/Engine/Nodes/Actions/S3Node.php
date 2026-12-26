@@ -62,7 +62,7 @@ abstract class S3Node extends Node
 
     protected function keyField(string $helpKey = 'nodes.s3_upload.key_help'): Field
     {
-        return new Field('key', __('nodes.s3_upload.key'), Field::TEXT, required: true, templated: true, description: __($helpKey));
+        return new Field('key', __('common.key'), Field::TEXT, required: true, templated: true, description: __($helpKey));
     }
 
     /**

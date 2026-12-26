@@ -120,7 +120,6 @@ return [
         'view_recovery_codes' => 'View recovery codes',
     ],
     'two_factor_setup_modal' => [
-        'close' => 'Close',
         'failed_to_fetch_setup_data' => 'Failed to fetch setup data.',
         'enable_two_factor_authentication' => 'Enable two-factor authentication',
         'enter_the_6_digit_code' => 'Enter the 6-digit code from your authenticator app.',

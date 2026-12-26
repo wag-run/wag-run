@@ -92,7 +92,7 @@ class NewListItems
         }
 
         if ($kept < $total) {
-            return trans_choice('imports.trigger.some_items_skipped', $total - $kept, ['skipped' => $total - $kept, 'total' => $total, 'path' => $idPath]);
+            return trans_choice('nodes.feed_trigger.some_items_skipped', $total - $kept, ['skipped' => $total - $kept, 'total' => $total, 'path' => $idPath]);
         }
 
         return null;

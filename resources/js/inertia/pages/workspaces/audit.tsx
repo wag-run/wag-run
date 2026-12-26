@@ -72,7 +72,7 @@ export default function WorkspaceAudit({ scope, action, scopeLabel, workspaces, 
                     </DropdownMenuContent>
                 </DropdownMenu>
 
-                <Select value={action} onChange={(event) => visit({ action: event.target.value })} className="w-48" aria-label={__('ui.action')}>
+                <Select value={action} onChange={(event) => visit({ action: event.target.value })} className="w-48" aria-label={__('common.action')}>
                     <SelectOption value="">{__('workspaces.audit.all_actions')}</SelectOption>
                     {actionFilters.map((filter) => (
                         <SelectOption key={filter.value} value={filter.value}>{filter.label}</SelectOption>
@@ -85,8 +85,8 @@ export default function WorkspaceAudit({ scope, action, scopeLabel, workspaces, 
                     <TableRow>
                         <TableHead>{__('ui.when')}</TableHead>
                         <TableHead>{__('ui.who')}</TableHead>
-                        <TableHead>{__('ui.action')}</TableHead>
-                        <TableHead>{__('ui.subject')}</TableHead>
+                        <TableHead>{__('common.action')}</TableHead>
+                        <TableHead>{__('common.subject')}</TableHead>
                         {showWorkspace && <TableHead>{__('common.workspace')}</TableHead>}
                         <TableHead>{__('common.details')}</TableHead>
                     </TableRow>

@@ -42,7 +42,7 @@ class Map extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string
@@ -54,7 +54,7 @@ class Map extends Node
     {
         return [
             new Field('items', __('nodes.filter.list'), Field::TEXT, required: true, templated: true, description: __('nodes.filter.one_placeholder_for_a_list')),
-            new Field('fields', __('nodes.map.fields'), Field::KEY_VALUE, required: true, description: __('nodes.map.fields_help'), eachItemOf: 'items'),
+            new Field('fields', __('common.fields'), Field::KEY_VALUE, required: true, description: __('nodes.map.fields_help'), eachItemOf: 'items'),
         ];
     }
 

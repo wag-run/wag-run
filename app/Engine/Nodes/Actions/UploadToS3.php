@@ -51,8 +51,8 @@ class UploadToS3 extends S3Node
             $this->credentialField(),
             $this->bucketField(),
             $this->keyField(),
-            new Field('content', __('nodes.s3_upload.content'), Field::TEXTAREA, required: true, templated: true, description: __('nodes.s3_upload.content_help')),
-            new Field('content_type', __('nodes.s3_upload.content_type'), Field::TEXT, templated: true, description: __('nodes.s3_upload.content_type_help')),
+            new Field('content', __('common.content'), Field::TEXTAREA, required: true, templated: true, description: __('nodes.s3_upload.content_help')),
+            new Field('content_type', __('common.content_type'), Field::TEXT, templated: true, description: __('nodes.s3_upload.content_type_help')),
             new Field('storage_class', __('nodes.s3_upload.storage_class'), Field::SELECT, default: '', options: [
                 '' => __('nodes.s3_upload.bucket_default'),
                 ...array_combine(self::STORAGE_CLASSES, array_map(fn (string $class) => __('nodes.s3_upload.storage_classes.'.strtolower($class)), self::STORAGE_CLASSES)),
@@ -64,9 +64,9 @@ class UploadToS3 extends S3Node
     {
         return [
             new Output('bucket', __('nodes.s3_upload.bucket'), 'string'),
-            new Output('key', __('nodes.s3_upload.key'), 'string'),
-            new Output('url', __('nodes.s3_upload.url'), 'string'),
-            new Output('size', __('nodes.s3_upload.size_in_bytes'), 'number'),
+            new Output('key', __('common.key'), 'string'),
+            new Output('url', __('common.url'), 'string'),
+            new Output('size', __('common.size_in_bytes'), 'number'),
         ];
     }
 

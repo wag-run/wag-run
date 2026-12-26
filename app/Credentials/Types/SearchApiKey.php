@@ -17,7 +17,7 @@ class SearchApiKey extends CredentialType
 
     public function label(): string
     {
-        return __('credentials.search_api_key.search_api_key');
+        return __('common.search_api_key');
     }
 
     public function description(): string

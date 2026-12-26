@@ -28,7 +28,6 @@ return [
         'answered_time' => 'Answered :time',
         'approve' => 'Approve',
         'approved_the_workflow_continues' => 'Approved. The workflow continues.',
-        'approvers' => 'Approvers',
         'comment_optional' => 'Comment (optional)',
         'reject' => 'Reject',
         'rejected_the_workflow_continues_down' => 'Rejected. The workflow continues down its rejected path.',

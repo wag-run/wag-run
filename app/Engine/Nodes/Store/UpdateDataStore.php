@@ -47,7 +47,7 @@ class UpdateDataStore extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string
@@ -59,7 +59,7 @@ class UpdateDataStore extends Node
     {
         return [
             new Field('entry', __('nodes.store.entry'), Field::STORE_ENTRY, required: true, description: __('nodes.store.entry_help')),
-            new Field('item_key', __('nodes.store.item_key'), Field::TEXT, templated: true, description: __('nodes.store.item_key_help'), visibleWhen: ['entry.collection' => 'yes']),
+            new Field('item_key', __('common.item_key'), Field::TEXT, templated: true, description: __('nodes.store.item_key_help'), visibleWhen: ['entry.collection' => 'yes']),
             new Field('operation', __('nodes.store.operation'), Field::SELECT, required: true, default: ValueOperation::Set->value,
                 options: collect(ValueOperation::cases())->mapWithKeys(fn (ValueOperation $operation) => [$operation->value => $operation->label()])->all(),
                 optionsWhen: [
@@ -67,7 +67,7 @@ class UpdateDataStore extends Node
                     ValueOperation::Increment->value => ['entry.type' => ValueType::Number->value],
                 ]),
             new Field('value', __('common.value'), Field::TEXTAREA, templated: true, description: __('nodes.store.value_help'), visibleWhen: ['operation' => [ValueOperation::Set->value, ValueOperation::Append->value]]),
-            new Field('amount', __('nodes.store.amount'), Field::NUMBER, default: 1, templated: true, description: __('nodes.store.amount_help'), visibleWhen: ['operation' => ValueOperation::Increment->value]),
+            new Field('amount', __('common.amount'), Field::NUMBER, default: 1, templated: true, description: __('nodes.variables.amount_help'), visibleWhen: ['operation' => ValueOperation::Increment->value]),
         ];
     }
 
@@ -75,10 +75,10 @@ class UpdateDataStore extends Node
     {
         return [
             new Output('entry', __('nodes.store.entry'), 'string'),
-            new Output('item_key', __('nodes.store.item_key'), 'string', __('nodes.store.item_key_output_help')),
+            new Output('item_key', __('common.item_key'), 'string', __('nodes.store.item_key_output_help')),
             new Output('operation', __('nodes.store.operation'), 'string'),
             new Output('before', __('nodes.store.value_before'), 'any', __('nodes.store.value_before_help')),
-            new Output('after', __('nodes.store.value_after'), 'any', __('nodes.store.value_after_help')),
+            new Output('after', __('nodes.store.value_after'), 'any', __('nodes.variables.value_after_help')),
         ];
     }
 

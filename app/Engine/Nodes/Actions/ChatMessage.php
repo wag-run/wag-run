@@ -55,15 +55,15 @@ class ChatMessage extends Node
     public function inputs(): array
     {
         return [
-            new Field('credential', __('nodes.chat_message.chat_webhook'), Field::CREDENTIAL, required: true, credentialTypes: ['chat_webhook'], description: __('nodes.chat_message.add_one_under_credentials')),
-            new Field('message', __('nodes.chat_message.message'), Field::TEXTAREA, required: true, templated: true),
+            new Field('credential', __('common.chat_webhook'), Field::CREDENTIAL, required: true, credentialTypes: ['chat_webhook'], description: __('nodes.chat_message.add_one_under_credentials')),
+            new Field('message', __('common.message'), Field::TEXTAREA, required: true, templated: true),
         ];
     }
 
     public function outputs(array $config = []): array
     {
         return [
-            new Output('service', __('nodes.chat_message.service'), 'string'),
+            new Output('service', __('common.service'), 'string'),
             new Output('status', __('nodes.chat_message.http_status'), 'number'),
         ];
     }

@@ -84,15 +84,15 @@ class Browse extends Node
     public function inputs(): array
     {
         return [
-            new Field('url', __('nodes.http_request.url'), Field::TEXT, required: true, templated: true, description: __('nodes.browse.url_help')),
-            new Field('steps', __('nodes.browse.steps'), Field::LIST, templated: true, description: __('nodes.browse.steps_help'), addLabel: __('nodes.browse.add_step'), fields: [
-                new Field('action', __('nodes.browse.action'), Field::SELECT, default: 'click', options: array_combine(self::ACTIONS_IN_MENU, array_map(fn (string $action) => __("nodes.browse.actions.{$action}"), self::ACTIONS_IN_MENU))),
+            new Field('url', __('common.url'), Field::TEXT, required: true, templated: true, description: __('nodes.browse.url_help')),
+            new Field('steps', __('common.steps'), Field::LIST, templated: true, description: __('nodes.browse.steps_help'), addLabel: __('nodes.browse.add_step'), fields: [
+                new Field('action', __('common.action'), Field::SELECT, default: 'click', options: array_combine(self::ACTIONS_IN_MENU, array_map(fn (string $action) => __("nodes.browse.actions.{$action}"), self::ACTIONS_IN_MENU))),
                 new Field('selector', __('nodes.extract_html.selector'), Field::TEXT, visibleWhen: ['action' => ['click', 'type', 'select', 'wait_for']]),
                 new Field('text', __('nodes.browse.text_to_type'), Field::TEXT, visibleWhen: ['action' => 'type']),
                 new Field('value', __('nodes.browse.option_value'), Field::TEXT, description: __('nodes.browse.option_value_help'), visibleWhen: ['action' => 'select']),
-                new Field('key', __('nodes.browse.key'), Field::TEXT, description: __('nodes.browse.key_help'), visibleWhen: ['action' => 'press']),
-                new Field('seconds', __('nodes.browse.seconds'), Field::NUMBER, description: __('nodes.browse.seconds_help', ['max' => self::MAX_WAIT_SECONDS]), visibleWhen: ['action' => 'wait']),
-                new Field('url', __('nodes.http_request.url'), Field::TEXT, visibleWhen: ['action' => 'go_to']),
+                new Field('key', __('common.key'), Field::TEXT, description: __('nodes.browse.key_help'), visibleWhen: ['action' => 'press']),
+                new Field('seconds', __('common.seconds'), Field::NUMBER, description: __('nodes.browse.seconds_help', ['max' => self::MAX_WAIT_SECONDS]), visibleWhen: ['action' => 'wait']),
+                new Field('url', __('common.url'), Field::TEXT, visibleWhen: ['action' => 'go_to']),
             ]),
             ...ExtractFromHtml::extractionInputs(fieldsRequired: false),
             new Field('screenshot', __('nodes.browse.take_a_screenshot'), Field::BOOLEAN, default: false, description: __('nodes.browse.take_a_screenshot_help')),
@@ -121,7 +121,7 @@ class Browse extends Node
         return [
             new Output('url', __('nodes.browse.final_address'), 'string', __('nodes.browse.final_address_help')),
             new Output('title', __('nodes.browse.page_title'), 'string'),
-            new Output('html', __('nodes.extract_html.html'), 'string', __('nodes.browse.html_help')),
+            new Output('html', __('common.html'), 'string', __('nodes.browse.html_help')),
             ...ExtractFromHtml::extractionOutputs($config),
             ...(($config['screenshot'] ?? false) ? [new Output('screenshot', __('nodes.browse.screenshot'), 'file')] : []),
         ];

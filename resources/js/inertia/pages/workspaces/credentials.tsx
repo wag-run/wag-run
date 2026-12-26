@@ -202,7 +202,7 @@ export default function WorkspaceCredentials({ canManage, oauthStatus, oauthErro
                                     ) : (
                                         <Tooltip>
                                             <TooltipTrigger render={<Badge render={<button type="button" />} size="sm" variant="blue" icon="share" />}>
-                                                {__.choice('workspaces.credentials.workflow_count', credential.usedBy.length, { count: credential.usedBy.length })}
+                                                {__.choice('common.workflow_count', credential.usedBy.length, { count: credential.usedBy.length })}
                                             </TooltipTrigger>
                                             <TooltipContent className="max-w-xs">
                                                 <ul className="space-y-0.5">

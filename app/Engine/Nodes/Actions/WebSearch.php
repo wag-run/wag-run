@@ -64,7 +64,7 @@ class WebSearch extends Node
     {
         return [
             new Field('provider', __('common.provider'), Field::SELECT, required: true, default: 'duckduckgo', options: SearchProviders::options(), description: __('nodes.web_search.provider_help')),
-            new Field('credential', __('nodes.web_search.search_api_key'), Field::CREDENTIAL, credentialTypes: ['search_api_key'], visibleWhen: ['provider' => SearchProviders::keyed()]),
+            new Field('credential', __('common.search_api_key'), Field::CREDENTIAL, credentialTypes: ['search_api_key'], visibleWhen: ['provider' => SearchProviders::keyed()]),
             new Field('query', __('nodes.web_search.query'), Field::TEXT, required: true, templated: true),
             new Field('max_results', __('nodes.web_search.max_results'), Field::NUMBER, default: self::DEFAULT_LIMIT),
             new Field('timeout', __('common.timeout_seconds'), Field::NUMBER, default: 30),
@@ -74,9 +74,9 @@ class WebSearch extends Node
     public function outputs(array $config = []): array
     {
         return [
-            new Output('results', __('nodes.web_search.results'), 'array', __('nodes.web_search.results_help'), children: [
-                new Output('title', __('nodes.web_search.title'), 'string'),
-                new Output('url', __('nodes.web_search.url'), 'string'),
+            new Output('results', __('common.results'), 'array', __('nodes.web_search.results_help'), children: [
+                new Output('title', __('common.title'), 'string'),
+                new Output('url', __('common.url'), 'string'),
                 new Output('snippet', __('nodes.web_search.snippet'), 'string'),
             ]),
             new Output('count', __('nodes.web_search.count'), 'number'),

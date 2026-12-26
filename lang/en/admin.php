@@ -22,7 +22,6 @@ return [
     'settings' => [
         'default_run_log_retention' => 'Default run log retention',
         'keep_run_logs_forever' => 'Keep run logs forever',
-        'organization_name' => 'Organization name',
         'organization_settings_saved' => 'Organization settings saved.',
         'organization_wide_settings_workspaces_and' => 'Organization-wide settings. Workspaces and workflows can override the defaults.',
         'how_many_runs_deep_a' => 'How many runs deep a chain of workflows starting other workflows can go. A run past it is cancelled, which stops workflows that start each other in a loop.',
@@ -67,7 +66,6 @@ return [
         'trigger_list' => 'List',
         'trigger_needs_item_id' => 'Say which field identifies an item.',
         'trigger_list_placeholder' => 'Empty: the whole answer',
-        'trigger_item_id' => 'Item ID',
         'trigger_count' => ':count trigger|:count triggers',
         'only_get_triggers' => 'Only GET actions can be triggers.',
         'updated_file' => 'Updated file',
@@ -85,7 +83,6 @@ return [
         'delete_api_unused' => 'Its nodes are removed. No workflows use them.',
         'delete_api_used' => '{1} :count workflow uses its nodes, which will stop working.|[2,*] :count workflows use its nodes, which will stop working.',
         'and_more' => 'and :count more…',
-        'workflow_count' => ':count workflow|:count workflows',
         'disable' => 'Disable',
     ],
     'masking' => [

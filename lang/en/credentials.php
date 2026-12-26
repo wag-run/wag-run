@@ -29,22 +29,17 @@ return [
     'search_api_key' => [
         'api_key' => 'API key',
         'api_key_for_a_search_service' => 'An API key for a search service such as Perplexity, Brave Search, or Tavily, used by the Web search node.',
-        'search_api_key' => 'Search API key',
     ],
     'api_token' => [
-        'api_token' => 'API token',
         'header_name' => 'Header name',
         'sent_before_the_token_separated' => 'Sent before the token, separated by a space. Leave empty to send the token alone.',
-        'token' => 'Token',
         'token_sent_in_a_request' => 'A token sent in a request header, such as a bearer token.',
         'value_prefix' => 'Value prefix',
     ],
     'chat_webhook' => [
         'an_incoming_webhook_url' => 'An incoming-webhook URL that Chat message nodes post to.',
-        'chat_webhook' => 'Chat webhook',
         'discord' => 'Discord',
         'google_chat' => 'Google Chat',
-        'service' => 'Service',
         'slack' => 'Slack (or Mattermost)',
         'teams' => 'Microsoft Teams (Workflows webhook)',
         'the_url_the_chat_app' => 'The incoming-webhook URL the chat app gives you. Anyone with it can post to the channel, so it is kept secret.',
@@ -81,7 +76,6 @@ return [
     'wag_run' => [
         'description' => 'An API token for the :app API, for the :app nodes. Create one under Preferences → API tokens, with the "workflows:read" scope to list workspaces and workflows.',
         'label' => ':app API token',
-        'token' => 'Token',
         'url' => 'Address',
         'url_help' => 'Leave empty for this install. For another install, its address, such as https://wag.example.com.',
     ],

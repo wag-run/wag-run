@@ -50,7 +50,6 @@ return [
         'show_placeholders' => 'Show placeholders',
         'skipped_because_another_run_was' => 'Skipped because another run was in progress.',
         'started_by_run_id' => 'Started by run #:id',
-        'steps' => 'Steps',
         'times_out_time' => 'Times out :time',
         'trigger_input' => 'Trigger input',
         'empty_value' => '(empty)',
@@ -60,7 +59,6 @@ return [
         'toggle_interactivity' => 'Lock or unlock the canvas',
         'zoom_in' => 'Zoom in',
         'zoom_out' => 'Zoom out',
-        'variables' => 'Variables',
         'type_for_name' => ':type for :name',
     ],
     'trigger_types' => [

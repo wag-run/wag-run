@@ -73,7 +73,7 @@ class McpToolCall extends Node
             new Field('server_url', __('common.server_url'), Field::TEXT, required: true, templated: true, description: __('nodes.mcp_tool.server_url_help')),
             new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['mcp_oauth', 'api_token', 'http_basic', 'oauth2', DelegatedAccess::CREDENTIAL_TYPE]),
             new Field('tool', __('nodes.mcp_tool.tool'), Field::MCP_TOOL, required: true),
-            new Field('arguments', __('nodes.mcp_tool.arguments'), Field::JSON, templated: true, description: __('nodes.mcp_tool.arguments_help')),
+            new Field('arguments', __('common.arguments'), Field::JSON, templated: true, description: __('nodes.mcp_tool.arguments_help')),
             new Field('fail_on_tool_error', __('nodes.mcp_tool.fail_on_tool_error'), Field::BOOLEAN, default: true, description: __('nodes.mcp_tool.fail_on_tool_error_help')),
             new Field('timeout', __('common.timeout_seconds'), Field::NUMBER, default: 60),
         ];
@@ -83,10 +83,10 @@ class McpToolCall extends Node
     {
         return [
             new Output('text', __('nodes.mcp_tool.text'), 'string', __('nodes.mcp_tool.text_help')),
-            new Output('data', __('nodes.mcp_tool.data'), 'any', __('nodes.mcp_tool.data_help')),
+            new Output('data', __('common.data'), 'any', __('nodes.mcp_tool.data_help')),
             new Output('is_error', __('nodes.mcp_tool.is_error'), 'boolean', __('nodes.mcp_tool.is_error_help')),
             new Output('files', __('nodes.mcp_tool.files'), 'array', __('nodes.mcp_tool.files_help')),
-            new Output('content', __('nodes.mcp_tool.content'), 'array', __('nodes.mcp_tool.content_help')),
+            new Output('content', __('common.content'), 'array', __('nodes.mcp_tool.content_help')),
         ];
     }
 

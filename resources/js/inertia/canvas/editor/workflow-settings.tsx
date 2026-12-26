@@ -97,7 +97,7 @@ function Variables() {
     return (
         <div data-test="workflow-variables">
             <div className="flex items-center justify-between gap-2">
-                <Heading>{__('workflows.edit.variables')}</Heading>
+                <Heading>{__('common.variables')}</Heading>
                 {editor.can.edit && <Button size="xs" variant="subtle" icon="plus" onClick={() => setEditing({ name: null })} data-test="add-variable">{__('workflows.edit.add_variable')}</Button>}
             </div>
             <Text className="mt-1 text-xs">{__('workflows.edit.variables_help')}</Text>

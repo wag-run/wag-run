@@ -39,7 +39,7 @@ class Compose extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string
@@ -50,7 +50,7 @@ class Compose extends Node
     public function inputs(): array
     {
         return [
-            new Field('template', __('nodes.compose.value'), Field::TEXTAREA, templated: true, description: __('nodes.compose.text_with_placeholders_or_one')),
+            new Field('template', __('common.value'), Field::TEXTAREA, templated: true, description: __('nodes.compose.text_with_placeholders_or_one')),
             new Field('parse_json', __('nodes.compose.parse_the_result_as_json'), Field::BOOLEAN, default: false),
         ];
     }

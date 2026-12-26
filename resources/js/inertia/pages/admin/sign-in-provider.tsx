@@ -531,7 +531,7 @@ function DelegatedAccessSection({ providerName, entries, readiness, workspaces, 
                                 </TableCell>
                                 <TableCell>
                                     <span className={entry.used === 0 ? 'text-zinc-500 dark:text-zinc-400' : ''}>
-                                        {entry.used === 0 ? __('delegated_access.admin.not_used_yet') : __.choice('delegated_access.admin.count_workflows', entry.used, { count: entry.used })}
+                                        {entry.used === 0 ? __('delegated_access.admin.not_used_yet') : __.choice('common.workflow_count', entry.used, { count: entry.used })}
                                     </span>
                                 </TableCell>
                                 <TableCell align="end">

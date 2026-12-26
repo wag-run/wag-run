@@ -377,7 +377,7 @@ export default function DataStore(props: Props) {
                             <Table paginator={itemsPaginator ?? undefined} onPageChange={(page) => visit({ items: page }, itemProps)}>
                                 <TableHeader>
                                     <TableRow>
-                                        <TableHead>{__('workspaces.data_store.item_key')}</TableHead>
+                                        <TableHead>{__('common.item_key')}</TableHead>
                                         <TableHead>{__('common.value')}</TableHead>
                                         <TableHead />
                                     </TableRow>
@@ -417,7 +417,7 @@ export default function DataStore(props: Props) {
                                         <Input
                                             value={itemForm.data.itemKey}
                                             onChange={(event) => itemForm.setData('itemKey', event.target.value)}
-                                            label={__('workspaces.data_store.item_key')}
+                                            label={__('common.item_key')}
                                             className="font-mono"
                                             disabled={!! editingItemId}
                                             maxLength={191}

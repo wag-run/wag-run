@@ -21,7 +21,7 @@ class ChatWebhook extends CredentialType
 
     public function label(): string
     {
-        return __('credentials.chat_webhook.chat_webhook');
+        return __('common.chat_webhook');
     }
 
     public function description(): string
@@ -32,7 +32,7 @@ class ChatWebhook extends CredentialType
     public function fields(): array
     {
         return [
-            CredentialField::select('service', __('credentials.chat_webhook.service'), [
+            CredentialField::select('service', __('common.service'), [
                 'slack' => __('credentials.chat_webhook.slack'),
                 'teams' => __('credentials.chat_webhook.teams'),
                 'discord' => __('credentials.chat_webhook.discord'),

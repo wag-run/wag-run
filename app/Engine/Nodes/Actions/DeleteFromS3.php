@@ -47,7 +47,7 @@ class DeleteFromS3 extends S3Node
     {
         return [
             new Output('bucket', __('nodes.s3_upload.bucket'), 'string'),
-            new Output('key', __('nodes.s3_upload.key'), 'string'),
+            new Output('key', __('common.key'), 'string'),
         ];
     }
 

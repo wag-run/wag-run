@@ -53,7 +53,7 @@ class ListS3Files extends S3Node
     {
         return [
             new Output('files', __('nodes.s3_list.files'), 'array', __('nodes.s3_list.files_help')),
-            new Output('count', __('nodes.s3_list.count'), 'number'),
+            new Output('count', __('common.count'), 'number'),
             new Output('truncated', __('nodes.s3_list.truncated'), 'boolean', __('nodes.s3_list.truncated_help')),
         ];
     }

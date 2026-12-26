@@ -33,7 +33,6 @@ return [
         'enter_your_details_below_to' => 'Enter your details below to create your account',
         'full_name' => 'Full name',
         'name_s_organization' => ':name\'s organization',
-        'organization_name' => 'Organization name',
         'organization_name_placeholder' => 'Leave blank to name it after you',
         'register' => 'Register',
         'registration_is_by_invitation_only_2' => 'Registration is by invitation only. Ask an admin to invite you.',

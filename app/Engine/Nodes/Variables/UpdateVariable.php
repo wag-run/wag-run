@@ -44,7 +44,7 @@ class UpdateVariable extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string
@@ -63,7 +63,7 @@ class UpdateVariable extends Node
                     ValueOperation::Increment->value => ['variable.type' => ValueType::Number->value],
                 ]),
             new Field('value', __('common.value'), Field::TEXTAREA, templated: true, description: __('nodes.store.value_help'), visibleWhen: ['operation' => [ValueOperation::Set->value, ValueOperation::Append->value]]),
-            new Field('amount', __('nodes.store.amount'), Field::NUMBER, default: 1, templated: true, description: __('nodes.variables.amount_help'), visibleWhen: ['operation' => ValueOperation::Increment->value]),
+            new Field('amount', __('common.amount'), Field::NUMBER, default: 1, templated: true, description: __('nodes.variables.amount_help'), visibleWhen: ['operation' => ValueOperation::Increment->value]),
         ];
     }
 

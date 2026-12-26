@@ -72,13 +72,13 @@ class RespondToWebhook extends Node
     public function inputs(): array
     {
         return [
-            new Field('status', __('nodes.respond_to_webhook.status_code'), Field::NUMBER, required: true, default: 200, description: __('nodes.respond_to_webhook.status_code_help')),
+            new Field('status', __('common.status_code'), Field::NUMBER, required: true, default: 200, description: __('nodes.respond_to_webhook.status_code_help')),
             new Field('headers', __('common.headers'), Field::KEY_VALUE, templated: true, description: __('nodes.respond_to_webhook.headers_help')),
             new Field('body_type', __('common.body'), Field::SELECT, default: 'json', options: [
                 'none' => __('nodes.respond_to_webhook.none'),
-                'json' => __('nodes.respond_to_webhook.json'),
+                'json' => __('common.json'),
                 'text' => __('nodes.respond_to_webhook.text'),
-                'html' => __('nodes.respond_to_webhook.html'),
+                'html' => __('common.html'),
             ]),
             new Field('body', __('nodes.respond_to_webhook.body_content'), Field::TEXTAREA, templated: true, description: __('nodes.respond_to_webhook.body_content_help'), visibleWhen: ['body_type' => ['json', 'text', 'html']], jsonWhen: ['body_type' => 'json']),
         ];
@@ -88,7 +88,7 @@ class RespondToWebhook extends Node
     {
         return [
             new Output('sent', __('nodes.respond_to_webhook.sent'), 'boolean', __('nodes.respond_to_webhook.sent_help')),
-            new Output('status', __('nodes.respond_to_webhook.status_code'), 'number'),
+            new Output('status', __('common.status_code'), 'number'),
             new Output('reason', __('nodes.respond_to_webhook.reason'), 'string', __('nodes.respond_to_webhook.reason_help')),
         ];
     }

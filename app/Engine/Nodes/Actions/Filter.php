@@ -40,7 +40,7 @@ class Filter extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string

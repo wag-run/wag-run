@@ -79,8 +79,8 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     {
         return [
             ...(new ImportedAction($this->action))->fields(withDelegatedAccess: false),
-            new Field('newest_first', __('imports.trigger.newest_first'), Field::BOOLEAN, default: true, description: __('imports.trigger.newest_first_help')),
-            new Field('poll_minutes', __('imports.trigger.check_every_minutes'), Field::NUMBER, default: EventTrigger::DEFAULT_POLL_MINUTES),
+            new Field('newest_first', __('nodes.feed_trigger.newest_first'), Field::BOOLEAN, default: true, description: __('imports.trigger.newest_first_help')),
+            new Field('poll_minutes', __('nodes.feed_trigger.check_every_minutes'), Field::NUMBER, default: EventTrigger::DEFAULT_POLL_MINUTES),
         ];
     }
 
@@ -88,7 +88,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     {
         return [
             new Output('id', __('imports.trigger.id'), 'string', __('imports.trigger.id_help', ['field' => $this->settings()['id_path']])),
-            new Output('item', __('imports.trigger.item'), 'object', __('imports.trigger.item_help'), $this->itemOutputs()),
+            new Output('item', __('nodes.feed_trigger.item'), 'object', __('nodes.feed_trigger.item_help'), $this->itemOutputs()),
         ];
     }
 
@@ -120,7 +120,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
     {
         $templated = array_map(fn (string $name) => $config[$name] ?? null, $this->templatedInputNames());
 
-        return app(TriggerTemplates::class)->readsRunData($templated) ? [__('imports.trigger.only_store_and_secrets')] : [];
+        return app(TriggerTemplates::class)->readsRunData($templated) ? [__('nodes.feed_trigger.only_store_and_secrets')] : [];
     }
 
     public function execute(NodeContext $context): NodeResult
@@ -178,7 +178,7 @@ class ImportedTrigger extends Node implements EventTrigger, PreviewableTrigger
 
     public function subscribe(array $config, Workspace $workspace, string $url, string $secret): array
     {
-        throw new RuntimeException(__('imports.trigger.no_webhooks'));
+        throw new RuntimeException(__('nodes.feed_trigger.no_webhooks'));
     }
 
     public function unsubscribe(array $config, Workspace $workspace, array $subscription): void {}

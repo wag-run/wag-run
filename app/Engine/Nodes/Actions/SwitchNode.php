@@ -50,7 +50,7 @@ class SwitchNode extends Node
     public function inputs(): array
     {
         return [
-            new Field('value', __('nodes.switch.value'), Field::TEXT, required: true, templated: true, description: __('nodes.switch.the_value_to_match_such')),
+            new Field('value', __('common.value'), Field::TEXT, required: true, templated: true, description: __('nodes.switch.the_value_to_match_such')),
             new Field('cases', __('nodes.switch.cases'), Field::LIST, required: true, default: [['value' => '']], description: __('nodes.switch.each_case_gets_its_own'), fields: [
                 new Field('value', __('nodes.switch.matches'), Field::TEXT),
             ]),
@@ -61,7 +61,7 @@ class SwitchNode extends Node
     public function outputs(array $config = []): array
     {
         return [
-            new Output('value', __('nodes.switch.value'), 'string', __('nodes.switch.the_value_that_was_matched')),
+            new Output('value', __('common.value'), 'string', __('nodes.switch.the_value_that_was_matched')),
             new Output('matched', __('nodes.switch.matched_output'), 'string', __('nodes.switch.the_output_taken')),
             new Output('case', __('nodes.switch.matched_case'), 'string', __('nodes.switch.the_case_it_equalled')),
         ];

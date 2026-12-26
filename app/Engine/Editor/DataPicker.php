@@ -206,7 +206,7 @@ class DataPicker
         ));
 
         if ($variables !== []) {
-            $groups[] = ['label' => __('workflows.edit.variables'), 'items' => $variables];
+            $groups[] = ['label' => __('common.variables'), 'items' => $variables];
         }
 
         if ($entries !== []) {
@@ -270,7 +270,7 @@ class DataPicker
                 array_push($items, ...$this->flatten([
                     new Output('name', __('common.name'), 'string'),
                     new Output('mime', __('common.type'), 'string'),
-                    new Output('size', __('run_files.size_in_bytes'), 'number'),
+                    new Output('size', __('common.size_in_bytes'), 'number'),
                 ], $path, $label));
             }
         }

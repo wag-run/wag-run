@@ -68,10 +68,10 @@ class RespondToMcpCall extends Node
     {
         return [
             new Field('content_type', __('nodes.respond_to_mcp_call.answer_with'), Field::SELECT, default: 'json', options: [
-                'json' => __('nodes.respond_to_webhook.json'),
+                'json' => __('common.json'),
                 'text' => __('nodes.respond_to_webhook.text'),
             ]),
-            new Field('content', __('nodes.respond_to_mcp_call.content'), Field::TEXTAREA, required: true, templated: true, description: __('nodes.respond_to_mcp_call.content_help'), jsonWhen: ['content_type' => 'json']),
+            new Field('content', __('common.content'), Field::TEXTAREA, required: true, templated: true, description: __('nodes.respond_to_mcp_call.content_help'), jsonWhen: ['content_type' => 'json']),
             new Field('is_error', __('nodes.respond_to_mcp_call.report_as_an_error'), Field::BOOLEAN, default: false, description: __('nodes.respond_to_mcp_call.report_as_an_error_help')),
         ];
     }

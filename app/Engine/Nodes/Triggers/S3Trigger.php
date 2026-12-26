@@ -75,9 +75,9 @@ class S3Trigger extends Node implements EventTrigger, PreviewableTrigger
     {
         return [
             new Output('bucket', __('nodes.s3_upload.bucket'), 'string'),
-            new Output('key', __('nodes.s3_upload.key'), 'string', __('nodes.s3_trigger.key_help')),
-            new Output('name', __('nodes.s3_trigger.name'), 'string', __('nodes.s3_trigger.name_help')),
-            new Output('size', __('nodes.s3_upload.size_in_bytes'), 'number'),
+            new Output('key', __('common.key'), 'string', __('nodes.s3_trigger.key_help')),
+            new Output('name', __('common.name'), 'string', __('nodes.s3_trigger.name_help')),
+            new Output('size', __('common.size_in_bytes'), 'number'),
             new Output('last_modified', __('nodes.s3_trigger.last_modified'), 'string', __('nodes.s3_trigger.last_modified_help')),
         ];
     }

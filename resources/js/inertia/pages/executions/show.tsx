@@ -265,7 +265,7 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                         <StepDetail step={selected} onSelect={select} />
                     ) : (
                         <>
-                            <Heading className="mb-3">{__('runs.show.steps')}</Heading>
+                            <Heading className="mb-3">{__('common.steps')}</Heading>
 
                             {triggerInput && (
                                 <Collapsible className="mb-4">
@@ -286,7 +286,7 @@ function Run({ run, canCancel, offersRerun, rerunProblem, canvas, statuses, acti
                                 <Collapsible className="mb-4" defaultOpen data-test="run-variables">
                                     <CollapsibleTrigger className="group flex cursor-pointer items-center gap-1 text-sm text-zinc-500 dark:text-zinc-400">
                                         <Icon name="chevron-right" variant="micro" className="size-4 transition-transform group-data-panel-open:rotate-90" />
-                                        {__('runs.show.variables')}
+                                        {__('common.variables')}
                                     </CollapsibleTrigger>
                                     <CollapsibleContent>
                                     <dl className="mt-2 divide-y divide-zinc-200 rounded-lg border border-zinc-200 dark:divide-zinc-700 dark:border-zinc-700">

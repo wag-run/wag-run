@@ -31,7 +31,7 @@ class WagRunApi extends CredentialType
     {
         return [
             CredentialField::url('url', __('credentials.wag_run.url'), help: __('credentials.wag_run.url_help')),
-            CredentialField::secret('token', __('credentials.wag_run.token')),
+            CredentialField::secret('token', __('common.token')),
         ];
     }
 }

@@ -242,7 +242,7 @@ export default function AdminCustomNodes({ imports, urls }: Props) {
                                                 <TooltipTrigger
                                                     render={
                                                         <Badge render={<button type="button" />} size="sm" variant="blue" icon="share">
-                                                            {__.choice('admin.custom_nodes.workflow_count', api.workflows.length, { count: api.workflows.length })}
+                                                            {__.choice('common.workflow_count', api.workflows.length, { count: api.workflows.length })}
                                                         </Badge>
                                                     }
                                                 />
@@ -426,7 +426,7 @@ export default function AdminCustomNodes({ imports, urls }: Props) {
                                                                         className="font-mono"
                                                                         value={trigger.id_path}
                                                                         onChange={(event) => setTrigger(action.key, { id_path: event.target.value })}
-                                                                        label={__('admin.custom_nodes.trigger_item_id')}
+                                                                        label={__('common.item_id')}
                                                                         placeholder="id"
                                                                         error={errors[`apiTriggers.${action.key}.id_path`]}
                                                                     />

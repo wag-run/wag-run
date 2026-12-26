@@ -286,7 +286,7 @@ class CustomNodesController extends AdminController
             'apiTriggers.*.offered' => ['boolean'],
             'apiTriggers.*.list_path' => ['nullable', 'string', 'max:200'],
             'apiTriggers.*.id_path' => ['nullable', 'string', 'max:200', 'required_if_accepted:apiTriggers.*.offered'],
-        ], ['apiTriggers.*.id_path.required_if_accepted' => __('admin.custom_nodes.trigger_needs_item_id')], ['apiTriggers.*.id_path' => __('admin.custom_nodes.trigger_item_id'), 'apiTriggers.*.list_path' => __('admin.custom_nodes.trigger_list')]);
+        ], ['apiTriggers.*.id_path.required_if_accepted' => __('admin.custom_nodes.trigger_needs_item_id')], ['apiTriggers.*.id_path' => __('common.item_id'), 'apiTriggers.*.list_path' => __('admin.custom_nodes.trigger_list')]);
 
         $triggers = $this->submittedTriggers($request);
         $getActions = array_column(array_filter($offered, fn (array $action) => $action['method'] === 'GET'), 'key');

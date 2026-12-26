@@ -65,7 +65,7 @@ class ExtractFromHtml extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string
@@ -76,9 +76,9 @@ class ExtractFromHtml extends Node
     public function inputs(): array
     {
         return [
-            new Field('html', __('nodes.extract_html.html'), Field::TEXT, required: true, templated: true, description: __('nodes.extract_html.html_help')),
+            new Field('html', __('common.html'), Field::TEXT, required: true, templated: true, description: __('nodes.extract_html.html_help')),
             ...static::extractionInputs(fieldsRequired: true),
-            new Field('base_url', __('nodes.extract_html.base_url'), Field::TEXT, templated: true, description: __('nodes.extract_html.base_url_help')),
+            new Field('base_url', __('common.base_url'), Field::TEXT, templated: true, description: __('nodes.extract_html.base_url_help')),
         ];
     }
 
@@ -91,7 +91,7 @@ class ExtractFromHtml extends Node
     {
         return [
             new Field('each', __('nodes.extract_html.repeat_for_each'), Field::TEXT, description: __('nodes.extract_html.repeat_for_each_help')),
-            new Field('fields', __('nodes.map.fields'), Field::LIST, required: $fieldsRequired, description: __('nodes.extract_html.fields_help'), addLabel: __('nodes.extract_html.add_field'), fields: [
+            new Field('fields', __('common.fields'), Field::LIST, required: $fieldsRequired, description: __('nodes.extract_html.fields_help'), addLabel: __('nodes.extract_html.add_field'), fields: [
                 new Field('name', __('common.name'), Field::TEXT, required: true),
                 new Field('selector', __('nodes.extract_html.selector'), Field::TEXT, description: __('nodes.extract_html.selector_help')),
                 new Field('read', __('nodes.extract_html.read'), Field::SELECT, default: self::READ_TEXT, options: [

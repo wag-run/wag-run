@@ -82,12 +82,12 @@ class HttpRequest extends Node
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
                 ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD', 'OPTIONS'],
             )),
-            new Field('url', __('nodes.http_request.url'), Field::TEXT, required: true, templated: true),
+            new Field('url', __('common.url'), Field::TEXT, required: true, templated: true),
             new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token', DelegatedAccess::CREDENTIAL_TYPE]),
             new Field('query', __('common.query_parameters'), Field::KEY_VALUE, templated: true),
             new Field('headers', __('common.headers'), Field::KEY_VALUE, templated: true),
             new Field('body_type', __('common.body'), Field::SELECT, default: 'none', options: [
-                'none' => __('nodes.http_request.none'), 'json' => __('nodes.http_request.json'), 'form' => __('common.form_fields'), 'raw' => __('nodes.http_request.raw_text'), 'file' => __('nodes.http_request.a_file'),
+                'none' => __('nodes.http_request.none'), 'json' => __('common.json'), 'form' => __('common.form_fields'), 'raw' => __('nodes.http_request.raw_text'), 'file' => __('nodes.http_request.a_file'),
             ]),
             new Field('file', __('nodes.http_request.file'), Field::TEXT, templated: true, description: __('nodes.http_request.file_help'), visibleWhen: ['body_type' => 'file']),
             new Field('body', __('nodes.http_request.json_or_raw_body'), Field::TEXTAREA, templated: true, visibleWhen: ['body_type' => ['json', 'raw']], jsonWhen: ['body_type' => 'json']),
@@ -103,7 +103,7 @@ class HttpRequest extends Node
     public function outputs(array $config = []): array
     {
         return [
-            new Output('status', __('nodes.http_request.status_code'), 'number'),
+            new Output('status', __('common.status_code'), 'number'),
             new Output('ok', __('nodes.http_request.succeeded_2xx'), 'boolean'),
             new Output('headers', __('common.headers'), 'object'),
             new Output('body', __('common.body'), 'any', __('nodes.http_request.decoded_json_when_the_response')),

@@ -25,7 +25,6 @@ return [
         'description_help' => 'How nodes list it. Must be different from the workspace\'s other settings.',
         'description_placeholder' => 'Billing API token',
         'reusable_credentials_this_workspace_s' => 'Reusable credentials this workspace\'s workflows use to call other systems.',
-        'workflow_count' => ':count workflow|:count workflows',
     ],
     'data_store' => [
         'a_collection' => 'A collection',
@@ -48,7 +47,6 @@ return [
         'holds' => 'Holds',
         'item_count' => ':count item|:count items',
         'item_deleted' => 'Item deleted.',
-        'item_key' => 'Item key',
         'item_saved' => 'Item saved.',
         'items_help' => ':type values. Workflows read one as {{ store.:key[item key] }}.',
         'json_help' => 'Written as JSON.',

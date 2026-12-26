@@ -11,7 +11,6 @@ return [
         'all_workspaces' => 'All workspaces',
         'audience' => 'Audience',
         'audience_help' => 'Who the token is for, as the provider names the service.',
-        'count_workflows' => ':count workflow|:count workflows',
         'delete_message' => 'Delete ":name"? Steps that use it will fail until they use another authentication setting.',
         'delete_title' => 'Delete delegated access',
         'deleted' => 'Delegated access deleted.',

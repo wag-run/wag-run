@@ -57,7 +57,7 @@ class Approval extends Node
     public function inputs(): array
     {
         return [
-            new Field('approvers', __('nodes.approval.approvers'), Field::USERS, required: true),
+            new Field('approvers', __('common.approvers'), Field::USERS, required: true),
             new Field('required_approvals', __('nodes.approval.approvals_needed'), Field::NUMBER, required: true, default: 1, description: __('nodes.approval.how_many_approvers_must_approve')),
             new Field('title', __('common.title'), Field::TEXT, required: true, templated: true),
             new Field('message', __('common.details'), Field::TEXTAREA, templated: true),

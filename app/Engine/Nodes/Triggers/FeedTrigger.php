@@ -78,7 +78,7 @@ class FeedTrigger extends Node implements EventTrigger, PreviewableTrigger
     public function inputs(): array
     {
         return [
-            new Field('url', __('nodes.http_request.url'), Field::TEXT, required: true, templated: true, description: __('nodes.feed_trigger.url_help')),
+            new Field('url', __('common.url'), Field::TEXT, required: true, templated: true, description: __('nodes.feed_trigger.url_help')),
             new Field('format', __('nodes.feed_trigger.format'), Field::SELECT, required: true, default: 'feed', options: [
                 'feed' => __('nodes.feed_trigger.rss_or_atom'),
                 'json' => __('nodes.feed_trigger.json_list'),
@@ -86,7 +86,7 @@ class FeedTrigger extends Node implements EventTrigger, PreviewableTrigger
             new Field('credential', __('common.authentication'), Field::CREDENTIAL, credentialTypes: ['http_basic', 'api_token']),
             new Field('headers', __('common.headers'), Field::KEY_VALUE, templated: true),
             new Field('list_path', __('nodes.feed_trigger.list'), Field::TEXT, description: __('nodes.feed_trigger.list_help'), visibleWhen: ['format' => 'json']),
-            new Field('id_path', __('nodes.feed_trigger.item_id'), Field::TEXT, required: true, default: 'id', description: __('nodes.feed_trigger.item_id_help'), visibleWhen: ['format' => 'json']),
+            new Field('id_path', __('common.item_id'), Field::TEXT, required: true, default: 'id', description: __('nodes.feed_trigger.item_id_help'), visibleWhen: ['format' => 'json']),
             new Field('newest_first', __('nodes.feed_trigger.newest_first'), Field::BOOLEAN, default: true, description: __('nodes.feed_trigger.newest_first_help'), visibleWhen: ['format' => 'json']),
             new Field('poll_minutes', __('nodes.feed_trigger.check_every_minutes'), Field::NUMBER, default: EventTrigger::DEFAULT_POLL_MINUTES),
         ];
@@ -104,7 +104,7 @@ class FeedTrigger extends Node implements EventTrigger, PreviewableTrigger
         return [
             new Output('id', __('nodes.feed_trigger.id'), 'string', __('nodes.feed_trigger.entry_id_help')),
             new Output('title', __('common.title'), 'string'),
-            new Output('link', __('nodes.feed_trigger.link'), 'string'),
+            new Output('link', __('common.link'), 'string'),
             new Output('summary', __('nodes.feed_trigger.summary'), 'string', __('nodes.feed_trigger.summary_help')),
             new Output('author', __('nodes.feed_trigger.author'), 'string'),
             new Output('published_at', __('nodes.feed_trigger.published_at'), 'string', __('nodes.feed_trigger.published_at_help')),

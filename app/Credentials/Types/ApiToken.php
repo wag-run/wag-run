@@ -16,7 +16,7 @@ class ApiToken extends CredentialType implements HttpAuthenticator
 
     public function label(): string
     {
-        return __('credentials.api_token.api_token');
+        return __('common.api_token');
     }
 
     public function description(): string
@@ -29,7 +29,7 @@ class ApiToken extends CredentialType implements HttpAuthenticator
         return [
             CredentialField::text('header', __('credentials.api_token.header_name'), default: 'Authorization'),
             CredentialField::text('prefix', __('credentials.api_token.value_prefix'), required: false, default: 'Bearer', help: __('credentials.api_token.sent_before_the_token_separated')),
-            CredentialField::secret('token', __('credentials.api_token.token')),
+            CredentialField::secret('token', __('common.token')),
         ];
     }
 

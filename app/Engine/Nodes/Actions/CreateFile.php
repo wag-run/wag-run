@@ -39,7 +39,7 @@ class CreateFile extends Node
 
     public function category(): string
     {
-        return __('nodes.compose.data');
+        return __('common.data');
     }
 
     public function icon(): string
@@ -51,12 +51,12 @@ class CreateFile extends Node
     {
         return [
             new Field('name', __('nodes.create_file.file_name'), Field::TEXT, required: true, templated: true, description: __('nodes.create_file.file_name_help')),
-            new Field('content', __('nodes.create_file.content'), Field::TEXTAREA, templated: true),
+            new Field('content', __('common.content'), Field::TEXTAREA, templated: true),
             new Field('encoding', __('nodes.create_file.content_is'), Field::SELECT, default: 'text', options: [
                 'text' => __('nodes.create_file.text'),
                 'base64' => __('nodes.create_file.base64'),
             ]),
-            new Field('content_type', __('nodes.s3_upload.content_type'), Field::TEXT, templated: true, description: __('nodes.create_file.content_type_help')),
+            new Field('content_type', __('common.content_type'), Field::TEXT, templated: true, description: __('nodes.create_file.content_type_help')),
         ];
     }
 

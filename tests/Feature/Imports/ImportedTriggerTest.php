@@ -222,7 +222,7 @@ class ImportedTriggerTest extends TestCase
             app(Workflows::class)->publish($workflow);
             $this->fail('Publishing should have been refused.');
         } catch (ValidationException $e) {
-            $this->assertStringContainsString(__('imports.trigger.only_store_and_secrets'), implode(' ', $e->errors()['graph']));
+            $this->assertStringContainsString(__('nodes.feed_trigger.only_store_and_secrets'), implode(' ', $e->errors()['graph']));
         }
     }
 

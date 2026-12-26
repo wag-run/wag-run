@@ -10,7 +10,6 @@ return [
     'no_temporary_file' => 'Could not create a temporary file for the download.',
     'not_a_file' => 'That value is not a file.',
     'not_text' => 'That file is not text. Use .base64() to read its bytes.',
-    'size_in_bytes' => 'Size in bytes',
     'too_large' => 'The file is larger than the :limit limit.',
     'too_large_to_read' => 'The file ":name" is larger than :limit, too large to read into the run\'s data.',
 ];

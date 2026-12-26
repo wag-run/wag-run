@@ -64,7 +64,7 @@ abstract class WagRunAction extends Node
     public function inputs(): array
     {
         return [
-            new Field('credential', __('nodes.wag_run.api_token'), Field::CREDENTIAL, required: true, credentialTypes: [self::CREDENTIAL_TYPE], description: __('nodes.wag_run.api_token_help', ['app' => config('app.name')])),
+            new Field('credential', __('common.api_token'), Field::CREDENTIAL, required: true, credentialTypes: [self::CREDENTIAL_TYPE], description: __('nodes.wag_run.api_token_help', ['app' => config('app.name')])),
             ...$this->actionInputs(),
         ];
     }

@@ -61,9 +61,9 @@ class ForLoop extends Node
     public function outputs(array $config = []): array
     {
         return [
-            new Output('results', __('nodes.for_loop.results'), 'array', __('nodes.for_loop.what_every_node_produced_in')),
-            new Output('count', __('nodes.for_loop.iterations_run'), 'number'),
-            new Output('last', __('nodes.for_loop.last_iteration'), 'object', __('nodes.for_loop.what_every_node_produced_in_the_last')),
+            new Output('results', __('common.results'), 'array', __('nodes.for_loop.what_every_node_produced_in')),
+            new Output('count', __('common.iterations_run'), 'number'),
+            new Output('last', __('common.last_iteration'), 'object', __('nodes.for_loop.what_every_node_produced_in_the_last')),
         ];
     }
 

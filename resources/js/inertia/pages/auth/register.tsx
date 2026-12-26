@@ -59,7 +59,7 @@ export default function Register({ status, passwordRules, urls }: Props) {
                     value={form.data.organization}
                     onChange={(event) => form.setData('organization', event.target.value)}
                     error={form.errors.organization}
-                    label={__('auth.register.organization_name')}
+                    label={__('common.organization_name')}
                     type="text"
                     maxLength={100}
                     autoComplete="organization"
