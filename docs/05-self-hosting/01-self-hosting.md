@@ -1,6 +1,6 @@
 # Self-hosting
 
-wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, the scheduler, and the WebSocket server that keeps open pages up to date. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. An optional fourth runs headless Chrome for the [Browse node](#browser-for-the-browse-node). All three are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities.
+wag.run ships as a Docker image, `ghcr.io/wag-run/wag-run`, built for both x86 (amd64) and ARM (arm64) servers. The same image is on Docker Hub as `wagrun/wag-run`. One container runs the web server, the queue workers that run workflow steps, the scheduler, and the WebSocket server that keeps open pages up to date. A second container runs PostgreSQL, and a third runs [Valkey](#valkey), which holds the queue of steps waiting to run, the cache, and sign-in sessions. An optional fourth runs headless Chrome for the [Browse node](#browser-for-the-browse-node). The app, database, and Valkey containers are locked down by default: they run as unprivileged users, with read-only filesystems and no Linux capabilities. See [How the containers are locked down](#how-the-containers-are-locked-down).
 
 ## Requirements
 
@@ -73,7 +73,7 @@ docker compose up -d
 | `WEBHOOK_MAX_WAITING` | `8` | How many webhook requests and [MCP server](../02-building-workflows/02-triggers.md#mcp-server) calls can be held at once waiting for their [workflow's response](../02-building-workflows/02-triggers.md#waiting-for-the-workflows-response). Each one keeps a web worker busy for up to 30 seconds. Keep it well below `WEB_WORKERS`, so the editor and other webhooks always have workers free. |
 | `LOG_LEVEL` | `info` | How much the app logs. Set it to `debug` to see outgoing mail in the log until email is set up. |
 | `MAIL_MAILER`, `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` | `log`, empty, `587`, empty, empty, `hello@example.com` | Optional. Send email through your own SMTP server from `.env`, for example with `MAIL_MAILER=smtp`. You can also set email in the app under **Org settings → Email**, without touching `.env`. |
-| `WORKFLOW_FILES_DISK` | empty | Where files that runs make or receive, such as screenshots and downloads, are kept. Left empty, they go on the default disk (`FILESYSTEM_DISK`), or in the storage volume when that disk is on the server itself, as it is in the Docker install. When the app runs on several servers, or its workers run apart from its web servers, use a shared disk such as an S3 bucket, so every server can read the files. |
+| `WORKFLOW_FILES_DISK` | empty | Where files that runs make or receive, such as screenshots and downloads, are kept. Left empty, they go on the default disk (`FILESYSTEM_DISK`), or in the storage volume when that disk is on the server itself, as it is in the Docker install. When the app runs on several servers, or its workers run apart from its web servers, use a shared disk such as an S3 bucket, so every server can read the files. The Compose file doesn't pass this setting on, or the `FILESYSTEM_DISK` and `AWS_*` settings a bucket needs, so first add them under the app's `environment:` in `docker-compose.yml`. |
 | `WORKFLOW_FILES_MAX_MB` | `50` | The largest file, in MB, that a run can receive, download, or have uploaded to it. The image accepts requests up to 55 MB, so you can lower this but not raise it. |
 | `RERUN_KEEP_VALUES_HOURS` | `24` | How long a failed run keeps the real values behind its masks, encrypted, so it can be [re-run from the failed step](../03-running-workflows/01-runs.md#re-running-from-the-failed-step). `0` removes them as soon as a run fails, and then only failed runs that masked nothing can be re-run. |
 | `APP_MEMORY_LIMIT`, `DB_MEMORY_LIMIT` | `1g` | Memory limit for the app and database containers |
@@ -83,6 +83,7 @@ docker compose up -d
 | `REDIS_PASSWORD` | empty | Optional. A password for Valkey. The bundled Valkey is reachable only from the app, so it doesn't need one, but if you set it, both containers use it. |
 | `COMPOSE_PROFILES`, `BROWSER_ENDPOINT` | empty | Set to `browser` and `http://browser:9222` to run headless Chrome for the [Browse node](../02-building-workflows/03-actions.md#browse). See [Browser for the Browse node](#browser-for-the-browse-node). |
 | `BROWSER_MEMORY_LIMIT` | `1g` | Memory limit for the browser container |
+| `BROWSER_VERSION` | `latest` | The tag of the `chromedp/headless-shell` image the browser container runs |
 
 The app also reads `SELF_HOSTED`. It's always `true` on a self-hosted install, so you don't set it. Only the hosted version of wag.run turns it off.
 
@@ -446,7 +447,7 @@ Besides the web server, which serves the `public` folder, it needs:
 
   Keep `--tries=1 --timeout=0`, as the Docker image does. With the queue in Valkey or Redis (`QUEUE_CONNECTION=redis`), add `--sleep=0` too: the worker already waits for jobs inside Valkey, so it doesn't need to sleep between checks. wag.run retries steps and times them out itself, using each node's own settings. Without `--timeout=0`, the worker stops any step that takes longer than 60 seconds, such as a slow HTTP or LLM call, and then exits.
 
-- **The scheduler**, run every minute. It starts scheduled workflows, wakes up waiting steps, times out approvals and tasks, and removes run logs past their retention period.
+- **The scheduler**, run every minute. It starts scheduled workflows, checks the triggers that poll for new items, such as feeds, imported API lists, S3 buckets, and GitHub, starts runs that were queued by a workflow's runs-per-minute limit, wakes up waiting steps, times out approvals and tasks, and removes run logs past their retention period.
 
   ```bash
   php artisan schedule:run
