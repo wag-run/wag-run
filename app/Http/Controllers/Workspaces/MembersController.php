@@ -14,7 +14,6 @@ use App\Support\WorkspaceSettingsTabs;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
-use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -69,7 +68,7 @@ class MembersController extends Controller
     {
         Gate::authorize('manage-members', $workspace);
 
-        $request->merge(['email' => Str::lower(trim((string) $request->input('email')))]);
+        $request->merge(['email' => User::normalizeEmail((string) $request->input('email'))]);
         $validated = $request->validate([
             'email' => ['required', 'email', 'max:255'],
             'role' => ['required', Rule::enum(WorkspaceRole::class)],
