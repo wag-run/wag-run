@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\OrgRole;
+use App\Support\OrganizationMemberships;
 use Illuminate\Database\Eloquent\Relations\Pivot;
 use Illuminate\Support\Carbon;
 
@@ -19,6 +20,15 @@ class OrganizationMembership extends Pivot
     protected $table = 'organization_user';
 
     public $incrementing = true;
+
+    /**
+     * A membership that changes is looked up afresh, see {@see OrganizationMemberships}.
+     */
+    protected static function booted(): void
+    {
+        static::saved(fn () => app(OrganizationMemberships::class)->forget());
+        static::deleted(fn () => app(OrganizationMemberships::class)->forget());
+    }
 
     protected function casts(): array
     {
