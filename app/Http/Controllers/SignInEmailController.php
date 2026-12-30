@@ -2,11 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use App\Services\SignInOptions;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -25,7 +25,7 @@ class SignInEmailController extends Controller
             'email' => ['required', 'string', 'email', 'max:255'],
         ]);
 
-        $email = Str::lower(trim($validated['email']));
+        $email = User::normalizeEmail($validated['email']);
         $throttleKey = 'login-email:'.$email.'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($throttleKey, 10)) {

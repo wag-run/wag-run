@@ -44,7 +44,7 @@ class Invitations
         ?Workspace $workspace = null,
         ?WorkspaceRole $workspaceRole = null,
     ): array {
-        $email = Str::lower(trim($email));
+        $email = User::normalizeEmail($email);
 
         if (User::query()->withEmail($email)->whereHas('organizations', fn ($query) => $query->whereKey($organization->id))->exists()) {
             throw ValidationException::withMessages(['email' => __('invitations.that_person_already_has_an')]);
@@ -146,7 +146,7 @@ class Invitations
         return Invitation::query()
             ->pending()
             ->where('organization_id', $organizationId)
-            ->where('email', Str::lower(trim($email)))
+            ->where('email', User::normalizeEmail($email))
             ->with(['workspace', 'organization'])
             ->oldest('id')
             ->get();

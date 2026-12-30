@@ -15,7 +15,6 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Laravel\Fortify\Contracts\CreatesNewUsers;
 
@@ -97,7 +96,7 @@ class CreateNewUser implements CreatesNewUsers
             return;
         }
 
-        session()->put(SignInEmailController::SESSION_KEY, Str::lower(trim($email)));
+        session()->put(SignInEmailController::SESSION_KEY, User::normalizeEmail($email));
         session()->forget(SignInEmailController::ORGANIZATION_KEY);
 
         throw new HttpResponseException(redirect()->route('login')->with('status', __('auth.register.domain_signs_in_with', [

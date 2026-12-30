@@ -51,6 +51,14 @@ class AcceptInvitationTest extends TestCase
         $this->assertNotNull(Invitation::findByToken($token)->accepted_at);
     }
 
+    public function test_an_invitation_is_stored_and_found_by_the_normalized_email(): void
+    {
+        [$invitation] = $this->invite(' Grace@Example.COM ');
+
+        $this->assertSame('grace@example.com', $invitation->email);
+        $this->assertTrue(app(Invitations::class)->pendingFor($invitation->organization_id, 'GRACE@example.com ')->contains($invitation));
+    }
+
     public function test_an_invitation_creates_an_account_once_the_install_is_set_up(): void
     {
         [, $token] = $this->invite('closed@example.com');
