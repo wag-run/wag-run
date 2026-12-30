@@ -59,7 +59,7 @@ Under **Preferences → API tokens**, give the token a name, choose what it may 
 
 | Scope | What it allows |
 |---|---|
-| `workflows:read` | List workspaces and workflows |
+| `workflows:read` | List workspaces and workflows, and, through the MCP server, read the node catalog and the workspace's options |
 | `workflows:write` | Create workflows and change their drafts, through the MCP server |
 | `runs:read` | List runs and see their steps |
 | `runs:write` | Start and cancel runs, including calling the tools of workflows published as [MCP servers](../02-building-workflows/02-triggers.md#mcp-server) for **Members of this workspace** |

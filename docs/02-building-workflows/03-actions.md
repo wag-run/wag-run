@@ -694,7 +694,7 @@ Sends a message to people in wag.run. Each person receives it in their [Inbox](.
 | **Recipients** | People with an account |
 | **Title** | |
 | **Message** | |
-| **Link** | Optional. Where opening the item goes. Defaults to this run. |
+| **Link** | Optional. Where opening the item goes. Defaults to this run. It must be a web address that starts with `http://` or `https://`: any other link fails the step. |
 
 Outputs: `recipients` (the user IDs notified) and `count`.
 
