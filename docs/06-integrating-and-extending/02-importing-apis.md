@@ -11,7 +11,7 @@ Import an API's OpenAPI file and each request it describes becomes an action, wi
     - **Base URL**: where requests go, from the file's first server. Each action's path is added to it. Give it yourself if the file has none.
     - **Signs in with**: the kind of credential the nodes take (below).
     - **Actions**, a tab: every action in the file. Check the ones to offer as nodes.
-    - **Triggers**, a tab: every GET action, to offer as a [trigger](#triggers-from-list-actions). The ones that look like lists are checked, with **List** and **Item ID** filled in from the file.
+    - **Triggers**, a tab: every GET action, to offer as a [trigger](#triggers-from-list-actions). The ones that look like lists and have a field that identifies an item are checked, with **List** and **Item ID** filled in from the file. A trigger can't be offered without an **Item ID**.
 4. Choose **Import**.
 
 ![The Import an API form after choosing an OpenAPI file, showing the Name, Base URL, and Signs in with it found, and the Actions tab with checkboxes beside the actions, next to the Triggers tab](../images/import-api.png)
@@ -30,6 +30,7 @@ Each offered action is in the editor's palette, under the API's name. Its fields
 | A query or header parameter | A field, required when the file says so |
 | A parameter with a list of allowed values | A list to pick from |
 | A true-or-false parameter | A switch |
+| An object or list parameter | A field for the value as JSON |
 | A JSON body whose properties are plain values | A field for each property |
 | Any other body | One field for the whole body, as JSON or text |
 
