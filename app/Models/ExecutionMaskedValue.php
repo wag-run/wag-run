@@ -34,12 +34,43 @@ use Illuminate\Support\Carbon;
 #[Fillable(['execution_id', 'execution_step_id', 'slot', 'values'])]
 class ExecutionMaskedValue extends Model
 {
+    /**
+     * The decrypted values of the last run's rows read in this process, by
+     * row id, with a hash of what each row stores. Every step reads every
+     * row of its run, so a long run would otherwise decrypt the same rows
+     * again on every step.
+     *
+     * @var array{execution: string|null, rows: array<int, array{hash: string, values: list<array{path: list<string|int>, value: mixed}>|null}>}
+     */
+    private static array $decrypted = ['execution' => null, 'rows' => []];
+
     protected function casts(): array
     {
         return [
             'slot' => MaskedSlot::class,
             'values' => 'encrypted:array',
         ];
+    }
+
+    /**
+     * The real values, decrypted once for each version of the row.
+     *
+     * @return list<array{path: list<string|int>, value: mixed}>
+     */
+    public function realValues(): array
+    {
+        if (self::$decrypted['execution'] !== $this->execution_id) {
+            self::$decrypted = ['execution' => $this->execution_id, 'rows' => []];
+        }
+
+        $hash = hash('xxh128', (string) ($this->getAttributes()['values'] ?? ''));
+        $kept = self::$decrypted['rows'][$this->id] ?? null;
+
+        if ($kept === null || $kept['hash'] !== $hash) {
+            $kept = self::$decrypted['rows'][$this->id] = ['hash' => $hash, 'values' => $this->values];
+        }
+
+        return $kept['values'] ?? [];
     }
 
     /**

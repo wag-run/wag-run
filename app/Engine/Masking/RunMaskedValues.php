@@ -24,7 +24,7 @@ final class RunMaskedValues
     public function __construct(Collection $rows)
     {
         foreach ($rows as $row) {
-            $this->bySlot[$this->key($row->execution_step_id, $row->slot)] = $row->values ?? [];
+            $this->bySlot[$this->key($row->execution_step_id, $row->slot)] = $row->realValues();
         }
     }
 
