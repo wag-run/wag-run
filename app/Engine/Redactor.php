@@ -130,6 +130,16 @@ class Redactor
     protected static ?array $builtIn = null;
 
     /**
+     * For the last run forExecution() was built for: the secrets found in
+     * each of its masked value rows, by row id, with a hash of the row's
+     * stored values. A step reads every row of its run, so a long run
+     * would otherwise search the same rows again on every step.
+     *
+     * @var array{execution: string|null, rows: array<int, array{hash: string, secrets: list<string>}>}
+     */
+    protected static array $rowSecrets = ['execution' => null, 'rows' => []];
+
+    /**
      * The organization's names, normalized, with how each matches.
      *
      * @var list<array{name: string, text: string, prefix: bool, suffix: bool}>
@@ -190,10 +200,8 @@ class Redactor
     {
         $values = [...self::workspaceValues($execution->workspace), ...self::delegatedValues($execution)];
 
-        foreach (ExecutionMaskedValue::query()->where('execution_id', $execution->id)->get() as $row) {
-            foreach ($row->values ?? [] as $entry) {
-                array_push($values, ...self::secretsIn($entry['value'] ?? null));
-            }
+        foreach (ExecutionMaskedValue::query()->where('execution_id', $execution->id)->get(['id', 'execution_id', 'values']) as $row) {
+            array_push($values, ...self::secretsInRow($row));
         }
 
         return new self(self::known($values), self::organizationNames($execution->workspace), $execution->let_through ?? []);
@@ -346,6 +354,36 @@ class Redactor
     public static function isValidName(string $name): bool
     {
         return (bool) preg_match('/^\*?[A-Za-z0-9._-]+\*?$/', $name);
+    }
+
+    /**
+     * The secrets in every value a masked value row kept, found once for
+     * each version of the row.
+     *
+     * @return list<string>
+     */
+    protected static function secretsInRow(ExecutionMaskedValue $row): array
+    {
+        if (self::$rowSecrets['execution'] !== $row->execution_id) {
+            self::$rowSecrets = ['execution' => $row->execution_id, 'rows' => []];
+        }
+
+        $hash = hash('xxh128', (string) ($row->getAttributes()['values'] ?? ''));
+        $found = self::$rowSecrets['rows'][$row->id] ?? null;
+
+        if ($found !== null && $found['hash'] === $hash) {
+            return $found['secrets'];
+        }
+
+        $secrets = [];
+
+        foreach ($row->realValues() as $entry) {
+            array_push($secrets, ...self::secretsIn($entry['value'] ?? null));
+        }
+
+        self::$rowSecrets['rows'][$row->id] = ['hash' => $hash, 'secrets' => $secrets];
+
+        return $secrets;
     }
 
     /**
